@@ -103,8 +103,8 @@ Lucioles	Fireflies
 Les tirs suivent l’ennemi proche. Les orbes de l’arcaniste virent plus vite.	Shots track nearby enemies. The Arcanist’s orbs turn faster.
 Sang de dragon	Dragon Blood
 Les impacts embrasent leurs cibles. Les flammes du paladin durent six secondes.	Weapon hits apply Burn for 3 s, or 6 s for the Paladin.
-Givre	Frost
-Les tirs ralentissent les ennemis.	Shots slow enemies.
+Givre	Chill
+Les tirs ralentissent les ennemis.	Shots apply Chill.
 Orage	Thunderstorm
 Les critiques propagent la foudre vers deux voisins.	Critical hits trigger up to two Lightning strikes on nearby enemies.
 Œil vif	Keen Eye
@@ -156,6 +156,7 @@ Lancer un pouvoir déclenche une chaîne de trois éclairs.	Casting your power t
 Morsure de l’hiver	Winter’s Bite
 Votre pouvoir gèle ses victimes et les rend vulnérables.	Power hits apply Chill for 3 s and Mark for 4 s.
 Rempart	Rampart
+Garde mystique	Mystic Guard
 Lancer un pouvoir donne 12 points de bouclier.	Using your power grants 12 shield.
 Sentence	Judgment
 Votre pouvoir frappe deux fois plus fort les ennemis sous la moitié de leur vie.	Your power deals double damage to enemies below half health.
@@ -168,9 +169,9 @@ Les ennemis gelés libèrent cinq flèches en mourant.	Chilled enemies release f
 Choc thermique	Thermal Shock
 Frapper une cible à la fois gelée et en feu triple les dégâts.	Weapon hits deal triple damage to enemies with both Chill and Burn.
 Conducteur	Conductor
-La foudre embrase et marque ses victimes.	Your Lightning applies Burn for 3 s and Mark for 4 s.
+Vos éclairs appliquent Brûlure pendant 3 s et Marque.	Your lightning marks enemies and inflicts Burn for 3 s.
 Pyromancie	Pyromancy
-Le feu inflige le double de dégâts aux cibles vulnérables.	Your Burn deals double damage to marked enemies.
+La Brûlure fait plus de dégâts aux cibles marquées.	Burn deals more damage to marked enemies.
 Malédiction	Curse
 Une élimination sur huit libère trois projectiles guidés.	Every eighth kill releases three homing projectiles.
 Effervescence	Fervor
@@ -184,9 +185,9 @@ Tuer une élite rend 5 PV et 3 de bouclier. Délai de quatre secondes.	Killing a
 Couronne	Crown
 Chaque seconde, une aura blesse et embrase les ennemis proches.	Every second, your aura damages nearby enemies and applies Burn.
 Résilience	Resilience
-Si vous êtes gravement blessé, régénérez de la vie chaque seconde.	Regenerate health every second while badly wounded.
+Sous 35 % de vos PV, vous récupérez de la vie chaque seconde.	Regenerate HP every second while below 35% health.
 Vigueur	Vigor
-Gagnez 35 points de vie maximum et soignez vos blessures.	Gain 35 maximum HP and heal your wounds.
+Gagnez 35 points de vie maximum et soignez vos blessures.	Increase your maximum HP by 35 and fully heal.
 Vase sacré	Sacred Vessel
 Chaque autel libère une onde et recharge le bouclier.	Each altar releases a shockwave and restores shield.
 Aimant	Magnet
@@ -352,7 +353,6 @@ CHOISISSEZ VOTRE HÉROS	CHOOSE YOUR HERO
 Graine	Seed
 Aléatoire	Random
 Effacer	Clear
-Saisissez un nombre pour rejouer le même parcours.	Enter a number to replay the same adventure.
 Au combat	Enter Battle
 Héros verrouillé	Hero locked
 Tab    Changer de héros	Tab    Change hero
@@ -390,8 +390,6 @@ Réaction	Reaction
 Survie	Survival
 Rare	Rare
 Choisir	Choose
-1   /   2   /   3     Choix direct          •          Échap     Pause et sorts	1   /   2   /   3     Choose directly          •          Esc     Pause and upgrades
-Entrée    Choisir          •          Échap    Pause et sorts	Enter    Choose          •          Esc    Pause and upgrades
 Dernier souffle	Last Breath
 Fin du combat	Battle's End
 Répit	Respite
@@ -482,14 +480,10 @@ Records	Records
 Tab    Changer d’onglet	Tab    Switch tabs
 Montez de niveau pour obtenir votre premier sort.	Level up to choose your first upgrade.
 + 5 éclats par succès	+ 5 shards per achievement
-Consommé	Used
-Actif	Active
 ACCOMPLI	COMPLETE
 OBJECTIF	OBJECTIVE
 DÉCOUVERTE	DISCOVERED
 À DÉCOUVRIR	UNDISCOVERED
-CONSOMMÉ	USED
-ACTIF	ACTIVE
 Gardien majeur	Major guardian
 Sentinelle	Sentinel
 Adversaire	Enemy

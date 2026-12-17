@@ -15,7 +15,7 @@ void beginPower(Run& r,const Input& input){
     p.hits=0;
     for(int i=0;i<r.nEnemies;++i)r.enemies[i].powerHit&=uint16_t(~heroBit());
     count(r.casts);
-    p.cooldown=(r.perks[56]&&r.casts%4==0)?0:powerDelay(r);
+    p.cooldown=(r.perks[56]&&r.casts%r.rankValue(56)==0)?0:powerDelay(r);
     emit(r,PowerCast,r.p,powerRadius(r),target);
     if(r.pilot==8){
         const int countPets=legion(r).size;
@@ -35,9 +35,9 @@ void beginPower(Run& r,const Input& input){
         if(r.spec==2)protect(r,16);
     }else if(r.pilot==0)r.invuln=higher(r.invuln,.42f);
     if(r.pending==2)spread(r,r.p,8,25,72,-1,0,1);
-    if(r.perks[30])lightning(r,target,3,42);
-    if(r.perks[32])protect(r,12);
-    if(r.perks[34])r.slow=1;
+    if(r.perks[30])lightning(r,target,r.rankValue(30),42);
+    if(r.perks[32])protect(r,float(r.rankValue(32)));
+    if(r.perks[34])r.slow=.1f*r.rankValue(34);
 }
 
 void advancePower(Run& r){
@@ -112,13 +112,13 @@ void advancePower(Run& r){
                 ++p.hits;
                 if(k>=5&&stats.heal>0&&p.hits<=(k==5?8:6))heal(r,stats.heal);
                 if(k==2&&r.path==3&&p.hits<=6)heal(r,2);
-                if(u[26]&&p.hits<=5)heal(r,2);
-                if(u[28]&&p.hits==3)r.dashCD=0;
+                if(u[26]&&p.hits<=5)heal(r,float(r.rankValue(26)));
+                if(u[28]&&p.hits==r.rankValue(28))r.dashCD=0;
                 r.bestPower=higher(r.bestPower,int(p.hits));
                 if(p.hits==12)secret(r,2);
             }
             const float before=e.hp;
-            hit(r,e,damage*(u[33]&&e.hp<e.maxHp*.5f?2.f:1.f),true);
+            hit(r,e,damage*(u[33]&&e.hp<e.maxHp*.5f?float(r.rankValue(33)):1.f),true);
             r.powerDamage+=lower(before,before-e.hp);
             if((k==1&&r.spec==2)||(k==5&&r.spec==1))ignite(r,e,higher(e.burn,4.f));
             if(k==0&&r.path==3&&e.type<15)e.vel=normal(center-e.p)*16;
@@ -139,7 +139,7 @@ void advancePower(Run& r){
             }
             if(k==3||k==6)e.chill=higher(e.chill,2.6f);
             if(k==4)ignite(r,e,higher(e.burn,u[5]?6.f:3.f));
-            if(u[31]){e.chill=higher(e.chill,3.f);e.mark=4;}
+            if(u[31]){e.chill=higher(e.chill,3.f);e.mark=float(r.rankValue(31));}
         }
     }
     int erased=0;
@@ -147,7 +147,7 @@ void advancePower(Run& r){
         auto& s=r.shots[i];
         if(!s.hostile)continue;
         if(!covers(s.p,s.r)&&!(t==0&&r.meta[18]&&len2(s.p-r.p)<16))continue;
-        if(u[29])pulse(r,s.p,2.3f,38);
+        if(u[29])pulse(r,s.p,2.3f,float(r.rankValue(29)));
         ++erased;
         if(k==0){
             if(r.path==2)protect(r,3);

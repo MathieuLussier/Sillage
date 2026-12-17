@@ -1,17 +1,18 @@
 // Six slots with three houses each. The slot is implied by the loadout index.
 static bool validPiece(uint16_t item){
     int house=design(item),n=roll(item);
-    return house>=1&&house<=Houses&&n>=3&&n<=18&&grade(item)==(n-3)/4;
+    return house>=1&&house<=Houses&&n>=3&&n<=21&&grade(item)==lower(3,(n-3)/4);
 }
 static uint16_t makePiece(int house,int n){
-    return uint16_t(house+((n-3)/4)*16+n*64);
+    return uint16_t(house+lower(3,(n-3)/4)*16+n*64);
 }
-uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier){
+uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier,int challenge){
     const uint32_t x=scramble(seed^uint32_t(number)*0xd1b54a35u^uint32_t(seat+1)*0x85ebca6bu);
     index=int(x%(Slots*Houses));
     int chance=int((x>>9)%100);
     int rarity=chance<8?3:chance<28?2:chance<62?1:0;
-    rarity=ascendedRarity(rarity,tier,chance);
+    rarity=ascendedRarity(rarity,tier,chance,challenge);
+    if(challenge>0&&challenge<=3&&rarity==3&&(x>>30)==3)return makePiece(1+index%Houses,18+challenge);
     if(number%5==0)rarity=higher(2,rarity);
     return makePiece(1+index%Houses,3+4*rarity+int(x>>30));
 }

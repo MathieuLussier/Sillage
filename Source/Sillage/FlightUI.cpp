@@ -92,7 +92,7 @@ struct Grimoire
     float scale, x0, y0, mx, my, age;
     bool moved, click, accept, esc;
     int dx, dy;
-    TArray<FCanvasUVTri> tris;
+    TArray<FCanvasUVTri> tris{};
 
     void begin()
     {
@@ -339,6 +339,11 @@ struct Grimoire
     void tablet(float x,float y,float w,float h,Color fill,Color edge)
     {
         float bevel=FMath::Min(10.f,h*.2f);
+        if(h>=42&&w>=120){
+            box(x+bevel,y+h,w-2*bevel,3,opacity(ink,.34f*fill.A));
+            line({x,y+bevel},{x,y+h-bevel},opacity(edge,.36f));
+            line({x+w,y+bevel},{x+w,y+h-bevel},opacity(edge,.36f));
+        }
         box(x+bevel,y,w-2*bevel,h,fill);
         for (int d:{-1,1})
         {
@@ -406,8 +411,10 @@ struct Grimoire
     };
     void actionFace(float x,float y,float w,float h,const FString& name,bool lit,Color tint){
         tablet(x,y,w,h,lit?tint:opacity(deep,.91f),lit?gilding:brass);
-        diamond(x+20,y+h*.5f,4,lit?ink:amber);
-        diamond(x+w-20,y+h*.5f,4,lit?ink:amber);
+        if(lit){
+            arrow(x+19,y+h*.5f,1,ink,7);arrow(x+w-19,y+h*.5f,-1,ink,7);
+            box(x+14,y+3,w-28,2,opacity(pearl,.55f));
+        }else for(float xx:{x+20,x+w-20})ring(xx,y+h*.5f,4,amber,4);
         label(name,x+w*.5f,y+h*.5f,Type::action,lit?ink:pearl,.5f,w-62);
     }
     // Position is the text's optical centre line. Alignment ranges from start to end.
@@ -427,7 +434,8 @@ struct Grimoire
     {
         label(str.ToUpper(),x,y,size,co,align,fit,true);
     }
-    int paragraph(const FString& str,float x,float y,float size,float fit,Color co,float align=0)
+    #include "Lexicon.inl"
+    int paragraph(const FString& str,float x,float y,float size,float fit,Color co,float align=0,bool rich=false)
     {
         TArray<FString> words;
         str.ParseIntoArrayWS(words);
@@ -438,13 +446,13 @@ struct Grimoire
             FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
             if (!row.IsEmpty() && width(next,size)>fit)
             {
-                label(row,x,y,size,co,align,fit);
+                if(rich)illuminated(row,x,y,size,fit,co,align);else label(row,x,y,size,co,align,fit);
                 row=word;
                 ++rows;y+=size*1.22f;
             }
             else row=next;
         }
-        label(row,x,y,size,co,align,fit);
+        if(rich)illuminated(row,x,y,size,fit,co,align);else label(row,x,y,size,co,align,fit);
         return rows;
     }
     void set(Page page)
@@ -483,7 +491,11 @@ struct Grimoire
         bool active=on && available;
         float mid=y+h*.5f;
         actionFace(x,mid-h*.5f,w,h,str,active,accent);
-        if(!available)box(x,y,w,h,opacity(ink,.48f));
+        if(!available){
+            box(x,y,w,h,opacity(ink,.52f));
+            line({x+14,mid+6},{x+26,mid-6},fog,2);
+            line({x+w-26,mid+6},{x+w-14,mid-6},fog,2);
+        }
         return on && (accept || hit(x,y,w,h));
     }
     void arch()
@@ -602,11 +614,12 @@ struct Grimoire
         label(SKY_TEXT("S I L L A G E"),158,70,22,amber);
         if (showBank) bank();
         title(str,84,156,Type::page,pearl,0,1250);
+        fade(85,195,1200,20,opacity(brass,.06f),opacity(ink,0));
         line({86,215},{1510,215},opacity(brass,.69f));
         line({86,215},{240,215},amber,2);
         diamond(86,215,5,amber);
         diamond(240,215,4,amber);
-        diamond(1510,215,5,amber);
+        diamond(1510,215,5,amber);ring(1491,215,6,brass,4);diamond(1476,215,3,brass);
     }
     bool back()
     {
@@ -680,7 +693,7 @@ struct Grimoire
             label(SKY_TEXT("Graine"),132,617,24,fog);
             label(u.seed ? FString::Printf(TEXT("%u"),u.seed) : SKY_TEXT("Aléatoire"),250,617,26,pearl);
             if (u.seed) label(SKY_TEXT("Effacer"),594,617,23,amber,1);
-            label(SKY_TEXT("Saisissez un nombre pour rejouer le même parcours."),105,668,20,fog,0,530);
+            difficultyLink(103,655,521,false);
         }
         if (button(0,open?SKY_TEXT("Au combat"):SKY_TEXT("Héros verrouillé"),103,720,521,64,open))
         {
@@ -786,6 +799,7 @@ struct Grimoire
         }
     }
 
+    #include "FieldUI.inl"
     void play()
     {
         if (esc && !u.lobby.playing) set(Page::Pause);
@@ -856,12 +870,13 @@ struct Grimoire
             label(SKY_TEXT("Silence dissipé"),hero.X,cy,23,opacity(jade,a),.5f,186);
             diamond(hero.X,hero.Y-6,6,opacity(jade,a));
         }
-        else if(r.nEnemies>=10 || r.wave>=3)
+        else if(!r.dead&&r.rest<=0)
         {
             tri(hero+XY(-12,-8),hero+XY(12,-8),hero+XY(0,5),ink);
             tri(hero+XY(-8,-7),hero+XY(8,-7),hero+XY(0,2),jade);
             diamond(hero.X,hero.Y-11,4,pearl);
         }
+        threatCue(project(r.p));
         if(u.aiming)
         {
             XY origin=project(r.p,.9f);
@@ -951,6 +966,7 @@ struct Grimoire
             diamond(800,y+46,boss->phase?7:4,boss->phase?amber:ink);
             centerY+=83;
         }
+        eventTransition(centerY);
         if (r.rest>0)
         {
             tablet(620,centerY-20,360,43,opacity(ink,.78f),brass);
@@ -969,12 +985,7 @@ struct Grimoire
             }
         }
         else if (silent) silenceBanner(centerY,lilac);
-        else if (r.event>=0 && r.event<flight::NEvents)
-        {
-            tablet(507,centerY-27,586,65,opacity(ink,.8f),brass);
-            label(fr(flight::Events[r.event].name)+TEXT("    /    ")+num(FMath::Max(0,FMath::CeilToInt(r.eventTime)))+SKY_TEXT(" s"),800,centerY-9,24,amber,.5f,518);
-            label(fr(flight::Events[r.event].desc),800,centerY+18,21,pearl,.5f,516);
-        }
+        else if(r.event>=0)eventPanel(centerY);
         vaultHUD(centerY,b,silent);
         for (int i=0;i<r.nZones;++i) if (r.zones[i].kind==flight::Shrine) bearing(r.zones[i].a,amber);
 
@@ -1007,11 +1018,8 @@ struct Grimoire
         star(x+431,b-34,12,technique);
         label(fr(art.name),x+459,b-52,20,technique,0,152);
         label(cd>0?decimal(FMath::Max(cd,.1f))+SKY_TEXT(" s"):readyText(shiftKey()),x+459,b-30,Type::key,cd>0?pearl:jade,0,149);
-        if(r.pilot==8){
-            int count=0;for(const auto& pet:r.skill.minions)count+=pet.life>0;
-            tablet(x+406,b-111,225,34,opacity(ink,.92f),brass);
-            label(FString(lang(TEXT("Skeletons   "),TEXT("Squelettes   ")))+num(count)+TEXT(" / ")+num(flight::legion(r).size),x+519,b-94,Type::key,count?jade:fog,.5f,207);
-        }
+        if(r.pilot==8)ossuaryPanel(x,b);
+        skillHints(x,b);
         float skillMax=flight::techniqueDelay(r);
         gauge(x+459,b-14,148,3,skillMax-cd,skillMax,technique);
         tablet(t-298,b-52,312,62,opacity(ink,.74f),opacity(amber,.64f));
@@ -1023,11 +1031,11 @@ struct Grimoire
             label(fr(flight::stance(r).name),t,b-79,23,amber,1,243);
         }
         if(s.hints && r.rest<=0 && !silent && r.attune>10.f){
-            tablet(469,b-123,662,44,opacity(ink,.9f),jade);
-            label(fr(flight::Sites[r.biome].name)+TEXT("    /    ")+fr(flight::Sites[r.biome].desc),800,b-101,22,jade,.5f,630);
+            tablet(672,b-123,490,44,opacity(ink,.9f),jade);
+            label(fr(flight::Sites[r.biome].name)+TEXT("    /    ")+fr(flight::Sites[r.biome].desc),917,b-101,22,jade,.5f,458);
         }else if(s.hints && r.rest>0 && r.rest<2.7f){
-            tablet(539,b-119,522,42,opacity(ink,.85f),brass);
-            label(u.lobby.playing?teamHint():FString(SKY_TEXT("Tab   Statistiques et pouvoir")),800,b-98,22,jade,.5f,492);
+            tablet(672,b-119,522,42,opacity(ink,.85f),brass);
+            label(u.lobby.playing?teamHint():FString(SKY_TEXT("Tab   Statistiques et pouvoir")),933,b-98,22,jade,.5f,492);
         }
     }
     void controlCard(float x,float y)
@@ -1052,6 +1060,8 @@ struct Grimoire
         const int tip=s.hints?int((u.time-u.entered)/6)%(u.lobby.playing?5:6):0;
         label(hints[tip],x+346,y+121,21,fog,.5f,651);
     }
+    #include "ChallengeUI.inl"
+    #include "PickUI.inl"
     #include "GlossaryUI.inl"
     void draft()
     {
@@ -1087,21 +1097,37 @@ struct Grimoire
             title(SKY_TEXT("Choisissez un sort"),800,108,Type::page,pearl,.5f,1200);
         }
         if (dx || dy) focus((u.focus+count+dx+dy)%count);
-        int hotkey=digit(u.key);
+        const int hotkey=digit(u.key);
+        const float cardTop=guided?162.f:275.f;
+        const float cardHeight=guided?409.f:448.f;
+        // Resolve focus once before drawing. A stationary mouse must yield to the keyboard.
+        if(hotkey>0&&hotkey<=count)focus(hotkey-1);
+        else if((moved||age==0)&&!dx&&!dy){
+            for(int i=0;i<count;++i)if(over(143+(3-count)*223.f+i*446.f,cardTop,422,cardHeight))focus(i);
+        }
         for (int i=0;i<count;++i)
         {
             int id=r.choice[i];
             const auto& perk=flight::offering(r,i);
             float x=143+(3-count)*223.f+i*446.f;
-            const bool locked=u.lobby.playing&&u.lobby.chosen>=0;
-            const float cardTop=guided?162.f:275.f;
-            const float cardHeight=guided?409.f:448.f;
-            bool on=locked?i==u.lobby.chosen:selected(i,x,cardTop,422,cardHeight);
+            const bool picked=preview()==i;
+            const bool hovered=u.focus==i;
+            bool on=picked||hovered;
             float y=cardTop+8+20*FMath::Exp(-age*12)-(on?10:0);
             Color tint=id>=55 || peak ? gilding : (on ? amber : fog);
             Color rim=on ? amber : brass;
             tablet(x,y,422,cardHeight,on?opacity(id>=55||peak?crimson:azure,.98f):opacity(ink,.96f),rim);
-            if(on)box(x+24,y+2,374,3,rim);
+            if(on){
+                const Color edge=picked?jade:amber;
+                fade(x+11,y+6,400,190,opacity(edge,.12f),opacity(edge,0),true);
+                trim(x+6,y+6,410,cardHeight-12,edge,33);
+                box(x+24,y+2,374,picked?5:2,edge);
+                if(picked){
+                    ring(x+211,y+17,12,jade,4,0,2);
+                    line({x+205,y+17},{x+210,y+21},jade,2);
+                    line({x+210,y+21},{x+217,y+12},jade,2);
+                }
+            }
             diamond(x+211,y+cardHeight,5,rim);
             float topY=y;
             if(guided)y-=32;
@@ -1112,31 +1138,52 @@ struct Grimoire
                 ring(x+211,y+100,57,pathTint,i==0?4:i==1?6:32,0,2);
                 weapon(x+211,y+100,39,r.pilot,pathTint);
                 for(int j=0;j<=i;++j)diamond(x+211+(j-i*.5f)*17,y+168,5,pathTint);
-            }else emblem(x+211,y+100,59,peak?100+id:id,tint);
+            }else emblem(x+211,y+100,guided?47:59,peak?100+id:id,tint);
             label(num(i+1),x+47,topY+48,23,tint,.5f);
             const TCHAR* group=calling?SKY_TEXT("Voie"):evolve?SKY_TEXT("Évolution"):loot?(i==0?SKY_TEXT("Arme"):i==1?SKY_TEXT("Armure"):SKY_TEXT("Repos")):peak ? SKY_TEXT("Serment") : id<15 ? SKY_TEXT("Arme") : id<25 ? SKY_TEXT("Esquive")
                                 : id<35 ? SKY_TEXT("Pouvoir") : id<45 ? SKY_TEXT("Réaction") : id<55 ? SKY_TEXT("Survie") : SKY_TEXT("Rare");
             label(group,x+382,topY+48,Type::key,tint,1,129);
             title(fr(perk.name),x+211,y+204,Type::card,pearl,.5f,361);
             flourish(x+211,y+237,168,rim);
-            paragraph(fr(perk.desc),x+211,y+268,Type::bodyText,365,pearl,.5f);
+            if(guided){
+                const int rank=r.perks[id];
+                const FString rankText=rank?FString::Printf(TEXT("%d → %d / 3"),rank,rank+1):TEXT("1 / 3");
+                label(rankText,x+211,topY+139,21,rank?jade:amber,.5f,183);
+                label(rankLine(id,rank,true),x+211,topY+227,22,jade,.5f,390);
+                paragraph(rankEffect(id),x+211,topY+253,21,374,pearl,.5f,true);
+                int names=cardTerms(id);
+                int k=0;
+                for(int t=1;t<=LastRune;t*=2)if(names&t){
+                    float cx=x+373-29*k++;
+                    runeIcon(t,cx,topY+79,.83f);
+                    if(over(cx-14,topY+65,28,28))wordFocus=t;
+                }
+            }else{
+                const auto note=fr(perk.desc);
+                paragraph(note,x+211,y+267,22,365,pearl,.5f,true);
+                if(hovered&&over(x,cardTop,422,cardHeight)){
+                    const FString rule=calling||evolve?lang(TEXT("One path for this run. The other choices will close."),TEXT("Une voie pour cette partie. Les autres choix seront fermés.")):
+                        peak?(r.pending?FString(lang(TEXT("Replaces "),TEXT("Remplace ")))+fr(flight::stance(r).name):FString(lang(TEXT("Only one oath can be active at a time."),TEXT("Un seul serment actif à la fois.")))):
+                        i<2?FString(lang(TEXT("Replaces "),TEXT("Remplace ")))+fr(flight::Gear[i?r.armour:r.weapon].name):FString(lang(TEXT("Instant healing. Keep both relics."),TEXT("Soin immédiat. Conservez vos deux reliques.")));
+                    inspectArea(x,cardTop,422,cardHeight,fr(perk.name),terms(note),rule);
+                }
+            }
             if(loot&&i<2)label(SKY_TEXT("Équipé")+FString(TEXT("   /   "))+fr(flight::Gear[i?r.armour:r.weapon].name),x+211,y+355,20,jade,.5f,354);
             if (on)
             {
-                actionFace(x+61,topY+cardHeight-64,300,49,locked?lockedLabel():SKY_TEXT("Choisir"),true,accent);
+                actionFace(x+61,topY+cardHeight-64,300,49,picked?(confirmed()?lang(TEXT("Confirmed"),TEXT("Confirmé")):lang(TEXT("Deselect"),TEXT("Retirer"))):SKY_TEXT("Choisir"),true,picked?jade:accent);
             }
             // The mouse may still be firing the frame the screen opens.
             // Keyboard selection works as soon as a full frame is visible.
-            if (!locked && age>0 && ((on && (u.key==EKeys::Enter || (age>.16f && hit(x,cardTop,422,cardHeight)))) || hotkey==i+1))
-            {
-                request(Action::Choose,i);
-                if(!u.lobby.playing)u.last=Page::Play;
-            }
+            if(age>0&&((hovered&&accept&&preview()<0)||(age>.16f&&hit(x,cardTop,422,cardHeight))||hotkey==i+1))
+                previewChoice(i);
         }
-        if(guided)glossary(FMath::Clamp(u.lobby.playing&&u.lobby.chosen>=0?u.lobby.chosen:int(u.focus),0,count-1));
-        if(u.lobby.playing)draftProgress();
-        else label(count==3 ? SKY_TEXT("1   /   2   /   3     Choix direct          •          Échap     Pause et sorts") : SKY_TEXT("Entrée    Choisir          •          Échap    Pause et sorts"),800,812,24,fog,.5f);
-        if (esc && !u.lobby.playing) set(Page::Pause);
+        if(guided){
+            const int slot=FMath::Clamp(int(u.focus),0,count-1);
+            if(!over(143+(3-count)*223.f+slot*446.f,cardTop,422,cardHeight))wordFocus=0;
+            glossary(slot);
+        }
+        confirmBar(count);
     }
     void brief(float x,float y,float w,const FString& name,const FString& value,Color c=pearl)
     {
@@ -1184,7 +1231,7 @@ struct Grimoire
             nav(5);
             if (button(0,SKY_TEXT("Repartir"),93,352,462) || (u.key==EKeys::R && age>0))
             {
-                u.pilot=r.pilot; u.seed=0; u.tier=r.route.tier;request(Action::Start);
+                u.pilot=r.pilot; u.seed=0; u.tier=r.route.tier; u.challenge=r.rules.challenge;request(Action::Start);
             }
             if (button(1,SKY_TEXT("Changer de héros"),93,420,462)) {u.seed=0; set(Page::Pilots);}
             if (button(2,SKY_TEXT("Forge"),93,488,462)) set(Page::Workshop);
@@ -1543,7 +1590,7 @@ struct Grimoire
             if (!found && !goals) name=TEXT("?");
             if (found) star(x+19,y+23,8,co);
             else diamond(x+19,y+23,5,co);
-            FString caption=inventory ? (r.perks[id]==2 ? SKY_TEXT("Consommé") : SKY_TEXT("Actif")) : FString::Printf(TEXT("%02d"),id+1);
+            FString caption=inventory ? (num(r.perks[id])+TEXT(" / 3")) : FString::Printf(TEXT("%02d"),id+1);
             label(caption,x+36,y+21,19,co);
             label(name,x+11,y+50,22,pearl,0,165);
         }
@@ -1552,13 +1599,21 @@ struct Grimoire
         Color tint=found?jade:amber;
         emblem(1293,442,65,powers ? id : 100+id,tint);
         FString status=goals ? (found?SKY_TEXT("ACCOMPLI"):SKY_TEXT("OBJECTIF")) : (found?SKY_TEXT("DÉCOUVERTE"):SKY_TEXT("À DÉCOUVRIR"));
-        if (inventory) status=r.perks[id]==2 ? SKY_TEXT("CONSOMMÉ") : SKY_TEXT("ACTIF");
-        label(status,1293,565,22,tint,.5f);
+        if(inventory)status=rankLine(id,r.perks[id],false);
+        if(inventory&&id==58)status+=TEXT("   /   ")+num(r.rules.spent)+lang(TEXT(" used"),TEXT(" utilisées"));
+        label(status,1293,565,22,tint,.5f,389);
         if (goals || (powers && found))
         {
             const auto& item=goals ? flight::Goals[id] : flight::Perks[id];
             title(fr(item.name),1293,621,32,pearl,.5f,397);
-            paragraph(fr(item.desc),1293,680,24,396,fog,.5f);
+            paragraph(inventory?rankEffect(id):fr(item.desc),1293,680,24,396,fog,.5f,true);
+            if(inventory){
+                const int cell=u.focus%25;
+                const float cx=88+195.f*(cell%5),cy=278+83.f*(cell/5);
+                const auto note=rankLine(id,r.perks[id],r.perks[id]<3)+(r.perks[id]==3?lang(TEXT("   •   Max rank"),TEXT("   •   Rang max")):TEXT(""));
+                inspectArea(cx,cy,185,73,fr(item.name),cardTerms(id),note);
+                inspectArea(1060,312,458,483,fr(item.name),cardTerms(id),note);
+            }
         }
         else if (found)
         {
@@ -1587,7 +1642,8 @@ struct Grimoire
             u.goalsBefore=p.goals;
             u.pilotsBefore=p.pilots;
         }
-        if(u.vigil!=Action::None)coronation();
+        if(u.showDifficulty)difficultyMenu();
+        else if(u.vigil!=Action::None)coronation();
         else if(u.inspectPowers && (u.page!=Page::Play||u.lobby.help))inspectPage();
         else switch (u.page)
         {
@@ -1629,6 +1685,7 @@ struct Grimoire
             tablet(cx-half,cy-27,half*2,54,ink,brass);
             label(localized(*u.notice),cx,cy,25,amber,.5f,half*2-36);
         }
+        showNotes();
         if(u.combatCursor()) combatCursor();
         flush();
     }

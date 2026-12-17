@@ -55,11 +55,11 @@ float enemyLife(int type,int wave){
     return life[type]*(1+.25f*t+.115f*t*t);
 }
 float critChance(const Run& r,bool manual){
-    if(r.perks[53]&&r.hp<=.3f*r.maxHp)return 1;
+    if(r.perks[53]&&r.hp<=.01f*r.rankValue(53)*r.maxHp)return 1;
     float chance=.08f+r.meta[15]*.05f+(r.talent(0)?.05f:0);
     chance+=.005f*roll(r.gear.pieces[1]);
     if(manual&&r.pilot==2)chance+=.37f;
-    if(!manual&&r.perks[8])chance*=2;
+    if(!manual&&r.perks[8])chance*=.01f*r.rankValue(8);
     return chance;
 }
 float resistance(const Run& r){
@@ -72,7 +72,7 @@ float stride(const Run& r){
 }
 float attackRate(const Run& r){
     static constexpr float times[]={.4f,.58f,.53f,.33f,.51f,.43f,.61f,.52f,.48f};
-    float rate=1+(r.frenzy>0?.65f:0)+(r.perks[51]&&len2(r.p)>256?.3f:0)+(r.perks[52]&&len2(r.velocity)<1?.55f:0);
+    float rate=1+(r.frenzy>0?.65f:0)+(r.perks[51]&&len2(r.p)>256?.01f*r.rankValue(51):0)+(r.perks[52]&&len2(r.velocity)<1?.01f*r.rankValue(52):0);
     if(r.pending==8){
         bool close=false;
         for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].hp>0&&len2(r.enemies[i].p-r.p)<36){close=true;break;}

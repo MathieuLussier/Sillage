@@ -103,15 +103,15 @@ const Text Perks[]={
     {"Exorcisme","Les tirs interceptés par votre pouvoir explosent et blessent les ennemis."},
     {"Ciel brisé","Lancer un pouvoir déclenche une chaîne de trois éclairs."},
     {"Morsure de l’hiver","Votre pouvoir gèle ses victimes et les rend vulnérables."},
-    {"Rempart","Lancer un pouvoir donne 12 points de bouclier."},
+    {"Garde mystique","Lancer un pouvoir donne 12 points de bouclier."},
     {"Sentence","Votre pouvoir frappe deux fois plus fort les ennemis sous la moitié de leur vie."},
     {"Sablier","Lancer un pouvoir ralentit les ennemis pendant une seconde."},
 
     {"Flammèche","Les ennemis en feu explosent en mourant."},
     {"Frimas","Les ennemis gelés libèrent cinq flèches en mourant."},
     {"Choc thermique","Frapper une cible à la fois gelée et en feu triple les dégâts."},
-    {"Conducteur","La foudre embrase et marque ses victimes."},
-    {"Pyromancie","Le feu inflige le double de dégâts aux cibles vulnérables."},
+    {"Conducteur","Vos éclairs appliquent Brûlure pendant 3 s et Marque."},
+    {"Pyromancie","La Brûlure fait plus de dégâts aux cibles marquées."},
     {"Malédiction","Une élimination sur huit libère trois projectiles guidés."},
     {"Effervescence","Dix éliminations sans subir de dégâts réarment l’esquive."},
     {"Onde de retour","Quand vous êtes touché, repoussez les ennemis proches par une onde."},
@@ -119,7 +119,7 @@ const Text Perks[]={
     {"Dents de verre","Tuer une élite rend 5 PV et 3 de bouclier. Délai de quatre secondes."},
 
     {"Couronne","Chaque seconde, une aura blesse et embrase les ennemis proches."},
-    {"Résilience","Si vous êtes gravement blessé, régénérez de la vie chaque seconde."},
+    {"Résilience","Sous 35 % de vos PV, vous récupérez de la vie chaque seconde."},
     {"Vigueur","Gagnez 35 points de vie maximum et soignez vos blessures."},
     {"Vase sacré","Chaque autel libère une onde et recharge le bouclier."},
     {"Aimant","Absorbez les autels à distance et doublez leur gain d’expérience."},
@@ -236,6 +236,22 @@ float random01(Run& r){return static_cast<float>(draw(r)>>8)/16777216.f;}
 V randomPos(Run& r,float m){return angle(Tau*random01(r))*m;}
 float difficulty(const Run& r){return std::sqrt(static_cast<float>(lower(100,r.wave)-1));}
 thread_local Team* group=nullptr;
+void earn(Run& r,int base=1){
+    int extra=base*r.challenge().loot+r.rules.carry;
+    count(r.coins,base+extra/100);
+    r.rules.carry=extra%100;
+}
+// Smooth bursts of kill XP, including chained explosions and shrine pickups.
+// Time only counts in a live arena. A crowded wave cannot bank several levels.
+void experience(Run& r,float value){
+    r.rules.bank=lower(16.f,r.rules.bank+value*.14f/(1+.65f*difficulty(r)));
+}
+void advanceXP(Run& r){
+    if(r.rest>0||r.vault.cleared||(!r.nEnemies&&!r.waiting))return;
+    const float bonus=lower(r.rules.bank,.72f*Dt);
+    r.rules.bank-=bonus;
+    r.xp+=.81f*Dt+bonus;
+}
 // World rewards use the union of connected purchases, irrespective of who
 // picks up the shrine or lands the last hit. Each event is still paid once.
 bool sharedForge(const Run& r,int index){
@@ -267,7 +283,7 @@ void secret(Run& r,uint32_t bit){
     if((r.secrets&bit)!=0)return;
     r.secrets|=bit;
     emit(r,Secret,r.p,15);
-    count(r.coins,15);
+    earn(r,15);
 }
 Enemy* nearest(Run& r,V p,int skip=-1,float range=100,int skip2=-1){
     Enemy* target=nullptr;
@@ -363,7 +379,7 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
         if(!e)break;
         emit(r,Chain,p,dmg,e->p,{float(i),float(times)});
         hit(r,*e,dmg,true);
-        if(r.perks[38]){ignite(r,*e,3);e->mark=4;}
+        if(r.perks[38]){ignite(r,*e,3);e->mark=float(r.rankValue(38));}
         p=e->p;
         previous=skip;skip=e->uid;
     }
@@ -375,7 +391,7 @@ void hurt(Run& r,float n,int source){
     n*=1+stress*.34f;
     n*=1-resistance(r);
     if(r.route.sigils&8)n*=.85f;
-    if(r.route.tier==3)n*=1.20f;
+    n*=.01f*r.challenge().damage+(r.route.tier==3?.2f:0.f);
     // Late Survival hits can pierce a fraction of stacked guard. A dodge still negates the full hit.
     const float absorbed=lower(r.shield,n*(1-.32f*stress));
     r.blocked+=absorbed;
@@ -388,12 +404,12 @@ void hurt(Run& r,float n,int source){
     r.lastHit=source;
     r.hp-=n-absorbed;
     r.shield-=absorbed;
-    if(r.perks[42])pulse(r,r.p,6,38,false,true);
-    if(r.perks[43])r.frenzy=3;
+    if(r.perks[42])pulse(r,r.p,6,float(r.rankValue(42)),false,true);
+    if(r.perks[43])r.frenzy=float(r.rankValue(43));
     emit(r,Hurt,r.p,n);
     if(r.hp<=0){
-        if(r.perks[58]==1){
-            r.perks[58]=2;
+        if(r.perks[58]>r.rules.spent){
+            ++r.rules.spent;
             r.hp=r.maxHp*.8f;
             r.invuln=3;
             r.nShots=0;
@@ -414,14 +430,14 @@ void shoot(Run& r,V p,V v,float dmg,float life,int src=-1,int style=0,bool manua
     if(s.hostile){s.r=style==2?.31f:.18f;return;}
     auto u=r.perks;
     s.crit=random01(r)<critChance(r,manual);
-    s.dmg=(dmg+r.meta[4])*(s.crit&&r.weapon==Fang?1.35f:1.f)*(s.crit?2.1f:1.f)*(u[13]?1.2f:1.f);
-    s.vel=v*(1.f+u[10]*.3f+r.meta[16]*.15f);
-    s.life*=u[10]?1.3f:1.f;
+    s.dmg=(dmg+r.meta[4])*(s.crit&&r.weapon==Fang?1.35f:1.f)*(s.crit?2.1f:1.f)*(1+.01f*r.rankValue(13));
+    s.vel=v*(1.f+r.rankValue(10)*.01f+r.meta[16]*.15f);
+    s.life*=1+.01f*r.rankValue(10);
     if(r.pending==2)s.life*=.7f;
     if(r.pending==3)s.dmg*=.75f;
     if(s.style==3){s.life=4;s.r=.47f;s.pierce=0;return;}
     s.r=(u[13]?.28f:.14f)+(r.pilot==2?.1f:0);
-    s.pierce=(r.pilot==2?(r.talent(3)?6:4):0)+u[2]*2+u[3];
+    s.pierce=(r.pilot==2?(r.talent(3)?6:4):0)+r.rankValue(2)+r.rankValue(3);
     if(s.style==4){s.r+=.18f;++s.pierce;}
 }
 void spread(Run& r,V p,int countShots,float speed,float dmg,int src=-1,float offset=0,int style=0){
@@ -450,24 +466,24 @@ void swing(Run& r,V aim,V arc,bool manual){
         Enemy& e=r.enemies[i];
         if(e.hp<=0||!touches(e.p,e.r))continue;
         ++cleaved;
-        bool crit=(r.pilot==0&&r.dashTime>0)||(u[53]&&r.hp<=.3f*r.maxHp)||
+        bool crit=(r.pilot==0&&r.dashTime>0)||(u[53]&&r.hp<=.01f*r.rankValue(53)*r.maxHp)||
             random01(r)<critChance(r,manual);
         if(crit)count(r.criticals);
         float force=r.pilot==1?47.f:r.pilot==4?42.f:31.f;
         if(r.pilot>=5&&r.talent(3))force*=1.15f;
         if(r.talent(3))force*=r.pilot==0?1.25f:r.pilot==4?1.3f:1.f;
         if(crit&&r.weapon==Fang)force*=1.35f;
-        if(e.chill>0&&e.burn>0&&u[37])force*=3;
+        if(e.chill>0&&e.burn>0&&u[37])force*=r.rankValue(37);
         hit(r,e,(force+2*r.meta[4])*(crit?2.f:1.f),crit);
         if(r.pilot==4||u[5])ignite(r,e,r.pilot==4&&u[5]?6.f:3.f);
         if(r.weapon==Emberbrand)ignite(r,e,higher(e.burn,4.f));
-        if(u[6])e.chill=1.4f;
-        if(r.pilot==1||r.pilot==7||(crit&&u[9]))e.mark=2.4f;
+        if(u[6])e.chill=.1f*r.rankValue(6);
+        if(r.pilot==1||r.pilot==7||(crit&&u[9]))e.mark=crit&&u[9]?.1f*r.rankValue(9):2.4f;
         if(e.type<15){
             e.vel=normal(e.p-r.p)*(r.pilot==1?14.f:6.f);
             if(r.pilot==1)e.rush=0;
         }
-        if(crit&&u[7])lightning(r,e.p,2,21,e.uid);
+        if(crit&&u[7])lightning(r,e.p,r.rankValue(7),21,e.uid);
     }
     if(r.pilot==1 && cleaved>=3 && r.shield<60 && r.pending!=9){
         protect(r,r.talent(4)?7.f:3.f);
@@ -495,17 +511,16 @@ void fire(Run& r,Input input){
     emit(r,Fire,r.p,static_cast<float>(k),aim,arcSize);
     if(arcSize.x>0)swing(r,aim,arcSize,manual);
     if(r.weapon==Stormbow)lightning(r,r.p,2,14);
-    int n=amount[k]+2*u[0]+(k==3&&r.talent(3)?1:0);
+    int n=amount[k]+r.rankValue(0)+(k==3&&r.talent(3)?1:0);
     for(int j=0;j<n;++j){
         float arc=(j-(n-1)*.5f)*(k==1?.18f:k==3?.55f:.23f);
         if(k==4)arc+=random01(r)*.2f-.1f;
-        float strengthScale=u[0]&&(j==0||j==n-1)?.65f:1.f;
+        float strengthScale=u[0]&&(j<u[0]||j>=n-u[0])?.65f:1.f;
         shoot(r,r.p,rot(aim,arc)*speed[k],strength[k]*strengthScale,life[k],-1,k==0&&j==n/2?4:0,manual);
     }
-    if(u[1])shoot(r,r.p,aim*(-speed[k]),strength[k],life[k],-1,0,manual);
+    for(int j=0;j<r.rankValue(1);++j)shoot(r,r.p,rot(aim,.32f*(j-(r.rankValue(1)-1)*.5f))*(-speed[k]),strength[k],life[k],-1,0,manual);
     if(u[55]){
-        shoot(r,r.p,side(aim)*25,9,1.2f,-1,1);
-        shoot(r,r.p,side(aim)*-25,9,1.2f,-1,1);
+        for(int j=0;j<r.rankValue(55);++j)shoot(r,r.p,rot(side(aim),Tau*j/r.rankValue(55))*25,9,1.2f,-1,1);
     }
     r.fire+=1.f/rate;
 }
@@ -531,7 +546,7 @@ void projectiles(Run& r,float dt){
             if(Enemy* e=nearest(r,s.p,s.last,18)){
                 float speed=std::sqrt(len2(s.vel));
                 V d=normal(e->p-s.p);
-                s.vel=normal(normal(s.vel)+d*(delta*(r.pilot==3&&u[4]?30:16)))*speed;
+                s.vel=normal(normal(s.vel)+d*(delta*(u[4]?r.rankValue(4)+(r.pilot==3?14:0):16)))*speed;
             }
         }
         V prev=s.p;
@@ -557,7 +572,7 @@ void projectiles(Run& r,float dt){
             if(s.life>0 && segment(r.p,prev,s.p)<sq(.37f+s.r)){
                 if(r.dashTime>0&&u[19]){
                     if(group)s.owner=uint8_t(group->current);
-                    s.hostile=false;s.vel=s.vel*-2.f;s.dmg*=3;s.style=1;s.life=1.4f;
+                    s.hostile=false;s.vel=s.vel*-2.f;s.dmg*=r.rankValue(19);s.style=1;s.life=1.4f;
                     count(r.parries);
                 }else{
                     s.life=0;
@@ -570,21 +585,21 @@ void projectiles(Run& r,float dt){
                 Enemy& e=r.enemies[j];
                 if(e.uid==s.last||e.hp<=0||segment(e.p,prev,s.p)>sq(s.r+e.r))continue;
                 float n=s.dmg;
-                if(e.hp==e.maxHp&&u[11])n*=1.6f;
-                if(u[37]&&e.burn>0&&e.chill>0)n*=3;
+                if(e.hp==e.maxHp&&u[11])n*=1+.01f*r.rankValue(11);
+                if(u[37]&&e.burn>0&&e.chill>0)n*=r.rankValue(37);
                 if(s.crit)count(r.criticals);
                 hit(r,e,n,s.crit,true);
-                if(u[12]&&e.type<15&&e.hp<e.maxHp*.25f)e.hp=0;
+                if(u[12]&&e.type<15&&e.hp<e.maxHp*(.01f*r.rankValue(12)))e.hp=0;
                 if(r.pilot==6)e.chill=higher(e.chill,1.25f);
                 if(u[5]||r.pilot==4)ignite(r,e,r.pilot==4&&u[5]?6.f:3.f);
                 if(r.weapon==Emberbrand)ignite(r,e,higher(e.burn,4.f));
-                if(u[6])e.chill=1.5f;
-                if(s.crit&&u[7])lightning(r,e.p,2,21,e.uid);
+                if(u[6])e.chill=.1f*r.rankValue(6);
+                if(s.crit&&u[7])lightning(r,e.p,r.rankValue(7),21,e.uid);
                 if(s.crit&&u[9]){
                     if(e.type<15)e.vel=normal(s.vel)*9.f;
-                    e.mark=3;
+                    e.mark=.1f*r.rankValue(9);
                 }
-                if(u[14]&&toss(r,5)==0)pulse(r,e.p,2.4f,13);
+                if(u[14]&&toss(r,100)<r.rankValue(14))pulse(r,e.p,2.4f,13);
                 if(s.style==3)pulse(r,e.p,3,55);
                 s.last=e.uid;
                 if(s.pierce--<=0)s.life=0;
@@ -619,7 +634,7 @@ void pilot(Run& r,Input input){
     if(input.cast)beginPower(r,input);
     technique(r,input);
     advancePower(r);
-    r.dashMax=(r.pilot==3?1.12f:1.55f)*(u[20]?.70f:1.f)*(r.meta[3]?.92f:1.f)*(r.event==3?.5f:1.f);
+    r.dashMax=(r.pilot==3?1.12f:1.55f)*(1-.01f*r.rankValue(20))*(r.meta[3]?.92f:1.f)*(r.event==3?.5f:1.f);
     if(r.route.sigils&32)r.dashMax*=.68f;
     if(r.armour==Wings)r.dashMax*=.8f;
     if(r.pending==1)r.dashMax*=1.20f;
@@ -637,26 +652,26 @@ void pilot(Run& r,Input input){
         if(legendary(r.gear,2))protect(r,3);
         r.dashDir=normal(move,normal(input.aim,r.dir));
         if(len2(r.p)>sq(17.f)&&dot(r.p,r.dashDir)>9)r.dashDir=normal(r.p)*-1;
-        if(u[24])decay(r.power.cooldown,.7f);
+        if(u[24])decay(r.power.cooldown,.1f*r.rankValue(24));
         r.dashTime=u[21]?.2f:.15f;
-        r.invuln=higher(r.invuln,u[21]?.52f:.34f);
+        r.invuln=higher(r.invuln,u[21]?.01f*r.rankValue(21):.34f);
         if(r.weapon==Comet)spread(r,r.p,3,30,32,-1,0,1);
         if(design(r.gear.cloak)==6)protect(r,3);
         if(r.pilot>=5&&r.talent(4))heal(r,2);
         if(r.pilot==2&&r.talent(4))protect(r,3);
-        if(u[15])spread(r,r.p,6,28,24);
+        if(u[15])spread(r,r.p,r.rankValue(15),28,24);
         if(r.pending==7)for(int i=0;i<4;++i){
             V p=clip(r.p+r.dashDir*(1.65f*i),Arena);
             shoot(r,p,{},46,4,-1,3);
         }
         if(u[17]){
-            for(int i=0;i<r.nEnemies;++i)if(len2(r.enemies[i].p-r.p)<25)ignite(r,r.enemies[i],4);
-            emit(r,Pulse,r.p,5);
+            for(int i=0;i<r.nEnemies;++i)if(len2(r.enemies[i].p-r.p)<sq(float(r.rankValue(17))))ignite(r,r.enemies[i],4);
+            emit(r,Pulse,r.p,float(r.rankValue(17)));
         }
-        if(u[22])protect(r,2);
-        if(u[23]||r.pilot==0)r.frenzy=higher(r.frenzy,u[23]?1.5f:1.f);
+        if(u[22])protect(r,float(r.rankValue(22)));
+        if(u[23]||r.pilot==0)r.frenzy=higher(r.frenzy,u[23]?.1f*r.rankValue(23):1.f);
         if(r.pilot==0)r.fire=0;
-        if(u[57])lightning(r,r.p,4,50);
+        if(u[57])lightning(r,r.p,r.rankValue(57),50);
         emit(r,Dash,r.p,0,clip(r.p+r.dashDir*(42*r.dashTime),Arena-.4f));
     }
     if(r.dashTime>0){
@@ -664,10 +679,10 @@ void pilot(Run& r,Input input){
         if(u[16]){
             for(int i=0;i<r.nEnemies;++i){
                 Enemy& e=r.enemies[i];
-                if(len2(e.p-r.p)<sq(e.r+.8f))hit(r,e,12);
+                if(len2(e.p-r.p)<sq(e.r+.8f))hit(r,e,float(r.rankValue(16)));
             }
         }
-        if(decay(r.dashTime)==0&&u[18])pulse(r,r.p,4,12,true);
+        if(decay(r.dashTime)==0&&u[18])pulse(r,r.p,float(r.rankValue(18)),12,true);
     }else{
         float speed=stride(r);
         r.velocity=r.velocity*.65f+move*(speed*.35f);
@@ -696,12 +711,12 @@ void pilot(Run& r,Input input){
                 if(e.type<15&&len2(e.p-r.p)<81)e.vel=normal(r.p-e.p)*18;
             }
         }
-        if(auraRadius(r)>0)pulse(r,r.p,auraRadius(r),u[45]&&r.pilot==4?55.f:27.f,false,false,EmberPulse,float(u[45]));
-        if(u[46]&&r.hp<.35f*r.maxHp)heal(r,1);
+        if(auraRadius(r)>0)pulse(r,r.p,auraRadius(r),u[45]?(r.pilot==4?55.f:27.f)*.01f*r.rankValue(45):27.f,false,false,EmberPulse,float(u[45]));
+        if(u[46]&&r.hp<.35f*r.maxHp)heal(r,float(r.rankValue(46)));
         if(u[59]&&r.nEnemies){
             Enemy* biggest=&r.enemies[0];
             for(int i=1;i<r.nEnemies;++i)if(r.enemies[i].maxHp>biggest->maxHp)biggest=&r.enemies[i];
-            pulse(r,biggest->p,3,38);
+            pulse(r,biggest->p,3,float(r.rankValue(59)));
         }
     }
 }
@@ -732,8 +747,8 @@ void spawn(Run& r,int type,V p,int elite=-1){
         if(elite>=0)e.r*=1.33f;
     }
     if(group)e.hp*=groupHealth(group->count);
+    e.hp*=.01f*r.challenge().life+.15f*r.route.tier;
     if(r.route.active){
-        if(r.route.tier)e.hp*=1.f+.15f*r.route.tier;
         if(r.route.flags&&r.route.trail[2]==2&&r.wave>=4)e.hp*=1.2f;
         if(markedFoe(r,e))e.hp*=1.35f;
         if(r.route.event==1)e.hp*=1.18f;
@@ -775,7 +790,7 @@ void defeat(Run& r){
         float value=type==6?1.f:2.f;
         int before=r.coins;
         if(lord){
-            count(r.coins,type>=20?15:7);
+            earn(r,type>=20?15:7);
             if(type>=20){
                 count(r.bosses);
                 ++r.queued;
@@ -794,21 +809,21 @@ void defeat(Run& r){
         }
         if(e.elite>=0){
             count(r.eliteKills);
-            count(r.coins,1);
+            earn(r);
             value+=sharedForge(r,14)?5:2;
-            if(u[44]&&r.grace<=0){heal(r,5);protect(r,3);r.grace=4;}
+            if(u[44]&&r.grace<=0){heal(r,float(r.rankValue(44)));protect(r,3);r.grace=4;}
         }
-        if(r.kills%13==0)count(r.coins);
+        if(r.kills%13==0)earn(r);
         if(r.pending==5){value*=2;count(r.coins,r.coins-before);}
-        r.xp+=value*(r.event==14?2:1);
+        experience(r,value*(r.event==14?2:1));
         if(type==3)for(int j=0;j<3;++j)spawn(r,6,p+randomPos(r,.85f));
         if(markedFoe(r,e))zone(r,Blast,p,3.1f,1.35f,type);
         if(e.elite==0)zone(r,Blast,p,2.7f,.95f,type);
         if(e.elite==7)for(int j=0;j<4;++j)spawn(r,1,p+randomPos(r,1.2f));
-        if(u[35]&&e.burn>0)pulse(r,p,2.3f,23,false,false,Detonate);
-        if(u[36]&&e.chill>0)spread(r,p,5,26,12);
-        if(u[40]&&r.kills%8==0)spread(r,p,3,22,26,-1,0,1);
-        if(u[41]&&r.streak%10==0)r.dashCD=0;
+        if(u[35]&&e.burn>0)pulse(r,p,2.3f,float(r.rankValue(35)),false,false,Detonate);
+        if(u[36]&&e.chill>0)spread(r,p,r.rankValue(36),26,12);
+        if(u[40]&&r.kills%8==0)spread(r,p,r.rankValue(40),22,26,-1,0,1);
+        if(u[41]&&r.streak%r.rankValue(41)==0)r.dashCD=0;
         if(r.event==11)spread(r,p,4,19,13);
         e=r.enemies[--r.nEnemies];
         if(group){
@@ -921,7 +936,7 @@ void ruler(Run& r,Enemy& e){
 
 #include "Ritual.inl"
 void foes(Run& r,float dt){
-    float difficultySpeed=(1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r));
+    float difficultySpeed=(1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);
     int total=r.nEnemies;
     for(int i=0;i<total;++i){
         Enemy& e=r.enemies[i];
@@ -957,6 +972,12 @@ void foes(Run& r,float dt){
             zone(r,Blast,e.p,5,1.16f,type);
         }
         if(e.hp<=0)continue;
+        if(r.rules.challenge>=2&&type>=15&&int(last/5)!=int(e.age/5)){
+            beam(r,e.p,normal(r.p-e.p),.66f,1.35f,type);
+            if(r.rules.challenge==3)spread(r,e.p,8,6,7,type,e.age);
+        }
+        if(r.rules.challenge==3&&e.elite>=0&&type<15&&int(last/6)!=int(e.age/6))
+            zone(r,Blast,e.p,3.f,1.32f,type);
         if((r.route.tier>=2||r.route.event==5)&&markedFoe(r,e)&&int(last*.25f)!=int(e.age*.25f))
             spread(r,e.p,6,6,7,type,e.age*.7f);
         if(e.elite>=0&&int(last*.31f)!=int(e.age*.31f)){
@@ -1051,11 +1072,11 @@ void areas(Run& r,float dt){
         float d2=z.kind==Beam?segment(r.p,z.a,z.b):len2(r.p-z.a);
         switch(z.kind){
         case Shrine:
-            if(d2<sq(z.r+.45f+2*r.perks[49])){
-                count(r.shrines);count(r.coins,4+2*sharedForge(r,6));
-                r.xp+=r.perks[49]?12.f:6.f;
+            if(d2<sq(z.r+.45f+r.rankValue(49))){
+                count(r.shrines);earn(r,4+2*sharedForge(r,6));
+                experience(r,r.perks[49]?12.f:6.f);
                 heal(r,9);
-                if(r.perks[48]){protect(r,16);pulse(r,z.a,8,85);}
+                if(r.perks[48]){protect(r,float(r.rankValue(48)));pulse(r,z.a,8,85);}
                 emit(r,Spark,z.a,4);
                 z.time=0;
             }
@@ -1226,11 +1247,11 @@ void wave(Run& r){
     }
     if(!r.waiting && !r.nEnemies){
         r.nZones=0;r.nShots=0;
-        r.rest=4;r.event=-1;r.eventTime=0;r.dashCD=0;
+        r.rest=4.f-.45f*r.rules.challenge;r.event=-1;r.eventTime=0;r.dashCD=0;
         if(r.wave%2==0&&r.wave%5!=0)++r.drops;
-        count(r.coins,3);
+        earn(r,3);
         heal(r,4+5.f*r.meta[10]);
-        if(r.perks[50])protect(r,20);
+        if(r.perks[50])protect(r,float(r.rankValue(50)));
         emit(r,Storm,r.p);
         if(r.route.active){
             r.route.completed=r.wave;
@@ -1241,7 +1262,7 @@ void wave(Run& r){
             }
             if(r.wave==10){
                 r.route.ending=conclusion(r.route);
-                r.rest=0;count(r.coins,70);++r.drops;
+                r.rest=0;earn(r,70);++r.drops;
                 return;
             }
         }
@@ -1266,6 +1287,10 @@ void wave(Run& r){
                 if(!h.dead)zone(r,Blast,h.p,1.65f+1.6f*stress,1.45f-.37f*stress);
             }
         }
+    }
+    if(r.rules.challenge==3&&!r.vault.room&&int(r.waveTime/15)>int((r.waveTime-Dt)/15)){
+        for(int j=0;j<6;++j)zone(r,Blast,clip(r.p+angle(j*Tau/6)*4.f,Arena),2.25f,1.6f);
+        zone(r,Blast,r.p,2.5f,2.45f);
     }
     if(!r.vault.room&&r.wave>=3&&decay(r.special)==0){
         r.special=higher(4.1f,11.f-.8f*difficulty(r));
@@ -1307,11 +1332,16 @@ void wave(Run& r){
         float t=difficulty(r);
         float freq=(1.58f+t*1.22f)*(1+.12f*pressure(r))*(r.waveTime>23?1.32f:1.f)*(r.wave%5==0?.29f:1.f);
         int n=r.waveTime<.03f?5:r.wave>=6?4:2;
-        r.spawn=n/freq;
+        r.spawn=n/(freq*(1.f+.16f*r.rules.challenge));
         int limit=lower(15,lower(15,r.wave)*2+1);
         for(int i=0;i<n && r.waiting;++i){
             int type=toss(r,limit);
-            bool elite=r.wave>1&&random01(r)<.025f+t*.022f;
+            bool elite=r.wave>1&&random01(r)<.025f+t*.022f+.022f*r.rules.challenge;
+            if(r.rules.challenge>=2&&r.wave>1&&i==0&&r.waiting>1&&toss(r,5)==0){
+                // Alternate ranged screens and charging escorts.
+                type=(r.serial/4)%2?2:4;
+                if(r.rules.challenge==3)elite=true;
+            }
             V p=atEdge(r);
             if(r.wave>2&&i==1&&r.waveTime>4.f){
                 V ahead=normal(r.velocity,randomPos(r,1));
@@ -1330,25 +1360,24 @@ void wave(Run& r){
 }
 void dealCards(Run& r,const int* seen=nullptr,int allies=0);
 void draft(Run& r){
-    if(r.dead||r.reward||(r.xp<r.need&&r.queued==0))return;
-    if(r.level>=4&&!r.spec){
+    if(r.dead||r.reward)return;
+    advanceXP(r);
+    if(r.xp<r.need)return;
+    r.xp=lower(5.f,r.xp-r.need);
+    count(r.level);
+    r.need=94.f+2.f*lower(10,r.level);
+    if(r.level>=5&&!r.spec){
         r.reward=true;r.gift=Calling;r.heat=0;r.premium=false;
         r.choice[0]=0;r.choice[1]=1;r.choice[2]=0;
         emit(r,Level,r.p);return;
     }
-    r.premium=r.queued>0||(!group&&r.level==1&&r.meta[19]);
+    r.premium=r.queued>0||(!group&&r.level==2&&r.meta[19]);
     if(r.queued>0)--r.queued;
-    else{
-        r.xp-=r.need;
-        count(r.level);
-        float lv=static_cast<float>(lower(r.level,80));
-        r.need=9.f+lv*6.f+lv*lv*.37f;
-    }
     dealCards(r);
 }
 void dealCards(Run& r,const int* seen,int allies){
     int remaining=0;
-    for(int i=0;i<NPerks;++i)remaining+=!r.perks[i]&&!(i==29&&r.pilot==8);
+    for(int i=0;i<NPerks;++i)remaining+=r.perks[i]<MaxRank&&!(i==29&&r.pilot==8);
     r.reward=true;
     // Never show duplicate cards. At saturation, rare bonuses persist and the focus shifts to trade-offs.
     r.heat=remaining<3||(!r.premium&&r.level>=24&&r.level%6==0)?1.f:0.f;
@@ -1365,10 +1394,20 @@ void dealCards(Run& r,const int* seen,int allies){
     for(int j=0;j<3;++j){
         int pool[NPerks]={}, weights[NPerks]={}, countPool=0,total=0;
         bool rare=r.premium||toss(r,10)==0;
-        for(int pass=0;pass<2&&countPool==0;++pass){
+        // A familiar spell may return as an upgrade. Reserve two slots for new
+        // discoveries whenever possible. The middle slot may build directly on
+        // the last pick. Declined offers cool down for two hands.
+        for(int pass=0;pass<5&&countPool==0;++pass){
             for(int i=0;i<NPerks;++i){
-                if(pass==0&&rare!=(i>=55))continue;
-                if(r.perks[i]||std::find(r.choice,r.choice+j,i)!=r.choice+j)continue;
+                if(pass<3&&rare!=(i>=55)&&!(pass==0&&j==1&&!r.premium))continue;
+                if(pass<2||pass==3){
+                    bool recent=false;
+                    for(auto last:r.rules.recent)recent|=last==i+1;
+                    if(recent)continue;
+                }
+                if(pass==0&&bool(r.perks[i])!=(j==1))continue;
+                if((pass==1||pass==3)&&j!=1&&r.perks[i])continue;
+                if(r.perks[i]>=MaxRank||std::find(r.choice,r.choice+j,i)!=r.choice+j)continue;
                 if(i==29&&r.pilot==8)continue;
                 int weight=12;
                 if(seen){
@@ -1390,24 +1429,25 @@ void dealCards(Run& r,const int* seen,int allies){
 } // namespace
 
 
+#include "Ranks.inl"
 #include "Progression.inl"
 #include "Catacombs.inl"
 #include "Expedition.inl"
 #include "Team.inl"
 
 int waveSize(const Run& r){
-    if(r.vault.room)return 12+3*r.wave+6*r.vault.room;
+    if(r.vault.room)return (r.challenge().density*(12+3*r.wave+6*r.vault.room)+50)/100;
     const int quota=48+int(51*difficulty(r)+.5f);
-    return r.wave%5==0 ? 1+quota*38/100 : quota;
+    return ((r.wave%5==0 ? 1+quota*38/100 : quota)*r.challenge().density+50)/100;
 }
 float powerDelay(const Run& r){
-    return Powers[r.pilot].cooldown*(r.route.sigils&4?.78f:1.f)*(r.charm==3?.88f:1.f)*(1-.01f*roll(r.gear.pieces[5]))*(setCount(r.gear,3)>=2?.92f:1.f)*(design(r.gear.cloak)==8?.91f:1.f)*(r.talent(2)?.92f:1.f)*(r.meta[12]?.90f:1.f)*(r.perks[27]?.78f:1.f)/(1+.075f*focusRanks(r));
+    return Powers[r.pilot].cooldown*(r.route.sigils&4?.78f:1.f)*(r.charm==3?.88f:1.f)*(1-.01f*roll(r.gear.pieces[5]))*(setCount(r.gear,3)>=2?.92f:1.f)*(design(r.gear.cloak)==8?.91f:1.f)*(r.talent(2)?.92f:1.f)*(r.meta[12]?.90f:1.f)*(1-.01f*r.rankValue(27))/(1+.075f*focusRanks(r));
 }
 float powerRadius(const Run& r){
     float scale=r.talent(5)?(r.pilot==0||r.pilot==4?1.2f:r.pilot==2?1.25f:1.f):1.f;
     if(r.pilot==6&&r.path==1)scale*=1.4f;
     if(r.pilot==1&&r.path==3)scale*=1.55f;
-    return Powers[r.pilot].radius*scale*(r.perks[25]?1.25f:1.f);
+    return Powers[r.pilot].radius*scale*(1+.01f*r.rankValue(25));
 }
 V powerTarget(const Run& r,V cursor){
     V d=cursor-r.p;
@@ -1427,7 +1467,7 @@ void start(Run& r,const Profile& profile,uint32_t seed,int pilotIndex){
     r.talents=profile.talents[r.pilot];
     r.hp=r.maxHp=life[r.pilot]+10.f*r.meta[0]+(r.talent(1)?12.f:0.f);
     r.shield=12.f*r.meta[1];
-    r.need=r.meta[7]?12.f:20.f;
+    r.need=r.meta[7]?78.f:91.f;
 }
 // The dummy receives actual attacks. No wave, loot, kills or profile events.
 void spar(Run& r,V origin,V dummy,Input input){
@@ -1478,20 +1518,29 @@ void choose(Run& r,int slot){
         return;
     }
     auto grant=[&](int power){
-        r.perks[power]=1;
-        if(power==47){r.maxHp+=35;heal(r,r.maxHp);}
+        if(r.perks[power]>=MaxRank)return;
+        ++r.perks[power];
+        if(power==47){r.maxHp+=r.rankValue(47)-rankValue(47,r.perks[47]-1);heal(r,r.maxHp);}
     };
     if(overdrive(r)){
         r.pending=r.choice[slot]+1;
         r.heat=0;
         if(r.pending==9)r.shield=0;
-        if(r.premium){heal(r,18);count(r.coins,10);}
+        if(r.premium){heal(r,18);earn(r,10);}
         int remaining=0;
-        for(int i=0;i<NPerks;++i)remaining+=!r.perks[i]&&!(r.pilot==8&&i==29);
+        for(int i=0;i<NPerks;++i)remaining+=r.perks[i]<MaxRank&&!(r.pilot==8&&i==29);
         // The last two unowned abilities arrive as gifts alongside subsequent wind changes.
-        if(remaining<=2)for(int i=0;i<NPerks;++i)if(!r.perks[i]&&!(r.pilot==8&&i==29)){grant(i);break;}
-    }else grant(r.choice[slot]);
-    if(r.perks[54])heal(r,15);
+        if(remaining<=2)for(int i=0;i<NPerks;++i)if(r.perks[i]<MaxRank&&!(r.pilot==8&&i==29)){grant(i);break;}
+    }else{
+        const int id=r.choice[slot];
+        if(id<0||id>=NPerks||r.perks[id]>=MaxRank)return;
+        for(int i=0;i<3;++i){
+            r.rules.recent[i+3]=r.rules.recent[i];
+            r.rules.recent[i]=i==slot?0:uint8_t(r.choice[i]+1);
+        }
+        grant(id);
+    }
+    if(r.perks[54])heal(r,float(r.rankValue(54)));
     r.reward=false;r.premium=false;
     r.invuln=higher(r.invuln,.52f);
 }
@@ -1563,6 +1612,9 @@ bool valid(const Run& r){
         r.gift<Normal||r.gift>Caravan||r.spec<0||r.spec>2||r.criticals<0||r.criticals>MaxCounter)return false;
     for(int n:r.slain)if(n<0||n>MaxCounter)return false;
     for(float n:{r.healing,r.blocked,r.powerDamage,r.bestHit,r.attune})if(!(n>=0&&n<1.e30f))return false;
+    if(r.rules.challenge<0||r.rules.challenge>3||r.rules.spent<0||r.rules.spent>r.perks[58]||
+        r.rules.carry<0||r.rules.carry>=100||!(r.rules.bank>=0&&r.rules.bank<=16))return false;
+    for(auto id:r.rules.recent)if(id>NPerks)return false;
     if(r.gift && (!r.reward||r.heat!=0||r.premium))return false;
     if(r.gift==Calling&&(r.spec||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=0))return false;
     if(r.gift==Evolution&&(r.path||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=2))return false;
@@ -1570,7 +1622,7 @@ bool valid(const Run& r){
     if(r.stage>3||r.waiting>waveSize(r)||(r.rest>0&&(r.waiting||r.nEnemies)))return false;
     if(r.pending<0||r.pending>WindCount||!(r.heat==0||r.heat==1))return false;
     for(int k:r.choice)if(k<0||k>=(overdrive(r)?WindCount:NPerks))return false;
-    for(int k=0;k<NPerks;++k)if(r.perks[k]<0||r.perks[k]>(k==58?2:1))return false;
+    for(int k=0;k<NPerks;++k)if(r.perks[k]<0||r.perks[k]>MaxRank)return false;
     for(int k:r.meta)if(k<0||k>1)return false;
     for(int n:{r.seconds,r.kills,r.bosses,r.casts,r.coins,r.wave,r.level,r.serial,int(r.stage),r.pending,r.queued,r.streak,
         r.maxStreak,r.eliteKills,r.shrines,r.bestPower,r.parries})if(n<0||n>MaxCounter)return false;
@@ -1588,7 +1640,7 @@ bool valid(const Run& r){
     }
     for(int i=0;i<r.nShots;++i){
         const auto& s=r.shots[i];
-        if(!finite(s.p)||!finite(s.vel)||s.source< -1||s.source>=NTypes||s.pierce<0||s.pierce>10||
+        if(!finite(s.p)||!finite(s.vel)||s.source< -1||s.source>=NTypes||s.pierce<0||s.pierce>6+rankValue(2,MaxRank)+rankValue(3,MaxRank)+1||
            !(s.r>=0&&s.r<5&&s.dmg>0&&s.dmg<10000&&s.life>0&&s.life<15))return false;
     }
     for(int i=0;i<r.nZones;++i){

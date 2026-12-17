@@ -24,6 +24,7 @@ struct FCompanyNet
     void Open(sail::Cabin& cabin,const FString& folder,bool host,bool local,bool french,bool test,bool browse=false);
     void Step(sail::Cabin& cabin,float dt,flight::Input input);
     void Start(sail::Cabin& cabin);
-    void Choose(int slot);
+    void Choose(int slot,bool confirm=true);
+    void Difficulty(sail::Cabin& c,int value);
     void Close(bool silent=false);
 };

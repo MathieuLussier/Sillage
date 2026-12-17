@@ -15,7 +15,7 @@ static void trainingCheck(){
         const Training kits[]={{},all,all,{}};
         squad.begin(420,ids,kits);
         start(t,profile,420,k);
-        assert(squad.world.need==12&&squad.heroes[0].maxHp==t.maxHp-22&&squad.heroes[0].shield==0);
+        assert(squad.world.need==78&&squad.heroes[0].maxHp==t.maxHp-22&&squad.heroes[0].shield==0);
         assert(all.forgeCount()==NMeta&&all.learned()==4&&validTraining(all));
         for(int i:{2,0,1,3,0}){
             squad.select(i);
@@ -30,8 +30,8 @@ static void trainingCheck(){
         assert(r.nZones==1&&r.zones[0].kind==Shrine); // two beacons, one extra shrine
         squad.world.zones[0].a=squad.world.p;
         squad.tick(15);
-        assert(squad.world.shrines==1&&squad.world.coins==6&&squad.world.xp==6);
-        squad.world.xp=12;
+        assert(squad.world.shrines==1&&squad.world.coins==6&&squad.world.xp>0&&squad.world.rules.bank>.80f);
+        squad.world.xp=squad.world.need;
         squad.tick(15);
         assert(squad.world.reward&&squad.world.level==2);
         for(int i=0;i<4;++i){
@@ -62,10 +62,12 @@ static void trainingCheck(){
     world.enemies[0].elite=1;
     squad.attacker[0]=0;
     squad.tick(15);
-    assert(world.xp==7&&world.eliteKills==1&&world.coins==1);
+    assert(world.xp>0&&world.rules.bank>.95f&&world.eliteKills==1&&world.coins==1);
     world.nEnemies=1;world.enemies[0]=Enemy{};world.enemies[0].type=20;
     squad.tick(15);
-    assert(world.reward&&world.premium&&world.bosses==1&&world.coins==16);
+    assert(!world.reward&&world.queued==1&&world.bosses==1&&world.coins==16);
+    world.xp=world.need;squad.tick(15);
+    assert(world.reward&&world.premium&&world.queued==0);
     assert(squad.heroes[0].hp==32&&squad.heroes[1].hp==100&&squad.heroes[2].hp==100&&squad.heroes[3].hp==10);
     assert(squad.scores[0].bosses==1&&squad.scores[1].heals==90&&squad.scores[2].heals==90);
     for(int i=0;i<4;++i){squad.view(i,r);assert(valid(r)&&r.premium);}
@@ -141,7 +143,9 @@ static void expeditionCheck(){
         if(i<3)assert(r.spec==1+i%2);
     }
     g.tick(7);
-    assert(g.world.reward&&g.world.gift==Normal&&g.world.level==5);
+    assert(!g.world.reward&&g.world.level==5);
+    g.world.xp=g.world.need;g.tick(7);
+    assert(g.world.reward&&g.world.gift==Normal&&g.world.level==6);
     g.resolve();g.tick(15);
     assert(g.heroes[0].spec==1&&g.heroes[1].spec==2&&g.heroes[2].spec==1&&g.heroes[3].spec);
     for(int k=0;k<9;++k){

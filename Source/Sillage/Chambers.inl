@@ -9,7 +9,7 @@ template<class Visit> void eachLiving(Run& r,Visit visit){
 void bankVault(Run& r){
     auto& v=r.vault;
     count(r.drops,v.stake);
-    count(r.coins,6*v.stake);
+    earn(r,6*v.stake);
     int earned=v.earned;v={};v.earned=earned;
     r.waveTime=1;r.nZones=r.nShots=0;
     emit(r,Secret,r.p,6);

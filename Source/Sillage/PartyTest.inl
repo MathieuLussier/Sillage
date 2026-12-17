@@ -46,7 +46,7 @@ void ValidateParty(){
     Check(attacked,TEXT("teammate attack replicated"));
     Check(castSeen,TEXT("teammate cast replicated"));
     Check(verifiedPick,TEXT("individual upgrade received"));
-    if(partySize==4)Check(timedOut,TEXT("automatic choice after 20s"));
+    if(partySize==4)Check(timedOut,TEXT("automatic choice after 45s"));
 }
 void TestEnd(){
     if(done)return;
@@ -175,7 +175,12 @@ void PartyTest(){
             Key(EKeys::Escape);
         }
         if(frame==86)Key(EKeys::Enter);
-        if(frame==90){Check(ui.lobby.ready,TEXT("ready"));Key(EKeys::Escape);}
+        if(frame==87)Check(ui.lobby.ready,TEXT("ready"));
+        if(frame==88)Key(EKeys::H);
+        if(frame==90){Check(ui.showDifficulty,TEXT("lobby difficulty panel"));Shot(TEXT("room-levels"));}
+        if(frame==91)Key(EKeys::Three);
+        if(frame==94){Check(!ui.lobby.ready&&ui.lobby.challenge==2,TEXT("Nightmare clears Ready"));Shot(TEXT("room-changed"));}
+        if(frame==95)Key(EKeys::Escape);
         if(frame==97){
             Check(ui.page==Page::Home&&!Net.wire,TEXT("lobby exit"));
             ui.back=Page::Home;ui.page=Page::Workshop;
@@ -196,7 +201,7 @@ void PartyTest(){
     if(peerTest==99){
         Check(d.Version==FVoyage::CurrentVersion&&d.Serial&&d.Sound()&&!Book.BadCopies,TEXT("prior profile loaded"));
         auto prior=MakeUnique<FVoyage>(d);
-        Check(Save(),TEXT("save as v10"));
+        Check(Save(),TEXT("save as v11"));
         auto reload=MakeUnique<FLedger>();
         Check(reload->Open(true)&&reload->Data.Sound()&&FMemory::Memcmp(&reload->Data.Profile,&prior->Profile,STRUCT_OFFSET(FVoyage,sessions)-16)==0,TEXT("preserved profile options and solo"));
         const auto& saved=reload->Data;
@@ -305,11 +310,23 @@ void PartyTest(){
         Check(c.code.Len()>60,TEXT("EOS login and forced relay configured"));
         LeaveParty();done=true;return;
     }
+    const bool draftProbe=FParse::Param(FCommandLine::Get(),TEXT("DraftProbe"));
+    if(draftProbe&&!c.playing&&c.rulesRevision==1&&directoryPhase<2){
+        Check(!c.ready&&c.challenge==1,TEXT("difficulty update revoked Ready"));
+        for(int i=0;i<partySize;++i)if(c.mask&(1<<i))Check(!c.party[i].ready,TEXT("old Ready ignored"));
+        directoryPhase=2;retrySearch=now+.75;
+    }
+    if(draftProbe&&directoryPhase==2&&now<retrySearch)return;
     c.ready=true;
     if(!c.playing){
         if(peerTest==1){
             if(!issued){issued=FFileHelper::SaveStringToFile(c.code,*LobbyFile());Log(TEXT("LISTEN"));}
-            if(c.mask==(1<<partySize)-1)Handle(Action::Launch);
+            if(c.mask==(1<<partySize)-1){
+                if(draftProbe&&!directoryPhase){
+                    for(int i=0;i<partySize;++i)if(!c.party[i].ready)return;
+                    ui.index=1;Handle(Action::Difficulty);directoryPhase=1;
+                }else Handle(Action::Launch);
+            }
         }
         return;
     }
@@ -356,6 +373,7 @@ void PartyTest(){
     }
     if(!combatAt){
         combatAt=now;
+        if(draftProbe)Check(Net.view.rules.challenge==1&&c.challenge==1,TEXT("Veteran received in combat"));
         const auto activeKit=flight::training(Net.view);
         if(restoreProbe&&FParse::Param(FCommandLine::Get(),TEXT("LegacyCheckpoint"))){
             Check(!activeKit.forge&&!activeKit.talents&&!c.savedKit.forge&&!c.savedKit.talents,
@@ -380,17 +398,23 @@ void PartyTest(){
             if(c.round==1)savedPick=firstChoice;
             if(c.round==1)Log(FString::Printf(TEXT("VOTE seat=%d slot=%d perk=%d"),c.seat,firstSlot,firstChoice));
         }
-        if(!(partySize==4&&c.round==1&&c.seat==3)&&now-voteStarted>.35)Net.Choose(firstSlot);
-        if(c.host&&c.round==1&&now-voteStarted>.19&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))&&!shotDraft){
+        if(c.round==1&&now-voteStarted<.35)Net.Choose((firstSlot+1)%3,false);
+        else if(c.round==1&&now-voteStarted<.7)Net.Choose(-1,false);
+        else if(c.round==1&&now-voteStarted<1.1)Net.Choose(firstSlot,false);
+        else if(partySize==4&&c.round==1&&c.seat==3)Net.Choose(firstSlot,false);
+        else if(c.round==1&&c.seat==0&&now-voteStarted<1.5)Net.Choose(firstSlot);
+        else if(c.round==1&&c.seat==0&&now-voteStarted<2)Net.Choose(firstSlot,false);
+        else if(now-voteStarted>2.2)Net.Choose(firstSlot);
+        if(c.host&&c.round==1&&now-voteStarted>1.22&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))&&!shotDraft){
             shotDraft=true;Shot(TEXT("coop-draft"));
         }
     }else if(lastDraft&&lastDraft==c.round&&firstSlot>=0){
         if(c.round==1&&partySize==4){
             Log(FString::Printf(TEXT("AUTO mask=%d duration=%.2f"),c.automatic,now-voteStarted));
-            timedOut=(c.automatic&8)!=0&&now-voteStarted>=18.5&&now-voteStarted<22;
+            timedOut=(c.automatic&8)!=0&&now-voteStarted>=43.5&&now-voteStarted<47;
         }
         if(c.round==1&&!(c.automatic&(1<<c.seat)))verifiedPick=Net.view.perks[firstChoice]!=0;
-        if(c.round==1&&(c.automatic&(1<<c.seat)))for(int n:Net.view.perks)verifiedPick|=n!=0;
+        if(c.round==1&&(c.automatic&(1<<c.seat)))verifiedPick=Net.view.perks[firstChoice]==1;
         firstSlot=-1;
     }
     if(now-combatAt>3&&!pictured&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))){
@@ -403,7 +427,7 @@ void PartyTest(){
     }
     if(peerTest==1){
         if(!(c.mask&2))missing=true;
-        if(partySize==2?now-combatAt>26:((Net.view.wave>=2&&Net.view.waveTime>1&&now-combatAt>18)||now-combatAt>78)){
+        if(partySize==2?now-combatAt>26:((Net.view.wave>=2&&Net.view.waveTime>1&&now-combatAt>18)||now-combatAt>95)){
             ValidateParty();
             if(partySize==4)Check(Net.view.wave>=2,TEXT("shared next wave"));
             Check(c.mask==(1<<partySize)-1&&(partySize!=2||missing),TEXT("roster and reconnect"));

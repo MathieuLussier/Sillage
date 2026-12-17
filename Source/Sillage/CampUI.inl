@@ -86,6 +86,7 @@ void campMenu(){
     crest(68,60,23,amber);
     title(lang(TEXT("Emberhold"),TEXT("Fort-Braise")),110,59,32,pearl,0,305);
     if(room){
+        if(!u.practice)difficultyLink(1172,104,397,true);
         if(c.host&&!c.local&&!c.resume&&!u.practice){
             if((link(30,104,415,TEXT("V    ")+visibilityText())||u.key==EKeys::V)&&!c.listing)
                 request(Action::Visibility);

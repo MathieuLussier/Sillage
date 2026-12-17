@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=60000, Version=190;
+constexpr int PayloadBytes=1080, MaxBytes=60000, Version=192;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -37,6 +37,7 @@ struct Command
     int latency=0;
     flight::Training kit;
     int charm=0;
+    uint32 rulesRevision=0;
 };
 static_assert(sizeof(Command)==136); // QA/Protocol.py
 struct Status
@@ -55,7 +56,8 @@ struct State
     int answered=0,selected=-1,automatic=0,secondsLeft=0;
     uint32 epoch=0,packet=0;
     int mode=0,finished=0,again=0,roster=0;
-    int votes[3]{},tier=0;
+    int votes[3]{},tier=0,challenge=0;
+    uint32 rulesRevision=0;
     flight::Score scores[4]{};
     flight::Rescue rescues[4]{};
     flight::V marker{};
@@ -100,7 +102,7 @@ bool validState(const State& data){
     if(!data.session.IsValid()||data.seat<1||data.seat>3||data.online<1||data.online>15||
        !(data.online&1)||!(data.online&(1<<data.seat))||data.playing<0||data.playing>1)return false;
     if(data.answered<0||data.answered>15||data.selected< -1||data.selected>2||
-       data.automatic<0||data.automatic>15||data.secondsLeft<0||data.secondsLeft>20)return false;
+       data.automatic<0||data.automatic>15||data.secondsLeft<0||data.secondsLeft>flight::PickSeconds||data.challenge<0||data.challenge>3||data.tier<0||data.tier>3)return false;
     for(auto& h:data.members){
         auto& a=h.pose;
         if((h.name[0]&&!validName(h.name))||h.pilot<0||h.pilot>=flight::NPilots||a.pilot<0||a.pilot>=flight::NPilots||
@@ -123,7 +125,7 @@ bool validState(const State& data){
     }
     const auto& r=data.run;
     if(!data.playing)return true;
-    if(!flight::valid(r)||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
+    if(!flight::valid(r)||r.rules.challenge!=data.challenge||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
     for(int i=0;i<r.nFx;++i){
         const auto& f=r.fx[i];
         if(f.kind<0||f.kind>flight::Detonate||!point(f.p)||!point(f.b)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
@@ -262,7 +264,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="1.9.1";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="1.10.0";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -347,9 +349,9 @@ struct FWire
         if(restore){
             team=restore->team;
             state.session=restore->session;
-            if(team.world.reward||team.world.route.choosing)deadline=FPlatformTime::Seconds()+20;
+            if(team.world.reward||team.world.route.choosing)deadline=FPlatformTime::Seconds()+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);
             for(int i=0;i<4;++i)peers[i].cmd.pilot=team.heroes[i].pilot;
-            state.mode=team.world.route.active;state.tier=team.world.route.tier;
+            state.mode=team.world.route.active;state.tier=team.world.route.tier;state.challenge=team.world.rules.challenge;
             restore.Reset();
         }else{
             int ids[4]{};
@@ -367,6 +369,8 @@ struct FWire
             }
             team.world.charm=team.heroes[0].charm;
             team.world.gear=team.heroes[0].gear;
+            team.world.rules.challenge=state.challenge;
+            if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("DraftProbe")))team.world.need=6.f;
             deadline=0;
             if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("EffectsTrial"))){
                 // Fixed controls travel through the real session, timeline and renderer.
@@ -397,7 +401,7 @@ struct FWire
                     flight::takeRoad(v,0);
                     v.vault={};v.route.event=2;
                     team.tick(mask);
-                }else team.deal();deadline=FPlatformTime::Seconds()+20;
+                }else team.deal();deadline=FPlatformTime::Seconds()+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);
             }
         }
         ++state.epoch;

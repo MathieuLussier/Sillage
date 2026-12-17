@@ -7,6 +7,7 @@ void glossary(int slot){
     if(u.lobby.playing)for(int i=0;i<4;++i)
         if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))fromTeam|=u.lobby.party[i].pose.elements;
     int missing=needs(id)&~elements(r);
+    const bool supplied=missing&&(missing&~(id==39?(fromTeam&4):fromTeam))==0;
     Color flag=jade;
     FString state=lang(TEXT("Available now"),TEXT("Disponible"));
     FString detail,trigger;
@@ -22,7 +23,7 @@ void glossary(int slot){
         flag=ember;state=lang(TEXT("Blocked by oath"),TEXT("Serment incompatible"));
         trigger=lang(TEXT("Your current oath prevents all shield gain. Replace it to enable this effect."),TEXT("Votre serment bloque tout gain de bouclier. Remplacez-le pour activer cet effet."));
     }else if(missing){
-        if(!(missing&~fromTeam)&&id!=39){
+        if(supplied){
             state=lang(TEXT("Team combo"),TEXT("Synergie de groupe"));
             trigger=lang(TEXT("An ally can supply the missing effect. Time your hit or killing blow while it is active."),
                          TEXT("Un allié peut fournir l’effet manquant. Frappez ou achevez la cible pendant cet effet."));
@@ -34,7 +35,7 @@ void glossary(int slot){
                 trigger=missing==3?lang(TEXT("You still need both Burn and Chill. Apply them together before your weapon hits."),TEXT("Il vous manque le feu et le givre. Les deux doivent être actifs au moment du tir.")):
                     missing==5?lang(TEXT("You need your own Burn and a Mark on the same enemy."),TEXT("Il manque votre brûlure et une marque sur le même ennemi.")):
                     missing==1?lang(TEXT("You cannot apply Burn yet. Take Crown or Dragon Blood to ignite enemies."),TEXT("Vous ne pouvez pas encore embraser. Choisissez Couronne ou Sang de dragon.")):
-                    missing==2?lang(TEXT("No source of Chill yet. Add Frost or Winter’s Bite."),TEXT("Aucune source de givre. Ajoutez Givre ou Morsure de l’hiver.")):
+                    missing==2?lang(TEXT("No source of Chill yet. Try Chill or Winter’s Bite."),TEXT("Aucune source de givre. Ajoutez Givre ou Morsure de l’hiver.")):
                     lang(TEXT("No source of Mark yet. Add Fang or Winter’s Bite."),TEXT("Aucune source de marque. Ajoutez Croc ou Morsure de l’hiver."));
             }
         }
@@ -65,9 +66,9 @@ void glossary(int slot){
         if(trigger.IsEmpty())trigger=id==31?lang(TEXT("Power hits apply Chill for 3 s and Mark for 4 s. Mark increases incoming damage by 50%."),TEXT("Le pouvoir givre 3 s et marque 4 s. La marque augmente les dégâts reçus de 50 %.")):
             id==36?lang(TEXT("Kill a chilled enemy to fire five arrows with 12 base damage each."),TEXT("Achevez une cible givrée pour tirer cinq flèches de 12 dégâts de base.")):
             id==18?lang(TEXT("At the end of a dodge, deal 12 damage and apply Chill for 2 s within 4 m."),TEXT("Fin d’esquive, 12 dégâts et 2 s de givre sur 4 m.")):
-            lang(TEXT("Shots apply Chill for 1.5 s. Melee attacks apply it for 1.4 s."),TEXT("Vos tirs givrent 1,5 s. Vos coups de mêlée givrent 1,4 s."));
+            lang(TEXT("Shots and melee attacks apply Chill for 1.5 s."),TEXT("Vos tirs et vos coups de mêlée givrent pendant 1,5 s."));
     }else if((id>=25&&id<=34)||id==56){
-        Run preview=r;preview.perks[id]=1;
+        Run preview=r;preview.perks[id]=FMath::Min(flight::MaxRank,r.perks[id]+1);
         auto now=powerStats(r),next=powerStats(preview);
         detail=FString(lang(TEXT("Power   •   Base damage  "),TEXT("Pouvoir   •   Dégâts de base  ")))+measure(now.damage)+TEXT(" → ")+measure(next.damage)
             +lang(TEXT("     Cooldown  "),TEXT("     Recharge  "))+measure(now.delay)+TEXT(" → ")+measure(next.delay)+TEXT(" s     ")+shiftKey()+TEXT("   ")+measure(techniqueDelay(r))+TEXT(" → ")+measure(techniqueDelay(preview))+TEXT(" s");
@@ -79,13 +80,13 @@ void glossary(int slot){
         detail=FString(lang(TEXT("Current weapon   •   Attacks/s   "),TEXT("Arme actuelle   •   Attaques/s   ")))+measure(attackRate(r))
             +lang(TEXT("     Auto crit   "),TEXT("     Critique auto   "))+measure(100*critChance(r,false))+TEXT("%")
             +lang(TEXT("     Manual crit   "),TEXT("     Critique manuel   "))+measure(100*critChance(r,true))+TEXT("%");
-        trigger=id==9?lang(TEXT("Mark increases incoming damage by 50% for 3 s on projectile hits or 2.4 s on melee hits."),TEXT("La marque augmente les dégâts reçus de 50 % pendant 3 s par tir ou 2,4 s en mêlée.")):
+        trigger=id==9?lang(TEXT("Critical hits apply Mark for 3 s. Mark increases incoming damage by 50%."),TEXT("Un critique marque sa cible pendant 3 s. La marque augmente les dégâts reçus de 50 %.")):
             lang(TEXT("Weapon bonuses apply to your attacks. A critical shot deals 2.1× base damage before gear bonuses."),TEXT("Les bonus d’arme affectent vos attaques. Un tir critique inflige 2,1 fois les dégâts de base avant équipement."));
     }else if(id<25){
-        detail=lang(TEXT("Dodge   •   Move in your chosen direction and avoid damage for 0.34 s, or 0.52 s with the extended dodge."),TEXT("Esquive   •   Avancez dans la direction choisie et évitez les coups 0,34 s ou 0,52 s avec l’esquive prolongée."));
+        detail=lang(TEXT("Dodge   •   Move in your chosen direction. Long Stride extends the initial 0.34 s of protection."),TEXT("Esquive   •   Avancez dans la direction choisie. Longue foulée prolonge les 0,34 s de protection initiales."));
         trigger=lang(TEXT("Dodge and Shift have separate cooldowns. You can use one while the other recharges."),TEXT("L’esquive et Maj ont des recharges distinctes. Vous pouvez utiliser l’une pendant la recharge de l’autre."));
     }else if(id==58){
-        detail=lang(TEXT("Once per run   •   Restore 80% of max HP and gain 3 s of invulnerability."),TEXT("Une fois par partie   •   Retrouvez 80 % de vos PV et gagnez 3 s d’invulnérabilité."));
+        detail=lang(TEXT("Each revival   •   Restore 80% of max HP and gain 3 s of invulnerability."),TEXT("À chaque résurrection   •   Retrouvez 80 % de vos PV et gagnez 3 s d’invulnérabilité."));
         trigger=lang(TEXT("A lethal hit clears projectiles and triggers a 150-damage shockwave within 10 m."),TEXT("Un coup fatal efface les tirs et déclenche une onde de 150 dégâts sur 10 m."));
     }else if(id==43||id==41||id==42){
         detail=lang(TEXT("Taking a hit   •   Shielded hits count. Dodging through an attack does not."),TEXT("Coup reçu   •   Un coup bloqué par le bouclier compte. Un coup esquivé ne compte pas."));
@@ -96,6 +97,49 @@ void glossary(int slot){
         detail=FString(lang(TEXT("This battle   •   Max HP   "),TEXT("Ce combat   •   PV max   ")))+num(FMath::CeilToInt(r.maxHp))
             +lang(TEXT("     Shield   "),TEXT("     Bouclier   "))+num(FMath::CeilToInt(r.shield))+TEXT(" / 60");
         trigger=lang(TEXT("This choice belongs to your hero and lasts for the current run. Each ally chooses separately."),TEXT("Ce choix s’applique à votre héros pour la partie en cours. Chaque allié choisit séparément."));
+    }
+    if(r.perks[id]>0&&flag==jade&&!missing&&!supplied){
+        trigger=rankLine(id,r.perks[id],true);
+        state=r.perks[id]==2?lang(TEXT("Final rank"),TEXT("Dernier rang")):lang(TEXT("Upgrade"),TEXT("Amélioration"));
+    }
+    if(supplied)flag=hex(0x9cceff);
+    const int nextRank=FMath::Min(r.perks[id]+1,flight::MaxRank);
+    int bits=cardTerms(id);
+    const bool isolated=(bits&wordFocus)!=0;
+    if(isolated)bits=wordFocus;
+    u.glossaryMask=bits;
+    if(id==38&&conductor(r)){
+        state=lang(TEXT("Lightning ready"),TEXT("Foudre disponible"));
+        trigger=FString(lang(TEXT("Your lightning inflicts Burn for 3 s and Mark for "),TEXT("Vos éclairs appliquent Brûlure pendant 3 s et Marque pendant ")))+num(rankValue(38,nextRank))+TEXT(" s.");
+    }
+    if(id==39&&!missing&&!supplied){
+        const float base=burnRate(r,false);
+        trigger=FString(lang(TEXT("Burn against marked enemies   "),TEXT("Brûlure sur les cibles marquées   ")))+measure(burnRate(r,true))+TEXT(" → ")+measure(base*rankValue(id,nextRank))+lang(TEXT(" base DPS, before Mark’s 50% bonus."),TEXT(" dégâts de base/s, avant le bonus de 50 % de Marque."));
+    }
+    if(id==45&&r.perks[id]){
+        float base=r.pilot==4?55.f:27.f;
+        trigger=FString(lang(TEXT("Aura damage every second   "),TEXT("Dégâts de l’aura chaque seconde   ")))+measure(base*r.rankValue(45)*.01f)+TEXT(" → ")+measure(base*rankValue(45,nextRank)*.01f)+TEXT("  •  ")+measure(auraRadius(r))+TEXT(" m");
+    }
+    if(id==46)trigger=FString(lang(TEXT("Below "),TEXT("Sous ")))+measure(r.maxHp*.35f)+lang(TEXT(" HP, restore "),TEXT(" PV, récupérez "))+num(rankValue(id,nextRank))+lang(TEXT(" HP per second."),TEXT(" PV par seconde."));
+    if(id==58)trigger=FString(lang(TEXT("Revival charges left   "),TEXT("Résurrections restantes   ")))+num(r.perks[58]-r.rules.spent)+TEXT(" → ")+num(nextRank-r.rules.spent)+TEXT("    •    ")+detail;
+    if(bits&&((!(id>=25&&id<=34)&&id!=56)||isolated)){
+        tablet(143,592,1314,163,opacity(ink,.98f),brass);
+        diamond(166,619,6,flag);
+        label(fr(card),184,619,23,gilding,0,192);
+        label(trigger,397,619,21,pearl,0,791);
+        label(state,1430,619,21,flag,1,225);
+        box(164,643,1272,1,steel);
+        int columns=0,col=0;
+        for(int t=1;t<=LastRune;t*=2)columns+=bool(bits&t);
+        const float cell=1280.f/columns;
+        for(int t=1;t<=LastRune;t*=2)if(bits&t){
+            float left=160+cell*col++;
+            if(col>1)box(left,658,1,79,steel);
+            runeIcon(t,left+27,668);
+            label(runeName(t),left+50,668,22,runeTone(t));
+            paragraph(runeText(t,r,id,nextRank),left+15,698,20,cell-29,pearl);
+        }
+        return;
     }
     tablet(143,594,1314,157,opacity(ink,.96f),brass);
     diamond(173,623,6,flag);

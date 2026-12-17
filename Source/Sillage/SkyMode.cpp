@@ -153,6 +153,7 @@ struct FSky
         if(ok)d.Checksum=d.Hash();
         ui.trophies=d.trophies;ui.charm=d.charm;
         ui.collection=d.collection;ui.networkPrefs=d.networkPrefs;
+        FMemory::Memcpy(ui.records,d.records,sizeof(d.records));
         OpenParty();
         Net.FindSave(ui.lobby,Book.Folder);
         ui.pilot=d.Pilot;
@@ -166,6 +167,8 @@ struct FSky
     }
 #include "CampControl.inl"
     void Grant(const flight::Run& run,int seat,int& awarded){
+        d.Record(run);
+        FMemory::Memcpy(ui.records,d.records,sizeof(d.records));
         const int fresh=run.vault.earned&~d.trophies;
         if(fresh){d.trophies|=fresh;ui.trophies=d.trophies;}
         auto old=d.collection.rack.buildings;
@@ -178,7 +181,7 @@ struct FSky
         // Apply every confirmed drop once, in the same A/B record as the watermark.
         for(;awarded<run.drops;++awarded){
             int slot=0;
-            const auto piece=flight::spoils(run.seed,awarded+1,seat,slot,run.route.tier);
+            const auto piece=flight::spoils(run.seed,awarded+1,seat,slot,run.route.tier,run.rules.challenge);
             if(d.collection.rack.receive(slot,piece)){
                 const TCHAR* en[]={TEXT("Weapon"),TEXT("Helm"),TEXT("Armor"),TEXT("Boots"),TEXT("Ring"),TEXT("Amulet")};
                 const TCHAR* fr[]={TEXT("Arme"),TEXT("Casque"),TEXT("Armure"),TEXT("Bottes"),TEXT("Anneau"),TEXT("Amulette")};
@@ -187,7 +190,7 @@ struct FSky
                 int grade=flight::grade(piece);
                 Notice(FString(d.Options.french?fr[slot/3]:en[slot/3])+TEXT("   •   ")+(d.Options.french?rang[grade]:tier[grade]));
             }else d.Profile.coins=FMath::Min(d.Profile.coins+5,1000000000);
-            auto item=flight::treasure(run.seed,awarded+1,seat,run.route.tier);
+            auto item=flight::treasure(run.seed,awarded+1,seat,run.route.tier,run.rules.challenge);
             if(d.collection.collect(item)){
                 ui.lobby.newItem=d.collection.latest;
                 if(!ui.notice.Len()||ui.noticeUntil<=ui.time)Notice(d.Options.french?TEXT("Nouvel équipement dans l’armurerie"):TEXT("New gear in the armory"));
@@ -269,11 +272,13 @@ struct FSky
         {
         case Action::Start:
         case Action::Resume:
+            ui.previewCard=-1;
             if(a==Action::Start)
             {
                 if(d.Active || !(d.Profile.pilots & (1<<ui.pilot))) break;
                 d.Pilot=ui.pilot;
                 flight::start(r,d.Profile,ui.seed?ui.seed:FMath::Max(1u,FGuid::NewGuid().A),d.Pilot);
+                r.rules.challenge=ui.challenge;
                 d.soloGranted=0;ui.lobby.newItem=-1;
                 r.gear=d.collection.worn();r.charm=d.charm;
                 if(ui.campaign)flight::embark(r,FMath::Min(ui.tier,flight::unlocked(d.collection)));
@@ -316,6 +321,7 @@ struct FSky
             }
             break;
         case Action::Choose:
+            ui.previewCard=-1;
             flight::choose(r,ui.index);
             ui.page=r.route.choosing?Page::Roads:r.reward?Page::Draft:Page::Play;
             dash=cast=false; acc=0; Save();

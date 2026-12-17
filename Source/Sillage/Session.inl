@@ -42,7 +42,10 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         if(c.epoch!=state.epoch){
             c.round=0;c.flags=0;c.move={};
         }
-        if(deadline>now)team.vote(seat,c.round,c.choice);
+        if(deadline>now){
+            if(team.world.route.choosing)team.vote(seat,c.round,c.choice);
+            else team.pick(seat,c.round,c.choice,(c.flags&32)!=0);
+        }
         auto& in=team.controls[seat];
         in.revive=(c.flags&8)!=0;
         in.move=c.move;in.target=c.target;in.hasTarget=(c.flags&2)!=0;in.manual=(c.flags&4)!=0;
@@ -61,6 +64,7 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         }
         c.pilot=m.cmd.pilot;FMemory::Memcpy(c.name,m.cmd.name,sizeof(c.name));
     }
+    if(!playing&&c.rulesRevision!=state.rulesRevision)c.flags&=~1;
     m.cmd=c;m.endpoint=source;m.last=now;m.seq=h.seq;
     mask|=1<<seat;
 }
@@ -157,7 +161,7 @@ void populate(){
     state.online=mask;state.playing=int(playing);
     state.round=team.turn;state.answered=team.answered;state.automatic=team.automatic;
     state.selected=team.turn?team.votes[0]:-1;
-    state.secondsLeft=deadline>0?FMath::Clamp(FMath::CeilToInt(deadline-FPlatformTime::Seconds()),0,20):0;
+    state.secondsLeft=deadline>0?FMath::Clamp(FMath::CeilToInt(deadline-FPlatformTime::Seconds()),0,flight::PickSeconds):0;
     for(int i=0;i<4;++i){
         auto& h=state.members[i];
         auto& c=peers[i].cmd;
@@ -242,7 +246,7 @@ void simulate(double now,float dt,flight::Input input){
         deadline=0;nextSend=0;
         if(skipFight){
             team.world.wave=4;team.world.route.completed=3;team.world.route.choosing=1;
-            team.deal();deadline=now+20;
+            team.deal();deadline=now+flight::RoadSeconds;
         }
         return;
     }
@@ -262,7 +266,7 @@ void simulate(double now,float dt,flight::Input input){
         for(auto& in:team.controls)in.cast=in.dash=in.skill=false;
         if(team.world.route.ending){state.finished=1;nextSave=nextSend=0;acc=flight::Dt;break;}
         if(team.world.reward||team.world.route.choosing){
-            deadline=now+20.0;nextSend=0;acc=flight::Dt;
+            deadline=now+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);nextSend=0;acc=flight::Dt;
             break;
         }
     }

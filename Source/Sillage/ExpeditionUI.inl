@@ -238,7 +238,8 @@ void skills(){
     ring(1050,342,66,brass);weapon(1050,342,41,u.focus,amber);
     title(fr(skill.name),1050,471,53,pearl,.5f,815);
     label(FString(lang(TEXT("SHIFT     /     Cooldown   "),TEXT("MAJ     /     Recharge   ")))+decimal(skill.cooldown,0)+TEXT(" s"),1050,540,28,jade,.5f);
-    paragraph(fr(skill.details),656,610,29,790,pearl);
+    paragraph(fr(skill.details),656,610,29,790,pearl,0,true);
+    if(over(641,316,820,412))inspectArea(641,316,820,412,fr(skill.name),terms(fr(skill.details))|Recovery,decimal(skill.cooldown)+TEXT(" s  •  ")+shiftKey(),&previewRun(u.focus,false));
     inspectButton(824,797,453);
     if(back())set(u.helpReturn);
 }

@@ -81,10 +81,9 @@ void coronation(){
 }
 void caravan(){
     backdrop();
-    auto& c=u.lobby;
     const int left=flight::vouchers(r.route);
     const int stop=FMath::Clamp(r.wave/3-1,0,2);
-    const bool locked=c.playing&&c.chosen>=0;
+
     title(lang(TEXT("The Lamplighter"),TEXT("L’allumeur de réverbères")),800,99,65,pearl,.5f,1380);
     label(lang(TEXT("The village remembers your aid. Spend your two tokens across chapters 3, 6 and 9."),TEXT("Le village se souvient de ton aide. Répartis tes deux jetons entre les chapitres 3, 6 et 9.")),800,166,25,fog,.5f,1390);
     for(int k=0;k<2;++k){
@@ -113,7 +112,8 @@ void caravan(){
     for(int i=0;i<3;++i){
         float x=113+467*i,cx=x+220;
         int item=i==2?8:(left?stop*2+i:6+i);
-        bool on=locked?i==c.chosen:selected(i,x,278,440,436);
+        bool hovered=selected(i,x,278,440,436);
+        bool on=preview()>=0?i==preview():hovered;
         Color tint=on?gilding:item<6?amber:jade;
         tablet(x,278,440,436,on?azure:deep,on?gilding:brass);
         label(num(i+1),x+32,310,23,tint,.5f);
@@ -124,16 +124,10 @@ void caravan(){
         paragraph(note[item],cx,534,24,380,fog,.5f);
         label(item<6?lang(TEXT("1 token   •   Until campaign end"),TEXT("1 jeton   •   Jusqu’à la fin")):
                lang(TEXT("Free   •   Instant"),TEXT("Gratuit   •   Immédiat")),cx,663,23,tint,.5f,398);
-        if(!locked&&age>.16f&&((on&&accept)||hit(x,278,440,436)||digit(u.key)==i+1)){
-            request(Action::Choose,i);
-            if(!c.playing)u.last=Page::Play;
-        }
+        if(preview()==i)box(x+18,282,404,4,jade);
+        if(age>.16f&&((hovered&&accept&&preview()<0)||hit(x,278,440,436)||digit(u.key)==i+1))previewChoice(i);
     }
-    if(c.playing)draftProgress();
-    else{
-        if(esc)set(Page::Pause);
-        label(lang(TEXT("1   /   2   /   3      Choose          •          Esc   Pause"),TEXT("1   /   2   /   3      Choisir          •          Échap   Pause")),800,807,25,fog,.5f);
-    }
+    confirmBar(3);
 }
 const TCHAR* decision(int wave,int slot)const{
     switch(wave){

@@ -14,7 +14,7 @@ int main(){
             int n=0,weapon=-1,power=-1;
             for(int j=0;j<3;++j){
                 int c=a.choice[j],d=b.choice[j];
-                assert(c!=a.choice[(j+1)%3]&&d!=b.choice[(j+1)%3]&&!a.perks[c]&&!b.perks[d]);
+                assert(c!=a.choice[(j+1)%3]&&d!=b.choice[(j+1)%3]&&a.perks[c]<MaxRank&&b.perks[d]<MaxRank);
                 for(int other:b.choice)n+=other==c;
                 conflict+=c==29;
                 if(c<15||c==55)weapon=j;

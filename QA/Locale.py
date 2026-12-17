@@ -38,7 +38,7 @@ for row in (root / 'Content/Locale/en.tsv').read_text(encoding='utf-8-sig').spli
 if set(data)!=keys:
     raise ValueError(f'Missing {keys-set(data)}. Obsolete {set(data)-keys}')
 pairs = len(inline)
-for name in ('GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
+for name in ('FieldUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
     extra = source(name)
     entries = re.findall(r'lang\(TEXT\("([^"]+)"\),\s*TEXT\("([^"]+)"\)\)',extra)
     calls = extra.count('lang(') - extra.count('const TCHAR* lang(')

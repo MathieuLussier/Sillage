@@ -10,24 +10,6 @@ void graphicsHelp(){
     paragraph(lang(TEXT("Menus and attack warnings stay visible."),TEXT("Les menus et les alertes d’attaque restent visibles.")),1097,685,22,380,fog);
 }
 const TCHAR* lockedLabel()const{return lang(TEXT("Selected"),TEXT("Choisi"));}
-void draftProgress(){
-    const auto& c=u.lobby;
-    int players=0;
-    for(int i=0;i<4;++i)players+=(c.mask>>i)&1;
-    int column=0;
-    for(int i=0;i<4;++i)if(c.mask&(1<<i)){
-        const float x=800+(column++-(players-1)*.5f)*250;
-        const bool done=(c.answered&(1<<i))!=0;
-        tablet(x-115,772,230,41,deep,done?jade:brass);
-        diamond(x-94,793,6,done?jade:fog);
-        label(c.party[i].name,x+6,793,21,done?jade:pearl,.5f,173);
-    }
-    const auto* msg=c.stale?lang(TEXT("Reconnecting"),TEXT("Reconnexion")):
-        c.chosen>=0?lang(TEXT("Waiting for the party"),TEXT("En attente du groupe")):
-        lang(TEXT("Choose a card   •   Automatic pick in"),TEXT("Choisis une carte   •   Choix automatique dans"));
-    label(FString(msg)+TEXT("   ")+num(c.secondsLeft)+TEXT(" s"),800,849,26,c.secondsLeft<=5?ember:amber,.5f,1100);
-    box(420,875,760,3,deep);box(420,875,c.secondsLeft*38.f,3,jade);
-}
 void serverBrowser(){
     auto& c=u.lobby;
     backdrop(false);
@@ -75,7 +57,7 @@ void serverBrowser(){
             label(num(1+c.offset/5)+TEXT(" / ")+num((total+4)/5),800,788,23,pearl,.5f);
         }
     }
-    label(lang(TEXT("Online parties   •   1.9.0 / 1.9.1"),TEXT("Salons compatibles   •   1.9.0 / 1.9.1")),1500,843,21,fog,1);
+    label(lang(TEXT("Online parties   •   1.10.0"),TEXT("Salons compatibles   •   1.10.0")),1500,843,21,fog,1);
 }
 void preparationNote(){
     if(u.back!=Page::Lobby&&u.back!=Page::Company)return;
@@ -162,8 +144,9 @@ void companyMenu()
     slot(123,gear.blade,lang(TEXT("No enchantment"),TEXT("Sans enchantement")));
     slot(340,gear.cloak,lang(TEXT("No cloak"),TEXT("Sans cape")));
     if(!room){
+        if(!c.resume)difficultyLink(878,122,629,false);
         label(lang(TEXT("2–4 players   •   Shared XP"),TEXT("2 à 4 joueurs   •   XP partagée")),333,647,24,jade,.5f,438);
-        label(lang(TEXT("Personal upgrades   •   20 s to choose"),TEXT("Choix individuels   •   20 s pour décider")),333,687,21,pearl,.5f,442);
+        label(lang(TEXT("Personal upgrades   •   45 s to choose"),TEXT("Choix individuels   •   45 s pour décider")),333,687,21,pearl,.5f,442);
         label(lang(TEXT("Enemy health scales with party size."),TEXT("Les PV adverses suivent la taille du groupe.")),333,726,21,fog,.5f,438);
         const bool ok=!c.nick.IsEmpty();
         const bool saved=c.canResume&&(u.networkPrefs&4);
@@ -196,7 +179,7 @@ void companyMenu()
         nav(3);
         const auto* host=c.resume?lang(TEXT("Resume online"),TEXT("Reprendre en ligne")):lang(TEXT("Host online"),TEXT("Héberger en ligne"));
         if(button(0,host,644,513,415,63,ok)&&ok)offerVigil(Action::Host,c.campaign&&!c.resume);
-        if(button(1,lang(TEXT("Host on LAN"),TEXT("Héberger en local")),1073,513,412,63,ok)&&ok)request(Action::Local);
+        if(button(1,lang(TEXT("Host on LAN"),TEXT("Héberger en local")),1073,513,412,63,ok)&&ok)offerVigil(Action::Local,c.campaign&&!c.resume);
         tablet(620,624,890,138,opacity(deep,.85f),brass);
         label(lang(TEXT("JOIN A GAME"),TEXT("REJOINDRE UNE PARTIE")),650,667,24,amber);
         label(lang(TEXT("Browse public rooms or paste a code."),TEXT("Salons publics ou invitation par code.")),650,714,23,fog,0,458);
@@ -211,7 +194,8 @@ void companyMenu()
         roomMode=c.host?FString(modeName(c.checkpointCampaign))+TEXT("    /    "):FString();
         roomMode+=lang(TEXT("Resume with the original party"),TEXT("Reprise avec le groupe d’origine"));
     }
-    label(roomMode,1498,154,33,jade,1,875);
+    label(roomMode,1498,149,28,jade,1,638);
+    difficultyLink(625,187,887,true);
     nav(c.host?2:1);
     const auto* readyLabel=c.unreadySeq?lang(TEXT("Updating…"),TEXT("Mise à jour…")):
         c.ready?lang(TEXT("Ready   •   Cancel"),TEXT("Prêt   •   Annuler")):lang(TEXT("Ready up"),TEXT("Je suis prêt"));
@@ -255,17 +239,32 @@ FString teamHint()const{
 void companyHUD()
 {
     auto& c=u.lobby;
+    int rowNumber=0;
     for(int i=0;i<4;++i)if(i!=c.seat&&!c.party[i].name.IsEmpty()){
         auto& m=c.party[i];
         bool on=(c.mask&(1<<i))!=0;
-        float y=190.f+36*i;
-        box(35,y-16,271,32,opacity(ink,.84f));
-        label(m.name,44,y,Type::key,pearl,0,130);
-        label(on?(m.pose.hp<=0?FString(lang(TEXT("Down"),TEXT("À terre"))):num(FMath::CeilToInt(m.pose.hp))+TEXT("/")+num(FMath::CeilToInt(m.pose.max))+lang(TEXT(" HP"),TEXT(" PV"))):FString(lang(TEXT("Offline"),TEXT("Hors ligne"))),296,y,Type::key,on?(m.pose.hp<m.pose.max*.33f?ember:jade):fog,1,112);
-        if(!on)continue;
+        float y=192.f+43*rowNumber++;
+        const bool down=on&&m.pose.hp<=0;
+        const auto& revive=c.rescues[i];
+        const auto color=!on?fog:down?ember:m.pose.hp<m.pose.max*.33f?amber:jade;
+        tablet(30,y-19,343,39,opacity(ink,.87f),down?ember:steel);
+        if(down)runeIcon(Life,48,y,.67f);else diamond(48,y,4,color);
+        label(m.name,64,y,20,pearl,0,119);
+        FString value=on?num(FMath::CeilToInt(m.pose.hp))+TEXT(" / ")+num(FMath::CeilToInt(m.pose.max))+lang(TEXT(" HP"),TEXT(" PV")):FString(lang(TEXT("Offline"),TEXT("Hors ligne")));
+        if(down)value=revive.time>0?FString(lang(TEXT("Revive   "),TEXT("Secours   ")))+num(FMath::CeilToInt(revive.time))+TEXT(" s"):FString(lang(TEXT("Next wave"),TEXT("Vague suivante")));
+        label(value,356,y,20,color,1,161);
+        if(on)gauge(49,y+14,301,2,down?revive.time:m.pose.hp,down?30.f:FMath::Max(1.f,m.pose.max),color);
+        if(!on||down)continue;
         auto v=hud.Project(FVector(m.pose.p.x*100,m.pose.p.y*100,227.f));
         float x=float(v.X/scale-x0),z=float(v.Y/scale-y0);
         if(x<64||x>1536||z<118||z>785)continue;
+        bool obscure=false;
+        for(int k=0;k<4;++k)if(c.rescues[k].time>0){
+            const auto& who=c.party[k].pose;
+            auto centre=hud.Project(FVector(who.p.x*100,who.p.y*100,150));
+            if(FMath::Abs(x-centre.X/scale+x0)<214&&FMath::Abs(z-centre.Y/scale+y0)<79)obscure=true;
+        }
+        if(obscure)continue;
         box(x-60,z-12,120,25,opacity(ink,.84f));
         label(m.name,x,z,17,pearl,.5f,114);
         box(x-60,z+12,120*m.pose.hp/FMath::Max(1.f,m.pose.max),3,jade);

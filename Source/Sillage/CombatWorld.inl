@@ -5,7 +5,8 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     const auto& pet=hero.skill.minions[slot];
     const FVector p=pt(pet.p);
     const auto up=FVector::UpVector;
-    const float dist=float((p-pose.last).Size());
+    const auto travel=p-pose.last;
+    const float dist=float(travel.Size());
     const bool reset=pose.life==0||pet.life>pose.life+.05f||dist>1.85f;
     if(reset){pose={};pose.yaw=deg(pet.dir);}
     pose.life=pet.life;pose.last=p;
@@ -18,25 +19,35 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
         auto axis=b-a;
         Show(Bolt,(a+b)*.5,FVector(w,w,.57*axis.Size()),c,black,FRotationMatrix::MakeFromZ(axis).Rotator());
     };
-    if(reset)for(int i=0;i<2;++i)pose.feet[i]=p+right*(i?.16:-.16)+up*.12;
+    if(reset)for(int i=0;i<2;++i){pose.feet[i]=p+right*(i?.16:-.16)+up*.12;pose.toes[i]=face;}
+    // Move along measured ground travel, including sideways corrections in coop.
+    if(!reset&&dist>.002f)pose.travel=travel.GetSafeNormal();
     if(pose.phase>=1){
         int freeLeg=1-pose.leg;
-        auto d=p+right*(freeLeg?.16:-.16)+up*.12-pose.feet[freeLeg];
-        if(d.SizeSquared()>.025){
-            pose.leg=freeLeg;pose.takeoff=pose.feet[freeLeg];pose.phase=0;
+        auto error=[&](int i){
+            auto delta=p+right*(i?.16:-.16)+up*.12-pose.feet[i];
+            return delta.SizeSquared()+.015*(1-FVector::DotProduct(pose.toes[i],face));
+        };
+        if(error(pose.leg)>error(freeLeg)+.085)freeLeg=pose.leg;
+        if(error(freeLeg)>.015){
+            pose.leg=freeLeg;pose.takeoff=pose.feet[freeLeg];pose.startToe=pose.toes[freeLeg];pose.phase=0;
+            pose.stepSize=FMath::Clamp(float(FMath::Sqrt(error(freeLeg)))*2.7f,.32f,1.f);
         }
     }
     // Only move the swing foot. Distance sets cadence. Settle the last step on stopping.
     if(pose.phase<1){
-        pose.phase=FMath::Min(1.f,pose.phase+FMath::Max(dt*6.f,dist/.57f));
+        pose.phase=FMath::Min(1.f,pose.phase+FMath::Max(dt*7.3f,dist/.49f));
         float t=pose.phase;
-        auto goal=p+right*(pose.leg?.16:-.16)+up*.12+face*(.28*pose.speed);
-        pose.feet[pose.leg]=pose.takeoff+(goal-pose.takeoff)*(t*t*(3-2*t))+up*(t*(1-t)*.72);
+        auto goal=p+right*(pose.leg?.16:-.16)+up*.12+pose.travel*(.26*pose.speed);
+        float smooth=t*t*(3-2*t);
+        pose.feet[pose.leg]=pose.takeoff+(goal-pose.takeoff)*smooth+up*(t*(1-t)*.77*pose.stepSize);
+        pose.toes[pose.leg]=spin(deg({float(pose.startToe.X),float(pose.startToe.Y)})+
+            FMath::FindDeltaAngleDegrees(float(pose.startToe.Rotation().Yaw),pose.yaw)*smooth).Vector();
     }
-    const float swing=FMath::Sin(pose.phase*UE_PI);
+    const float swing=FMath::Sin(pose.phase*UE_PI)*pose.stepSize;
     const float recoil=FMath::Clamp((pet.wait-.46f)/.29f,0.f,1.f);
     const float wind=pet.wait>0?FMath::Clamp(1-pet.wait/.23f,0.f,1.f):0;
-    const auto hips=p+up*(.62+.043*swing)+face*(.09*recoil);
+    const auto hips=p+up*(.62+.043*swing)+face*(.09*recoil)+right*((pose.leg?-1:1)*swing*.049);
     const auto neck=hips+up*(.52+.03*FMath::Sin(time*4+slot))+face*(.07+.18*recoil-.10*wind+.09*pose.speed);
     Show(Ring,p+up*.08,.48,green*.74f);
     if(hero.blessed>0)Show(Ring,neck+up*.56,.35,gold);
@@ -50,7 +61,7 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
         auto foot=pose.feet[i],hip=hips+right*(sign*.13);
         auto knee=(hip+foot)*.5+face*FMath::Sqrt(FMath::Max(.004,.14-.25*(hip-foot).SizeSquared()));
         joint(hip,knee,.087,ivory);joint(knee,foot,.079,ivory);
-        joint(foot-face*.1,foot+face*.21,.105,ink(0x74968c));
+        joint(foot-pose.toes[i]*.1,foot+pose.toes[i]*.21,.105,ink(0x74968c));
         auto shoulder=neck+right*(sign*.27);
         auto hand=shoulder+right*(sign*.14)+face*(.17+sign*.21*pose.speed*FMath::Sin(pose.phase*UE_PI)*(pose.leg?1:-1)+(i?.48*recoil:0))
             +up*(-.36+(i?.64*wind+.20*recoil:0));
@@ -86,7 +97,7 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
         if(age<0)return true;
         const float reach=FMath::Clamp(age/.083f,0.f,1.f);
         const float fade=glow*FMath::Min(1.f,(.29f-age)*6);
-        auto light=ink(0x7578ff,3.1f)*fade;
+        auto light=ink(0xa050ff,3.2f)*fade;
         auto spark=ink(0xfffbab,2.4f)*fade;
         float dx=f.b.x-f.p.x,dy=f.b.y-f.p.y;
         float k=FMath::Min(.075f,.4f/FMath::Max(.1f,FMath::Sqrt(dx*dx+dy*dy)));
@@ -124,10 +135,16 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
             Show(Ring,p,d,tint*y);
             Show(Arc,p+up*.11,d*.86,tint*y,black,spin(x*(bones?160:-90)));
             if(bones){
-                const auto skull=p+up*(.63+x*1.45);
-                Show(Bolt,skull,FVector(.51*y,.6*y,.64*y),ink(0xe2ffed)*y);
+                // The rune sits at the actual blast limit, distinct from a minion fading out.
+                Show(Ring,p+up*.08,outer,tint*y*.83f);
+                if(quality>0)for(int j=0;j<6;++j){
+                    float a=j*UE_PI/3+.19f;
+                    Show(Needle,p+up*.15+radial(a,outer*.84),FVector(outer*.32,.19*y,1),tint*y,black,spin(a*57.296f));
+                }
+                const auto skull=p+up*(1.1+x*1.7);
+                Show(Bolt,skull,FVector(.77*y,.9*y,.96*y),ink(0xe2ffed)*y);
                 Show(Bolt,skull-up*(.23*y)+FVector(-.35*y,0,0),FVector(.24*y,.37*y,.34*y),tint*y);
-                for(int side:{-1,1})Show(Bolt,skull+FVector(-.31*y,side*.21*y,.14*y),.222*y,ash,tint*.076f);
+                for(int side:{-1,1})Show(Bolt,skull+FVector(.46*y,side*.30*y,.18*y),.222*y,ash,tint*.076f);
             }else Show(Bolt,p+up*(.48*y),FVector(.88*y,.88*y,1.8*y),tint*y);
         }
         for(int j=0;j<(crumble?7:bones?12+4*quality:8);++j){
@@ -146,13 +163,15 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
     if(source==6){
         // Front-load the first frame at the exact damage centre. The lower
         // half of each faceted crystal is buried under the floor.
-        float rise=FMath::Min(1.f,.58f+6*x)*FMath::Min(1.f,y*2.2f);
+        float rise=FMath::Min(1.f,.48f+7*x)*FMath::Min(1.f,y*2.6f);
         Show(Ring,p,radius,ice*y*.68f);
-        for(int i=0;i<6+quality;++i){
+        for(int i=0;i<7+quality;++i){
             float a=i*2.4f+piece.number;
             auto root=p+radial(a,i?radius*(.3+.13*(i%4)):0);
             float h=rise*(i?1.6f+.44f*(i%3):4.1f);
-            float w=h*.233f;
+            float w=h*.268f;
+            root+=up*(.22*h);
+            Show(Needle,p+radial(a,radius*.52f),FVector(radius*.65,.10*y,1),ink(0x79cdff)*y,black,spin(a*57.296f));
             auto tilt=FRotator(i?32:18,a*57.296,0);
             Show(Bolt,root,FVector(w,w,h),ink(0x4ca0ec,1.83f)*glow,black,tilt);
             Show(Bolt,root+up*(.17*h)+radial(a+1.4,w*.31),FVector(.45*w,.47*w,h*.81),ink(0xb8faff,2.21f)*glow,black,tilt);

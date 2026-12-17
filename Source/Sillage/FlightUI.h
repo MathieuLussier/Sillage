@@ -19,7 +19,7 @@ enum class Page : uint8
 
 enum class Action : uint8
 {
-    None, Start, Resume, Suspend, Abandon, Choose, Buy, Settings, Quit, Train, Host, Local, Join, Leave, Invite, Launch, Paste, Browse, Refresh, SelectRoom, Visibility, Equip, Road, SoloMode, NetworkPref, Rematch, ReturnHome, PlaySolo, Smith, Practice, Charm
+    None, Start, Resume, Suspend, Abandon, Choose, PreviewCard, Difficulty, Buy, Settings, Quit, Train, Host, Local, Join, Leave, Invite, Launch, Paste, Browse, Refresh, SelectRoom, Visibility, Equip, Road, SoloMode, NetworkPref, Rematch, ReturnHome, PlaySolo, Smith, Practice, Charm
 };
 
 enum Binding : uint8 { Up, Left, Down, Right, Dash, Power, Aim, BindCount };
@@ -93,7 +93,8 @@ struct Cabin
     }
     flight::Score scores[4]{};
     flight::Rescue rescues[4]{};
-    int ballots[3]{},tier=0;
+    int ballots[3]{},tier=0,challenge=0;
+    uint32 rulesRevision=0;
     int newItem=-1;
     struct Row{FString host,route;int seats;int mode=-1;};
     TArray<Row> rows;
@@ -121,7 +122,9 @@ struct UI
     int quality=2;
     uint32 networkPrefs=0;
     flight::Collection collection;
-    int tier=0;
+    int tier=0,challenge=0,previewCard=-1,records[2][4]{};
+    bool showDifficulty=false;
+    int savedFocus=0;
     Action vigil=Action::None;
     bool journalOpen=false;
     bool deferNotice()const{return (page==Page::Draft||page==Page::Roads||page==Page::Results)&&lobby.confirm<=time;}
@@ -151,6 +154,11 @@ struct UI
     uint32 seed = 0;             // Start with 0 for random
     bool aiming=false;
     float callTime=0;
+    uint32 eventSeed=0,boneUses=0;
+    int eventWave=0,lastEvent=-1,endedEvent=-1,eventStartCount=0;
+    int glossaryMask=0;
+    int hoverSkill=-1,boneCount=0,boneBefore=0;
+    float eventUntil=0,hoverSince=0,boneTime=0;
     float silenceLifted=0; // transient feedback, never advances in menus
     FString call;
     flight::V cursorWorld{};

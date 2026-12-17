@@ -25,7 +25,9 @@ FString decimal(float value,int precision=1) const
         label(FString(SKY_TEXT("Recharge"))+TEXT("    ")+measure(flight::techniqueDelay(run))+sec,353,403,25,jade,.5f);
         box(123,445,460,1,brass);
         label(lesson.shift.aim,353,489,23,amber,.5f,462);
-        paragraph(lesson.shift.effect,353,543,23,463,pearl,.5f);
+        paragraph(lesson.shift.effect,353,543,23,463,pearl,.5f,true);
+        if(over(88,240,530,526))inspectArea(88,240,530,526,fr(flight::Skills[k].name),terms(lesson.shift.effect)|Recovery,lesson.shift.fact,&run);
+        if(over(649,234,868,293))inspectArea(649,234,868,293,fr(flight::Powers[k].name),terms(lesson.primary.effect)|Recovery,lesson.primary.fact,&run);
         label(lesson.shift.fact,353,716,23,jade,.5f,462);
         label(bind(Power)+TEXT("     /     ")+fr(flight::Powers[k].name),666,254,26,amber,0,800);
         auto item=[&](int i,const FString& name,const FString& value){

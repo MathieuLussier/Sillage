@@ -2,7 +2,7 @@ float sparTime=0;
 void CampInput(float dt){
     auto& c=ui.lobby;
     c.campInput={};
-    if(!ui.inCamp()||c.table){
+    if(!ui.inCamp()||c.table||ui.showDifficulty){
         ui.practice.Reset();sparTime=0;return;
     }
     int me=ui.page==Page::Lobby?c.seat:0;

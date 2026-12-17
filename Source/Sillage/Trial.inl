@@ -146,14 +146,23 @@ void Journey()
     if(frame==121)Key(EKeys::Six);
     if(frame==125)Key(EKeys::Two);
     if(frame==129)Key(EKeys::Seven);
-    if(frame==150)Check(InFlight && r.seed==4627,TEXT("menu to seeded game"));
+    if(frame==130)Key(EKeys::H);
+    if(frame==132){Check(ui.showDifficulty,TEXT("difficulty opened"));Shot(TEXT("challenge192"));}
+    if(frame==134)Key(EKeys::Two);
+    if(frame==136)Check(ui.challenge==1&&!ui.showDifficulty,TEXT("Veteran selected"));
+    if(frame==150)Check(InFlight && r.rules.challenge==1&&r.seed==4627,TEXT("menu to seeded game"));
     if(frame==166) Key(EKeys::Escape);
     if(frame==170) Check(ui.page==Page::Pause,TEXT("pause"));
     if(frame==173) Key(EKeys::Escape);
     if(frame==180) Check(ui.page==Page::Play,TEXT("resume"));
     if(frame==190) {r.xp=r.need;acc=flight::Dt;}
     if(frame==213) {Check(ui.page==Page::Draft,TEXT("reward"));Shot(TEXT("choice"));}
+    if(frame==216)Key(EKeys::Two);
+    if(frame==218){Check(ui.previewCard==1&&r.reward,TEXT("card preview only"));Key(EKeys::Two);}
+    if(frame==220){Check(ui.previewCard==-1&&r.reward,TEXT("card deselect"));Key(EKeys::Three);}
     if(frame==222) Key(EKeys::One);
+    if(frame==224){Check(ui.previewCard==0&&r.reward,TEXT("card changed before confirmation"));Shot(TEXT("preview192"));}
+    if(frame==226)Key(EKeys::Enter);
     if(frame==230)
     {
         Check(ui.page==Page::Play && r.perks[r.choice[0]]!=0,TEXT("choose"));
@@ -363,6 +372,7 @@ void Legends()
         Shot(TEXT("legendEvolution"));
     }
     if(frame==83)Key(EKeys::Two);
+    if(frame==85)Key(EKeys::Enter);
     if(frame==89){
         Check(!r.reward && r.path==2 && flight::powerStats(r).heal==6,TEXT("evolution selected"));
         r.wave=3;r.waveTime=1;r.rest=0;r.waiting=0;r.nEnemies=0;
@@ -379,6 +389,7 @@ void Legends()
         Check(!copy->ReadBytes(data),TEXT("v5 checksum rejected"));
     }
     if(frame==111)Key(EKeys::One);
+    if(frame==113)Key(EKeys::Enter);
     if(frame==117){
         Check(ui.page==Page::Play && r.weapon==r.choice[0],TEXT("weapon equipped"));
         r.armour=flight::Frostmail;r.level=9;Key(EKeys::Tab);
@@ -583,6 +594,7 @@ void Pending()
         Shot(TEXT("restored"));
     }
     if(frame==19) Key(EKeys::Two);
+    if(frame==20)Key(EKeys::Enter);
     if(frame==26)
     {
         Check(ui.page==Page::Play && r.perks[r.choice[1]]==1 && !r.reward,TEXT("accept restored card"));

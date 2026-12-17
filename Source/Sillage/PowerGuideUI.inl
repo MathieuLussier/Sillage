@@ -222,7 +222,8 @@ void powerCard(float x,const flight::Run& run,const PowerLesson& lesson,bool shi
     box(x+30,356,637,1,opacity(accent,.4f));
     diamond(x+37,389,5,accent);
     label(lesson.aim,x+56,389,24,accent,0,611);
-    int rows=paragraph(lesson.effect,x+33,436,24,630,pearl);
+    int rows=paragraph(lesson.effect,x+33,436,24,630,pearl,0,true);
+    if(over(x,240,697,387))inspectArea(x,240,697,387,fr(shift?flight::Skills[k].name:flight::Powers[k].name),terms(lesson.effect)|terms(lesson.fact)|Recovery,lesson.fact,&run);
     u.guideLines=FMath::Max(rows,u.guideLines);
     box(x+30,554,637,1,opacity(accent,.35f));
     label(lesson.fact,x+349,589,23,accent,.5f,636);
@@ -259,6 +260,7 @@ void powerPage(const flight::Run& run){
         auto& role=flight::Calls[run.pilot][run.spec-1];
         label(fr(role.name),664,816,22,jade,.5f,701);
         label(fr(role.desc),664,847,21,pearl,.5f,713);
+        if(over(310,806,700,62))inspectArea(310,806,700,62,fr(role.name),terms(fr(role.desc)),fr(role.desc),&run);
         return;
     }
     label(u.powerNumbers?lang(TEXT("Damage before equipment and enemy modifiers."),TEXT("Dégâts avant équipement et effets de la cible.")):

@@ -4,6 +4,8 @@ static void personal(Run& to,const Run& from){
     for(int k=0;k<NPerks;++k)to.perks[k]=from.perks[k];
     for(int i=0;i<NMeta;++i)to.meta[i]=from.meta[i];
     to.talents=from.talents;
+    to.rules.spent=from.rules.spent;
+    for(int k=0;k<6;++k)to.rules.recent[k]=from.rules.recent[k];
     to.route.sigils=from.route.sigils;
     to.charm=from.charm;to.blessed=from.blessed;
     to.spec=from.spec;to.gear=from.gear;to.skill=from.skill;
@@ -81,6 +83,14 @@ bool Team::vote(int seat,uint32_t round,int slot){
     answered|=1<<seat;
     return true;
 }
+bool Team::pick(int seat,uint32_t round,int slot,bool confirm){
+    if(!world.reward||world.route.choosing||round!=turn||seat<0||seat>=4||
+       slot< -1||slot>=options(seat)||(slot<0&&confirm))return false;
+    votes[seat]=slot;
+    if(confirm)answered|=1<<seat;
+    else answered&=~(1<<seat);
+    return true;
+}
 void Team::resolve(){
     if(world.route.choosing){
         int votesFor[3]{},total=0;
@@ -110,7 +120,8 @@ void Team::resolve(){
     // Keep one deterministic pick for disconnected seats, too. This preserves
     // their progression on reconnect without holding up the connected group.
     for(int i=3;i>=0;--i){
-        if(votes[i]<0){votes[i]=toss(world,options(i));automatic|=1<<i;}
+        if(!(answered&(1<<i)))automatic|=1<<i;
+        if(votes[i]<0||votes[i]>=options(i))votes[i]=toss(world,options(i));
         Run copy=world;
         personal(copy,heroes[i]);
         for(int j=0;j<3;++j)copy.choice[j]=heroes[i].choice[j];
@@ -182,7 +193,7 @@ void Team::tick(int mask){
             select(i);
             if(r.dead){r.dead=false;r.hp=r.maxHp*.5f;r.invuln=2;}
             else heal(r,4+5.f*r.meta[10]);
-            if(r.perks[50])protect(r,20);
+            if(r.perks[50])protect(r,float(r.rankValue(50)));
             r.dashCD=0;
         }
     }

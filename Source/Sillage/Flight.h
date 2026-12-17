@@ -39,7 +39,7 @@ struct Arsenal {
 enum SmithAction { Wear, Temper, Salvage, Trade };
 int setCount(const Loadout& g,int house);
 bool legendary(const Loadout& g,int slot);
-uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier=0);
+uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier=0,int challenge=0);
 int merchantFee(int slot);
 void unlock(Arsenal& a,int bosses,int wave);
 struct Collection {
@@ -55,7 +55,7 @@ int design(uint16_t item);
 int grade(uint16_t item);
 int roll(uint16_t item);
 bool valid(Loadout items);
-uint16_t treasure(uint32_t seed,int number,int seat,int tier=0);
+uint16_t treasure(uint32_t seed,int number,int seat,int tier=0,int challenge=0);
 struct Journey {
     // Save v9 stored active as a little-endian 0/1. Its upper bytes were always zero.
     uint8_t active=0,tier=0,sigils=0,flags=0;
@@ -117,6 +117,18 @@ struct Vault {
     float entrance=0,fury=0,flare=0;
     V flashAt{};
 };
+#define SILLAGE_RANKS 1
+inline constexpr int PickSeconds=45, RoadSeconds=20, MaxRank=3;
+struct Challenge { int life,damage,density,loot; };
+inline constexpr Challenge Trials[]={{100,100,100,0},{130,125,120,20},{170,155,145,45},{220,190,175,80}};
+struct RunRules {
+    int challenge=0,spent=0,carry=0;
+    float bank=0;
+    uint8_t recent[6]{}; // id + 1, declined cards in the last two hands, per hero
+    uint8_t reserved[2]{};
+};
+static_assert(sizeof(RunRules)==24);
+int rankValue(int perk,int rank);
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -151,8 +163,12 @@ struct Run {
     Vault vault;
     int charm=0;
     float blessed=0;
+    RunRules rules;
+    int rankValue(int id)const{return flight::rankValue(id,perks[id]);}
+    const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}
     bool talent(int id) const { return (talents & (1<<id))!=0; }
 };
+void migrateRanks(Run& r);
 void restoreRun7(Run& r,const void* bytes);
 void restoreRun8(Run& r,const void* bytes);
 V vaultGate(const Run& r);
@@ -205,6 +221,7 @@ struct Team {
     void deal(bool firstLevel=false);
     int options(int seat) const;
     bool vote(int seat,uint32_t round,int slot);
+    bool pick(int seat,uint32_t round,int slot,bool confirm);
     void resolve();
     void view(int seat,Run& dest) const;
     void select(int seat);

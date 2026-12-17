@@ -17,6 +17,15 @@ void OpenParty(){
 }
 bool PartyAction(Action a){
     auto& c=ui.lobby;
+    if(a==Action::Difficulty){
+        if(Net.wire)Net.Difficulty(c,ui.index);
+        ui.challenge=ui.index;ui.showDifficulty=false;return true;
+    }
+    if(a==Action::PreviewCard){
+        if(c.playing)Net.Choose(ui.index,false);
+        else ui.previewCard=ui.index;
+        return true;
+    }
     if(a==Action::Rematch){c.again=!c.again;return true;}
     bool listed=a==Action::SelectRoom;
     if(a==Action::Visibility){
@@ -45,6 +54,7 @@ bool PartyAction(Action a){
         FFileHelper::SaveStringToFile(c.nick,*(Book.Folder/TEXT("Name.txt")));
         c.saveRun=(d.networkPrefs&4)!=0;c.gear=d.collection.worn();c.charm=d.charm;
         c.refreshTraining(d.Profile);
+        if(a==Action::Host||a==Action::Local)c.challenge=ui.challenge;
         if(a==Action::Host||a==Action::Local)c.tier=c.campaign?FMath::Min(ui.tier,flight::unlocked(d.collection)):0;
         Net.Open(c,Book.Folder,a==Action::Host||a==Action::Local,a==Action::Local,d.Options.french!=0,peerTest!=0,a==Action::Browse);
         ui.page=a==Action::Browse?Page::Browser:Page::Lobby;
@@ -96,6 +106,7 @@ void LeaveParty(bool silent=false){
     if(c.playing){CreditParty();Save();}
     if(peerTest&&Net.ended)TestEnd();
     Net.Close(silent);
+    ui.showDifficulty=false;
     c.camp=c.table=false;ui.practice.Reset();
     c.help=false;c.confirm=0;c.unreadySeq=0;
     if(ui.back==Page::Lobby)ui.back=Page::Home;
@@ -153,7 +164,8 @@ void PartyTick(float dt){
         return;
     }
     if(!playing||wasFinished){
-        c.camp=c.table=false;ui.practice.Reset();
+        ui.showDifficulty=false;
+    c.camp=c.table=false;ui.practice.Reset();
         ui.lobby.again=false;
         InFlight=true;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;

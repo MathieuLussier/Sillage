@@ -43,8 +43,8 @@ inline int cue(int k){return k==BoneBurst||k==Detonate?Pulse:k==PetStrike?Chain:
 struct Legion {int size;float blast,hp,empty,radius;bool keep;};
 inline Legion legion(const Run& r){
     return {r.spec==1?5:3,r.spec==1?75.f:r.spec==2?260.f:155.f,r.spec==1?0.f:r.spec==2?9.f:5.f,
-        r.spec==2?160.f:80.f,r.perks[25]?5.f:4.f,r.spec==1};
+        r.spec==2?160.f:80.f,4.f*(1+.01f*r.rankValue(25)),r.spec==1};
 }
 inline float auraRadius(const Run& r){return r.pilot==4?4.f:r.perks[45]?3.5f:0.f;}
-inline float burnRate(const Run& r,bool marked){return r.perks[39]&&marked?21.f:10.5f;}
+inline float burnRate(const Run& r,bool marked){return 10.5f*(r.perks[39]&&marked?r.rankValue(39):1)*(r.perks[5]?.01f*r.rankValue(5):1.f);}
 inline float burnTime(const Run& r){return r.pilot==4&&r.perks[5]?6.f:3.f;}

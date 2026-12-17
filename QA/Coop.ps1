@@ -1,4 +1,4 @@
-param([string]$Root='Local\Coop191\Windows',[ValidateSet('2','4','Epic','Migration','Profile7','Profile8','Profile9','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
+param([string]$Root='Local\Coop1100\Windows',[ValidateSet('2','4','Epic','Migration','Profile7','Profile8','Profile9','Profile10','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -28,6 +28,7 @@ function Start-PartyPeer([int]$Id){
     if($LegacyCheckpoint -and $Mode -eq 'Restore'){$flags+=' -LegacyCheckpoint'}
     if($Mode -notin 'Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview'}
     if($Mode -in 'Epic','Directory'){$flags+=' -EpicProbe'}
+    if($Mode -in '2','4'){$flags+=' -DraftProbe'}
     if($Mode -eq 'Pair'){$flags+=" -DirectoryPair=$pair"}
     if($Mode -eq 'Directory'){$flags+=' -DirectoryProbe'}
     if($Mode -eq 'Reload'){$flags+=' -CheckQuality'}
@@ -65,13 +66,13 @@ elseif($Mode -eq 'Browser'){Start-PartyPeer 96}
 elseif($Mode -in 'Graphics','Reload'){Start-PartyPeer 97}
 elseif($Mode -eq 'UI'){
     Start-PartyPeer 98
- }elseif($Mode -in 'Profile7','Profile8','Profile9'){
+ }elseif($Mode -in 'Profile7','Profile8','Profile9','Profile10'){
     [void](New-Item -ItemType Directory -Path "$bench\Peer99" -Force)
     foreach($slot in 'A','B'){
         $v8=$Mode -eq 'Profile8';$v9=$Mode -eq 'Profile9'
-        $src=if($v9){'Local\Pre190-QA'}elseif($v8){'Local\Pre180-QA'}else{'Local\Pre170-QA'}
+        $src=if($Mode -eq 'Profile10'){'Local\Pre192-QA'}elseif($v9){'Local\Pre190-QA'}elseif($v8){'Local\Pre180-QA'}else{'Local\Pre170-QA'}
         $old=Get-Item -LiteralPath "$src\$slot.sav"
-        if($old.Length -ne $(if($v9){114424}elseif($v8){114232}else{114064})){throw 'Expected an isolated legacy save'}
+        if($old.Length -ne $(if($v9 -or $Mode -eq 'Profile10'){114424}elseif($v8){114232}else{114064})){throw 'Expected an isolated legacy save'}
         Copy-Item -LiteralPath $old.FullName -Destination "$bench\Peer99"
     }
     Start-PartyPeer 99
@@ -108,7 +109,7 @@ foreach($id in ($processes.Keys|Sort-Object)){
     if($proc.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ')){$failed=$true}
 }
 if($failed){throw 'Un test de jeu a échoué'}
-if($Mode -in 'Profile7','Profile8','Profile9'){
+if($Mode -in 'Profile7','Profile8','Profile9','Profile10'){
     & python QA/Profile7.py $Mode
     if($LASTEXITCODE){throw 'Différence entre la sauvegarde initiale et la sauvegarde convertie'}
 }

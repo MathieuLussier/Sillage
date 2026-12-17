@@ -100,19 +100,19 @@ void technique(Run& r,const Input& input){
         V goal=target?target->p:r.p+angle(i*Tau/(r.spec==1?5:3))*1.6f;
         V delta=goal-pet.p;
         pet.dir=normal(delta,pet.dir);
-        float reach=target?target->r+1.1f*(r.perks[25]?1.25f:1.f):.1f;
+        float reach=target?target->r+1.1f*(1+.01f*r.rankValue(25)):.1f;
         if(len2(delta)>sq(reach))pet.p=constrainRoom(r,pet.p+pet.dir*lower(12*Dt,std::sqrt(len2(delta))-.04f),.3f);
         else if(target&&pet.wait<=.0001f){
             pet.wait=.75f;
             if(!(target->powerHit&heroBit())){
                 target->powerHit|=uint16_t(heroBit());
                 ++r.power.hits;r.bestPower=higher(r.bestPower,int(r.power.hits));
-                if(r.perks[26]&&r.power.hits<=5)heal(r,2);
-                if(r.perks[28]&&r.power.hits==3)r.dashCD=0;
+                if(r.perks[26]&&r.power.hits<=5)heal(r,float(r.rankValue(26)));
+                if(r.perks[28]&&r.power.hits==r.rankValue(28))r.dashCD=0;
             }
             float previous=target->hp;
-            hit(r,*target,powerStats(r).damage*(r.blessed>0?1.6f:1.f)*(r.perks[33]&&previous<target->maxHp*.5f?2.f:1.f));
-            if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=4;}
+            hit(r,*target,powerStats(r).damage*(r.blessed>0?1.6f:1.f)*(r.perks[33]&&previous<target->maxHp*.5f?float(r.rankValue(33)):1.f));
+            if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=float(r.rankValue(31));}
             r.powerDamage+=lower(previous,previous-target->hp);
             emit(r,PetStrike,pet.p,1,target->p);
             if(r.path==3)heal(r,1);

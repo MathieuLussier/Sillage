@@ -137,7 +137,10 @@ void arsenal(){
     const bool leg=item&&grade(item)==3;
     label(leg?lang(TEXT("LEGENDARY   •   ACTIVE WHEN EQUIPPED"),TEXT("LÉGENDAIRE   •   ACTIF SI ÉQUIPÉ")):
         lang(TEXT("UNLOCKS AT LEGENDARY"),TEXT("DÉBLOCAGE AU RANG LÉGENDAIRE")),1215,451,19,leg?amber:fog,.5f,527);
-    label(effects[slot],1215,484,22,leg?pearl:fog,.5f,530);
+    illuminated(effects[slot],1215,484,22,530,leg?pearl:fog,.5f);
+    const auto note=FString(leg?lang(TEXT("Legendary effect   "),TEXT("Effet légendaire   ")):lang(TEXT("At legendary rank   "),TEXT("Au rang légendaire   ")))+effects[slot];
+    inspectArea(918,244,594,271,gearSlot(slot),terms(effects[slot])|terms(gearBonus(slot,strength)),note);
+    if(over(468,635,432,123))inspectArea(468,635,432,123,houseName(house),terms(two)|terms(four),FString(TEXT("2   "))+two+TEXT("    /    4   ")+four);
     auto option=[&](int n,FString name,bool can,FKey key,int op){
         float y=531.f+n*67;
         if(can){

@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=10;
+    static constexpr uint32 CurrentVersion=11;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -24,7 +24,18 @@ struct FVoyage
     flight::Run other;
     int otherActive=0,otherGranted=0,singleCampaign=0;
     int32 trophies=0,charm=0;
+    int32 records[2][4]{}; // best cleared chapter or wave, indexed by mode and difficulty
     uint32 Checksum=0;
+    void Record(const flight::Run& run){
+        const int level=run.rules.challenge;
+        if(level<0||level>3)return;
+        int& best=records[run.route.active?1:0][level];
+        best=FMath::Max(best,run.route.active?run.route.completed:run.wave-int(run.rest<=0));
+    }
+    bool Upgrade(){
+        flight::migrateRanks(Run);flight::migrateRanks(other);
+        Version=CurrentVersion;Checksum=Hash();return Sound();
+    }
 
     uint32 Hash() const { return FCrc::MemCrc32(this,STRUCT_OFFSET(FVoyage,Checksum)); }
     // V1 stored two tail padding bytes after the last key. Check the original CRC
@@ -35,12 +46,28 @@ struct FVoyage
         if(bytes.Num()==sizeof(FVoyage))
         {
             FMemory::Memcpy(this,bytes.GetData(),sizeof(FVoyage));
-            if(Version==9&&Hash()==Checksum){Version=CurrentVersion;Checksum=Hash();}
+
             return Version==CurrentVersion && Sound();
+        }
+        if(bytes.Num()==114424){
+            constexpr int end=114420,delta=sizeof(flight::RunRules);
+            constexpr int head=STRUCT_OFFSET(FVoyage,Run),middle=STRUCT_OFFSET(FVoyage,Active);
+            constexpr int next=STRUCT_OFFSET(FVoyage,other),tail=STRUCT_OFFSET(FVoyage,otherActive);
+            static_assert(STRUCT_OFFSET(flight::Run,rules)==56692&&STRUCT_OFFSET(FVoyage,records)==end+2*delta);
+            const auto* b=bytes.GetData();
+            uint32 prev;FMemory::Memcpy(&prev,b+end,4);
+            if(FCrc::MemCrc32(b,end)!=prev)return false;
+            FMemory::Memcpy(this,b,head);
+            if(Version!=9&&Version!=10)return false;
+            FMemory::Memcpy(&Run,b+head,56692);
+            FMemory::Memcpy(&Active,b+middle-delta,next-middle);
+            FMemory::Memcpy(&other,b+next-delta,56692);
+            FMemory::Memcpy(&otherActive,b+tail-2*delta,20);
+            return Upgrade();
         }
         if(bytes.Num()==114232){
             constexpr int end=114228,delta=sizeof(flight::Run)-56600;
-            static_assert(STRUCT_OFFSET(FVoyage,Checksum)==end+2*delta+8);
+            static_assert(STRUCT_OFFSET(FVoyage,records)==end+2*delta+8);
             const auto* b=bytes.GetData();
             uint32 prev;FMemory::Memcpy(&prev,b+end,4);
             if(FCrc::MemCrc32(b,end)!=prev)return false;
@@ -51,13 +78,13 @@ struct FVoyage
             FMemory::Memcpy(&Active,b+a-delta,o-a);
             flight::restoreRun8(other,b+o-delta);
             FMemory::Memcpy(&otherActive,b+end-12,12);
-            Version=CurrentVersion;Checksum=Hash();return Sound();
+            return Upgrade();
         }
         if(bytes.Num()==114064){
             const auto* b=bytes.GetData();
             constexpr int delta=sizeof(flight::Run)-56536;
             constexpr int rack=sizeof(flight::Arsenal);
-            constexpr int end=STRUCT_OFFSET(FVoyage,Checksum)-delta*2-rack-8;
+            constexpr int end=STRUCT_OFFSET(FVoyage,records)-delta*2-rack-8;
             static_assert(end==114056&&rack==44);
             uint32 prev;FMemory::Memcpy(&prev,b+end,4);
             if(FCrc::MemCrc32(b,end)!=prev)return false;
@@ -70,7 +97,7 @@ struct FVoyage
             FMemory::Memcpy(granted,b+g-delta-rack,o-g);
             flight::restoreRun7(other,b+o-delta-rack);
             FMemory::Memcpy(&otherActive,b+end-12,12);
-            Version=CurrentVersion;Checksum=Hash();return Sound();
+            return Upgrade();
         }
         if(bytes.Num()==56912||bytes.Num()==57200){
             const uint8* b=bytes.GetData();
@@ -89,7 +116,7 @@ struct FVoyage
             FMemory::Memcpy(&Run,b+556,56340);
             FMemory::Memcpy(&Active,b+56896,8);
             if(Version==6)FMemory::Memcpy(sessions,b+56904,sizeof(sessions));
-            Version=CurrentVersion;Checksum=Hash();return Sound();
+            return Upgrade();
         }
         if(bytes.Num()!=LegacySize) return false;
         const uint8* src=bytes.GetData();
@@ -133,16 +160,16 @@ struct FVoyage
                 int pending=FMath::CeilToInt(n*(1.f-Run.waveTime/35.f));
                 Run.waiting=uint16_t(FMath::Clamp(pending,0,FMath::Max(0,n-Run.nEnemies)));
             }
-            Version=CurrentVersion;
-            Checksum=Hash();
+            return Upgrade();
         }
-        if(Version==4 && Hash()==Checksum){Version=CurrentVersion;Checksum=Hash();}
+        if(Version==4 && Hash()==Checksum)return Upgrade();
         return Sound();
     }
     bool Sound() const
     {
         if(Magic!=0x454C4953 || Version!=CurrentVersion || Hash()!=Checksum || !Serial || Serial==MAX_uint64 ||
             Active<0 || Active>1 || Pilot<0 || Pilot>=flight::NPilots || !flight::valid(Profile) || !(Profile.pilots & (1<<Pilot))) return false;
+        for(const auto& mode:records)for(int n:mode)if(n<0||n>1000000000)return false;
         if(Active && (!flight::valid(Run) || Run.dead)) return false;
         if(otherActive&&(!flight::valid(other)||other.dead))return false;
         if(trophies<0||trophies>31||charm<0||charm>5||(charm&&!(trophies&(1<<(charm-1))))||!collection.rack.sound())return false;
@@ -181,7 +208,7 @@ struct FLedger
             if(!IFileManager::Get().FileExists(*file)) continue;
             TArray<uint8> buf;
             const int64 size=IFileManager::Get().FileSize(*file);
-            if((size==sizeof(FVoyage) || size==114232 || size==114064 || size==56912 || size==57200 || size==FVoyage::LegacySize) && FFileHelper::LoadFileToArray(buf,*file))
+            if((size==sizeof(FVoyage) || size==114424 || size==114232 || size==114064 || size==56912 || size==57200 || size==FVoyage::LegacySize) && FFileHelper::LoadFileToArray(buf,*file))
             {
                 auto temp=MakeUnique<FVoyage>();
                 if(temp->ReadBytes(buf))

@@ -6,11 +6,11 @@ int design(uint16_t item){return item&15;}
 int grade(uint16_t item){return (item>>4)&3;}
 int roll(uint16_t item){return item>>6;}
 #include "Fates.inl"
-uint16_t treasure(uint32_t seed,int number,int seat,int tier){
+uint16_t treasure(uint32_t seed,int number,int seat,int tier,int challenge){
     auto x=scramble(seed+uint32_t(number)*0x9e3779b9u+uint32_t(seat)*997u);
     int chance=int((x>>8)%100);
     int rank=chance<7?3:chance<26?2:chance<62?1:0;
-    rank=ascendedRarity(rank,tier,chance);
+    rank=ascendedRarity(rank,tier,chance,challenge);
     if(number%3==0)rank=higher(2,rank);
     int value=3+rank*4+int((x>>20)%4);
     return uint16_t(1+(x%8)+rank*16+value*64);
@@ -83,7 +83,7 @@ void takeRoad(Run& r,int slot){
     route.choosing=0;
     r.biome=destination(r,slot);r.regions|=1u<<r.biome;r.attune=0;
     if(route.event==0)heal(r,22);
-    if(route.event==1)count(r.coins,12);
+    if(route.event==1)earn(r,12);
     if(route.event==2)protect(r,32);
     if(route.event==3){
         int earned=v.earned;v={};v.earned=earned;v.room=1;arrive(r,0);

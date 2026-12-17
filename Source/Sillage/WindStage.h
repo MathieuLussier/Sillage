@@ -23,8 +23,8 @@ struct FWindStage
     uint32 LastSeed=0;
     bool BuildDecor=true;
     struct Walker {
-        FVector last{}, feet[2]{},takeoff{};
-        float phase=1,life=0,yaw=0,speed=0;
+        FVector last{}, feet[2]{},takeoff{},toes[2]{},startToe{},travel{};
+        float phase=1,life=0,yaw=0,speed=0,stepSize=0;
         int leg=0;
     };
     struct Motion{
@@ -54,7 +54,7 @@ struct FWindStage
     void Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& options,float dt,float aspect,bool game);
     void Scenery(int biome,uint32 seed,bool game);
     void Depths(const flight::Run& r,float effects);
-    void Combat(const flight::Run& run,float dt,float effects,bool coop);
+    void Combat(const flight::Run& run,float dt,float effects,const sail::Cabin& lobby);
     void Burst(const flight::Fx& fx);
     void View(FMinimalViewInfo& v);
 };

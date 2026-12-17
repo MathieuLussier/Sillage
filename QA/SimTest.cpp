@@ -322,23 +322,23 @@ static void checkEveryPower(){
     for(int seed=1;seed<=60;++seed){
         start(r,p,seed,seed%NPilots);
         r.waveTime=1;r.waiting=1;r.spawn=60;
-        for(int choice=0;choice<104;++choice){
+        for(int choice=0;choice<235;++choice){
             r.xp=r.need;
             step(r,{});
             assert(valid(r)&&r.reward);
             if(r.gift==Calling){choose(r,seed%2);continue;}
             for(int j=0;j<3;++j){
                 assert(r.choice[j]!=r.choice[(j+1)%3]);
-                if(!overdrive(r))assert(!r.perks[r.choice[j]]);
+                if(!overdrive(r))assert(r.perks[r.choice[j]]<MaxRank);
                 else assert(r.pending!=r.choice[j]+1);
             }
             choose(r,(seed+choice)%3);
             assert(!r.reward&&valid(r));
         }
-        for(int i=0;i<NPerks;++i)assert(r.perks[i]==int(!(i==29&&r.pilot==8)));
+        for(int i=0;i<NPerks;++i)assert(r.perks[i]==MaxRank*int(!(i==29&&r.pilot==8)));
         assert(r.pending!=0);
     }
-    std::cout<<"completion 60/60 seeded drafts, all compatible powers then distinct oaths"<<std::endl;
+    std::cout<<"completion 60/60 seeded drafts, all compatible powers at rank III then distinct oaths"<<std::endl;
 }
 static void checkLegends(){
     Profile f{}; f.pilots=31;

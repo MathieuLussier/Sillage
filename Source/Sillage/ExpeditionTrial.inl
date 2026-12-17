@@ -162,12 +162,12 @@ void SoloJourneyTrial(){
         Shot(TEXT("specialization"));
     }
     if(frame==435)Key(EKeys::Two);
+    if(frame==437)Key(EKeys::Enter);
     if(frame==440){
-        Check(r.spec==2&&r.level==5&&ui.page==Page::Draft,TEXT("specialization keeps level up"));
-        Key(EKeys::One);
+        Check(r.spec==2&&r.level==5&&ui.page==Page::Play,TEXT("specialization replaces duplicate level prompt"));
     }
     if(frame==444){
-        Check(r.spec==2&&!r.reward,TEXT("specialization and perk applied"));
+        Check(r.spec==2&&!r.reward,TEXT("specialization confirmed"));
         d.soloGranted=0;d.trophies=ui.trophies=d.charm=ui.charm=0;
         flight::start(r,d.Profile,57,5);r.wave=2;flight::embark(r);flight::takeRoad(r,0);
         ui.page=Page::Play;ui.campaign=true;ui.pilot=d.Pilot=5;ui.noticeUntil=0;
@@ -234,7 +234,7 @@ void SoloJourneyTrial(){
     if(frame==548){
         d.Options.french=0;InFlight=true;Stage.streaks.Reset();ui.pilot=8;
         flight::start(r,d.Profile,823,8);
-        r.reward=true;r.choice[0]=38;r.choice[1]=45;r.choice[2]=27;
+        r.reward=true;r.perks[45]=2;r.perks[27]=1;r.choice[0]=38;r.choice[1]=45;r.choice[2]=27;
         ui.page=Page::Draft;ui.focus=0;ui.noticeUntil=0;
     }
     if(frame==564){ui.focus=0;Shot(TEXT("need-lightning"));}
@@ -288,6 +288,7 @@ void SoloJourneyTrial(){
         Handle(Action::Suspend);Handle(Action::Resume);
     }
     if(frame==762)Key(EKeys::Two);
+    if(frame==764)Key(EKeys::Enter);
     if(frame==768){
         auto book=MakeUnique<FLedger>();
         Check(r.route.sigils==2&&book->Open(true)&&book->Data.Run.route.sigils==2&&r.gift!=flight::Caravan,TEXT("merchant receipt persisted"));
@@ -310,7 +311,46 @@ void SoloJourneyTrial(){
         Check(r.route.ending==4&&ui.page==Page::Results&&(d.collection.endings&0x810)==0x810,TEXT("victory and ending recorded"));
         Shot(TEXT("stars-end"));
     }
-    if(frame==835){InFlight=false;StopQA();}
+    if(frame==835){
+        InFlight=true;ui.page=Page::Draft;ui.previewCard=-1;ui.noticeUntil=0;
+        flight::start(r,d.Profile,835,8);
+        r.reward=true;r.perks[38]=2;r.perks[7]=1;r.choice[0]=38;r.choice[1]=45;r.choice[2]=27;
+    }
+    if(frame==838)Key(EKeys::Two);
+    if(frame>=841&&frame<868){
+        const float scale=FMath::Min(ui.output.X/1600.f,ui.output.Y/900.f);
+        const FVector2D mouse=frame<849?FVector2D(155,301):FVector2D(516,239);
+        ui.mouse=FVector2D(.5*ui.output.X,.5*ui.output.Y)+(mouse-FVector2D(800,450))*scale;
+    }
+    if(frame==846){
+        Check(ui.focus==0&&ui.previewCard==1&&ui.glossaryMask==13,TEXT("border hover shows all three effects without changing pick"));
+        Shot(TEXT("preview-rank"));
+    }
+    if(frame==855){
+        Check(ui.focus==0&&ui.previewCard==1&&ui.glossaryMask==1,TEXT("single Burn symbol isolates definition"));
+        Shot(TEXT("single-burn"));
+    }
+    if(frame==858)Key(EKeys::Right);
+    if(frame==864){
+        Check(ui.focus==1&&ui.previewCard==1&&ui.glossaryMask==1,TEXT("keyboard takes precedence over stationary pointer"));
+        Shot(TEXT("keyboard-rank"));
+    }
+    if(frame==869){
+        ui.page=Page::Play;ui.previewCard=-1;
+        flight::start(r,d.Profile,836,8);
+        r.waiting=uint16_t(flight::waveSize(r));r.waveTime=13;r.stage=2;r.event=1;r.eventTime=flight::EventDuration;r.delay=3;
+        r.zones[r.nZones++]={r.p,{},3,1.55f,1.55f,flight::Blast,-1};
+    }
+    if(frame==877){
+        Check(ui.lastEvent==1&&r.nZones>0,TEXT("event banner during incoming impact"));
+        Shot(TEXT("floor-warning"));
+    }
+    if(frame==881)r.eventTime=.01f;
+    if(frame==888){
+        Check(ui.lastEvent==-1&&ui.endedEvent==1&&ui.eventUntil>ui.time,TEXT("event end banner"));
+        Shot(TEXT("floor-ended"));
+    }
+    if(frame==895){InFlight=false;StopQA();}
 }
 void VaultPeerTest(double now){
     auto& c=ui.lobby;

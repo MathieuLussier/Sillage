@@ -1,6 +1,12 @@
 // The three highest bytes of the old campaign flag hold difficulty, personal
 // purchases and shared chapter receipts. Zero receipts means pre-1.9 rules.
-static int ascendedRarity(int base,int tier,int chance){
+static int ascendedRarity(int base,int tier,int chance,int challenge=0){
+    if(challenge>0&&challenge<=3){
+        const int bonus=Trials[challenge].loot;
+        if(chance<8+9*tier+bonus/6)return 3;
+        if(chance<28+bonus/3)base=higher(base,2);
+        else if(chance<62+bonus/4)base=higher(base,1);
+    }
     if(!tier)return base;
     if(chance<8+9*tier)return 3;
     return higher(base,tier==1?1:2);

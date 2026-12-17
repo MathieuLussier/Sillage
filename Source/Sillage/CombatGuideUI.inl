@@ -8,7 +8,8 @@ void guideControl(int index,const FString& key,const FString& name,const FString
     label(key,628,y+53,25,accent,.5f,170);
     label(name,752,y+30,26,pearl,0,cooldown>0?451:697);
     if(cooldown>0)label(FString(lang(TEXT("Cooldown   "),TEXT("Recharge   ")))+measure(cooldown)+TEXT(" s"),1470,y+30,22,accent,1,247);
-    int rows=paragraph(help,752,y+61,22,712,fog);
+    int rows=paragraph(help,752,y+61,22,712,fog,0,true);
+    if(over(528,y,954,106))inspectArea(528,y,954,106,name,terms(help)|terms(name),FString());
     u.guideWrap=FMath::Max(rows,u.guideWrap);
 }
 void guideControls(const flight::Run& hero){
@@ -50,7 +51,8 @@ void guideEntry(int index,const FString& name,const FString& help,int symbol,Col
     default:modeIcon(571,y+65,symbol,accent);break;
     }
     label(name,640,y+32,27,accent,0,824);
-    int rows=paragraph(help,640,y+68,23,828,pearl);
+    int rows=paragraph(help,640,y+68,23,828,pearl,0,true);
+    if(over(528,y,954,130))inspectArea(528,y,954,130,name,terms(help)|terms(name));
     u.guideWrap=FMath::Max(rows,u.guideWrap);
 }
 void guideArena(){
@@ -69,8 +71,8 @@ void guideArena(){
 }
 void guideGrowth(){
     guideEntry(0,lang(TEXT("Level up    /    Pick one card"),TEXT("Gain de niveau    /    Choisir une carte")),
-        lang(TEXT("Earn XP from kills. Pick a card with 1, 2 or 3. On reaching level 5, pick a specialization for the run. Each co-op player gets 20 s."),
-             TEXT("Gagnez de l’XP et choisissez avec 1, 2 ou 3. Au niveau 5, spécialisez votre héros pour cette partie. En coop, chacun a 20 s.")),7,jade);
+        lang(TEXT("Combat and kills grant XP. Press 1–3 to select or clear, Enter to confirm. Each spell has three ranks. Specialize at level 5."),
+             TEXT("Combat et éliminations donnent de l’XP. 1–3 pour choisir ou retirer, Entrée pour confirmer. Trois rangs par sort. Spécialisation au niveau 5.")),7,jade);
     guideEntry(1,lang(TEXT("After wave 2    /    Evolve your power"),TEXT("Après la vague 2    /    Évolution du pouvoir")),
         lang(TEXT("Choose one of three paths for your main power. It lasts for this run. Open Power Details and press D to see its effects."),
              TEXT("Choisissez une des trois évolutions de votre pouvoir pour cette partie. Ouvrez la fiche des pouvoirs et appuyez sur D pour voir ses effets.")),4,amber);
@@ -114,8 +116,8 @@ void guideParty(){
         lang(TEXT("Paste the host’s code for a private room. B switches between camp and lobby. Walk up and press E or click a sign. Enter to ready up."),
              TEXT("En privé, collez le code de l’hôte. B alterne entre camp et salon. Approchez et appuyez sur E ou cliquez sur une enseigne. Entrée pour valider.")),2,amber);
     guideEntry(1,lang(TEXT("Shared XP, individual upgrades"),TEXT("XP partagée, améliorations personnelles")),
-        lang(TEXT("Enemy HP scales with party size. After everyone picks a card the fight resumes. At 20 s the game picks for anyone still deciding."),
-             TEXT("Les PV ennemis suivent la taille du groupe. Le combat reprend dès que tous ont choisi. Après 20 s, le jeu choisit pour les retardataires.")),4,jade);
+        lang(TEXT("Confirm or change your card until all agree. After 45 s your current card is kept, or one is picked if empty. H sets difficulty in camp."),
+             TEXT("Modifie ta carte avant la dernière confirmation. À 45 s, ta sélection est gardée ou le jeu choisit si elle est vide. H règle la difficulté au camp.")),4,jade);
     guideEntry(2,lang(TEXT("E    /    Revive an ally"),TEXT("E    /    Ranimer un allié")),
         lang(TEXT("Within 30 s, stand beside your ally and hold E for 2 s without dodging. They return with 40% HP. Survivors bring allies back between waves."),
              TEXT("Vous avez 30 s pour aider. Restez près de l’allié et maintenez E pendant 2 s sans esquiver. Il revient avec 40 % de ses PV. Sinon, terminez la vague pour le relever.")),7,amber);
@@ -189,8 +191,9 @@ void guide(){
     }
     tablet(505,240,1006,530,opacity(deep,.96f),brass);
     u.guideWrap=0;
+    const auto& hero=live?r:previewRun(k,false);
     switch(section){
-    case 0:guideControls(live?r:previewRun(k,false));break;
+    case 0:guideControls(hero);break;
     case 1:guideArena();break;
     case 2:guideGrowth();break;
     case 3:guideModes();break;
@@ -198,6 +201,7 @@ void guide(){
     case 5:guideLoadout();break;
     case 6:guideDepths();break;
     }
+    if(!tipName.IsEmpty())tipRun=&hero;
     label(lang(TEXT("1–7    Choose a topic     /     Scroll to browse"),TEXT("1–7    Choisir une rubrique     /     Molette    Parcourir")),678,837,22,fog,.5f,681);
     inspectButton(1057,812,453);
     if(back()||u.key==EKeys::G){

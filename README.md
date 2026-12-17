@@ -1,6 +1,6 @@
 # Sillage
 
-Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coopération de deux à quatre joueurs. Cette copie publique présente le code de la version **1.9.1** pour la revue technique.
+Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coopération de deux à quatre joueurs. Cette copie publique présente le code de la version **1.10.0** pour la revue technique.
 
 ## Points d’entrée
 
@@ -14,6 +14,12 @@ Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coop
 | Sauvegardes | Ledger.h, Checkpoint.inl |
 | Intégration Unreal Engine 5.9 | SkyMode.cpp, FlightUI.cpp, WindStage.cpp |
 
+## Relire les évolutions du jeu
+
+Le code des difficultés, du rythme de progression et des trois rangs de la 1.9.2 est inclus. Voir Ranks.inl, PickUI.inl, Team.inl et QA/Ranks.cpp.
+
+La 1.10 partage les définitions des effets entre les écrans dans [Lexicon.inl](Source/Sillage/Lexicon.inl). [FieldUI.inl](Source/Sillage/FieldUI.inl) affiche les alertes en combat. Les scénarios Showcase et Effects couvrent respectivement la lecture des cartes et les effets en réseau. La simulation, le protocole 192 et le format de sauvegarde v11 restent compatibles avec la 1.9.2.
+
 ## Revue des salons publics
 
 Le premier commit contient la version 1.9.0. La 1.9.1 conserve le protocole 190. Dans [Directory.inl](Source/Sillage/Directory.inl), suivre les appels à `publish`, `find`, `done` et `poll`. L’hôte relit sa propre annonce. Le navigateur lance une seconde recherche par attribut public si la recherche par compartiment ne donne aucune partie utilisable. Le ticket public devient invalide quand l’hôte repasse en privé ou lance la partie.
@@ -26,6 +32,7 @@ Depuis la racine, avec PowerShell 7 et Visual Studio 2022 équipé des outils C+
 
 ~~~powershell
 ./QA/Sim.ps1 -LongSeconds 0
+./QA/CombatCheck.ps1 -Suite Ranks
 ./QA/CombatCheck.ps1 -Suite Destiny
 ./QA/CombatCheck.ps1 -Suite Ossuary
 python QA/Locale.py

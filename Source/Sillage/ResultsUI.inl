@@ -92,14 +92,27 @@ void combatExtras(){
         auto point=project(c.marker,2.1f);
         label(c.party[c.pingOwner].name,FMath::Clamp(float(point.X),100.f,1500.f),FMath::Clamp(float(point.Y),130.f,753.f),22,jade,.5f,150);
     }
+    XY occupied[4]{};int placed=0;
     for(int i=0;i<4;++i)if(c.rescues[i].time>0&&(c.mask&(1<<i))){
         auto& revive=c.rescues[i];
         const auto& hero=c.party[i].pose;
         bearing(hero.p,ember);
         auto point=project(hero.p,1.5f);
-        float xx=FMath::Clamp(float(point.X),147.f,1453.f),yy=FMath::Clamp(float(point.Y),236.f,680.f);
-        tablet(xx-130,yy-22,260,49,opacity(ink,.9f),ember);
-        label(FString(i==c.seat?lang(TEXT("Down"),TEXT("À terre")):lang(TEXT("Hold E"),TEXT("Maintenir E")))+TEXT("    •    ")+num(FMath::CeilToInt(revive.time))+TEXT(" s"),xx,yy,21,pearl,.5f,239);
-        gauge(xx-111,yy+16,222,4,revive.progress,2,jade);
+        float xx=FMath::Clamp(float(point.X),172.f,1428.f),yy=FMath::Clamp(float(point.Y)-58,259.f,652.f);
+        const float offset=yy>453?-75.f:75.f;
+        for(int attempt=0;attempt<placed;++attempt){
+            bool clash=false;
+            for(int k=0;k<placed;++k)if(FMath::Abs(occupied[k].X-xx)<318&&FMath::Abs(occupied[k].Y-yy)<74)clash=true;
+            if(!clash)break;
+            yy+=offset;
+        }
+        occupied[placed++]=XY(xx,yy);
+        line({xx,yy},point,opacity(ember,.8f),1.5f);
+        tablet(xx-151,yy-32,302,67,opacity(ink,.95f),ember);
+        runeIcon(Life,xx-126,yy-12,.8f);
+        label(c.party[i].name,xx-103,yy-12,21,pearl,0,159);
+        label(num(FMath::CeilToInt(revive.time))+TEXT(" s"),xx+125,yy-12,22,ember,1,75);
+        label(i==c.seat?lang(TEXT("Down   •   Awaiting help"),TEXT("À terre   •   En attente d’aide")):lang(TEXT("Hold E nearby for 2 s"),TEXT("À proximité, maintenir E 2 s")),xx,yy+12,20,pearl,.5f,266);
+        gauge(xx-127,yy+26,254,4,revive.progress,2,jade);
     }
 }

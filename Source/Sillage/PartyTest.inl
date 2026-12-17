@@ -1,0 +1,365 @@
+#include "ExpeditionTrial.inl"
+#include "GuideTrial.inl"
+#include "LobbyTrial.inl"
+int peerTest=0,partySize=2,initialKills=0,prevMask=-1;
+double startedAt=0,combatAt=0,droppedAt=0;
+bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
+bool effectsTrial=false,burstShot=false,iceShot=false;
+int blastsSeen=0,arcsSeen=0,iceSeen=0;
+bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
+FString LobbyFile()const{return FPaths::ProjectSavedDir()/(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("SimLag"))?TEXT("BancEssai/DelayRoom.txt"):TEXT("BancEssai/Room.txt"));}
+int directoryPhase=0,firstChoice=-1,firstSlot=-1,savedPick=-1;
+double retrySearch=0,voteStarted=0;
+uint32 lastDraft=0;
+bool verifiedPick=false,timedOut=false,moved=false,attacked=false,castSeen=false;
+// Give each isolated profile a distinct pair of talents and purchases.
+// The original run must ignore any profile edits during an absence.
+flight::Training trialKit(bool changed=false)const{
+    if(changed)return {1u<<3,1,2};
+    switch(peerTest){
+    case 1:return {(1u<<0)|(1u<<12),18,2};
+    case 2:return {(1u<<1)|(1u<<5)|(1u<<19),36,2};
+    case 3:return {1u<<4,9,2};
+    default:return {(1u<<8)|(1u<<10),3,2};
+    }
+}
+void setTrialKit(bool changed=false){
+    const auto kit=trialKit(changed);
+    auto& profile=d.Profile;
+    const int id=ui.lobby.pilot;
+    profile.mastery[id]=FMath::Max(400,profile.mastery[id]);
+    profile.talents[id]=kit.talents;
+    for(int i=0;i<flight::NMeta;++i)profile.meta[i]=(kit.forge>>i)&1u;
+}
+bool matchesKit(flight::Training actual,bool changed=false)const{
+    const auto expected=trialKit(changed);
+    return actual.forge==expected.forge&&actual.talents==expected.talents;
+}
+void ValidateParty(){
+    Check(matchesKit(flight::training(Net.view)),TEXT("own forge and talents retained"));
+    if(peerTest>1){
+        Check(Net.Blends()>5,TEXT("interpolated frames"));
+        Check(Net.MonsterBlends()>5,TEXT("monster interpolation by ID"));
+        Log(FString::Printf(TEXT("INTERPOLATION frames=%u monsters=%u repaired=%u"),Net.Blends(),Net.MonsterBlends(),Net.Repairs()));
+    }
+    Check(moved,TEXT("teammate movement replicated"));
+    Check(attacked,TEXT("teammate attack replicated"));
+    Check(castSeen,TEXT("teammate cast replicated"));
+    Check(verifiedPick,TEXT("individual upgrade received"));
+    if(partySize==4)Check(timedOut,TEXT("automatic choice after 20s"));
+}
+void TestEnd(){
+    if(done)return;
+    Log(TEXT("NETWORK ")+Net.error);
+    if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
+    else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
+    else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
+    else if(lobbyProbe)Check(combatAt>0&&Net.error.Contains(TEXT("L’hôte est parti")),TEXT("lobby trial host exit"));
+    else if(vaultProbe)Check(cashed&&Net.error.Contains(TEXT("Host left")),TEXT("guest banked loot and returned"));
+    else if(storyProbe){
+        if(!restoreProbe)Check(sawRescue&&ui.lobby.scores[1].rescues==1,TEXT("guest confirmed rescue"));
+        Check(Net.error.Contains(TEXT("Host left"))&&(restoreProbe?rematched:observedPing&&observedSkill),TEXT("journey group exit"));
+        Log(FString::Printf(TEXT("ROUTE %d"),Net.view.route.trail[0]));
+    }else{
+        if(combatAt)ValidateParty();
+        Check(peerTest>1&&combatAt>0&&Net.error.Contains(partySize==4?TEXT("unreachable"):TEXT("Host left")),TEXT("host loss"));
+        const auto& confirmed=Net.Confirmed();
+        const auto& profile=d.Profile;
+        Log(FString::Printf(TEXT("CREDIT displayed=%d confirmed=%d delta=%d"),Net.view.kills,confirmed.kills,profile.kills-initialKills));
+        Check(confirmed.kills>0&&confirmed.casts>0&&profile.kills-initialKills==confirmed.kills,TEXT("shared combat and exact credit"));
+        auto disk=MakeUnique<FLedger>();
+        const auto& saved=disk->Data;
+        Check(disk->Open(true)&&saved.Profile.kills==profile.kills&&saved.Profile.coins==profile.coins&&
+            saved.Profile.mastery[confirmed.pilot]==profile.mastery[confirmed.pilot]&&
+            saved.sessions[0].match==Net.match&&saved.sessions[0].kills==confirmed.kills&&
+            saved.sessions[0].coins==confirmed.coins,TEXT("final progression and watermark on disk"));
+        if(partySize==4)Check(Net.view.wave>=2,TEXT("client next wave"));
+        if(partySize==2){
+            Check(returned&&Net.view.pilot==1,TEXT("rejoined with same hero"));
+            Check(matchesKit(flight::training(d.Profile,1),true)&&matchesKit(flight::training(Net.view)),TEXT("rejoin ignores profile edits"));
+            Check(savedPick>=0&&Net.view.perks[savedPick]!=0,TEXT("upgrade retained after reconnect"));
+        }
+    }
+    done=true;
+}
+void PartyTest(){
+    if(peerTest==94){GuideTrial();return;}
+    if(peerTest==95){SoloJourneyTrial();return;}
+    if(peerTest==97){
+        if(frame==5){
+            if(FParse::Param(FCommandLine::Get(),TEXT("CheckQuality"))){
+                Check(ui.quality==0,TEXT("quality restored"));StopQA();return;
+            }
+            ui.page=Page::Options;ui.quality=2;
+        }
+        if(frame==11){ui.focus=10;Key(EKeys::Right);}
+        if(frame==20){Check(ui.quality==0&&Stage.quality==0,TEXT("low quality selected"));Shot(TEXT("quality"));}
+        if(frame==28)StopQA();
+        return;
+    }
+    if(peerTest==96){
+        if(frame==10)Key(EKeys::C);
+        if(frame==16){ui.focus=2;Key(EKeys::Enter);}
+        if(frame==110){Check(ui.page==Page::Browser&&!ui.lobby.searching&&ui.lobby.listingError.IsEmpty(),TEXT("open public browser"));Shot(TEXT("browser"));}
+        if(frame==116)Key(EKeys::Escape);
+        if(frame==120){Check(ui.page==Page::Company&&!ui.lobby.pending,TEXT("browser back"));StopQA();}
+        return;
+    }
+    if(peerTest==98){
+        if(frame==25)Shot(TEXT("coop-home"));
+        if(frame==30){Key(EKeys::C);setTrialKit();}
+        if(frame==45){Check(ui.page==Page::Company,TEXT("open co-op from home"));Shot(TEXT("coop-menu"));}
+        if(frame==46)Key(EKeys::P);
+        if(frame==49){Check(ui.inspectPowers&&ui.preview&&ui.preview->pilot==ui.lobby.pilot&&matchesKit(flight::training(*ui.preview)),TEXT("power details in party setup"));Key(EKeys::Escape);}
+        if(frame==52)Key(EKeys::M);
+        if(frame==55){Check(ui.lobby.campaign,TEXT("host selected campaign"));Handle(Action::Local);}
+        if(frame==72){Check(ui.page==Page::Lobby&&!ui.lobby.pending&&ui.lobby.campaign,TEXT("LAN lobby"));Shot(TEXT("coop-room"));}
+        if(frame==73)Key(EKeys::B);
+        if(frame==74)Key(EKeys::Right);
+        if(frame==77)Key(EKeys::P);
+        if(frame==80){
+            Check(ui.inspectPowers&&ui.preview&&ui.preview->pilot==3&&
+                ui.preview->talents==d.Profile.talents[3]&&flight::training(*ui.preview).forge==trialKit().forge,
+                TEXT("lobby hero switch refreshes training"));
+            Key(EKeys::Escape);
+        }
+        if(frame==86)Key(EKeys::Enter);
+        if(frame==90){Check(ui.lobby.ready,TEXT("ready"));Key(EKeys::Escape);}
+        if(frame==97){
+            Check(ui.page==Page::Home&&!Net.wire,TEXT("lobby exit"));
+            ui.back=Page::Home;ui.page=Page::Workshop;
+        }
+        if(frame==99)ui.focus=13;
+        if(frame==101){
+            Check(ui.page==Page::Workshop&&ui.focus==13,TEXT("shared Forge preview"));
+            Shot(TEXT("forge-shared"));
+        }
+        if(frame==103){ui.focus=18;d.Options.french=1;}
+        if(frame==106){
+            Check(ui.page==Page::Workshop&&ui.focus==18,TEXT("personal Forge preview"));
+            Shot(TEXT("forge-personal"));
+        }
+        if(frame==109)StopQA();
+        return;
+    }
+    if(peerTest==99){
+        Check(d.Version==FVoyage::CurrentVersion&&d.Serial&&d.Sound()&&!Book.BadCopies,TEXT("prior profile loaded"));
+        auto prior=MakeUnique<FVoyage>(d);
+        Check(Save(),TEXT("save as v10"));
+        auto reload=MakeUnique<FLedger>();
+        Check(reload->Open(true)&&reload->Data.Sound()&&FMemory::Memcmp(&reload->Data.Profile,&prior->Profile,STRUCT_OFFSET(FVoyage,sessions)-16)==0,TEXT("preserved profile options and solo"));
+        const auto& saved=reload->Data;
+        Check(saved.otherActive==prior->otherActive&&saved.singleCampaign==prior->singleCampaign&&
+            !FMemory::Memcmp(&saved.other,&prior->other,sizeof(saved.other))&&
+            !FMemory::Memcmp(&saved.collection,&prior->collection,sizeof(saved.collection))&&
+            !FMemory::Memcmp(saved.sessions,prior->sessions,sizeof(saved.sessions))&&
+            !FMemory::Memcmp(saved.granted,prior->granted,sizeof(saved.granted))&&
+            saved.soloGranted==prior->soloGranted&&saved.otherGranted==prior->otherGranted&&saved.networkPrefs==prior->networkPrefs,
+            TEXT("preserved second slot collection and drop counters"));
+        StopQA();return;
+    }
+    if(done){
+        Check(ui.page==Page::Home&&!Net.wire,TEXT("clean menu"));
+        StopQA();return;
+    }
+    auto& c=ui.lobby;
+    double now=FPlatformTime::Seconds();
+    if(now-startedAt>112){
+        Check(false,TEXT("party timeout"));StopQA();return;
+    }
+    if(!attempted){
+        fateProbe=FParse::Param(FCommandLine::Get(),TEXT("FateTrial"));
+        if(fateProbe){d.collection.endings=0x402;ui.tier=3;c.campaign=true;}
+        effectsTrial=FParse::Param(FCommandLine::Get(),TEXT("EffectsTrial"));
+        if(effectsTrial){c.campaign=false;c.pilot=peerTest==1?8:6;}
+        vaultProbe=FParse::Param(FCommandLine::Get(),TEXT("VaultTrial"));
+        storyProbe=FParse::Param(FCommandLine::Get(),TEXT("StoryRun"));
+        restoreProbe=FParse::Param(FCommandLine::Get(),TEXT("RestoreRun"));
+        if(storyProbe){
+            priorCredit=d.sessions[0];
+            c.campaign=true;
+            c.pilot=peerTest==1?8:5;
+            d.networkPrefs=ui.networkPrefs=7;
+            if(restoreProbe&&peerTest==1){
+                Check(c.canResume,TEXT("checkpoint detected"));
+                c.resume=true;
+            }
+        }
+        if(!epicProbe)setTrialKit(restoreProbe&&
+            !(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("LegacyCheckpoint"))));
+        lobbyProbe=FParse::Param(FCommandLine::Get(),TEXT("LobbyPrep"));
+        if(lobbyProbe){
+            // Populate both slots with real drops before joining. Each peer
+            // must replace both of these items without rebuilding the session.
+            d.collection=flight::Collection{};
+            for(int i=1;i<=128;++i)d.collection.collect(flight::treasure(519,i,peerTest));
+            d.collection.blade=0;d.collection.cloak=4;d.collection.latest=0;
+            ui.collection=d.collection;
+            d.Profile.coins=200;
+            for(auto& flag:d.Profile.meta)flag=0;
+            d.Profile.talents[c.pilot]=1;
+            d.Options.french=peerTest==2;
+        }
+        if(epicProbe)c.campaign=true;
+        if(peerTest==1)Handle(epicProbe?Action::Host:Action::Local);
+        else{
+            if(!FFileHelper::LoadFileToString(c.code,*LobbyFile())||c.code.IsEmpty())return;
+            Handle(Action::Join);
+        }
+        attempted=true;return;
+    }
+    if(!Net.wire){
+        if(droppedAt&&now-droppedAt>5&&!returned){
+            returned=true;setTrialKit(true);Log(TEXT("REJOIN"));
+            Handle(Action::Join);
+        }
+        return;
+    }
+    if(c.pending)return;
+    if(c.mask!=prevMask){
+        prevMask=c.mask;
+        Log(FString::Printf(TEXT("ROSTER mask=%d seat=%d"),c.mask,c.seat));
+    }
+    if(lobbyProbe){LobbyTrial(now);return;}
+    if(epicProbe){
+        if(FParse::Param(FCommandLine::Get(),TEXT("DirectoryProbe"))){
+            if(!c.listingError.IsEmpty()||now-startedAt>37){
+                Log(TEXT("DIRECTORY ")+c.listingError+FString::FromInt(directoryPhase));
+                Check(false,TEXT("directory"));LeaveParty();done=true;return;
+            }
+            if(directoryPhase==0){Handle(Action::Visibility);++directoryPhase;return;}
+            if(directoryPhase==1){
+                if(c.open){
+                    Check(c.wantPublic,TEXT("public room"));Net.Probe(0);
+                    retrySearch=now+2;++directoryPhase;
+                }
+                return;
+            }
+            if(directoryPhase==2){
+                if(Net.Probe(1)){
+                    Check(true,TEXT("found own QA listing"));Handle(Action::Visibility);++directoryPhase;retrySearch=now+2;
+                }else if(now>=retrySearch){Net.Probe(0);retrySearch=now+2;}
+                return;
+            }
+            if(directoryPhase==3){
+                if(!c.open&&!c.listing&&now>=retrySearch){Net.Probe(0);++directoryPhase;retrySearch=now+2;}
+                return;
+            }
+            if(!Net.Probe(2)){
+                if(now>=retrySearch){Net.Probe(0);retrySearch=now+2;}
+                return;
+            }
+            Check(true,TEXT("private removed from directory"));
+        }
+        Check(c.code.Len()>60,TEXT("EOS login and forced relay configured"));
+        LeaveParty();done=true;return;
+    }
+    c.ready=true;
+    if(!c.playing){
+        if(peerTest==1){
+            if(!issued){issued=FFileHelper::SaveStringToFile(c.code,*LobbyFile());Log(TEXT("LISTEN"));}
+            if(c.mask==(1<<partySize)-1)Handle(Action::Launch);
+        }
+        return;
+    }
+    if(fateProbe){
+        auto& v=Net.view;
+        if(!combatAt){combatAt=now;Log(TEXT("BATTLE"));}
+        if(v.gift==flight::Caravan){
+            if(!fateShop){
+                Check(v.route.tier==3&&c.tier==3&&flight::vouchers(v.route)==2,TEXT("party tier and merchant"));
+                Shot(TEXT("fate-market"));fateShop=true;
+            }
+            if(now-combatAt>.7)Net.Choose(c.seat);
+        }else if(v.route.choosing){
+            if(!fateRoad){
+                Check(fateShop&&flight::roadCount(v)==3&&v.route.sigils==(1<<c.seat),TEXT("per-hero purchase and third ballot"));
+                fateRoad=true;Shot(TEXT("fate-ballot"));
+            }
+            if(now-combatAt>(c.host?1.5:2.3))Net.Choose(2);
+        }else if(v.wave==4&&v.waveTime>0){
+            if(!fateDone){
+                Check(fateRoad&&v.route.trail[3]==3&&v.route.event==5&&v.route.sigils==(1<<c.seat),TEXT("shared hidden road confirmed"));
+                fateDone=true;
+            }
+            if(c.host&&v.waveTime>2.5f){LeaveParty();done=true;}
+        }
+        if(now-combatAt>14){Check(false,TEXT("Fate trial timeout"));StopQA();}
+        return;
+    }
+    if(effectsTrial){
+        auto& world=Net.view;
+        if(!combatAt){combatAt=now;Log(TEXT("BATTLE"));}
+        if(!burstShot&&blastsSeen){
+            burstShot=true;
+            Check(blastsSeen==3&&world.enemies[0].maxHp-world.enemies[0].hp==780&&world.enemies[1].hp==world.enemies[1].maxHp,TEXT("3 blasts inside 780 outside 0"));
+            Log(FString::Printf(TEXT("OSSUARY %d %.0f %.0f"),blastsSeen,world.enemies[0].hp,world.enemies[1].hp));
+            Shot(TEXT("ossuary"));
+        }
+        if(!iceShot&&iceSeen){iceShot=true;Shot(TEXT("frost"));}
+        if(c.host&&world.seconds>=6){
+            Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0,TEXT("host exact effects"));
+            LeaveParty();done=true;
+        }
+        return;
+    }
+    if(!combatAt){
+        combatAt=now;
+        const auto activeKit=flight::training(Net.view);
+        if(restoreProbe&&FParse::Param(FCommandLine::Get(),TEXT("LegacyCheckpoint"))){
+            Check(!activeKit.forge&&!activeKit.talents&&!c.savedKit.forge&&!c.savedKit.talents,
+                TEXT("pre-1.6.3 party resumed with original empty bonuses"));
+        }else{
+            Check(matchesKit(activeKit),TEXT("personal forge and talents on entry"));
+            if(restoreProbe)Check(matchesKit(c.savedKit),TEXT("saved training in resume lobby"));
+        }
+        Log(FString::Printf(TEXT("BATTLE party=%d class=%d"),c.mask,Net.view.pilot));
+    }
+    if(vaultProbe){VaultPeerTest(now);return;}
+    if(storyProbe){JourneyPeerTest(now);return;}
+    for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i))){
+        const auto& avatar=c.party[i].pose;
+        moved|=avatar.velocity.x*avatar.velocity.x+avatar.velocity.y*avatar.velocity.y>1;
+        attacked|=avatar.shots>0;castSeen|=avatar.casts>0;
+    }
+    if(Net.view.reward){
+        if(lastDraft!=c.round){
+            voteStarted=now;lastDraft=c.round;
+            firstSlot=c.seat%3;firstChoice=Net.view.choice[firstSlot];
+            if(c.round==1)savedPick=firstChoice;
+            if(c.round==1)Log(FString::Printf(TEXT("VOTE seat=%d slot=%d perk=%d"),c.seat,firstSlot,firstChoice));
+        }
+        if(!(partySize==4&&c.round==1&&c.seat==3)&&now-voteStarted>.35)Net.Choose(firstSlot);
+        if(c.host&&c.round==1&&now-voteStarted>.19&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))&&!shotDraft){
+            shotDraft=true;Shot(TEXT("coop-draft"));
+        }
+    }else if(lastDraft&&lastDraft==c.round&&firstSlot>=0){
+        if(c.round==1&&partySize==4){
+            Log(FString::Printf(TEXT("AUTO mask=%d duration=%.2f"),c.automatic,now-voteStarted));
+            timedOut=(c.automatic&8)!=0&&now-voteStarted>=18.5&&now-voteStarted<22;
+        }
+        if(c.round==1&&!(c.automatic&(1<<c.seat)))verifiedPick=Net.view.perks[firstChoice]!=0;
+        if(c.round==1&&(c.automatic&(1<<c.seat)))for(int n:Net.view.perks)verifiedPick|=n!=0;
+        firstSlot=-1;
+    }
+    if(now-combatAt>3&&!pictured&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))){
+        pictured=true;Shot(TEXT("coop-combat"));
+    }
+    if(peerTest==2&&partySize==2&&!droppedAt&&verifiedPick&&now-combatAt>4){
+        Check(Net.view.kills>0,TEXT("credit before reconnect"));
+        Log(TEXT("DROP"));
+        droppedAt=now;LeaveParty(true);return;
+    }
+    if(peerTest==1){
+        if(!(c.mask&2))missing=true;
+        if(partySize==2?now-combatAt>26:((Net.view.wave>=2&&Net.view.waveTime>1&&now-combatAt>18)||now-combatAt>78)){
+            ValidateParty();
+            if(partySize==4)Check(Net.view.wave>=2,TEXT("shared next wave"));
+            Check(c.mask==(1<<partySize)-1&&(partySize!=2||missing),TEXT("roster and reconnect"));
+            Check(Net.view.kills>0&&Net.view.casts>0&&d.Profile.kills-initialKills==Net.view.kills,TEXT("host combat and exact credit"));
+            Log(FString::Printf(TEXT("RESULT wave=%d kills=%d casts=%d coins=%d"),Net.view.wave,Net.view.kills,Net.view.casts,Net.view.coins));
+            LeaveParty(partySize==4);done=true;
+        }
+    }
+}
+bool issued=false,pictured=false,shotDraft=false;

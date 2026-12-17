@@ -1,0 +1,124 @@
+param([string]$Root='Local\Coop190\Windows',[ValidateSet('2','4','Epic','Migration','Profile7','Profile8','Profile9','UI','Directory','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
+$ErrorActionPreference='Stop'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+$homeDir=(Resolve-Path -LiteralPath $Root).Path
+$bench="$env:LOCALAPPDATA\Sillage\Saved\BancEssai"
+$guestDir=if($GuestRoot){(Resolve-Path -LiteralPath $GuestRoot).Path}else{$homeDir}
+$size=if($Mode -eq '4'){4}else{2}
+$processes=@{}
+$before=@{}
+$resolution=if($Mode -in 'Showcase','Guide','UI','Lobby','Fates','Effects'){'-ResX=1280 -ResY=720'}else{'-ResX=768 -ResY=432'}
+if($GuideUHD){
+    if($Mode -ne 'Guide'){throw 'GuideUHD nécessite -Mode Guide'}
+    $resolution='-ResX=3840 -ResY=2160'
+}
+if($LegacyCheckpoint -and $Mode -notin 'Story','Restore'){throw 'LegacyCheckpoint requires Story or Restore'}
+$start=[DateTime]::UtcNow
+function Start-PartyPeer([int]$Id){
+    $path="$bench\Peer$Id\run.log"
+    $before[$Id]=if(Test-Path -LiteralPath $path){@(Get-Content -LiteralPath $path).Count}else{0}
+    $flags="-SkyTest -CoopTest=$Id -PartySize=$size -windowed -ForceRes $resolution -nosound -nosplash -unattended -corelimit=2"
+    if($Mode -eq 'Fates'){$flags+=' -FateTrial'}
+    if($Mode -eq 'Effects'){$flags+=' -EffectsTrial'}
+    if($Mode -eq 'Depths'){$flags+=' -StoryRun -VaultTrial'}
+    if($Mode -eq 'Lobby'){$flags+=' -LobbyPrep'}
+    if($Mode -in 'Story','Restore'){$flags+=' -StoryRun'}
+    if($Mode -eq 'Restore'){$flags+=' -RestoreRun'}
+    if($LegacyCheckpoint -and $Mode -eq 'Restore'){$flags+=' -LegacyCheckpoint'}
+    if($Mode -notin 'Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview'}
+    if($Mode -in 'Epic','Directory'){$flags+=' -EpicProbe'}
+    if($Mode -eq 'Directory'){$flags+=' -DirectoryProbe'}
+    if($Mode -eq 'Reload'){$flags+=' -CheckQuality'}
+    if($SimLag -and $Id -eq 2){$flags+=' -SimLag'}
+    $folder=if($Id -eq 1){$homeDir}else{$guestDir}
+    $processes[$Id]=Start-Process -FilePath "$folder\Sillage.exe" -WorkingDirectory $folder -ArgumentList $flags -WindowStyle Hidden -PassThru
+}
+function Read-PartyLog([int]$Id){
+    $path="$bench\Peer$Id\run.log"
+    if(Test-Path -LiteralPath $path){Get-Content -LiteralPath $path|Select-Object -Skip $before[$Id]}
+}
+function Wait-Party([string]$Message){
+    for($j=0;$j -lt 120;$j++){
+        if($Message -eq '^LISTEN'){
+            # Observe the actual invitation. Reading run.log continually can contend
+            # with the one-shot UE append that announces a new QA host.
+            $room=Get-Item -LiteralPath "$bench\Room.txt" -ErrorAction SilentlyContinue
+            if($room -and $room.LastWriteTimeUtc -ge $start -and $room.Length -gt 0){
+                Start-Sleep -Milliseconds 100
+                return
+            }
+        }elseif((Read-PartyLog 1) -match $Message){return}
+        if($processes[1].HasExited){break}
+        Start-Sleep -Milliseconds 250
+    }
+    Read-PartyLog 1
+    # Keep a failed scenario from running alongside the next isolated fixture.
+    if(!$processes[1].HasExited){[void]$processes[1].WaitForExit(125000)}
+    throw "Hôte en attente de $Message"
+}
+if($Mode -eq 'Guide'){Start-PartyPeer 94}
+elseif($Mode -eq 'Showcase'){Start-PartyPeer 95}
+elseif($Mode -eq 'Browser'){Start-PartyPeer 96}
+elseif($Mode -in 'Graphics','Reload'){Start-PartyPeer 97}
+elseif($Mode -eq 'UI'){
+    Start-PartyPeer 98
+ }elseif($Mode -in 'Profile7','Profile8','Profile9'){
+    [void](New-Item -ItemType Directory -Path "$bench\Peer99" -Force)
+    foreach($slot in 'A','B'){
+        $v8=$Mode -eq 'Profile8';$v9=$Mode -eq 'Profile9'
+        $src=if($v9){'Local\Pre190-QA'}elseif($v8){'Local\Pre180-QA'}else{'Local\Pre170-QA'}
+        $old=Get-Item -LiteralPath "$src\$slot.sav"
+        if($old.Length -ne $(if($v9){114424}elseif($v8){114232}else{114064})){throw 'Expected an isolated legacy save'}
+        Copy-Item -LiteralPath $old.FullName -Destination "$bench\Peer99"
+    }
+    Start-PartyPeer 99
+ }elseif($Mode -in 'Migration','Upgrade'){
+    $path=if($Mode -eq 'Migration'){'Local\backup.path'}else{'Local\backup160.path'}
+    $backup=Get-Content -LiteralPath $path -First 1
+    [void](New-Item -ItemType Directory -Path "$bench\Peer99" -Force)
+    foreach($slot in 'A','B'){Copy-Item -LiteralPath "$backup\Carnet\$slot.sav" -Destination "$bench\Peer99"}
+    Start-PartyPeer 99
+}else{
+    Start-PartyPeer 1
+    if($Mode -notin 'Epic','Directory'){
+        Wait-Party '^LISTEN'
+        if(!$LegacyCheckpoint -or $Mode -ne 'Story'){
+            & python QA/Protocol.py
+            if($LASTEXITCODE){throw 'Échec des contrôles de compatibilité'}
+        }
+        if($SimLag){
+            $delay=Start-Process python -ArgumentList 'QA/Delay.py' -WindowStyle Hidden -PassThru -RedirectStandardOutput Local/Delay.log -RedirectStandardError Local/Delay.err
+            Start-Sleep -Milliseconds 600
+            if($delay.HasExited){throw 'Délai réseau indisponible'}
+        }
+        foreach($peer in 2..$size){Start-PartyPeer $peer; Start-Sleep -Milliseconds 600}
+        if($size -eq 4){Wait-Party '^BATTLE';Start-PartyPeer 5}
+    }
+}
+$failed=$false
+foreach($id in ($processes.Keys|Sort-Object)){
+    $proc=$processes[$id]
+    if(!$proc.WaitForExit(125000)){throw "Délai pour le joueur $id"}
+    $rows=Read-PartyLog $id
+    "Peer $id"
+    $rows
+    if($proc.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ')){$failed=$true}
+}
+if($failed){throw 'Un test de jeu a échoué'}
+if($Mode -in 'Profile7','Profile8','Profile9'){
+    & python QA/Profile7.py $Mode
+    if($LASTEXITCODE){throw 'Différence entre la sauvegarde initiale et la sauvegarde convertie'}
+}
+if($Mode -eq 'Guide'){
+    $width,$height=if($GuideUHD){3840,2160}else{1280,720}
+    $shots=@('talentsHome','talentsHomeFR','guideHome','guideHomeFR','guidePaused','talentsLocked')+@(0..13|ForEach-Object {'topic{0:D2}' -f $_})
+    foreach($name in $shots){
+        $file=Get-Item -LiteralPath "$bench\Peer94\$name.png"
+        if($file.LastWriteTimeUtc -lt $start){throw "Capture périmée $name"}
+        $image=[System.Drawing.Bitmap]::new($file.FullName)
+        try{
+            if($image.Width -ne $width -or $image.Height -ne $height){throw "Résolution incorrecte $name"}
+        }finally{$image.Dispose()}
+    }
+    "PASS $($shots.Count) guide and talent captures at $($width)x$height"
+}

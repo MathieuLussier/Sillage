@@ -1,0 +1,185 @@
+void OpenParty(){
+    auto& c=ui.lobby;
+    FFileHelper::LoadFileToString(c.nick,*(Book.Folder/TEXT("Name.txt")));
+    c.nick=c.nick.Left(14);
+    if(c.nick.IsEmpty())c.nick=FString::Printf(TEXT("Hero%d"),100+FGuid::NewGuid().A%900);
+    c.pilot=d.Pilot;c.gear=d.collection.worn();c.charm=d.charm;
+    if(QA&&FParse::Value(FCommandLine::Get(),TEXT("CoopTest="),peerTest)){
+        FParse::Value(FCommandLine::Get(),TEXT("PartySize="),partySize);
+        epicProbe=FParse::Param(FCommandLine::Get(),TEXT("EpicProbe"));
+        startedAt=FPlatformTime::Seconds();
+        if(peerTest!=99)d.Options.french=0; // Preserve the language bytes during migration checks.
+        c.nick=FString::Printf(TEXT("Hero%d"),peerTest);
+        c.pilot=(peerTest-1)%5;
+        initialKills=d.Profile.kills;
+        if(auto* fps=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS")))fps->Set(24.f,ECVF_SetByCode);
+    }
+}
+bool PartyAction(Action a){
+    auto& c=ui.lobby;
+    if(a==Action::Rematch){c.again=!c.again;return true;}
+    bool listed=a==Action::SelectRoom;
+    if(a==Action::Visibility){
+        c.wantPublic=!c.wantPublic;
+        if(Net.wire)Net.Visibility(c.wantPublic);
+        return true;
+    }
+    if(a==Action::Refresh){
+        c.offset=0;
+        if(Net.wire&&!c.listingError.IsEmpty()){Net.Close(true);a=Action::Browse;}
+        else{Net.Refresh();return true;}
+    }
+    if(ui.page==Page::Browser&&Net.wire){
+        if(a==Action::Leave){Net.Close(true);c.pending=c.editing=false;ui.page=Page::Company;return true;}
+        if(listed){
+            if(ui.index==-1&&!c.lastJoined.IsEmpty())c.code=c.lastJoined;
+            else if(c.rows.IsValidIndex(ui.index))c.code=c.rows[ui.index].route;
+            else return true;
+        }
+        if(listed||a==Action::Join)Net.Close(true);
+    }
+    if(a==Action::Host||a==Action::Join||a==Action::Local||a==Action::Browse||listed){
+        if(Net.wire||c.nick.IsEmpty())return true;
+        if(a==Action::Join&&!peerTest)FPlatformApplicationMisc::ClipboardPaste(c.code);
+        c.code=c.code.TrimStartAndEnd();
+        FFileHelper::SaveStringToFile(c.nick,*(Book.Folder/TEXT("Name.txt")));
+        c.saveRun=(d.networkPrefs&4)!=0;c.gear=d.collection.worn();c.charm=d.charm;
+        c.refreshTraining(d.Profile);
+        if(a==Action::Host||a==Action::Local)c.tier=c.campaign?FMath::Min(ui.tier,flight::unlocked(d.collection)):0;
+        Net.Open(c,Book.Folder,a==Action::Host||a==Action::Local,a==Action::Local,d.Options.french!=0,peerTest!=0,a==Action::Browse);
+        ui.page=a==Action::Browse?Page::Browser:Page::Lobby;
+        c.camp=ui.page==Page::Lobby;c.table=false;c.destination=-1;c.campInput={};
+        for(auto& visitor:c.walkers)visitor={};
+        return true;
+    }
+    if(!Net.wire)return false;
+    if(a==Action::Invite){
+        FPlatformApplicationMisc::ClipboardCopy(*c.code);
+        Notice(d.Options.french?TEXT("Code copié"):TEXT("Invitation copied"));
+    }
+    if(a==Action::Leave)LeaveParty();
+    if(a==Action::Launch&&ui.page==Page::Lobby)Net.Start(c);
+    if((a==Action::Choose||a==Action::Road)&&c.playing)Net.Choose(ui.index);
+    return true;
+}
+void CreditParty(){
+    const auto& v=Net.Confirmed();
+    auto& p=d.Profile;
+    auto* entry=&d.sessions[0];
+    for(auto& e:d.sessions)if(e.match==Net.match){entry=&e;break;}
+    if(entry->match!=Net.match){
+        for(int i=11;i>=1;--i){d.sessions[i]=d.sessions[i-1];d.granted[i]=d.granted[i-1];}
+        d.granted[0]=0;
+        *entry={Net.match,0,0};
+    }
+    // Only validated cumulative increments are credited. The watermark
+    // and the progression are in the same checksummed, alternating save.
+    Grant(v,ui.lobby.seat,d.granted[entry-d.sessions]);
+    if(v.route.ending){
+        const auto before=d.collection.endings;
+        flight::recordVictory(d.collection,v);ui.collection=d.collection;
+        if(before!=d.collection.endings)Save();
+    }
+    const int coins=FMath::Max(0,v.coins-entry->coins);
+    const int kills=FMath::Max(0,v.kills-entry->kills);
+    if(!coins&&!kills&&v.wave<=p.bestWave)return;
+    entry->coins+=coins;entry->kills+=kills;
+    p.coins=FMath::Min(1000000000,p.coins+coins);
+    p.kills=FMath::Min(1000000000,p.kills+kills);
+    p.mastery[v.pilot]=FMath::Min(1000000000,p.mastery[v.pilot]+kills);
+    p.bestWave=FMath::Max(p.bestWave,v.wave);
+    p.seenEnemies|=v.seen;p.regions|=v.regions;p.secrets|=v.secrets;
+    if(coins||checkpoint>4)Save();
+}
+void LeaveParty(bool silent=false){
+    auto& c=ui.lobby;
+    if(c.playing){CreditParty();Save();}
+    if(peerTest&&Net.ended)TestEnd();
+    Net.Close(silent);
+    c.camp=c.table=false;ui.practice.Reset();
+    c.help=false;c.confirm=0;c.unreadySeq=0;
+    if(ui.back==Page::Lobby)ui.back=Page::Home;
+    c.pending=c.playing=c.ready=c.stale=c.wantPublic=c.resume=c.finished=c.again=false;
+    Net.FindSave(c,Book.Folder);
+    ui.page=Page::Home;ui.suspended=d.Active!=0;ui.pilot=d.Pilot;
+    InFlight=cast=dash=skill=false;acc=hold=ui.callTime=0;Stage.streaks.Reset();
+}
+void PartyTick(float dt){
+    auto& c=ui.lobby;
+    const bool playing=c.playing;
+    flight::Input input;
+    if(playing&&!c.help&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
+        input=Sample();input.cast=cast;input.dash=dash;input.skill=skill;
+    }
+    if(peerTest&&playing&&!c.help){
+        input=flight::autopilot(Net.view,c.seat);
+        // The normal bot waits for nearby enemies. Exercise a real cast on
+        // each QA peer even if allies clear everything outside melee range.
+        if(!storyProbe&&Net.view.seconds>=1&&!c.party[c.seat].pose.casts)input.cast=true;
+        if(storyProbe&&!vaultProbe&&!Net.view.route.choosing){
+            input.skill=Net.view.seconds==2&&!Net.view.skill.uses;
+            if(c.host&&!Net.view.casts)input.cast=true;
+            if(!restoreProbe&&!c.host&&Net.view.seconds>=5){
+                input={};input.revive=c.rescues[0].time>0;
+            }
+        }
+    }
+    if(effectsTrial&&playing){
+        input={};
+        if(c.host)input.skill=Net.view.tick>=32&&!Net.view.skill.uses;
+        else if(Net.view.seconds>=2&&!c.party[c.seat].pose.casts){
+            input.cast=true;input.target={4,0};input.hasTarget=true;
+        }
+    }
+    cast=dash=skill=false;
+    const bool wasFinished=c.finished;
+    const uint32 oldRound=c.round;
+    const bool choosing=playing&&Net.view.reward;
+    if(!playing)input.move=c.campInput;
+    Net.Step(c,dt,input);
+    if(Net.ended){
+        const FString message=Net.error;
+        LeaveParty();
+        Notice(message);ui.noticeUntil=ui.time+9;
+        return;
+    }
+    if(!c.playing)return;
+    if(c.finished||Net.view.reward||Net.view.route.choosing){c.help=false;}
+    if(c.finished){
+        if(!wasFinished){
+            CreditParty();Save();InFlight=false;ui.noticeUntil=0;
+        }
+        ui.page=Page::Results;
+        return;
+    }
+    if(!playing||wasFinished){
+        c.camp=c.table=false;ui.practice.Reset();
+        ui.lobby.again=false;
+        InFlight=true;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
+        ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
+    }
+    if(Net.view.reward&&oldRound!=c.round)ui.last=Page::Play;
+    if(choosing&&!Net.view.reward&&(c.automatic&(1<<c.seat))){
+        Notice(d.Options.french?TEXT("Délai écoulé • Choix automatique"):TEXT("Time up • Upgrade selected automatically"));
+    }
+    ui.page=Net.view.route.choosing?Page::Roads:Net.view.reward?Page::Draft:Page::Play;
+    checkpoint+=dt;
+    if(!Net.changed)return;
+    CreditParty();
+    for(int i=0;i<Net.view.nFx;++i){
+        auto& fx=Net.view.fx[i];
+        Stage.Burst(fx);
+        if(effectsTrial){
+            if(fx.kind==flight::BoneBurst){
+                Check(fx.p.x==4&&FMath::Abs(fx.p.y)<=1&&fx.value==4,TEXT("burst at skeleton"));
+                ++blastsSeen;
+            }
+            if(fx.kind==flight::PowerWave&&fx.c.x==7)++iceSeen;
+            if(fx.kind==flight::Chain&&fx.value>0){
+                Check(fx.c.x==arcsSeen,TEXT("ordered lightning"));++arcsSeen;
+            }
+        }
+        if(fx.kind==flight::PowerCast)Music.Fire(30+FMath::Clamp(int(fx.c.x)-1,0,8)%5);
+        else if(flight::cue(fx.kind)>=0)Music.Fire(flight::cue(fx.kind));
+    }
+}

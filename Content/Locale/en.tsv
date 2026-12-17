@@ -1,0 +1,830 @@
+Chevalier	Knight
+Lame enchantée. Fauche en arc, dévie les tirs et accélère après chaque esquive.	An enchanted blade sweeps in an arc, deflects shots and strikes faster after a dodge.
+Brisefer	Ironbreaker
+Sa hache repousse et fragilise. Frapper trois ennemis d’un coup rend 3 de bouclier.	Your axe drives enemies back and makes them vulnerable. Hit three at once to restore 3 shield.
+Rôdeuse	Ranger
+Arc long. Ses flèches transpercent la horde. Viser à la main favorise les critiques.	Longbow arrows pierce the horde. Manual aim increases your critical hit chance.
+Arcaniste	Arcanist
+Bâton runique. Deux orbes guidés et une esquive vive, mais peu de vie.	A runic staff fires two homing orbs. Quick dodges make up for low health.
+Paladin	Paladin
+Marteau ardent. Embrase ses cibles et irradie les ennemis proches.	Set enemies ablaze with your hammer and sear nearby foes with your aura.
+Danse d’acier	Steel Dance
+Tournez en avançant. Votre lame frappe quatre fois autour de vous et renvoie les tirs.	Spin as you move. Your blade strikes four times around you and reflects incoming shots.
+Fendeterre	Earthsplitter
+Visez une direction. Une faille de pierre brise les charges et culmine en une explosion.	Aim in a direction to split the ground. The rift interrupts charges and ends in a blast.
+Ronceciel	Briarfall
+Visez le sol. Cinq volées de flèches clouent vos proies sur place et les rendent vulnérables.	Aim at the ground. Five volleys pin enemies in place and make them vulnerable.
+Pas astral	Astral Step
+Traversez les ennemis vers le curseur. Déchirez votre trajectoire et gelez les deux extrémités.	Blink toward the cursor, tearing through enemies in your path and freezing foes at both ends.
+Aube sacrée	Sacred Dawn
+Dressez un refuge de lumière. Restez dans son halo pour guérir pendant que vos ennemis brûlent.	Raise a sanctuary of light. Stay inside its glow to heal while your enemies burn.
+Disponible	Available
+Éliminer 40 ennemis en une bataille	Defeat 40 enemies in one battle
+Toucher 3 ennemis avec un seul pouvoir	Hit 3 enemies with a single power
+Visiter 4 autels en une bataille	Visit 4 altars in one battle
+Abattre un gardien majeur	Defeat a major guardian
+Forêt du serment	Oathwood
+Donjon de l’automne	Autumn Keep
+Cryptes d’améthyste	Amethyst Crypts
+Col du givre	Frost Pass
+Forges du crépuscule	Twilight Forges
+Squelette	Skeleton
+Lancier	Spearman
+Archer	Archer
+Nécrophage	Ghoul
+Loup	Wolf
+Garde	Guard
+Rat	Rat
+Fossoyeur	Gravedigger
+Inquisiteur	Inquisitor
+Arbalétrier	Crossbowman
+Alchimiste	Alchemist
+Sorcière	Witch
+Chevalier noir	Black Knight
+Ermite	Hermit
+Occultiste	Occultist
+Berserker	Berserker
+Golem	Golem
+Banshee	Banshee
+Roi des rats	Rat King
+Faucheur	Reaper
+Roi-liche	Lich King
+Hydre	Hydra
+Haut prêtre	High Priest
+Dragon des cendres	Ash Dragon
+Prince infernal	Infernal Prince
+Volcanique	Volcanic
+Régénérant	Regenerating
+Électrique	Charged
+Blindé	Armored
+Miroir	Mirror
+Givrant	Frostbound
+Magnétique	Magnetic
+Nécromant	Necromancer
+Pluie d’or	Golden Rain
+Des autels apparaissent en chaîne.	Altars appear in quick succession.
+Orage sec	Dry Storm
+La foudre cible votre position.	Lightning strikes your position.
+Vermine	Vermin
+Une nuée de rats rejoint la bataille.	A swarm of rats joins the battle.
+Pas du lièvre	Hare’s Step
+Le délai d’esquive est divisé par deux.	Your dodge cooldown is halved.
+Mirage	Mirage
+Des zones de soin s’ouvrent.	Healing pools appear.
+Chasse royale	Royal Hunt
+Trois élites rapportent des éclats.	Hunt three elites for shards.
+Herse	Portcullis
+Des rayons maudits balayent le sol.	Cursed beams sweep across the ground.
+Pleine lune	Full Moon
+Les tirs ennemis avancent au ralenti.	Enemy shots move in slow motion.
+Abysses	The Abyss
+Évitez les puits de gravité.	Avoid the gravity wells.
+Charnier	Mass Grave
+Des nécrophages envahissent l’arène.	Ghouls flood the arena.
+Silence	Silence
+Les armes se taisent. Les pouvoirs frappent double.	Weapons fall silent. Powers deal double damage.
+Âmes rebelles	Restless Souls
+Les ennemis vaincus explosent en projectiles alliés.	Fallen enemies burst into friendly projectiles.
+Éclipse	Eclipse
+Les ombres au sol brûlent après un court délai.	Shadows on the ground ignite after a short delay.
+Murs de cristal	Crystal Walls
+Tous les tirs rebondissent en bordure.	All shots bounce off the edge of the arena.
+Lueur d’aube	First Light
+L’expérience des éliminations est doublée.	Kills grant double experience.
+Trident	Trident
+Chaque salve tire deux projectiles obliques à 65 % de puissance.	Each volley fires two angled shots at 65% strength.
+Arrière-garde	Rear Guard
+Tirez aussi vers l’arrière.	Fire an extra shot behind you.
+Perce-maille	Mail Piercer
+Les tirs traversent deux cibles supplémentaires.	Shots pierce two additional targets.
+Ricochet	Ricochet
+Les tirs repartent vers une cible proche après impact.	Shots bounce toward a nearby target on impact.
+Lucioles	Fireflies
+Les tirs suivent l’ennemi proche. Les orbes de l’arcaniste virent plus vite.	Shots track nearby enemies. The Arcanist’s orbs turn faster.
+Sang de dragon	Dragon Blood
+Les impacts embrasent leurs cibles. Les flammes du paladin durent six secondes.	Weapon hits apply Burn for 3 s, or 6 s for the Paladin.
+Givre	Frost
+Les tirs ralentissent les ennemis.	Shots slow enemies.
+Orage	Thunderstorm
+Les critiques propagent la foudre vers deux voisins.	Critical hits trigger up to two Lightning strikes on nearby enemies.
+Œil vif	Keen Eye
+Double les chances de coup critique en tir automatique.	Double your critical hit chance with auto-attacks.
+Croc	Fang
+Les critiques repoussent les ennemis et les rendent vulnérables.	Critical hits knock enemies back and apply Mark.
+Longue portée	Longshot
+Les tirs sont plus rapides et portent plus loin.	Shots travel faster and farther.
+Première frappe	First Strike
+Les tirs infligent 60 % de dégâts en plus aux ennemis indemnes.	Shots deal 60% more damage to enemies at full health.
+Soleil couchant	Setting Sun
+Les tirs achèvent les ennemis ordinaires sous 25 % de vie.	Shots finish off ordinary enemies below 25% health.
+Pointe lourde	Heavy Tip
+Les projectiles grossissent et frappent 20 % plus fort.	Projectiles grow larger and deal 20% more damage.
+Onde de choc	Shockwave
+Une fois sur cinq, un impact déclenche une onde de choc.	One in five hits releases a shockwave.
+Impulsion	Impulse
+L’esquive libère six flèches dans toutes les directions.	Dodging fires six arrows in all directions.
+Pavois de cuivre	Copper Pavise
+Infligez des dégâts de collision pendant l’esquive.	Damage enemies you dodge through.
+Braises	Embers
+Embrasez les ennemis au départ de chaque esquive.	Ignite nearby enemies when you start a dodge.
+Dégel	Thaw
+L’esquive gèle les ennemis à l’arrivée.	Apply Chill to nearby enemies at the end of a dodge.
+Réflexe	Reflex
+Esquivez à travers les projectiles pour les retourner.	Dodge through projectiles to reflect them.
+Pas du loup	Wolf’s Step
+Récupérez votre esquive 30 % plus vite.	Reduce your dodge cooldown by 30%.
+Longue foulée	Long Stride
+L’esquive porte plus loin et accorde une protection prolongée.	Dodge farther and stay protected longer.
+Garde haute	High Guard
+L’esquive régénère deux points de bouclier.	Dodging restores 2 shield.
+Élan	Momentum
+Tirez en rafale après chaque esquive.	Gain 65% attack speed for 1.5 s after dodging.
+Second souffle	Second Wind
+Chaque esquive réduit de 0,7 s la recharge du pouvoir.	Each dodge reduces your power cooldown by 0.7 seconds.
+Ampleur	Reach
+Augmentez le rayon des effets de votre pouvoir de 25 %.	Increase your power’s radius by 25%.
+Offrande	Offering
+Votre pouvoir rend 2 PV par ennemi distinct touché, jusqu’à 10 PV.	Your power restores 2 HP per enemy hit, up to 10 HP. Each enemy counts once.
+Impatience	Impatience
+Réduisez la recharge du pouvoir de 22 %.	Reduce your power cooldown by 22%.
+Vœu de célérité	Vow of Swiftness
+Toucher trois ennemis avec un pouvoir réarme votre esquive.	Hit three enemies with a single power to reset your dodge.
+Exorcisme	Exorcism
+Les tirs interceptés par votre pouvoir explosent et blessent les ennemis.	Shots intercepted by your power explode and damage enemies.
+Ciel brisé	Shattered Sky
+Lancer un pouvoir déclenche une chaîne de trois éclairs.	Casting your power triggers up to 3 Lightning strikes.
+Morsure de l’hiver	Winter’s Bite
+Votre pouvoir gèle ses victimes et les rend vulnérables.	Power hits apply Chill for 3 s and Mark for 4 s.
+Rempart	Rampart
+Lancer un pouvoir donne 12 points de bouclier.	Using your power grants 12 shield.
+Sentence	Judgment
+Votre pouvoir frappe deux fois plus fort les ennemis sous la moitié de leur vie.	Your power deals double damage to enemies below half health.
+Sablier	Hourglass
+Lancer un pouvoir ralentit les ennemis pendant une seconde.	Casting your power slows enemies for 1 s.
+Flammèche	Kindling
+Les ennemis en feu explosent en mourant.	Burning enemies explode on death.
+Frimas	Rime
+Les ennemis gelés libèrent cinq flèches en mourant.	Chilled enemies release five arrows when you kill them.
+Choc thermique	Thermal Shock
+Frapper une cible à la fois gelée et en feu triple les dégâts.	Weapon hits deal triple damage to enemies with both Chill and Burn.
+Conducteur	Conductor
+La foudre embrase et marque ses victimes.	Your Lightning applies Burn for 3 s and Mark for 4 s.
+Pyromancie	Pyromancy
+Le feu inflige le double de dégâts aux cibles vulnérables.	Your Burn deals double damage to marked enemies.
+Malédiction	Curse
+Une élimination sur huit libère trois projectiles guidés.	Every eighth kill releases three homing projectiles.
+Effervescence	Fervor
+Dix éliminations sans subir de dégâts réarment l’esquive.	Defeat ten enemies without taking damage to reset your dodge.
+Onde de retour	Reprisal
+Quand vous êtes touché, repoussez les ennemis proches par une onde.	When hit, release a wave that pushes nearby enemies back.
+Vengeance	Vengeance
+Après avoir subi des dégâts, accélérez le tir pendant trois secondes.	Attack faster for three seconds after taking damage.
+Dents de verre	Glass Fangs
+Tuer une élite rend 5 PV et 3 de bouclier. Délai de quatre secondes.	Killing an elite restores 5 HP and 3 shield. Four-second cooldown.
+Couronne	Crown
+Chaque seconde, une aura blesse et embrase les ennemis proches.	Every second, your aura damages nearby enemies and applies Burn.
+Résilience	Resilience
+Si vous êtes gravement blessé, régénérez de la vie chaque seconde.	Regenerate health every second while badly wounded.
+Vigueur	Vigor
+Gagnez 35 points de vie maximum et soignez vos blessures.	Gain 35 maximum HP and heal your wounds.
+Vase sacré	Sacred Vessel
+Chaque autel libère une onde et recharge le bouclier.	Each altar releases a shockwave and restores shield.
+Aimant	Magnet
+Absorbez les autels à distance et doublez leur gain d’expérience.	Claim altars from a distance and earn twice as much experience from them.
+Bannière	Banner
+Un bouclier se recharge entre les vagues.	Restore shield between waves.
+Marche forcée	Forced March
+Près de la bordure, courez et attaquez plus vite.	Move and attack faster near the edge of the arena.
+Sang-froid	Composure
+À l’arrêt, gagnez 55 % de cadence de tir.	Gain 55% attack speed while standing still.
+Dernier mot	Last Word
+Sous 30 % de vie, chaque tir est critique.	At 30% HP or less, every shot is a critical hit.
+Éclaircie	Sunbreak
+Vos choix de sort restaurent 15 points de vie.	Choosing an upgrade restores 15 HP.
+Esprits jumeaux	Twin Spirits
+Deux esprits traquent vos ennemis à chaque salve.	Two spirits hunt your enemies with every volley.
+Éternité	Eternity
+Chaque quatrième pouvoir est prêt à nouveau dès la fin de son effet.	Every fourth cast skips the cooldown. Cast again when the effect ends.
+Jugement	Reckoning
+Chaque esquive lance une chaîne de quatre éclairs.	Each dodge triggers up to 4 Lightning strikes.
+Œuf du soleil	Sun Egg
+Revenez une fois à la vie en purgeant les tirs ennemis.	Revive once, clearing all enemy projectiles.
+Météore	Meteor
+Chaque seconde, une onde explosive cible l’ennemi le plus imposant.	An explosion strikes the largest enemy every second.
+Cuirasse	Breastplate
+Démarrez avec 10 points de vie supplémentaires.	Start with 10 extra HP.
+Talisman	Talisman
+Démarrez avec 12 points de bouclier.	Start with 12 shield.
+Grèves	Greaves
+Augmentez la vitesse de course de 7 %.	Increase movement speed by 7%.
+Boussole	Compass
+Raccourcissez la recharge de l’esquive de 8 %.	Reduce your dodge cooldown by 8%.
+Acier	Steel
+Gagnez un point de dégâts par tir.	Deal 1 extra damage per shot.
+Glyphe	Glyph
+Vos pouvoirs infligent 20 % de dégâts en plus.	Your power deals 20% more damage.
+Cachet	Signet
+Les autels rapportent deux éclats supplémentaires.	Altars grant two additional shards.
+Grimoire	Grimoire
+Le premier choix de sort arrive plus tôt.	Earn your first upgrade sooner.
+Lisière	Threshold
+Gagnez une seconde de protection au début des vagues.	Gain one second of protection at the start of each wave.
+Fer de lance	Spearhead
+Démarrez chaque vague avec trois secondes de tir rapide.	Begin each wave with three seconds of rapid fire.
+Baume	Balm
+Récupérez cinq points de vie en fin de vague.	Restore 5 HP at the end of each wave.
+Écaille	Scale
+Prolongez la protection après un coup.	Stay protected longer after taking a hit.
+Sablier d’or	Golden Hourglass
+Réduisez la recharge de votre pouvoir de 10 %.	Reduce your power cooldown by 10%.
+Fanal	Beacon
+Chaque vague comporte un autel supplémentaire.	An extra altar appears in each wave.
+Encrier	Inkwell
+Les élites rapportent davantage d’expérience.	Elites grant more experience.
+Dague d’or	Golden Dagger
+Augmentez la chance de critique de cinq points.	Increase your critical hit chance by 5 percentage points.
+Flèche	Arrow
+Accélérez vos projectiles de 15 %.	Increase projectile speed by 15%.
+Aurore	Daybreak
+Chaque gardien majeur vaincu remplit la jauge de vie.	Defeating a major guardian restores all your health.
+Reliquaire	Reliquary
+Lancer un pouvoir dissipe aussi les tirs à moins de 4 m de vous.	Using your power also clears enemy shots within 4 m of you.
+Couronne impériale	Imperial Crown
+Obtenez un sort rare au premier niveau gagné.	Choose a rare upgrade the first time you level up.
+Premier essai	First Trial
+Terminez une bataille.	Finish a battle.
+Baptême du feu	Trial by Fire
+Éliminez 40 ennemis en une bataille.	Defeat 40 enemies in a single battle.
+Coup de maître	Masterstroke
+Touchez trois ennemis avec un seul pouvoir.	Hit three enemies with a single power.
+Pèlerinage	Pilgrimage
+Visitez quatre autels en une bataille.	Visit four altars in a single battle.
+Tête couronnée	Crown Bearer
+Battez un gardien majeur.	Defeat a major guardian.
+Une éclaircie	A Glimmer of Hope
+Atteignez la deuxième vague.	Reach wave 2.
+Bastion	Bastion
+Atteignez la dixième vague.	Reach wave 10.
+Forteresse	Fortress
+Atteignez la vingtième vague.	Reach wave 20.
+Cinq royaumes	Five Kingdoms
+Visitez les cinq régions.	Visit all five realms.
+Prestige	Prestige
+Éliminez dix élites en une bataille.	Defeat ten elites in a single battle.
+Spirale	Spiral
+Enchaînez 25 éliminations sans subir de dégâts.	Defeat 25 enemies in a row without taking damage.
+Prodige	Prodigy
+Enchaînez 100 éliminations sans subir de dégâts.	Defeat 100 enemies in a row without taking damage.
+Point d’orgue	Crescendo
+Touchez six ennemis avec un seul pouvoir.	Hit six enemies with a single power.
+Héritage	Legacy
+Utilisez 50 pouvoirs au total.	Use your power 50 times in total.
+Contretemps	Counterpoint
+Dissipez ou renvoyez 25 projectiles en une bataille.	Dispel or reflect 25 projectiles in a single battle.
+Garde de nuit	Night Watch
+Survivez dix minutes.	Survive for ten minutes.
+Chronique	Chronicle
+Éliminez mille ennemis au total.	Defeat 1,000 enemies in total.
+Recueil	Anthology
+Découvrez 20 sorts.	Discover 20 upgrades.
+Bibliothèque	Library
+Découvrez 50 sorts.	Discover 50 upgrades.
+Constellation	Constellation
+Équipez les vingt améliorations permanentes puis terminez une bataille.	Finish a battle with all twenty permanent upgrades equipped.
+Fresque	Fresco
+Rencontrez quinze types d’ennemis.	Encounter fifteen enemy types.
+Persévérance	Perseverance
+Terminez dix batailles.	Finish ten battles.
+Virtuose	Virtuoso
+Atteignez le niveau 20.	Reach level 20.
+Sans limite	Boundless
+Battez cinq gardiens majeurs en une bataille.	Defeat five major guardians in a single battle.
+Prophétie	Prophecy
+Trouvez un secret.	Find a secret.
+Calme	Stillness
+Aucun serment actif.	No active oath.
+Serment du cerf	Oath of the Stag
+Courez 32 % plus vite. L’esquive se recharge 20 % moins vite.	Move 32% faster. Your dodge cooldown is 20% longer.
+Serment de la chasse	Oath of the Hunt
+Huit flèches surgissent à chaque pouvoir. Vos tirs portent 30 % moins loin.	Using your power fires eight arrows. Your shots lose 30% of their range.
+Serment du scribe	Oath of the Scribe
+Les pouvoirs triplent leurs dégâts. Les projectiles perdent 25 % de puissance.	Your power deals triple damage. Projectiles deal 25% less damage.
+Serment du roc	Oath of Stone
+Subissez 40 % de dégâts en moins. Votre vitesse de course baisse de 20 %.	Take 40% less damage. Move 20% slower.
+Serment de l’usurier	Oath of the Usurer
+Doublez les récompenses des éliminations. Subissez 30 % de dégâts en plus.	Earn double rewards from kills. Take 30% more damage.
+Serment du veilleur	Oath of the Watcher
+Un champ détourne les tirs proches chaque seconde. Recharge d’esquive allongée.	Deflect nearby projectiles every second. Your dodge takes longer to recharge.
+Serment de la forge	Oath of the Forge
+Chaque esquive lance quatre mines alliées. Votre pouvoir perd 30 % de puissance.	Drop four friendly mines with each dodge. Your power deals 30% less damage.
+Serment du duel	Oath of the Duel
+Tirez deux fois plus vite à moins de six mètres, moitié moins vite au-delà.	Fire twice as fast within six meters and half as fast beyond.
+Serment du gouffre	Oath of the Abyss
+Une onde aspire et blesse les ennemis proches. Vous perdez votre bouclier.	A pulse pulls nearby enemies in and damages them. You lose your shield.
+Clic droit	Right click
+Clic gauche	Left click
+Clic molette	Middle click
+Espace	Space
+Maj. gauche	Left Shift
+Maj. droite	Right Shift
+Ctrl gauche	Left Ctrl
+  éclat	  shard
+  éclats	  shards
+S I L L A G E	S I L L A G E
+Échap    Retour	Esc    Back
+Sillage	Sillage
+L E   S E R M E N T   D E S   C E N D R E S	T H E   O A T H   O F   A S H E S
+Continuer la partie	Continue
+Nouvelle partie	New Game
+Forge	Forge
+Coop   •   Groupe, sans cumul	Co-op   •   Shared, does not stack
+Coop   •   Votre héros uniquement	Co-op   •   Your hero only
+   •   Ou 80 éliminations en coop pour apprendre.	   •   Or 80 co-op kills to train.
+Chroniques	Chronicles
+Art du combat	Combat Guide
+Réglages	Settings
+Crédits	Credits
+Quitter	Quit
+Flèches    Parcourir    /    Entrée    Valider	Arrows    Navigate    /    Enter    Select
+Record     •     Vague 	Best     •     Wave\s
+La veillée	The Vigil
+CHOISISSEZ VOTRE HÉROS	CHOOSE YOUR HERO
+Graine	Seed
+Aléatoire	Random
+Effacer	Clear
+Saisissez un nombre pour rejouer le même parcours.	Enter a number to replay the same adventure.
+Au combat	Enter Battle
+Héros verrouillé	Hero locked
+Tab    Changer de héros	Tab    Change hero
+Nouvelles parties solo et coop. Talents conservés à la reprise.	New solo and co-op runs. Saved runs keep their talents.
+Gauche   /   Droite      Changer de héros	Left   /   Right      Change hero
+Niv. 	Lv.\s
+ PV	 HP
+Vague  	Wave\s\s
+Restants  	Remaining\s\s
+Accalmie    •    	Respite    •\s\s\s\s
+ s	 s
+P R O C H A I N E   T E R R E	N E X T   R E A L M
+L E   G A R D I E N   A P P R O C H E	T H E   G U A R D I A N   A P P R O A C H E S
+Esquive	Dodge
+ vaincu	 defeated
+ vaincus	 defeated
+    Marcher     /     Attaque automatique     /     Échap    Pause	    Move     /     Auto-attack     /     Esc    Pause
+    /    Visez avec la souris	    /    Aim with the mouse
+    /    Lancez votre pouvoir	    /    Use your power
+    Esquivez pour traverser les ennemis	    Dodge through enemies
+    Maintenez pour viser manuellement	    Hold to aim manually
+Rejoignez les autels dorés pour gagner des éclats.	Reach golden altars to earn shards.
+Échap    Pause, sorts et art du combat	Esc    Pause, upgrades and combat guide
+APOGÉE	ASCENSION
+Prêtez serment	Swear an Oath
+Ce choix remplace le serment actif    /    	Replaces your current oath    /\s\s\s\s
+Un seul serment peut vous lier à la fois.	Only one oath can bind you at a time.
+BUTIN RARE	RARE LOOT
+NIVEAU  	LEVEL\s\s
+Choisissez un sort	Choose an Upgrade
+Serment	Oath
+Arme	Weapon
+Pouvoir	Power
+Réaction	Reaction
+Survie	Survival
+Rare	Rare
+Choisir	Choose
+1   /   2   /   3     Choix direct          •          Échap     Pause et sorts	1   /   2   /   3     Choose directly          •          Esc     Pause and upgrades
+Entrée    Choisir          •          Échap    Pause et sorts	Enter    Choose          •          Esc    Pause and upgrades
+Dernier souffle	Last Breath
+Fin du combat	Battle's End
+Répit	Respite
+Durée du combat	Battle time
+Ennemis vaincus	Enemies defeated
+Pouvoirs lancés	Powers used
+Record de cibles	Most targets hit
+Éclats récoltés	Shards earned
+Coup fatal     /     	Killing blow     /\s\s\s\s\s
+BATAILLE ACHEVÉE	BATTLE OVER
+JEU EN PAUSE	GAME PAUSED
+Reprendre	Resume
+Mes sorts	My Upgrades
+Sauvegarder et revenir au menu	Save and Return to Menu
+Abandonner la partie	Abandon Run
+Repartir	Play Again
+Changer de héros	Change Hero
+Menu principal	Main Menu
+R    Rejouer avec le même héros	R    Play again with the same hero
+ succès     /     + 	 unlocked     /     +\s
+ éclats	 shards
+Débloqué	Unlocked
+Quitter le jeu ?	Quit the game?
+Abandonner la partie ?	Abandon this run?
+Vos progrès sont enregistrés sur cet appareil.	Your progress is saved on this device.
+Vos éclats seront conservés. Cette bataille sera terminée.	You will keep your shards. This battle will end.
+Annuler	Cancel
+Abandonner	Abandon
+Volume général	Master volume
+Musique	Music
+Effets sonores	Sound effects
+Secousses de caméra	Camera shake
+Intensité des effets visuels	Visual effects intensity
+Conseils en combat	Combat tips
+Affichage	Display mode
+Résolution de rendu	Render resolution
+Limite d’images par seconde	Frame rate limit
+Langue	Language
+Oui	Yes
+Non	No
+Fenêtré	Windowed
+Plein écran sans bordure	Borderless fullscreen
+Automatique	Automatic
+Illimitée	Unlimited
+Configurer les commandes	Configure Controls
+Tab    Commandes	Tab    Controls
+Sortie   	Output\s\s\s
+En plein écran, la sortie suit le bureau Windows. Le rendu règle la finesse du décor et des personnages.	In fullscreen, the output matches your Windows desktop. Render resolution changes the level of detail in the scene.
+Automatique utilise la taille de la fenêtre ou de l’écran.	Automatic uses your window or screen size.
+Flèches haut et bas pour naviguer. Gauche et droite pour modifier une valeur.	Use the up and down arrows to navigate. Use left and right to change a setting.
+Les changements sont enregistrés sur cet appareil.	Changes are saved on this device.
+Commandes	Controls
+Haut	Up
+Gauche	Left
+Bas	Down
+Droite	Right
+Visée manuelle	Manual aim
+Appuyez sur une touche	Press a key
+Échap    Annuler	Esc    Cancel
+Rétablir AZERTY	Reset to AZERTY
+Rétablir QWERTY	Reset to QWERTY
+Sélectionnez une action et appuyez sur la touche ou le bouton de souris à utiliser.	Select an action, then press the key or mouse button you want to use.
+Si une touche sert déjà à une autre action, les deux sont échangées.	If the key is already in use, the two bindings swap.
+LE SERMENT DES CENDRES	THE OATH OF ASHES
+Conception, développement, art et musique	Design, development, art and music
+Codex    /    Projet Surprise	Codex    /    Project Surprise
+Créé avec Unreal Engine 5 et Blender	Made with Unreal Engine 5 and Blender
+Cinzel et Outfit     •     SIL Open Font License 1.1	Cinzel and Outfit     •     SIL Open Font License 1.1
+AMÉLIORATIONS PERMANENTES     /     NOUVELLES PARTIES SOLO ET COOP	PERMANENT UPGRADES     /     NEW SOLO AND CO-OP RUNS
+Acquis	Owned
+Déjà acquis	Already owned
+Acquérir    /    	Purchase    /\s\s\s\s
+Il manque 1 éclat	Need 1 more shard
+Il manque 	Need\s
+Flèches    Choisir          /          Entrée    Acquérir	Arrows    Select          /          Enter    Purchase
+Batailles menées	Battles fought
+Meilleure vague	Best wave
+Plus longue survie	Longest survival
+Record d’éliminations	Most kills
+Gardiens majeurs vaincus	Major guardians defeated
+Succès	Achievements
+Régions	Realms
+Créatures	Creatures
+Sorts	Upgrades
+Secrets	Secrets
+SERMENT ACTIF	ACTIVE OATH
+Records	Records
+Tab    Changer d’onglet	Tab    Switch tabs
+Montez de niveau pour obtenir votre premier sort.	Level up to choose your first upgrade.
++ 5 éclats par succès	+ 5 shards per achievement
+Consommé	Used
+Actif	Active
+ACCOMPLI	COMPLETE
+OBJECTIF	OBJECTIVE
+DÉCOUVERTE	DISCOVERED
+À DÉCOUVRIR	UNDISCOVERED
+CONSOMMÉ	USED
+ACTIF	ACTIVE
+Gardien majeur	Major guardian
+Sentinelle	Sentinel
+Adversaire	Enemy
+Flèches    Parcourir	Arrows    Browse
+Flèches    Parcourir         /         Tab    Changer d’onglet	Arrows    Browse         /         Tab    Switch tabs
+Échec d’écriture du carnet. Vérifiez l’espace disponible.	Could not save your progress. Check your free disk space.
+Copie de secours chargée.	Backup save loaded.
+Carnet illisible. Profil temporaire créé.	Could not read save data. A temporary profile was created.
+Partie sauvegardée	Game saved
+Secret découvert   •   + 15	Secret found   •   + 15
+Gardien vaincu	Guardian defeated
+Autel activé	Altar activated
+Silence   •   Arme bloquée	Silence   •   Weapon disabled
+Dégâts du pouvoir ×2	Power damage ×2
+Arme bloquée	Weapon disabled
+Silence dissipé	Silence lifted
+Ouragan	Hurricane
+Six frappes au lieu de quatre sur la même durée.	Strike six times instead of four in the same time.
+Égide solaire	Sun Guard
+Chaque projectile renvoyé donne 3 de bouclier.	Gain 3 shield for every shot you reflect.
+Force des marées	Tidal Pull
+Chaque frappe attire les ennemis ordinaires vers vous.	Each strike pulls ordinary enemies toward you.
+Glacier	Glacier
+La faille glace chaque cible pendant 3 s.	Chill every target in the rift for 3 s.
+Bouche du volcan	Volcanic Maw
+La dernière explosion double ses dégâts.	The final blast deals double damage.
+Séisme	Quake
+La faille s’élargit de 55 % et repousse deux fois plus fort.	The rift grows 55% wider and pushes twice as hard.
+Flèches de braise	Cinder Arrows
+Les volées embrasent les cibles pendant 4 s.	Each volley burns its targets for 4 s.
+Déluge	Downpour
+Huit volées sur deux secondes au lieu de cinq.	Fire eight volleys in two seconds instead of five.
+Braconnière	Poacher
+Les volées volent 2 PV à chaque nouvelle cible, jusqu’à 12 PV.	Steal 2 HP per distinct target hit, up to 12 HP.
+Rémanence	Afterimage
+Une deuxième déchirure frappe juste avant la fin du pouvoir.	A second rupture strikes just before the blink ends.
+Éclat du néant	Void Shard
+La traversée inflige 65 % de dégâts en plus.	The rupture deals 65% more damage.
+Refuge astral	Astral Haven
+Chaque traversée rend 9 PV et prolonge l’invulnérabilité à 1 s.	Heal 9 HP per blink and extend immunity to 1 s.
+Soleil errant	Wandering Sun
+Le sanctuaire suit vos pas pendant toute sa durée.	The sanctuary follows you for its entire duration.
+Source de vie	Wellspring
+Chaque onde rend 6 PV et 6 de bouclier dans le halo.	Each pulse restores 6 HP and 6 shield inside the glow.
+Midi ardent	High Noon
+La dernière onde inflige quatre fois ses dégâts.	The last pulse deals quadruple damage.
+Aucun objet	Empty
+Vainquez un capitaine pour obtenir un premier choix.	Defeat a captain to earn your first choice.
+Croc de lune	Moonfang
+Les frappes critiques de votre arme infligent 35 % de dégâts en plus.	Critical hits with your weapon deal 35% more damage.
+Comète	Comet
+Une esquive libère trois étoiles guidées de puissance 32.	Dash to release three seeking stars with 32 base damage.
+Sablier du roi	King’s Hourglass
+Les éliminations réduisent la recharge du pouvoir de 0,08 s chacune.	Each kill cuts your power cooldown by 0.08 s.
+Tison sacré	Sacred Ember
+Les coups de votre arme et ses projectiles embrasent pour 4 s.	Your weapon hits and allied shots apply Burn for 4 s.
+Arc de l’orage	Stormbow
+Chaque attaque lance un éclair de 14 dégâts qui rebondit une fois.	Each attack sends a 14 damage bolt that jumps once.
+Pavois du veilleur	Watchman’s Shield
+Les dégâts reçus diminuent de 18 %.	Take 18% less damage.
+Cotte de givre	Rime Mail
+Quand on vous touche, une onde de givre frappe à 6 m.	Taking a hit unleashes a frost wave within 6 m.
+Ailes du vent	Windwings
+Déplacement accéléré de 18 %. Recharge de l’esquive réduite de 20 %.	Move 18% faster. Dodge cooldown drops by 20%.
+Ronces royales	Royal Thorns
+Chaque coup reçu inflige 90 dégâts autour de vous à 5 m.	Taking a hit deals 90 damage within 5 m.
+Calice écarlate	Crimson Chalice
+Toutes les 12 éliminations, récupérez 4 PV.	Every 12 kills restore 4 HP.
+Feu de camp	Campfire
+Gardez vos deux objets et récupérez 25 PV.	Keep both items and restore 25 HP.
+Précision	Precision
++5 points de chance de critique de l’arme.	+5 percentage points to weapon critical chance.
++12 PV maximum au départ.	Start with 12 more maximum HP.
+Concentration	Focus
+Recharge du pouvoir réduite de 8 %.	Power cooldown reduced by 8%.
+Taille croisée	Crosscut
+Les coups de lame infligent 25 % de dégâts en plus.	Blade swings deal 25% more damage.
+Chaque tir paré par la lame rend 1 de bouclier.	Each shot parried by your blade grants 1 shield.
+Grand cercle	Grand Circle
+Le rayon de la danse augmente de 20 %.	Dance radius increases by 20%.
+Fendoir	Cleaver
+La hache gagne 0,7 m de portée.	Axe reach increases by 0.7 m.
+Peau de fer	Ironhide
+Frapper trois ennemis rend 7 de bouclier au lieu de 3.	Hitting three foes grants 7 shield instead of 3.
+Rupture	Rupture
+Toutes les éruptions infligent 20 % de dégâts en plus.	All eruptions deal 20% more damage.
+Pointe d’argent	Silver Tip
+Les flèches traversent deux ennemis de plus.	Arrows pierce two more enemies.
+Pas léger	Light Step
+Chaque esquive donne 3 de bouclier.	Gain 3 shield per dodge.
+Racines profondes	Deep Roots
+Le rayon des volées augmente de 25 %.	Volley radius increases by 25%.
+Orbe jumeau	Kindred Orb
+Tirez un orbe supplémentaire par attaque.	Fire an extra orb per attack.
+Voile stellaire	Star Veil
+Chaque traversée donne 8 de bouclier.	Each blink grants 8 shield.
+Zénith	Zenith
+La portée de la traversée passe de 11 à 15 m.	Blink range increases from 11 to 15 m.
+Marteau solaire	Sunhammer
+Chaque coup de marteau inflige 30 % de dégâts en plus.	Hammer swings deal 30% more damage.
+Chaque onde du sanctuaire donne 3 de bouclier en plus.	Each sanctuary pulse grants 3 more shield.
+Clarté	Radiance
+Le rayon du sanctuaire augmente de 20 %.	Sanctuary radius increases by 20%.
+Bois protecteur	Shelterwood
+Traversez les arbres runiques pour vous soigner de 4 PV.	Pass through a rune tree to recover 4 HP.
+Bastions	Bastions
+Les bastions vous rendent 8 de bouclier.	Bastions grant 8 shield.
+Portes de cendre	Ash Gates
+Les portes retirent 2 s à la recharge du pouvoir.	Gates cut 2 s from your power cooldown.
+Stèles du gel	Frost Stones
+Les stèles libèrent une onde de givre à 6 m.	Stones unleash a frost wave within 6 m.
+Enclumes	Anvils
+Les enclumes accélèrent vos attaques pendant 3 s.	Anvils boost attack speed for 3 s.
+Poursuite	Pursuit
+Avance tout droit. Rassemblez le groupe et frappez en arc.	Advances directly. Gather a crowd and sweep through it.
+Charge	Charge
+Esquivez de côté dès que la lance se fixe.	Dodge sideways when the spear locks on.
+Tir simple	Single arrow
+Tournez autour de lui ou interposez un pilier.	Circle it or put a pillar in the way.
+Division	Split
+Laissez une issue avant le coup fatal. Les petits puisent dans la vague.	Leave an exit before the killing blow. Its brood draws from the wave.
+Meute	Pack
+Rapide et fragile. Éliminez les flancs avant de reculer.	Fast and fragile. Clear the flanks before retreating.
+Garde frontale	Shield wall
+Les projectiles perdent 52 % de leurs dégâts. Glacez ou embrasez le garde.	Shots lose 52% damage. Chill or burn the guard to break its defense.
+Nuée	Swarm
+Peu de vie. Une attaque de zone ouvre un passage.	Very little health. Area attacks cut a path through.
+Invocation	Summon
+Invoque des rats tant que des renforts restent disponibles.	Summons rats while reinforcements remain.
+Rayon	Beam
+Quittez le trait rouge avant son déclenchement.	Step off the red line before it flashes.
+Salve	Volley
+Trois tirs en éventail. Gardez vos distances pour passer entre eux.	Three spreading shots. Keep your distance to slip between them.
+Mine	Mine
+Attirez-le hors de sa mine avant l’explosion.	Lure it away from its mine before the explosion.
+Maléfice	Hex
+Après son approche elle reste immobile. Quittez le cercle sous vos pieds.	Stops after approaching. Leave the circle under your feet.
+Interception	Interception
+Anticipe votre course. Changez de direction pendant la charge.	Predicts your path. Reverse course as it charges.
+Étoile	Starburst
+Sept projectiles rayonnent autour de lui. Éloignez-vous pour ouvrir les angles.	Seven shots radiate outward. Back up to widen the gaps.
+Attraction	Pull
+Le tourbillon attire. Une esquive interrompt son emprise.	A vortex pulls you in. Dodge to break its grip.
+Lames jumelles	Twin blades
+Tenez le centre entre les rayons. Après la transition, surveillez les charges.	Stand between the beams. Watch for charges after the transition.
+Marche de pierre	Stone march
+Ses mines explosent en chaîne. Sortez de leur axe.	Its mines burst in sequence. Move off their axis.
+Cri spectral	Ghostly cry
+Traversez la couronne de projectiles avant que le vortex ne se referme.	Slip through the ring of shots before the vortex closes.
+Déferlement	Stampede
+Quittez le grand cercle et laissez passer les renforts.	Leave the large circle and let the swarm pass.
+Moisson	Reaping
+Esquivez en diagonale pour éviter les deux tirs qui encadrent sa charge.	Dodge diagonally to avoid both shots flanking the charge.
+Cortège funèbre	Funeral march
+Ses runes éclatent par vagues. Revenez sur une rune déjà éteinte.	Its runes detonate in waves. Step back onto an extinguished rune.
+Trois gueules	Three maws
+Évitez la jonction des rayons. Un angle libre s’ouvre à distance.	Avoid the beam intersection. Gaps widen with distance.
+Litanie	Litany
+Les mines forment un anneau. Tenez le centre ou esquivez vers l’extérieur.	Mines form a ring. Hold the center or dodge out.
+Souffle ardent	Fiery breath
+L’attraction précède le souffle. Gardez une esquive pour sortir du piège.	The pull precedes the breath. Save a dodge to escape.
+Évitez le premier impact puis revenez entre les deux fronts.	Dodge the first blast then return between the advancing fronts.
+Dégâts par impact	Damage per hit
+Dernier impact	Final hit
+Nombre d’impacts	Hit count
+Cumul théorique	Potential total
+Durée	Duration
+Recharge	Cooldown
+Rayon d’action	Radius
+Portée	Range
+Brûlure	Burn
+Rayon final	Final radius
+Intervalle	Interval
+Soin par seconde	Healing per second
+Bouclier par seconde	Shield per second
+Immunité	Immunity
+Soin et bouclier	Healing and shield
+Renvoi des tirs pendant toute la danse.	Shots are reflected throughout the dance.
+Chaque éruption dissipe les tirs dans son rayon.	Each eruption clears shots in its radius.
+Chaque volée dissipe les tirs dans sa zone.	Each volley clears shots in its area.
+ÉVOLUTION	EVOLUTION
+Choisissez une évolution après la deuxième vague.	Choose an evolution after wave two.
+Le cumul suppose que tous les impacts touchent une cible, avant effets secondaires, marques et défenses.	Assumes every hit lands on one target, before secondary effects, marks and defenses.
+Offensive	Offense
+Défense	Defense
+Équipement	Equipment
+Dégâts infligés	Damage dealt
+Dont pouvoir direct	Direct power damage
+Meilleur coup	Largest hit
+Coups critiques	Critical hits
+Critique automatique	Auto crit chance
+Critique manuel	Manual crit chance
+Attaques par seconde	Attacks per second
+Vie	Health
+Bouclier	Shield
+Résistance	Resistance
+Dégâts absorbés	Damage absorbed
+Soins reçus	Healing received
+Vitesse	Speed
+Recharge d’esquive	Dodge cooldown
+Armure	Armor
+Les quatre abris bloquent les tirs ennemis. Bonus partagé toutes les 12 s.	All four shelters block enemy shots. Their bonus shares a 12 s cooldown.
+Fiche des pouvoirs	Power details
+Statistiques	Statistics
+P   Statistiques	P   Statistics
+P   Pouvoir	P   Power
+Talents	Talents
+Points disponibles	Available points
+Requiert le talent au-dessus	Requires the talent above
+Apprendre   •   1 point	Learn   •   1 point
+1 point requis	1 point needed
+R   Redistribuer gratuitement	R   Reset for free
+T   Talents	T   Talents
+BUTIN LÉGENDAIRE	LEGENDARY LOOT
+Faites évoluer votre pouvoir	Evolve your power
+Choisissez votre relique	Choose your relic
+Une seule voie pour le reste de la partie.	Choose one path for the rest of this run.
+Chaque objet remplace celui du même type pour cette partie.	Each item replaces the one in its slot for this run.
+Évolution	Evolution
+Repos	Rest
+Équipé	Equipped
+Tab   Statistiques et pouvoir	Tab   Stats and power
+P   Fiche des pouvoirs	P   Power details
+Talents disponibles à la sélection du héros	Open Talents from the main menu, hero selection or lobby.
+Entrée   Bestiaire	Enter   Bestiary
+SECONDE PHASE	SECOND PHASE
+BESTIAIRE	BESTIARY
+Vie de base	Base health
+Vaincus	Defeated
+La vie augmente avec la vague.	Health scales with the wave.
+Précédent	Previous
+Suivant	Next
+Un point à 80, 400, 1 200 et 3 000 éliminations avec ce héros.	Earn a point at 80, 400, 1,200 and 3,000 kills with this hero.
+Contact de base	Base contact damage
+Les abris runiques bloquent les tirs. Traversez-les pour un bonus.	Rune shelters block shots. Step inside for a bonus.
+Échap à nouveau pour quitter le groupe	Press Esc again to leave the party
+Qualité graphique	Graphics quality
+Erreur d’écriture des réglages	Cannot save graphics settings
+Berserker écarlate	Blood Berserker
+Deux haches. Vos attaques accélèrent à mesure que vos PV diminuent.	Twin axes. Your attack speed rises as your health falls.
+Festin rouge	Blood Feast
+Déchaînez six frappes autour de vous en marchant. Chaque nouvelle victime vous rend 2 PV, jusqu’à huit victimes.	Unleash six strikes as you move. Restore 2 HP per unique target, up to eight targets.
+Carnage	Carnage
+Huit frappes en deux secondes.	Eight strikes in two seconds.
+Voracité	Voracity
+Chaque nouvelle victime rend 4 PV au lieu de 2.	Each new target restores 4 HP instead of 2.
+Exécution	Execution
+La dernière frappe inflige le triple de dégâts.	The last strike deals triple damage.
+Oracle du givre	Frost Oracle
+Un trident de glace. Les éclats de votre arme ralentissent les monstres.	An ice trident. Its shards slow monsters.
+Nuit polaire	Polar Night
+Visez le sol pour lever un blizzard. Quatre bourrasques glacent les cibles et dissipent les tirs.	Aim at the ground. Four eruptions of ice apply Chill and destroy enemy shots.
+Banquise	Ice shelf
+Le rayon du blizzard augmente de 40 %.	Blizzard radius increases by 40%.
+Grêle	Hail
+Le blizzard frappe six fois.	The blizzard strikes six times.
+Miroir de gel	Ice mirror
+Chaque bourrasque vous donne 4 de bouclier.	Gain 4 shield per gust.
+Faucheuse du voile	Veil Reaper
+Une faux et un grimoire. Les frappes de faux marquent leurs cibles et les fragilisent.	A scythe and a grimoire. Scythe strikes mark enemies, making them vulnerable.
+Moisson d’âmes	Soul Harvest
+Attirez les monstres vers le point visé. Après trois pulsations, la faille implose.	Pull monsters toward the target point. After three pulses, the rift implodes.
+Abîme	Abyss
+La dernière pulsation double ses dégâts.	The final pulse deals double damage.
+Entraves	Fetters
+Les victimes sont marquées pendant 4 s.	Targets are marked for 4 s.
+Tribut	Tribute
+La faille rend 3 PV par cible unique, jusqu’à six cibles.	Restore 3 HP per unique target, up to six targets.
+Arme des anciens	Ancestral weapon
+Dégâts de l’arme augmentés de 15 %.	Weapon damage increases by 15%.
+Souffle neuf	Second breath
+Chaque esquive rend 2 PV.	Each dodge restores 2 HP.
+Sang royal	Royal blood
+Dégâts du pouvoir augmentés de 20 %.	Power damage increases by 20%.
+Nécromancien	Necromancer
+Un sceptre d’os. Ses projectiles poursuivent les ennemis. Levez une armée puis sacrifiez-la avec Maj.	A bone sceptre. Its bolts seek enemies. Raise your army and sacrifice it with Shift.
+Légion funèbre	Grave Legion
+Trois squelettes combattent 12 s. Ils frappent toutes les 0,75 s. Les dégâts affichés sont ceux d’un coup.	Summon skeletons for 12 s. They strike every 0.75 s. Damage is shown per strike.
+Garde éternelle	Deathless Watch
+Les squelettes durent 16 s.	Skeletons last 16 s.
+Os tranchants	Razor Bones
+Les squelettes infligent 50 % de dégâts en plus.	Skeletons deal 50% more damage.
+Dîme de sang	Blood Tithe
+Chaque coup de squelette vous rend 1 PV.	Each hit by a skeleton restores 1 HP to you.
+Gagnez 18 de bouclier et dissipez les tirs dans un rayon de 3 m pendant 3 s.	Gain 18 shield and erase hostile shots within 3 m for 3 s.
+Aimant de fer	Iron Grip
+Attirez les monstres à moins de 8 m. Infligez 60 dégâts et marquez-les 3 s.	Pull in enemies within 8 m, deal 60 damage and apply Mark for 3 s.
+Éventail	Fan of Arrows
+Tirez 9 flèches de 32 dégâts vers le curseur.	Fire 9 arrows towards the cursor for 32 damage each.
+Foudre vive	Living Storm
+La foudre frappe jusqu’à 7 fois pour 52 dégâts par impact.	Lightning strikes up to 7 times for 52 damage per hit.
+Grâce	Grace
+Rendez 20 PV à tous les alliés vivants dans un rayon de 8 m, vous compris.	Restore 20 HP to yourself and all living allies within 8 m.
+Soif de sang	Bloodlust
+Pendant 4 s, attaquez 65 % plus vite et récupérez 3 PV par élimination.	Attack 65% faster and recover 3 HP per kill for 4 s.
+Fracture	Shatter
+À moins de 10 m, infligez 135 dégâts aux cibles glacées, 45 aux autres.	Within 10 m, deal 135 damage to chilled foes and 45 to others.
+Frappez à 7 m pour 66 dégâts, ou 297 avec le bonus de marque inclus.	Deal 66 damage within 7 m, or 297 including the mark bonus.
+Ossuaire	Ossuary
+Sacrifiez chaque squelette pour 155 dégâts sur 4 m et 5 PV. Sans légion, une onde de 80 dégâts vous entoure.	Sacrifice each skeleton for 155 damage within 4 m and 5 HP. Without a legion, unleash an 80 damage pulse around you.
+Gardien du seuil	Gatewarden
+Maj crée 32 de bouclier. Chaque tir renvoyé par la danse rend 2 PV.	Shift grants 32 shield. Each shot reflected by your dance heals 2 HP.
+Lame tempête	Stormblade
+Chaque esquive libère 8 lames de 42 dégâts. Maj lance un éclair en chaîne.	Each dodge fires 8 blades for 42 damage. Shift casts chain lightning.
+Montagne	Mountain
+Maj gèle les ennemis attirés pendant 3 s et crée 18 de bouclier.	Shift applies Chill to pulled enemies for 3 s and grants 18 shield.
+Marteau du volcan	Volcanic Hammer
+Chaque faille embrase pendant 4 s. Maj inflige 160 dégâts au lieu de 60.	Rifts burn for 4 s. Shift deals 160 damage instead of 60.
+Œil du faucon	Hawk Eye
+Maj tire 5 flèches concentrées de 96 dégâts. Vos critiques infligent 30 % de plus.	Shift fires 5 focused arrows for 96 damage each. Critical hits deal 30% more.
+Vent sauvage	Wild Wind
+Maj tire 18 flèches en cercle. Chaque esquive en tire 8 autres.	Shift fires 18 arrows in a circle. Every dodge fires 8 more.
+Tisseuse d’éclairs	Stormweaver
+Votre téléportation déclenche 5 éclairs. Maj touche 12 cibles pour 72 dégâts.	Blink chains to 5 targets. Shift hits up to 12 targets for 72 damage.
+Miroir astral	Astral Mirror
+La téléportation crée 16 de bouclier. Maj relance votre esquive et gèle sur 8 m.	Blink grants 16 shield. Shift resets your dodge and applies Chill within 8 m.
+Hospitalier	Hospitaller
+Maj soigne 32 PV sur 12 m. Votre halo rend 3 PV de plus par impulsion.	Shift heals 32 HP within 12 m. Each halo pulse heals you for 3 more.
+Maj frappe sur 8 m pour 140 dégâts. Les ennemis en feu subissent +25 % de vos dégâts.	Shift blasts 8 m for 140 damage. You deal 25% more damage to burning foes.
+Saigneur	Blood Reaver
+Les haches du pouvoir embrasent pendant 4 s. Le premier impact sur 8 cibles rend 2 PV de plus par cible.	Spinning axes apply Burn for 4 s. Heal 2 extra HP on the first hit against up to 8 foes.
+Brise-monde	Worldbreaker
+Maj provoque un séisme de 180 dégâts sur 8 m. Le dernier coup du tourbillon double ses dégâts.	Shift causes an 8 m quake for 180 damage. Your final spin hit deals double damage.
+Hiver éternel	Endless Winter
+Maj gèle sur 10 m pendant 4 s après impact. Chaque esquive gèle sur 5 m.	Shift applies Chill for 4 s within 10 m after impact. Dodging applies Chill within 5 m.
+Éclat mortel	Shatter
+Maj brise le givre pour 290 dégâts par cible gelée. Chaque élimination réduit sa recharge de 0,3 s.	Shift deals 290 damage to chilled targets. Each kill reduces its cooldown by 0.3 s.
+Veuve rouge	Red Widow
+Maj absorbe 4 PV par cible marquée, jusqu’à 20 PV. Votre faux rend 1 PV par victime.	Shift drains 4 HP per marked target, up to 20 HP. Each kill restores 1 HP.
+Exécutrice	Executioner
+Maj frappe sur 10 m et inflige 320 dégâts aux cibles marquées. Une esquive marque sur 5 m.	Shift hits within 10 m for 480 damage including the Mark bonus. Dodging marks foes within 5 m.
+Seigneur des os	Lord of Bones
+Invoquez 5 squelettes. Maj les conserve et les fait frapper en zone pour 75 dégâts chacun.	Summon 5 skeletons. Shift makes each release a 75-damage pulse without sacrificing them or healing you.
+Moissonneur	Soul Harvester
+Maj sacrifie vos squelettes pour 260 dégâts et 9 PV chacun. Sans serviteur, frappe pour 160 dégâts.	Shift sacrifices each skeleton for 260 damage and 9 HP. Without skeletons, deal 160 damage around yourself.
+Choisissez votre spécialisation	Choose a specialization
+Ce choix engage votre héros pour cette partie seulement.	Your choice lasts for this run only.
+Voie	Path

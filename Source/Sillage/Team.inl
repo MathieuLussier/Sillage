@@ -1,0 +1,211 @@
+// One authoritative arena. Temporarily bind the existing combat routines to
+// each adventurer, leaving world timers, loot and wave counters shared.
+static void personal(Run& to,const Run& from){
+    for(int k=0;k<NPerks;++k)to.perks[k]=from.perks[k];
+    for(int i=0;i<NMeta;++i)to.meta[i]=from.meta[i];
+    to.talents=from.talents;
+    to.route.sigils=from.route.sigils;
+    to.charm=from.charm;to.blessed=from.blessed;
+    to.spec=from.spec;to.gear=from.gear;to.skill=from.skill;
+    to.path=from.path;to.weapon=from.weapon;to.armour=from.armour;to.pending=from.pending;
+    to.pilot=from.pilot;to.p=from.p;to.dir=from.dir;to.velocity=from.velocity;
+    to.hp=from.hp;to.maxHp=from.maxHp;to.shield=from.shield;to.dead=from.dead;
+    to.power=from.power;to.dashCD=from.dashCD;to.dashMax=from.dashMax;
+    to.dashDir=from.dashDir;to.dashTime=from.dashTime;to.invuln=from.invuln;
+    to.flash=from.flash;to.fire=from.fire;to.frenzy=from.frenzy;to.slow=from.slow;
+    to.pulse=from.pulse;to.ward=from.ward;to.grace=from.grace;
+    to.attune=from.attune;to.lastHit=from.lastHit;
+}
+void Team::select(int seat){
+    personal(heroes[current],world);
+    current=seat;
+    personal(world,heroes[seat]);
+}
+void Team::begin(uint32_t seed,const int* classes,const Training* kits){
+    current=connected=answered=automatic=0;count=1;turn=0;
+    for(int i=0;i<4;++i){
+        startTrained(heroes[i],kits?kits[i]:Training{},seed,classes[i]);
+        heroes[i].p=rot({1.3f,0},Tau*i/4);
+        scores[i]={};rescues[i]={};
+        attacks[i]=spells[i]=0;
+        controls[i]={};
+    }
+    world=heroes[0];
+    for(const auto& h:heroes)world.need=lower(world.need,h.need); // One shared first XP threshold.
+}
+void Team::view(int seat,Run& dest) const{
+    dest=world;
+    personal(dest,heroes[seat]);
+    if(world.reward){
+        for(int j=0;j<3;++j)dest.choice[j]=heroes[seat].choice[j];
+        dest.heat=heroes[seat].heat;
+        dest.premium=world.premium||heroes[seat].premium;
+    }
+    for(int i=0;i<dest.nEnemies;++i)
+        dest.enemies[i].powerHit=(dest.enemies[i].powerHit>>seat)&1;
+}
+// Level, cost and boss rewards advance once. Only the offers are rolled
+// separately, based on the perks and gear each hero already owns.
+void Team::deal(bool firstLevel){
+    ++turn;
+    answered=automatic=0;
+    int shown[NPerks]={};
+    for(int i=0;i<4;++i){
+        votes[i]=-1;
+        if(world.route.choosing)continue;
+        Run draw=world;
+        personal(draw,heroes[i]);
+        // Boss offers are shared. The Imperial Crown upgrades only its owner's first level.
+        heroes[i].premium=draw.premium=world.premium||(firstLevel&&draw.meta[19]);
+        if(draw.gift==Normal){
+            int allies=0;
+            for(int j=0;j<4;++j)if(j!=i&&(connected&(1<<j)))allies|=elements(heroes[j]);
+            dealCards(draw,shown,allies);
+            if((connected&(1<<i))&&!overdrive(draw))for(int perk:draw.choice)++shown[perk];
+        }
+        if(draw.gift==Legendary)dealRelics(draw);
+        world.rng=draw.rng;
+        heroes[i].heat=draw.heat;
+        for(int j=0;j<3;++j)heroes[i].choice[j]=draw.choice[j];
+        votes[i]=-1;
+    }
+}
+int Team::options(int seat)const{
+    if(world.route.choosing)return roadCount(world);
+    const auto& h=heroes[seat];
+    return h.choice[0]==h.choice[1]?1:h.choice[0]==h.choice[2]?2:3;
+}
+bool Team::vote(int seat,uint32_t round,int slot){
+    if((!world.reward&&!world.route.choosing)||turn!=round||seat<0||seat>=4||slot<0||slot>=options(seat)||(answered&(1<<seat)))return false;
+    votes[seat]=slot;
+    answered|=1<<seat;
+    return true;
+}
+void Team::resolve(){
+    if(world.route.choosing){
+        int votesFor[3]{},total=0;
+        const int lanes=roadCount(world);
+        for(int vote:votes)if(vote>=0&&vote<lanes){++votesFor[vote];++total;}
+        // Abstentions never add weight. No votes in a vault means extract.
+        int choice=0;
+        if(total){
+            int ticket=toss(world,total);
+            while(choice+1<lanes&&ticket>=votesFor[choice])ticket-=votesFor[choice++];
+        }else if(!world.vault.room)choice=toss(world,lanes);
+        automatic=15&~answered;
+        takeRoad(world,choice);
+        personal(heroes[0],world);
+        for(int i=1;i<4;++i){
+            Run& h=heroes[i];
+            // Off-seat route healing must also obey the group’s curse.
+            const uint8_t personalSigils=h.route.sigils;
+            h.route=world.route;h.route.sigils=personalSigils;
+            if(world.vault.room)arrive(h,i);
+            if(world.route.event==0)heal(h,22);
+            if(world.route.event==2)protect(h,32);
+        }
+        return;
+    }
+    if(!world.reward)return;
+    // Keep one deterministic pick for disconnected seats, too. This preserves
+    // their progression on reconnect without holding up the connected group.
+    for(int i=3;i>=0;--i){
+        if(votes[i]<0){votes[i]=toss(world,options(i));automatic|=1<<i;}
+        Run copy=world;
+        personal(copy,heroes[i]);
+        for(int j=0;j<3;++j)copy.choice[j]=heroes[i].choice[j];
+        copy.heat=heroes[i].heat;
+        copy.premium=world.premium||heroes[i].premium;
+        heroes[i].premium=false;
+        copy.dead=false;
+        choose(copy,votes[i]);
+        copy.dead=heroes[i].dead;
+        if(copy.dead)copy.hp=0;
+        personal(heroes[i],copy);
+        // Shared coin bonuses, XP and timers are committed exactly once.
+        if(!i)world=copy;
+    }
+}
+void Team::rescue(int mask){
+    bool used[4]{};
+    for(int i=0;i<4;++i){
+        auto& mark=rescues[i];auto& patient=heroes[i];
+        if(!patient.dead){mark={};continue;}
+        if(mark.time<=0)continue;
+        if(decay(mark.time)==0){mark.progress=0;mark.helper=-1;continue;}
+        int helper=-1;
+        if(mask&(1<<i))for(int j=0;j<4;++j){
+            const Run& h=heroes[j];
+            if(!used[j]&&(mask&(1<<j))&&controls[j].revive&&!h.dead&&!h.dashTime&&
+               len2(patient.p-h.p)<=sq(2.9f)){helper=j;break;}
+        }
+        if(mark.helper!=helper){mark.helper=helper;mark.progress=0;}
+        if(helper<0)continue;
+        used[helper]=true;
+        mark.progress+=Dt;
+        if(mark.progress+1.e-5f<2)continue;
+        patient.dead=false;patient.hp=patient.maxHp*.4f;patient.invuln=2;
+        patient.power.ticks=0;patient.dashCD=0;
+        ++scores[helper].rescues;scores[helper].heals+=patient.hp;
+        emit(world,Heal,patient.p,patient.hp);
+        mark={};
+    }
+}
+void Team::tick(int mask){
+    Run& r=world;
+    r.nFx=0;
+    if(mask!=connected){
+        int n=0;
+        for(int i=0;i<4;++i)n+=(mask>>i)&1;
+        if(!n)return;
+        const float ratio=groupHealth(n)/groupHealth(count);
+        for(int i=0;i<r.nEnemies;++i){
+            r.enemies[i].hp*=ratio;
+            r.enemies[i].maxHp*=ratio;
+        }
+        count=n;connected=mask;
+    }
+    if(r.reward||r.route.choosing||r.route.ending)return;
+    int lead=-1;
+    for(int i=0;i<4;++i)if((mask&(1<<i))&&!heroes[i].dead){lead=i;break;}
+    if(lead<0)return;
+    bool aliveBefore[4]{};
+    for(int i=0;i<4;++i)aliveBefore[i]=!heroes[i].dead;
+    group=this;
+    select(lead);
+    if(++r.tick==60){r.tick=0;flight::count(r.seconds);}
+    const int levelBefore=r.level;
+    const bool resting=r.rest>0;
+    wave(r);
+    if(!resting&&r.rest>0){
+        for(int i=0;i<4;++i)if(i!=lead){
+            select(i);
+            if(r.dead){r.dead=false;r.hp=r.maxHp*.5f;r.invuln=2;}
+            else heal(r,4+5.f*r.meta[10]);
+            if(r.perks[50])protect(r,20);
+            r.dashCD=0;
+        }
+    }
+    if(!r.reward&&!r.route.choosing&&!r.route.ending&&r.vault.entrance<=0){
+        float dt=Dt;
+        for(int i=0;i<4;++i)if(mask&(1<<i)){
+            select(i);
+            if(r.dead)continue;
+            pilot(r,controls[i]);
+            if(r.slow>0)dt=Dt*.1f;
+        }
+        foes(r,dt);
+        projectiles(r,r.event==7?.43f*dt:dt);
+        areas(r,dt);
+        select(lead);
+        defeat(r);
+        select(lead);
+        draft(r);
+    }
+    select(0);
+    group=nullptr;
+    for(int i=0;i<4;++i)if(aliveBefore[i]&&heroes[i].dead)rescues[i]={30,0,-1};
+    rescue(mask);
+    personal(world,heroes[0]);
+    if(world.reward||world.route.choosing)deal(levelBefore==1&&r.level==2);
+}

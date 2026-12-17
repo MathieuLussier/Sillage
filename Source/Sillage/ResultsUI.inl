@@ -1,0 +1,105 @@
+void results(){
+    auto& c=u.lobby;
+    bool coop=c.playing;
+    int ending=r.route.ending;
+    const TCHAR* stories[]={lang(TEXT("Your watch ends here. Your gear and earnings are safe."),TEXT("La garde s’achève. Ton équipement et tes gains sont conservés.")),
+        lang(TEXT("You return the sun to the watchtowers. A new order guards the mountain passes."),TEXT("Tu rallumes les tours de guet. Un nouvel ordre veille sur les cols.")),
+        lang(TEXT("The shadow bends the knee. You carry the kingdom below the mountains, beyond winter’s reach."),TEXT("L’ombre s’incline. Tu emmènes le royaume sous la montagne, à l’abri de l’hiver.")),
+        lang(TEXT("You break the crown. The five realms will choose their own rulers."),TEXT("Tu brises la couronne. Chacune des cinq terres choisira son destin.")),
+        lang(TEXT("The watch fires answer the village lanterns. For the first time in a century, the gates stay open at night."),TEXT("Les feux du fort répondent aux lanternes du village. Pour la première fois en un siècle, les portes restent ouvertes la nuit.")),
+        lang(TEXT("The pact claims its price. When the last star goes out, only your shadow still wears the crown."),TEXT("Le pacte réclame son dû. Quand la dernière étoile s’éteint, seule ton ombre porte encore la couronne."))};
+    backdrop();
+    if(r.route.flags)skyline(r.route);
+    top(epilogueName(ending),false);
+    if(r.route.flags)label(chronicleLine(r.route),1505,70,22,jade,1,1070);
+    if(ending){
+        auto rank=flight::unlocked(u.collection);
+        label(rank==3&&(u.collection.endings&0x800u)?lang(TEXT("Ascension III conquered"),TEXT("Ascension III vaincue")):
+            FString(lang(TEXT("Available next campaign    /    Ascension "),TEXT("Disponible en campagne    /    Ascension ")))+num(rank),1500,716,24,amber,1,583);
+    }
+    label(stories[ending],101,256,25,amber,0,1388);
+    const TCHAR* names[]={lang(TEXT("Hero"),TEXT("Héros")),lang(TEXT("Damage"),TEXT("Dégâts")),lang(TEXT("Kills"),TEXT("Victimes")),lang(TEXT("Healing"),TEXT("Soins")),lang(TEXT("Bosses"),TEXT("Boss")),lang(TEXT("Revives"),TEXT("Secours")),lang(TEXT("Best hit"),TEXT("Record"))};
+    for(int j=0;j<7;++j)label(names[j],j?404+j*163:131,327,23,fog,j?.5f:0);
+    int row=0;
+    for(int i=0;i<(coop?4:1);++i){
+        if(coop&&!(c.partyMask&(1<<i)))continue;
+        float y=355+row++*78.f;
+        bool own=!coop||i==c.seat;
+        auto& m=c.party[i];
+        int pilot=coop?m.pilot:r.pilot;
+        tablet(88,y,1422,66,own?azure:deep,own?amber:brass);
+        weapon(137,y+32,21,pilot,own?amber:jade);
+        label(coop?m.name:fr(flight::Pilots[pilot].name),185,y+33,27,pearl,0,279);
+        auto score=coop?c.scores[i]:flight::Score{r.dealt,r.healing,r.bestHit,r.kills,r.bosses,0};
+        FString values[]={decimal(score.damage,0),num(score.kills),decimal(score.heals,0),num(score.bosses),num(score.rescues),decimal(score.best,0)};
+        for(int j=0;j<6;++j)label(values[j],567+j*163,y+33,26,j==2?jade:j==5?amber:pearl,.5f,148);
+    }
+    label(FString(lang(TEXT("Wave  "),TEXT("Vague  ")))+num(r.wave)+TEXT("    /    ")+num(r.kills)+lang(TEXT(" kills   •   "),TEXT(" victimes   •   "))+num(r.coins)+lang(TEXT(" coins   •   "),TEXT(" pièces   •   "))+num(r.drops)+lang(TEXT(" finds"),TEXT(" trouvailles")),102,716,25,jade);
+    if(coop){
+        int votes=0,total=0;
+        for(int i=0;i<4;++i)if(c.mask&(1<<i)){++total;if(c.readyAgain&(1<<i))++votes;}
+        nav(2);
+        if(button(0,FString(c.again?lang(TEXT("Cancel"),TEXT("Annuler")):lang(TEXT("Play again"),TEXT("Rejouer")))+TEXT("   •   ")+num(votes)+TEXT(" / ")+num(total),89,783,627,65,total>1)&&total>1)request(Action::Rematch);
+        if(button(1,lang(TEXT("Leave party"),TEXT("Quitter le groupe")),959,783,550,65))request(Action::Leave);
+    }else if(button(0,lang(TEXT("Return home"),TEXT("Retour au menu")),960,774,550,65)||esc)set(Page::Home);
+}
+FString shiftKey()const{return lang(TEXT("SHIFT"),TEXT("MAJ"));}
+void partyHelp(){
+    auto& c=u.lobby;
+    tablet(395,201,810,490,opacity(ink,.97f),brass);
+    title(lang(TEXT("Party"),TEXT("Groupe")),800,266,41,pearl,.5f);
+    label(lang(TEXT("Combat continues online"),TEXT("Le combat continue en ligne")),800,317,23,amber,.5f);
+    controlCard(454,350);
+    label(lang(TEXT("E    Hold near a fallen ally for 2 s to revive them"),TEXT("E    Maintiens 2 s près d’un allié à terre pour le ranimer")),800,540,23,jade,.5f,700);
+    inspectButton(395,713,398);
+    if(link(807,713,398,lang(TEXT("G    Combat Guide"),TEXT("G    Art du combat")))||u.key==EKeys::G){
+        u.partyGuide=true;u.guideSection=0;u.sound=2;c.confirm=0;
+    }
+    nav(2);
+    if(button(0,lang(TEXT("Resume"),TEXT("Reprendre")),452,592,312,58)){
+        c.help=false;c.confirm=0;
+    }
+    const auto* leave=c.confirm>u.time?lang(TEXT("Confirm departure"),TEXT("Confirmer le départ")):
+        c.host?lang(TEXT("End session"),TEXT("Fermer la session")):lang(TEXT("Leave party"),TEXT("Quitter le groupe"));
+    if(button(1,leave,804,592,344,58,true,ember)){
+        if(c.confirm>u.time)request(Action::Leave);
+        else c.confirm=u.time+3;
+    }
+}
+void combatExtras(){
+    auto& c=u.lobby;
+    if(r.route.active)label((r.route.tier?FString(TEXT("Ascension "))+num(r.route.tier)+TEXT("    /    "):FString(lang(TEXT("Journey   "),TEXT("Campagne   "))))+num(r.wave)+TEXT(" / 10"),1510,185,20,amber,1);
+    if(r.ritual.phase==1){
+        auto& rite=r.ritual;
+        tablet(464,167,672,60,opacity(ink,.94f),amber);
+        label(FString(rite.need>1?lang(TEXT("Hold both circles together"),TEXT("Occupez les deux cercles ensemble")):lang(TEXT("Hold one golden circle"),TEXT("Occupe un cercle doré")))+TEXT("   •   ")+decimal(rite.clock)+TEXT(" s"),800,193,25,gilding,.5f,634);
+        gauge(486,212,628,5,rite.progress,1.25f,jade);
+        bearing(rite.a,amber);bearing(rite.b,amber);
+    }
+    if(!c.playing)return;
+    auto project=[this](flight::V p,float z){
+        auto v=hud.Project(FVector(p.x*100,p.y*100,z*100));
+        return XY(v.X/scale-x0,v.Y/scale-y0);
+    };
+    if(u.networkPrefs&1){
+        FString stat=FString(c.host?lang(TEXT("Party max  "),TEXT("Max groupe  ")):TEXT(""))+num(c.ms)+TEXT(" ms");
+        if(!c.host)stat+=TEXT("    /    ")+num(c.loss)+lang(TEXT("% missed"),TEXT(" % perdues"));
+        label(stat,44,156,19,jade);
+    }
+    if(c.saveError)label(lang(TEXT("Checkpoint unavailable"),TEXT("Échec de sauvegarde coop")),802,265,26,ember,.5f);
+    if((u.networkPrefs&2)&&c.pingOwner>=0&&c.pingTime>0){
+        bearing(c.marker,jade);
+        auto point=project(c.marker,2.1f);
+        label(c.party[c.pingOwner].name,FMath::Clamp(float(point.X),100.f,1500.f),FMath::Clamp(float(point.Y),130.f,753.f),22,jade,.5f,150);
+    }
+    for(int i=0;i<4;++i)if(c.rescues[i].time>0&&(c.mask&(1<<i))){
+        auto& revive=c.rescues[i];
+        const auto& hero=c.party[i].pose;
+        bearing(hero.p,ember);
+        auto point=project(hero.p,1.5f);
+        float xx=FMath::Clamp(float(point.X),147.f,1453.f),yy=FMath::Clamp(float(point.Y),236.f,680.f);
+        tablet(xx-130,yy-22,260,49,opacity(ink,.9f),ember);
+        label(FString(i==c.seat?lang(TEXT("Down"),TEXT("À terre")):lang(TEXT("Hold E"),TEXT("Maintenir E")))+TEXT("    •    ")+num(FMath::CeilToInt(revive.time))+TEXT(" s"),xx,yy,21,pearl,.5f,239);
+        gauge(xx-111,yy+16,222,4,revive.progress,2,jade);
+    }
+}

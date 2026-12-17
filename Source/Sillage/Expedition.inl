@@ -1,0 +1,104 @@
+// A seeded route can be rebuilt from the host's run without consuming combat RNG.
+static uint32_t scramble(uint32_t x){
+    x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);
+}
+int design(uint16_t item){return item&15;}
+int grade(uint16_t item){return (item>>4)&3;}
+int roll(uint16_t item){return item>>6;}
+#include "Fates.inl"
+uint16_t treasure(uint32_t seed,int number,int seat,int tier){
+    auto x=scramble(seed+uint32_t(number)*0x9e3779b9u+uint32_t(seat)*997u);
+    int chance=int((x>>8)%100);
+    int rank=chance<7?3:chance<26?2:chance<62?1:0;
+    rank=ascendedRarity(rank,tier,chance);
+    if(number%3==0)rank=higher(2,rank);
+    int value=3+rank*4+int((x>>20)%4);
+    return uint16_t(1+(x%8)+rank*16+value*64);
+}
+#include "Arsenal.inl"
+bool valid(Loadout gear){
+    for(auto item:gear.pieces)if(item&&!validPiece(item))return false;
+    auto ok=[](uint16_t item,int min){
+        return !item||(design(item)>=min&&design(item)<min+4&&roll(item)>=3+4*grade(item)&&roll(item)<=6+4*grade(item));
+    };
+    return ok(gear.blade,1)&&ok(gear.cloak,5);
+}
+Loadout Collection::worn()const{
+    Loadout result;
+    for(int i=0;i<Slots;++i)if(rack.worn[i]&&rack.worn[i]<=Houses)
+        result.pieces[i]=rack.vault[i*Houses+rack.worn[i]-1];
+    if(blade>=0&&blade<4)result.blade=items[blade];
+    if(cloak>=4&&cloak<8)result.cloak=items[cloak];
+    return result;
+}
+void Collection::equip(int i){
+    if(i<0||i>=8||!items[i])return;
+    int& slot=i<4?blade:cloak;
+    slot=slot==i?-1:i;
+}
+bool Collection::collect(uint16_t item){
+    int i=design(item)-1;
+    if(i<0||i>=8||roll(item)<=roll(items[i]))return false;
+    items[i]=item;latest=i;
+    int& slot=i<4?blade:cloak;
+    if(slot<0)slot=i;
+    return true;
+}
+int destination(const Run& r,int slot){
+    return int((scramble(r.seed+uint32_t(r.wave)*117u)%5+slot*2)%5);
+}
+int encounter(const Run& r,int slot){
+    if(slot==2&&roadCount(r)==3)return 5;
+    if(r.wave%5==0)return 4;
+    // Different route types, including a choice of incursions and safe havens.
+    int a=int(scramble(r.seed^uint32_t(r.wave*337u))%4);
+    // Guaranteed entrances, always with a non-dungeon alternative. Keep the first chapter introductory.
+    if(r.wave==2||r.wave==7)return slot==(r.wave==7)?3:a%3;
+    if(r.wave==1)return (a+slot)%3;
+    return (a+slot*(1+int(scramble(r.seed+r.wave)%3)))%4;
+}
+void embark(Run& r,int tier){
+    r.route={};r.route.active=1;r.route.choosing=1;
+    r.route.flags=1;r.route.tier=uint8_t(lower(3,higher(0,tier)));
+    r.regions=0;
+}
+void takeRoad(Run& r,int slot){
+    if(!r.route.choosing||slot<0||slot>=roadCount(r)||r.wave<1||r.wave>10)return;
+    auto& v=r.vault;
+    if(v.room){
+        if(!v.cleared||!v.solved)return;
+        r.route.choosing=0;
+        if(slot==0||v.room==3)bankVault(r);
+        else{
+            int earned=v.earned,stake=v.stake,room=v.room;
+            v={};v.room=room+1;v.stake=stake;v.earned=earned;
+            r.waveTime=r.spawn=r.special=0;r.stage=0;
+            arrive(r,0);
+        }
+        return;
+    }
+    auto& route=r.route;
+    route.trail[r.wave-1]=slot+1;
+    route.event=encounter(r,slot);
+    route.choosing=0;
+    r.biome=destination(r,slot);r.regions|=1u<<r.biome;r.attune=0;
+    if(route.event==0)heal(r,22);
+    if(route.event==1)count(r.coins,12);
+    if(route.event==2)protect(r,32);
+    if(route.event==3){
+        int earned=v.earned;v={};v.earned=earned;v.room=1;arrive(r,0);
+    }
+}
+static bool routeValid(const Run& r){
+    if(!(r.skill.cooldown>=0&&r.skill.cooldown<=15&&r.skill.active>=0&&r.skill.active<=4))return false;
+    for(auto& pet:r.skill.minions)if(!(pet.life>=0&&pet.life<=16&&pet.wait>=0&&pet.wait<=1&&len2(pet.p)<=441&&len2(pet.dir)<=4))return false;
+    if(!vaultValid(r))return false;
+    const Journey& j=r.route;
+    if(!valid(r.gear)||r.drops<0||r.drops>100000||j.active>1||!fatesValid(r)||
+       j.completed<0||j.completed>10||j.choosing<0||j.choosing>1||j.ending<0||j.ending>5||
+       j.event<0||j.event>5||(j.active?r.wave>10:j.ending||j.choosing||j.completed))return false;
+    for(auto x:j.trail)if(x<0||x>3)return false;
+    const Encounter& e=r.ritual;
+    return e.phase>=0&&e.phase<=2&&e.need>=0&&e.need<=2&&e.occupied>=0&&e.occupied<4&&
+        len2(e.a)<=441&&len2(e.b)<=441&&e.clock>=0&&e.clock<=11&&e.progress>=0&&e.progress<=2&&e.stun>=0&&e.stun<=6;
+}

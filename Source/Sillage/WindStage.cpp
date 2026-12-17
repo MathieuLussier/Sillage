@@ -1,0 +1,663 @@
+#include "WindStage.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+
+namespace
+{
+using V=flight::V;
+using C=FLinearColor;
+C ink(int c,float power=1.f){return C::FromSRGBColor(FColor(c>>16,c>>8,c))*power;}
+const C silk=C::White,black=C::Black,ice=ink(0x43ffeb,2),red=ink(0xff354b,2.4f),gold=ink(0xffc856,1.95f),ash=ink(0x140f26);
+FVector pt(V p,float z=0){return FVector(p.x,p.y,z<0?.11f+z*.2f:z);}
+FVector radial(float theta,float r){return FVector(FMath::Cos(theta)*r,FMath::Sin(theta)*r,0);}
+float deg(V v){return FMath::RadiansToDegrees(FMath::Atan2(v.y,v.x));}
+FRotator spin(float y){return FRotator(0,y,0);}
+}
+void FSilk::Flush()
+{
+    if(!Mesh) return;
+    const int have=Mesh->GetInstanceCount(), count=Poses.Num();
+    if(count==0 && have==0) return;
+    if(have<count)
+    {
+        TArray<FTransform> extra;
+        extra.Append(Poses.GetData()+have,count-have);
+        Mesh->AddInstances(extra,false,false,false);
+    }
+    if(have>count)
+    {
+        if(!count) Mesh->ClearInstances();
+        else
+        {
+            TArray<int32,TInlineAllocator<16>> unused;
+            for(int i=have;i>count;--i) unused.Add(i-1);
+            Mesh->RemoveInstances(TArray<int32>(unused),true);
+        }
+    }
+    if(count)
+    {
+        Mesh->BatchUpdateInstancesTransforms(0,Poses,false,false,true);
+        for(int i=0;i<count;++i) Mesh->SetCustomData(i,MakeArrayView(Dye.GetData()+i*6,6),false);
+        Mesh->MarkRenderStateDirty();
+    }
+    Poses.Reset(); Dye.Reset();
+}
+void FWindStage::Init(UWorld* world)
+{
+    static const TCHAR* names[]={TEXT("Court"),TEXT("Moss"),TEXT("Grave"),TEXT("Pine"),TEXT("Elder"),TEXT("Crystal"),TEXT("Spire"),TEXT("Rampart"),TEXT("Keep"),TEXT("Standard"),TEXT("Brazier"),TEXT("Ridge"),TEXT("Bastion"),TEXT("Crypt"),TEXT("Winter"),TEXT("Rift"),TEXT("fxSky"),TEXT("fxSlash"),TEXT("fxRing"),TEXT("fxArc"),TEXT("fxDisc"),TEXT("fxEdge"),TEXT("fxSeal"),TEXT("fxBolt"),TEXT("fxRay"),TEXT("fxHaze"),TEXT("fxNeedle"),TEXT("Haven"),TEXT("Smithy"),TEXT("Hall"),TEXT("Outfit"),TEXT("Bazaar"),TEXT("WarTable"),TEXT("Straw"),TEXT("CrestHelm"),TEXT("Pauldrons"),TEXT("Sabatons"),TEXT("Gem"),TEXT("GreatBlade"),TEXT("Underhall"),TEXT("Archway"),TEXT("Coffer"),TEXT("Spikes"),TEXT("Obelisk"),TEXT("Ruin"),TEXT("Diadem"),TEXT("Dais")};
+    static const TCHAR* parts[]={TEXT("body"),TEXT("left"),TEXT("right"),TEXT("sword"),TEXT("guard")};
+    static_assert(UE_ARRAY_COUNT(names)==Count-Court);
+    AActor* scene=world->SpawnActor<AActor>();
+    for(int i=0;i<Count;++i)
+    {
+        FString name=i<Foe?FString::Printf(TEXT("%s%d"),parts[i/9],i%9):i<Court?FString::Printf(TEXT("foe%d"),i-Foe):FString(names[i-Court]);
+        auto* asset=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Fleet/")+name+TEXT(".")+name));
+        if(!asset) continue;
+        auto* m=NewObject<UInstancedStaticMeshComponent>(scene);
+        m->SetMobility(EComponentMobility::Movable);
+        m->SetStaticMesh(asset);
+        m->SetCastShadow(false);
+        m->SetCanEverAffectNavigation(false);
+        m->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        m->SetNumCustomDataFloats(6);
+        scene->AddInstanceComponent(m);
+        m->RegisterComponent();
+        batch[i].Mesh=m;
+        ++loaded;
+    }
+}
+void FWindStage::Show(int i,FVector p,FVector s,C dye,C bias,FRotator rot)
+{
+    if(i>=Court && i<=Sky && !BuildDecor) return;
+    auto& b=batch[i];
+    if(!b.Mesh) return;
+    b.Poses.Emplace(rot,p*100,s);
+    b.Dye.Append({dye.R,dye.G,dye.B,bias.R,bias.G,bias.B});
+}
+void FWindStage::Line(V a,V b,float width,float h,C c)
+{
+    FVector d=pt(b)-pt(a);
+    if(d.SizeSquared()<.0001) return;
+    Show(Ray,(pt(a)+pt(b))*.5+FVector(0,0,h<0?.11f+h*.2f:h),FVector(d.Size(),width,1),c,black,d.Rotation());
+}
+void FWindStage::View(FMinimalViewInfo& v)
+{
+    v.Location=Camera; v.Rotation=Pitch; v.FOV=Fov; v.bConstrainAspectRatio=false;
+    v.ProjectionMode=ECameraProjectionMode::Perspective;
+    v.AspectRatioAxisConstraint=AspectRatio_MaintainXFOV;
+    v.PostProcessBlendWeight=1;
+    auto& pp=v.PostProcessSettings;
+    pp.bOverride_AutoExposureMinBrightness=pp.bOverride_AutoExposureMaxBrightness=true;
+    pp.AutoExposureMinBrightness=pp.AutoExposureMaxBrightness=1;
+    pp.bOverride_AutoExposureBias=true; pp.AutoExposureBias=-.58f; pp.bOverride_BloomIntensity=true; pp.BloomIntensity=.36f;
+    pp.bOverride_VignetteIntensity=true; pp.VignetteIntensity=.33f;
+}
+#include "CampWorld.inl"
+#include "VaultWorld.inl"
+void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& o,float dt,float aspect,bool game)
+{
+    if(!game || ui.page==sail::Page::Play) time=FMath::Fmod(time+dt,1200.f);
+    rumble=FMath::Max(0.f,rumble-dt*2.6f);
+    if(ui.inCamp()){Village(ui,dt,aspect);return;}
+    const bool cellar=game&&r.vault.room;
+    const bool throne=game&&flight::guardianFloor(r);
+    const float opening=throne&&r.nEnemies?FMath::SmoothStep(0.f,.68f,r.vault.entrance):0.f;
+    const float dist=game?32.f:6.25f;
+    const float height=(game?(cellar?19.5f:17.75f-6.5f*opening):3.92f)*FMath::Max(1.f,1.62f/aspect);
+    Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
+    FVector2D target=game?FVector2D(r.p.x*.92,r.p.y*.84):FVector2D::ZeroVector;
+    if(cellar)target=FVector2D(r.p.x*.48,r.p.y*.28);
+    if(opening>0)target=target*(1-opening)+FVector2D(r.enemies[0].p.x,r.enemies[0].p.y)*opening;
+    Focus=game?FMath::Vector2DInterpTo(Focus,target,dt,11):target;
+    float j=rumble*o.shake*.008f;
+    Pitch=FRotator(game?(cellar?-59.f:-55.f+23*opening):-3.5f,0,0);
+    FVector focal=game?FVector(Focus.X+j*FMath::Sin(145*time),Focus.Y+j*FMath::Cos(103*time),.52+1.6*opening):FVector(0,-height*FMath::Min(1.778f,aspect)*.21f,1.12);
+    Camera=(focal-Pitch.Vector()*dist)*100;
+    const int sector=cellar?-4:throne?-5:game?r.biome:-1;
+    BuildDecor=quality!=ui.quality || LastBiome!=sector || LastSeed!=r.seed;
+    if(LastBiome!=sector)streaks.Reset();
+    quality=ui.quality;
+    LastBiome=sector;
+    LastSeed=r.seed;
+    if(!cellar&&!throne)Scenery(game?r.biome:0,game?r.seed:1167,game);
+    if(game){
+        const float step=ui.page==sail::Page::Play?dt:0.f;
+        const float effects=o.intensity*.01f*(quality==0?.3f:quality==1?.65f:1.f);
+        Combat(r,step,effects,ui.lobby.playing);
+        if(ui.lobby.playing&&(ui.networkPrefs&2)&&ui.lobby.pingTime>0){
+            Show(Ring,pt(ui.lobby.marker,.16f),.85+.19*FMath::Sin(9*time),ice);
+            Show(Bolt,pt(ui.lobby.marker,1),FVector(.09,.09,2),ice);
+        }
+        if(ui.lobby.playing){
+            for(int i=0;i<4;++i)if(ui.lobby.mask&(1<<i)){
+                auto actor=ui.lobby.party[i].pose;
+                if(i==ui.lobby.seat)actor.p=r.p;
+                Animate(actor,party[i],step,effects,i!=ui.lobby.seat);
+            }
+        }
+    }
+    else
+    {
+        solo={};
+        solo.yaw=184+FMath::Sin(time*.48f)*6;
+        for(auto& pose:party)pose={};
+        if(ui.page==sail::Page::Beast){
+            const int id=ui.beast;
+            const float scale=id==6||id==4?1.55f:id>=15?1.12f:1.26f;
+            Show(Foe+id,FVector(0,0,.02),scale,silk,black,FRotator(0,178+17*FMath::Sin(time*.63f),2*FMath::Sin(time*2)));
+            Show(Ring,FVector(0,0,.03),1.3,gold);
+            Show(Arc,FVector(0,0,.04),1.18,ice,black,spin(time*23));
+        }else Hero(solo,ui.pilot,FVector::ZeroVector,ui.pilot==1?1.06f:1.f,black,false,0,0,ui.collection.worn());
+        streaks.Reset();
+    }
+    for(int m=0;m<Count;++m) if(m<Court || m>Sky || BuildDecor) batch[m].Flush();
+}
+void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C light,bool dodge,int weapon,int armour,flight::Loadout heirlooms)
+{
+    const auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,walkers]=motion;
+    const float h=(id==1?.82f:1.f), w=id==1?1.12f:1.f;
+    auto bob=FMath::Sin(time*2.6f)*.014f;
+    float foot=FMath::Sin(gait)*stride;
+    FQuat root=spin(yaw+turn).Quaternion();
+    const float flourish=FMath::Sin(gesture*UE_PI);
+    const float cut=FMath::Sin((1-swing)*UE_PI);
+    const float wind=FMath::Sin(swing*UE_TWO_PI);
+    float bend=dodge?-23:-(4*stride+3*cut);
+    const auto pigment=silk*(id==4?.93f:1.04f);
+    const auto part=[&](int model,FVector pivot,FRotator rot,float z)
+    {
+        const FQuat q=rot.Quaternion();
+        FVector anchor=pivot-q.RotateVector(pivot);
+        anchor.Z+=z;
+        constexpr int hue[]={0,0xcce7ff,0x72c9ff,0xffce68,0xff7034,0xac86ff,0xf7c879,0x73e6ff,0xb2fff0,0x92ea69,0xff6a84};
+        const int gear=model==Weapon?weapon:armour;
+        const auto item=model==Weapon?heirlooms.blade:heirlooms.cloak;
+        constexpr int jewels[]={0,0xff563a,0xffde68,0x5be7ff,0xad54ff,0x42f4bf,0xffbb25,0xef2b5e,0x48aaff};
+        const C dye=item?ink(jewels[flight::design(item)],(.23f+flight::grade(item)*.17f)*(model==Weapon?1.2f:.52f)):black;
+        const C glint=gear?ink(hue[gear],model==Weapon?.27f:model==Guard?.19f:.078f):black;
+        Show(model+id,pos+root.RotateVector(anchor)*scale,scale,pigment,light+glint+dye,(root*q).Rotator());
+    };
+    Show(Disc,pos+FVector(.1,.04,.006),FVector(.54,.432,1)*scale,ink(0x121621));
+    Show(Disc,pos+FVector(.52,.19,.003)*scale,FVector(.91,.37,1)*scale,ink(0x1a2530),black,spin(20));
+    part(Body,{0,0,.84*h},FRotator(bend,-8*foot-14*cut,2*foot),bob+.037f*FMath::Abs(foot));
+    // Clearance from the sole bounds measured on each side of the ankle.
+    auto lift=[h](float t)
+    {
+        const float a=FMath::DegreesToRadians(33.f*t);
+        return FMath::Abs(FMath::Sin(a))*(t>0?.165533f:.256733f)-.84f*h*(1.f-FMath::Cos(a))+.045f*h*FMath::Max(0.f,t);
+    };
+    part(LeftLeg,{0,-.18*w,.84*h},FRotator(33*foot,0,0),lift(foot));
+    part(RightLeg,{0,.18*w,.84*h},FRotator(-33*foot,0,0),lift(-foot));
+    auto sword=id==2 || id==3? FRotator(8*cut+bend,-12*wind,3*cut):FRotator(bend-21*cut+10*wind-7*foot,-60*wind-15*cut,24*cut);
+    const FRotator poses[]={{8,-61,31},{-46,-14,9},{38,17,-22},{30,-32,31},{54,13,-26}};
+    const FRotator other[]={{-64,54,-22},{25,32,-32},{-73,-95,22},{47,-16,42}};
+    sword+=(id<5?poses[id]:other[id-5])*flourish;
+    if(id==5)sword+=FRotator(-30*wind,-78*cut,17*foot);
+    if(id==6)sword+=FRotator(34*cut,17*wind,-25*cut);
+    if(id==7)sword+=FRotator(16*wind,-104*wind,-28*cut);
+    if(id==8)sword+=FRotator(-37*cut,28*wind,18*foot);
+    #include "Fittings.inl"
+    part(Weapon,{0,.36*w,1.38*h},sword,bob);
+    part(Guard,{0,-.36*w,1.38*h},FRotator(7*foot-8*cut+bend+19*flourish+(id==5?42*wind:0),id==5?88*cut:12*cut,flourish*26),bob);
+}
+void FWindStage::Scenery(int biome,uint32 seed,bool game)
+{
+    static const int ground[]={0xbedaca,0xf4c2a3,0xc0adea,0xc1ddff,0xee9982};
+    static const int leaves[]={0xb5dcaf,0xff9138,0xab7ee7,0x99c4ea,0xff5637};
+    const auto turf=ink(ground[biome],game?.72f:.86f);
+    auto leaf=ink(leaves[biome]);
+    Show(Court,{0,0,0},1,turf);
+    if(game && biome) Show(Bastion+biome-1,{0,0,0},1,biome==4?silk*.55f:turf*.83f,black,spin(float(seed%360)));
+    FRandomStream stream(seed+biome*4317u);
+    auto rng=[&](double a,double b){return float(stream.FRandRange(a,b));};
+    if(!game)
+    {
+        Show(Sky,{80,0,0},1,silk);
+        Show(Disc,{65,5.9,13.68},3.86,ink(0xffd295,2.44f),black,FRotator(90,0,0));
+        Show(Ridge,{50,-1,0},FVector(.95,1.34,.31),silk*.37f,ink(0x6b7c91));
+        for(int i=0;i<7;++i)
+        {
+            double y=-15+i*4.75;
+            Show(Keep,{25+4.1*FMath::Sin(i*4.f),y,0},rng(.21f,.52f),ink(0x7493a8),ink(0x394e6a),spin(i*39));
+            Show(Rampart,{19,y,0},.64,ink(0x657080),ink(0x2d485a));
+        }
+        for(int i=0;i<27;++i)
+        {
+            float y=rng(-17,17),x=rng(6,18);
+            if(y>-3 && y<6.9f) continue;
+            Show(i%4?Pine:Elder,{x,y,0},rng(.46f,1.16f),ink(0x6697aa),ink(0x1b3448));
+        }
+        for(int side:{-1,1})
+        {
+            Show(Spire,{3.4,3.48*side,0},1,ink(0x8295af),ink(0x172432));
+            Show(Standard,{2.9,2.87*side,0},.68,silk);
+            Show(Brazier,{1,1.97*side,0},.61,silk);
+            for(int j=0;j<14;++j)
+            {
+                float h=FMath::Fmod(time*(.75f+.3f*(j%4))+j*.36f,1.7f);
+                Show(Bolt,FVector(.88+.14*FMath::Cos(j*2.43f),1.97*side+.165*FMath::Sin(j*4.5f+h*3),.9+h),
+                    FVector(.055,.044,j%3?.12:.24)*(1.05-h*.55),ink(j%3?0xffac17:0xff5a11,3.8f),black,FRotator(12*FMath::Sin(time*6+j),0,0));
+            }
+            for(int i=0;i<13;++i)
+            {
+                const float y=side*rng(1.26,3.28);
+                Show(i%3?Moss:Grave,{rng(-2,4),y,0},rng(.31,.79),ink(0x7fadc7),black,spin(rng(0,360)));
+            }
+        }
+        Show(Disc,{0,0,.001},1.17,ink(0x28353d));
+        Show(Edge,{0,0,.004},1.135,gold);
+        Show(Seal,{0,0,.003},1.08,ink(0xc5995d));
+    }
+    else
+    {
+        for(int i=0;i<72;++i)
+        {
+            float a=(i+.12f)*UE_TWO_PI/72;
+            float k=rng(.54,1.03), facing=rng(0,360);
+            auto pos=radial(a,rng(21.64,22.88));
+            const bool front=pos.X<-.58*FMath::Abs(pos.Y);
+            if(front) k*=.52f;
+            int kind=i%12==0?Brazier:i%8==1?Standard:i%5==0?Spire:Grave;
+            if(biome==2 && kind==Grave && i%2) kind=Crystal;
+            Show(kind,pos,k,kind==Grave?turf:silk,black,spin(kind==Standard?FMath::RadiansToDegrees(a):facing));
+            Show(Disc,pos+FVector(.21,.08,0),FVector(1.02,.74,1)*k,ink(0x293539));
+            if(quality==0||(quality==1&&i%2))continue;
+            auto tree=radial(a,rng(26,32));
+            int outer=biome==0?(i%4==0?Elder:Pine):biome==1?(i%3==0?Elder:Rampart):biome==2?Crystal:biome==3?Pine:(i%4==0?Brazier:Spire);
+            auto variant=biome==1 && outer==Elder?ink(0xff9633,1.6f):biome==3?ink(0xadc6e8,2):turf;
+            Show(outer,tree,k*rng(1.36,2.2),variant,biome==3?ink(0x435466):black,spin(outer==Rampart?FMath::RadiansToDegrees(a):facing));
+            if(pos.X>0 && i%5==0) Show(biome==3 || biome==0?Pine:Keep,tree*1.41,1.24,turf,black,spin(facing));
+        }
+        for(int i=0;i<(quality==0?0:quality==1?110:260);++i)
+        {
+            float a=rng(0,UE_TWO_PI);
+            float radius=i<37?rng(2,18.8):rng(19.65,24.6);
+            auto place=radial(a,radius);
+            float k=rng(.43,1.51)*(i<37?.42f:1.f);
+            Show(biome==4?Grave:Moss,place,k*(biome==4?.32f:1.f),leaf,black,spin(a*93));
+        }
+        Show(Edge,{0,0,.031},20.1,ink(0xffbf70,.85f));
+        Show(Seal,{0,0,.026},20.42,ink(0xf2cd82));
+        for(int i=0;i<48;++i)
+        {
+            auto loc=radial(i*UE_TWO_PI/48,20.7f);
+            loc.Z=.036;
+            Show(Bolt,loc,FVector(i%4?.22:.52,.09,.13),gold,black,spin(i*7.5f));
+        }
+    }
+    for(int i=0;i<(quality==0?0:quality==1?32:game?142:56);++i)
+    {
+        float h=FMath::Fmod(time*rng(.32f,.82f)+rng(0,4),4.f);
+        FVector p=game?radial(rng(0,UE_TWO_PI),rng(5,21)):FVector(rng(-2,6),rng(-4,4),0);
+        p.Z=(game && biome==3)?4-h:h;
+        p.Y+=.44*FMath::Sin(h*2+i);
+        float size=(game?.041f:.016f)*FMath::Sin(h*UE_PI*.25f);
+        Show(Bolt,p,FVector(.64,.69,1.44)*size,(game && biome==3?silk:gold)*1.52f,black,spin(time*65+i*77));
+    }
+}
+#include "CombatWorld.inl"
+
+void FWindStage::Burst(const flight::Fx& fx)
+{
+    using namespace flight;
+    if(fx.kind==Hurt || fx.kind==Major) rumble=.34f;
+    if(fx.kind==PowerCast) solo.gesture=1;
+    if(fx.kind==PowerCast || fx.kind==Dash) rumble=FMath::Max(.14f,rumble);
+    if(fx.kind==Fire){solo.swing=1;if(fx.c.x<=0) return;}
+    if(fx.kind==Storm || fx.kind==Alarm) return;
+    if(streaks.Num()>=(quality==0?66:quality==1?122:190)){
+        int rank=fxRank(fx.kind), at=-1;
+        float oldest=-1;
+        for(int i=0;i<streaks.Num();++i){
+            const auto& w=streaks[i];
+            int other=fxRank(w.fx.kind);
+            if(other<rank||(other==rank&&w.t/w.life>oldest)){at=i;rank=other;oldest=w.t/w.life;}
+        }
+        if(at<0)return;
+        streaks.RemoveAtSwap(at,1,EAllowShrinking::No);
+    }
+    float life=fx.kind==Major?.88f:fx.kind==PowerWave?.42f:fx.kind==PowerCast?.45f:fx.kind==Kill?.34f:fx.kind==Pulse?.45f:
+        fx.kind==Chain?.29f+.083f*FMath::Clamp(fx.c.x,0.f,11.f):fx.kind==BoneBurst?.62f:fx.kind==PetEnd?.5f:
+        fx.kind==EmberPulse||fx.kind==Detonate?.37f:.2f;
+    streaks.Add({fx,0,life,marker++%43});
+    marker%=100000;
+}
+void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float effects,bool remote)
+{
+    using namespace flight;
+    auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,walkers]=motion;
+    if(r.shots!=shots){shots=r.shots;swing=1;}
+    if(r.casts!=casts){casts=r.casts;gesture=1;}
+    float delta=FMath::FindDeltaAngleDegrees(yaw,deg(r.dir));
+    yaw=FMath::UnwindDegrees(yaw+delta*FMath::Min(1.f,dt*28));
+    stride=FMath::FInterpTo(stride,FMath::Min(1.f,float(pt(r.velocity).Size())*.15f),dt,19);
+    gait=FMath::Fmod(gait+dt*(6+10*stride),UE_TWO_PI);
+    swing=FMath::Max(0.f,swing-dt*5.4f);
+    gesture=FMath::Max(0.f,gesture-dt*2.25f);
+    turn=r.pilot==0 && r.ticks ? -r.ticks*(1080.f/Powers[0].ticks) : 0;
+    if(r.ticks)
+    {
+        const float reach=r.radius;
+        const auto centre=r.pilot==0?r.p:r.focus;
+        if(r.pilot==0)
+        {
+            for(int side:{0,180})
+                Show(Slash,pt(centre,side?.64f:1.08f),FVector(reach,reach*.85,1),
+                    (side?ice:gold)*(.4f+effects*.73f),black,spin(turn+yaw+side));
+        }
+        if(r.pilot==2 || r.pilot==4)
+        {
+            const bool field=r.pilot==4;
+            auto aura=field?gold:ink(0x76ffa2,1.55f);
+            Show(Arc,pt(centre,.085f),reach,aura,black,spin(time*32));
+            Show(Seal,pt(centre,.09f),reach*.928f,aura*.75f,black,spin(-time*24));
+            if(field)
+                for(int j=0;j<18*effects;++j)
+                {
+                    float h=FMath::Fmod(time*1.34f+j*.61f,2.f);
+                    auto p=pt(centre,.12f+h)+radial(j*2.4f+time*.4f,reach*.9f);
+                    Show(Bolt,p,FVector(.041,.041,.4*(2-h)),gold*(2-h));
+                }
+        }
+    }
+    Show(Ring,pt(r.p,-.16f),remote?.76:.85,remote?(r.hp>0?gold:red):r.cooling?ink(0x559caa):ice);
+    if(r.invuln>0 || r.shield>0) Show(Arc,pt(r.p),1.09,r.invuln>0?gold:ice,black,spin(time*60));
+    if(r.hp>0&&r.skill.active>0){
+        const float reach=r.pilot==0?3.f:1.3f;
+        Show(Arc,pt(r.p,.19f),reach,r.pilot==0?ice:red,black,spin(-160*time));
+    }
+    if(r.hp>0&&r.aura>0){
+        auto tint=r.burning?ink(0xff6326,1.9f):gold;
+        Show(Seal,pt(r.p,.104f),r.aura,tint*(remote?.48f:.88f),black,spin(24*time));
+        for(int j=0;j<9;++j){
+            const float a=time*.42f+j*(2*UE_PI/9);
+            const auto p=pt(r.p,.15f)+radial(a,r.aura);
+            Show(Bolt,p,FVector(.082,.082,r.burning?.23+.12*FMath::Sin(j*5+time*9):.064),tint,black,FRotator(12,57.3f*a,0));
+        }
+    }
+    for(int i=0;i<5;++i){
+        if(r.hp>0&&r.pilot==8&&r.skill.minions[i].life>0)Skeleton(r,walkers[i],i,dt);
+        else walkers[i].life=0;
+    }
+    if(r.hp>0)Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*.36f:black,r.dash>0,r.weapon,r.armour,r.gear);
+}
+void FWindStage::Combat(const flight::Run& r,float dt,float effects,bool coop)
+{
+    using namespace flight;
+    Depths(r,effects);
+    if(r.ritual.phase==1){
+        for(int side=0;side<2;++side){
+            auto spot=side?r.ritual.b:r.ritual.a;
+            C color=(r.ritual.occupied&(1<<side))?ice:gold;
+            Show(Ring,pt(spot,.143f),2.55,color);
+            Show(Seal,pt(spot,.145f),2.37,color*.75f,black,spin(time*(side?37:-37)));
+            Show(Arc,pt(spot,.147f),.4+1.68*r.ritual.progress,color);
+        }
+    }
+    // Low silhouettes let the player see through every projectile barrier.
+    const auto* sites=fields(r.biome);
+    constexpr int hues[]={0x63e9aa,0xffbc57,0xba8cff,0x68e5ff,0xff7048};
+    for(int j=0;j<4&&!r.vault.room&&!guardianFloor(r);++j){
+        const auto& f=sites[j];
+        const C glow=ink(hues[r.biome],r.attune>0?.59f:1.75f);
+        const float radius=f.radius;
+        Show(Disc,pt(f.point,.034f),radius,ink(hues[r.biome],.20f),ink(0x232e40));
+        Show(Ring,pt(f.point,.046f),radius,glow);
+        Show(Edge,pt(f.point,.049f),radius*.84f,ink(0xffdb92));
+        auto rune=[&](float x,float y,float a,float b){
+            Line({f.point.x+x*radius,f.point.y+y*radius},{f.point.x+a*radius,f.point.y+b*radius},.115f,.056f,glow);
+        };
+        rune(-.54f,0,.54f,0);
+        for(int sign:{-1,1}){
+            const float d=sign*.47f;
+            if(!r.biome){rune(.32f,d,0,0);rune(0,d,-.32f,0);}
+            if(r.biome==1){rune(.4f,0,.4f,d);rune(.4f,d,-.25f,d*.75f);rune(-.25f,d*.75f,-.57f,0);}
+            if(r.biome==2){rune(.5f,0,0,d);rune(-.5f,0,0,d);}
+            if(r.biome==3){rune(-.29f,-d,.29f,d);rune(0,d,.16f,d*.6f);}
+            if(r.biome==4){rune(.32f,d,.32f,0);rune(-.44f,0,-.44f,d*.66f);}
+        }
+        const int sides=3+r.biome;
+        for(int i=0;i<sides;++i){
+            const float a=UE_TWO_PI*i/sides+j*.65f;
+            auto pos=pt(f.point,.34f)+radial(a,radius*.91f);
+            Show(Bolt,pos,FVector(.21,.21,.40),ink(0x79664b),ink(0x3f3642),spin(a*57.3f));
+            pos.Z+=.43f+effects*.075f*FMath::Sin(time*2.8f+i);
+            Show(Bolt,pos,FVector(.118,.118,r.attune>0?.10:.24),glow);
+        }
+        if(r.attune<=0)Show(Arc,pt(f.point,.071f),radius*1.16f,glow,black,spin(time*46));
+    }
+    for(int i=0;i<r.nZones;++i)
+    {
+        const auto& z=r.zones[i];
+        const float k=FMath::Clamp(z.time/FMath::Max(z.total,.01f),.01f,1.f);
+        auto col=z.kind==Shrine?gold:z.kind==Sanctuary?ice:z.kind==Vortex?ink(0x9969df):red;
+        if(z.kind==Beam)
+        {
+            Line(z.a,z.b,z.r*2,-.46f,ink(0x701c39));
+            // Leave the whole footprint visible while the two edges count down.
+            const float angle=FMath::Atan2(z.b.y-z.a.y,z.b.x-z.a.x);
+            for(float sign:{-1.f,1.f})
+            {
+                V n{-sign*FMath::Sin(angle)*z.r,sign*FMath::Cos(angle)*z.r};
+                Line({z.a.x+n.x,z.a.y+n.y},{z.b.x+n.x,z.b.y+n.y},.047f,-.40f,col);
+            }
+            Line(z.a,z.b,z.r*(2-1.96f*k),-.42f,col);
+            if(z.time<.23f) Line(z.a,z.b,.095f,-.37f,ink(0xffde8b,2.f));
+            continue;
+        }
+        Show(z.r>5.f?Seal:Arc,pt(z.a,-.32f),z.r,col,black,spin(time*22));
+        if(z.kind==Blast || z.kind==Mine) Show(Ring,pt(z.a,-.29f),z.r*(1-k*.93f),z.time<.24f?ink(0xffdab0,1.8f):col*.8f);
+        else Show(z.r>4.f?Seal:Ring,pt(z.a,-.29f),z.r*(.8f+.08f*FMath::Sin(time*6)),col*.64f,black,spin(-time*24));
+        if(z.kind==Shrine || z.kind==Sanctuary)
+        {
+            Show(Bolt,pt(z.a,.2f),FVector(.36,.36,.88),col,black,spin(90*time));
+            Show(Ring,pt(z.a,-.16f),.52,col);
+        }
+        else if(z.kind!=Vortex)
+        {
+            Show(Needle,pt(z.a,-.2f),FVector(.25,.06,1),col,black,spin(45));
+            Show(Needle,pt(z.a,-.2f),FVector(.25,.06,1),col,black,spin(-45));
+        }
+    }
+    for(int i=0;i<r.nEnemies;++i)
+    {
+        const auto& e=r.enemies[i];
+        float sway=FMath::Sin(e.age*11+e.uid);
+        const auto p=pt(e.p,.02f*(1+sway));
+        float size=e.r*((e.type==4||e.type==6)?1.55f:e.type==23 || e.type==24 || e.type==18?1.36f:e.type>=15?1.12f:1.26f);
+        Show(Disc,pt(e.p,.012f),e.r*.78,ink(0x252932));
+        Show(Disc,pt(e.p,.009f)+FVector(.32,.13,0)*e.r,FVector(1.1,.63,1)*e.r,ink(0x2c3438),black,spin(19));
+        if(flight::markedFoe(r,e))
+        {
+            auto hue=ink(r.route.event==5?0x70ffec:0xfe609d,1.8f);
+            auto crown=p+FVector(0,0,e.r*2.6f+.36f+.10f*FMath::Sin(time*4+e.uid));
+            Show(Bolt,crown,FVector(.18,.18,.42),hue,black,spin(time*104));
+            Show(Seal,pt(e.p,-.14f),e.r*1.56f,hue,black,spin(-time*44));
+            for(int j=0;j<2;++j)Show(Bolt,crown+radial(time*3+j*3.14159f,.32f),FVector(.07,.07,.19),hue);
+        }
+        if(e.elite>=0 || e.type>=15)
+        {
+            static constexpr int gild[]={0xff692a,0x6cee91,0xe6b6ff,0xa5c1db,0xd3a0ff,0x80e8ff,0xee69b8,0xe5dc76};
+            auto hue=e.elite>=0?ink(gild[e.elite],1.45f):e.type>=20?red:gold;
+            Show(Arc,pt(e.p,-.155f),e.r*1.25f,hue,black,spin(time*65));
+            if(e.elite>=0)
+            {
+                for(int j=0;j<3;++j)
+                {
+                    auto gem=p+radial(j*2.0944f+time*1.5f,e.r*1.11f);
+                    gem.Z+=.27;
+                    Show(Bolt,gem,FVector(.091,.091,.205),hue);
+                }
+            }
+        }
+        if(e.warn>0)
+        {
+            // Charge direction is locked when the enemy winds up. Mark it all the way
+            // to the arena boundary, not just at the monster's feet.
+            const auto tintWarn=e.warn<.2f?ink(0xffc589,2.65f):red;
+            Show(Ring,pt(e.p,-.075f),e.r*(1.23f+.1f*FMath::Sin(e.warn*24)),tintWarn);
+            const float reach=e.rush*(e.type>=15?25.f:21.f);
+            for(float dist=e.r*1.36f+.25f;dist<=reach;dist+=1.57f)
+            {
+                V tip{e.p.x+e.dir.x*dist,e.p.y+e.dir.y*dist};
+                if(tip.x*tip.x+tip.y*tip.y>Arena*Arena) break;
+                for(float side:{-1.f,1.f})
+                {
+                    V tail{tip.x-e.dir.x*.52f+side*e.dir.y*.33f,tip.y-e.dir.y*.52f-side*e.dir.x*.33f};
+                    Line(tail,tip,.19f,-.058f,ink(0x471127));
+                    Line(tail,tip,.103f,-.038f,tintWarn);
+                }
+            }
+        }
+        if(e.burn>0){
+            for(int j=0;j<1+quality;++j){
+                const float v=FMath::Frac(time*2.8f+j*.38f+e.uid*.19f);
+                auto ember=pt(e.p,e.r*(.8f+v*1.8f))+radial(e.uid+j*2.4f,e.r*.82f);
+                Show(Bolt,ember,FVector(.16*(1-v),.16*(1-v),.55*(1-v)),j?ink(0xff5120,2.6f):gold,black,FRotator(15,134*j,0));
+            }
+        }
+        C tint=e.chill>0?ink(0x72cbff):silk;
+        C bias=e.burn>0?ink(0x76200c):e.chill>0?ink(0x144b71):black;
+        if(e.flash>0) bias+=ink(0xffe0b5)*FMath::Square(FMath::Min(1.f,e.flash*12.5f))*effects*(r.nEnemies>36?.24f:.49f);
+        float lift=0,tilt=0;
+        if(e.type>=20 && e.phase){
+            const int kind=e.type-20;
+            const C aura=ink(hues[(kind+2)%5],1.8f);
+            const float windup=e.action==0?FMath::Sin(FMath::Clamp(e.clock/1.7f,0.f,1.f)*UE_PI):0;
+            lift=windup*effects*1.1f;
+            tilt=-19*windup*effects;
+            bias+=aura*((.075f+.22f*windup)*effects);
+            for(int j=0;j<5+kind;++j){
+                const float angle=UE_TWO_PI*j/(5+kind)+time*(.7f+.16f*kind);
+                auto gem=pt(e.p,1.25f+lift+.43f*FMath::Cos(2*angle))+radial(angle,e.r*(1.21f+windup));
+                Show(Bolt,gem,FVector(.095,.095,.24+.32*windup),aura,black,FRotator(12,angle*57.3f,0));
+            }
+            if(windup>0){
+                Show(Arc,pt(e.p,.14f),e.r*(1.4f+2.4f*windup),aura,black,spin(time*132));
+                Show(Ring,pt(e.p,lift+.3f),e.r*1.14f,gold);
+            }
+        }
+        if(e.type>=20){
+            const auto color=ink(hues[e.type-20],1.7f);
+            if(r.vault.entrance>0){
+                const float rise=FMath::Clamp(r.vault.entrance/1.85f,0.f,1.f);
+                lift+=1.5f*rise;
+                Show(Seal,pt(e.p,.12f),2.4+rise*4,color,black,spin(time*67));
+                for(int j=0;j<8;++j)
+                    Show(Gem,pt(e.p,.25f+rise*2.53f)+radial(time+j*UE_PI/4,2.11f+rise*2.8f),2.94,color);
+            }
+            if(e.phase){
+                Show(Diadem,pt(e.p,lift+2.4f),1.41,silk,color*.12f,spin(time*25));
+                tint*=ink(hues[e.type-20])*.54f+silk*.44f;
+                bias+=color*.044f;
+            }
+        }
+        if(r.vault.room==3&&e.type>=15&&e.type<20)Show(Diadem,pt(e.p,1.98f),.79,silk,gold*.15f,spin(time*26));
+        Show(Foe+e.type,p+FVector(0,0,lift),FVector(size,size,size*(1+.036*sway)),tint,bias,FRotator(tilt+(e.rush>0?12:2*sway),deg(e.dir),4*sway));
+        if(e.type>=15 && e.type<20 && e.hp<e.maxHp)
+        {
+            float f=FMath::Clamp(e.hp/e.maxHp,.01f,1.f);
+            Show(Ray,p+FVector(-e.r*1.3,0,.35),FVector(.14,2*e.r,1),ash);
+            Show(Ray,p+FVector(-e.r*1.3,e.r*(f-1),.36),FVector(.08,2*e.r*f,1),red);
+        }
+    }
+    if(!coop)Animate(sail::Avatar::read(r),solo,dt,effects,false);
+    for(int i=0;i<r.nShots;++i)
+    {
+        const auto& s=r.shots[i];
+        float size=FMath::Max(s.r,s.hostile?.17f:.09f);
+        auto col=s.hostile?red:s.crit?gold:ice;
+        auto rot=spin(deg(s.vel));
+        auto center=pt(s.p,.83f);
+        if(s.hostile)
+        {
+            Show(Disc,center,size*1.32,ink(0x680e39));
+            Show(Disc,center+FVector(0,0,.015),size,col);
+            Show(Disc,center+FVector(0,0,.025),size*.48,silk*3);
+        }
+        else Show(Bolt,center,FVector(1.94*size,.76*size,.7*size),col*1.32f,black,rot);
+        if(effects>.2f && (s.hostile || r.nShots<150)) Show(Needle,center-rot.Vector()*size*2,FVector(2.4*size,.43*size,1),col*.62f,black,rot);
+    }
+    for(int i=streaks.Num()-1;i>=0;--i)
+    {
+        auto& piece=streaks[i];
+        auto& f=piece.fx;
+        piece.t+=dt;
+        const float x=piece.t/piece.life,y=1-x;
+        if(x>=1){streaks.RemoveAtSwap(i,1,EAllowShrinking::No);continue;}
+        if(Signature(piece,effects))continue;
+        auto col=f.kind==Kill?ink(0xf07135):f.kind==Hurt?red:f.kind==Dash || f.kind==Chain || f.kind==Heal || f.kind==Pulse?ice:gold;
+        col*=.35f+effects*.77f;
+        if(f.kind==PowerCast || f.kind==PowerWave)
+        {
+            const float radius=f.value, gain=(.35f+effects*.8f)*y;
+            const C palette[]={ice,ink(0xff8724,2),ink(0x6dffa3,1.6f),ink(0xca8aff,2),gold,red,ink(0x8adfff,2),ink(0xdb59ff,2),ink(0x41ffaa,2)};
+            const int source=f.c.x>=1&&f.c.x<=9?int(f.c.x)-1:r.pilot;
+            const auto light=palette[source]*gain;
+            if(f.kind==PowerCast)
+            {
+                if(source==3)
+                {
+                    Line(f.p,f.b,.72f*y,.18f,light);
+                    Line(f.p,f.b,.11f*y,.21f,silk*gain*2);
+                }
+                Show(Arc,pt(f.p,.17f),1+1.1f*x,light,black,spin(105*x));
+                continue;
+            }
+            Show(Ring,pt(f.p,.135f),radius*(1-y*y),light);
+            if(source==3) Show(Ring,pt(f.b,.135f),radius*(1-y*y),light);
+            for(int j=0;j<4+12*effects;++j)
+            {
+                float a=j*2.4f+piece.number;
+                const float d=radius*(.25f+.115f*(j%7));
+                auto gem=j%3?light:silk*gain;
+                if(source==1)
+                {
+                    float size=FMath::Sin(x*UE_PI)*(.5f+.26f*(j%5));
+                    auto p=pt(f.p,.36f*size)+radial(a,d*.72f);
+                    Show(Bolt,p,FVector(.3,.24,size),j%2?ink(0x653836):gem,black,FRotator(25,57*a,0));
+                    Show(Needle,pt(f.p,.12f)+radial(a,d*.48f),FVector(.52*d,.045,1),light,black,spin(57.296f*a));
+                }
+                else if(source==2)
+                {
+                    float h=FMath::Max(0.f,5*y-1.28f+.28f*(j%5));
+                    auto p=pt(f.p,.28f+h)+radial(a,d)+FVector(h*.85,0,0);
+                    Show(Bolt,p,FVector(.076,.076,1.14),gem*1.55f,black,FRotator(-40,0,0));
+                }
+                else
+                {
+                    auto p=pt(source==3 && j%2?f.b:f.p,.45f+x*y*5)+radial(a,d*(1-y*y));
+                    Show(Needle,p,FVector(radius*.24*y,.052,1),gem,black,spin(57.296f*a));
+                }
+            }
+            continue;
+        }
+        if(f.kind==Fire)
+        {
+            float s=f.c.x*(.8f+.2f*x);
+            Show(Slash,pt(f.p,.93f),FVector(s,s*(f.c.y/1.23f),1),gold*y*(.38f+effects),black,spin(deg(f.b)+54*x-27));
+            continue;
+        }
+        if(f.kind==Chain || f.kind==Dash)
+        {
+            const float size=f.kind==Chain?.13f:.38f;
+            Line(f.p,f.b,size*y,.25f,col);
+            continue;
+        }
+        float range=f.kind==Major?5.f:f.kind==Kill?1.35f:f.kind==Pulse?f.value:f.kind==Level?3:.7f;
+        if(f.kind!=Impact) Show(Ring,pt(f.p,.44f),range*(1-y*y),col*y);
+        if(f.kind==Critical && effects>.19f)
+        {
+            for(int ray=0;ray<2;++ray)
+                Show(Needle,pt(f.p,1.26f),FVector((ray?.5:.78)*y,.08*y,1),gold*1.8f,black,spin(17+ray*90));
+        }
+        int n=(f.kind==Major?33:f.kind==Kill?9:4)*effects;
+        for(int j=0;j<n;++j)
+        {
+            float a=j*2.4f+piece.number;
+            auto place=pt(f.p,.48f+x-x*x)+radial(a,range*(1-y*y)*(.5f+.24f*(j%5)));
+            Show(Needle,place,FVector((.12+range*.12)*y,.055*y,1),j%2?col:silk,black,spin(FMath::RadiansToDegrees(a)));
+        }
+    }
+}

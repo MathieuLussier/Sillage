@@ -1,0 +1,247 @@
+#pragma once
+#include <cstdint>
+
+// C++20, no engine dependencies. Metres and seconds. Do not hold array references across steps.
+namespace flight {
+constexpr int NPilots=9, NTypes=25, NPerks=60, NMeta=20, NGoals=25, NEvents=15;
+constexpr int SilenceEvent=10;
+constexpr float EventDuration=12.f;
+constexpr int MaxEnemies=180, MaxShots=640, MaxZones=80, MaxFx=192;
+constexpr float Arena=20.f, Dt=1.f/60.f;
+struct V { float x=0,y=0; };
+struct Text { const char* name; const char* desc; }; // UTF8
+extern const Text Pilots[NPilots], Perks[NPerks], Meta[NMeta], Goals[NGoals], Events[NEvents];
+extern const char* const Regions[5], *const Types[NTypes], *const Elites[8], *const Unlock[NPilots];
+
+struct PowerDef { const char* name; const char* description; float cooldown; int ticks; float radius; };
+extern const PowerDef Powers[NPilots];
+struct PowerState {
+    V focus{};
+    float cooldown=0, yaw=0;
+    uint16_t ticks=0, hits=0; // remaining simulation steps, distinct victims of this cast
+};
+static_assert(sizeof(PowerState)==20);
+
+// Packed heirlooms carry the design (1..8), grade (0..3) and a bounded roll.
+constexpr int Slots=6, Houses=3;
+struct Loadout { uint16_t blade=0, cloak=0, pieces[Slots]{}; };
+struct Arsenal {
+    uint16_t vault[Slots*Houses]{};
+    uint8_t worn[Slots]{};
+    uint8_t buildings=0, last=0;
+    int salvage(int index)const;
+    int price(int index)const;
+    bool usable(int index)const;
+    bool receive(int index,uint16_t piece);
+    bool change(int index,int action,int& coins);
+    bool sound()const;
+};
+enum SmithAction { Wear, Temper, Salvage, Trade };
+int setCount(const Loadout& g,int house);
+bool legendary(const Loadout& g,int slot);
+uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier=0);
+int merchantFee(int slot);
+void unlock(Arsenal& a,int bosses,int wave);
+struct Collection {
+    uint16_t items[8]{};
+    int blade=-1,cloak=-1,latest=-1;
+    uint32_t endings=0;
+    Arsenal rack;
+    Loadout worn()const;
+    bool collect(uint16_t item);
+    void equip(int index);
+};
+int design(uint16_t item);
+int grade(uint16_t item);
+int roll(uint16_t item);
+bool valid(Loadout items);
+uint16_t treasure(uint32_t seed,int number,int seat,int tier=0);
+struct Journey {
+    // Save v9 stored active as a little-endian 0/1. Its upper bytes were always zero.
+    uint8_t active=0,tier=0,sigils=0,flags=0;
+    int completed=0,choosing=0,ending=0;
+    int trail[10]{};
+    int event=0;
+};
+static_assert(sizeof(Journey)==60);
+struct Encounter {
+    int uid=0,phase=0;
+    float clock=0,progress=0,stun=0;
+    V a{},b{};
+    int need=0,occupied=0;
+};
+struct Score { float damage=0,heals=0,best=0; int kills=0,bosses=0,rescues=0; };
+struct Rescue { float time=0,progress=0; int helper=-1; };
+struct Profile {
+    int coins=0, runs=0, kills=0, bosses=0, casts=0, bestKills=0, bestWave=0, bestSeconds=0;
+    uint32_t pilots=481, goals=0, regions=0, seenEnemies=0, secrets=0; // bit masks
+    uint64_t found=0; // powers
+    int meta[NMeta]={}; // each 0/1
+    int mastery[NPilots]={}, talents[NPilots]={}, slain[NTypes]={};
+};
+struct Input { V move{}, aim{}; bool manual=false, dash=false, cast=false; V target{}; bool hasTarget=false,revive=false,skill=false; };
+struct Enemy {
+    V p{}, dir{1,0}, vel{};
+    float r=0.5f, hp=0, maxHp=0, flash=0, chill=0, burn=0, warn=0, clock=0, age=0, rush=0, mark=0;
+    int type=0, elite=-1;
+    int16_t phase=0;
+    uint16_t powerHit=0;
+    int uid=0, action=0; // elite -1 or 0..7
+};
+struct Shot {
+    V p{}, vel{};
+    float r=0, dmg=0, life=0;
+    bool hostile=false, crit=false;
+    uint16_t owner:2=0, track:14=0; // Two former padding bytes, used only in coop.
+    int source=0, pierce=0, last=-1, style=0;
+};
+enum ZoneKind { Blast, Beam, Shrine, Mine, Drain, Sanctuary, Vortex }; // beam capsule a->b, others circle at a
+struct Zone {
+    V a{}, b{};
+    float r=0, time=0, total=0;
+    int kind=0, source=0;
+}; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
+enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate };
+struct Fx { int kind=0; V p{}, b{}, c{}; float value=0; }; // PowerCast origin->focus; PowerWave center and radius; Dash/Chain p->b; Pulse radius value; Impact/Critical damage; Kill/Major radius
+enum Gift { Normal, Evolution, Legendary, Calling, Caravan };
+enum Relic { None, Fang, Comet, Hourglass, Emberbrand, Stormbow, Aegis, Frostmail, Wings, Briars, Chalice, Mend };
+struct Companion { V p{},dir{1,0};float life=0,wait=0; };
+struct Technique { float cooldown=0,active=0; uint32_t uses=0; Companion minions[5]; };
+struct Skill { const char* name; const char* details; float cooldown,duration; };
+extern const Skill Skills[NPilots];
+// Fixed-size authoritative objectives. A crypt is one campaign chapter with up to three rooms.
+struct Vault {
+    int room=0,stake=0,opened=0,cleared=0,solved=0,occupied=0,required=1;
+    float hold=0,gate=0,search=0,trap=0,quiet=0;
+    int broken=0,awakened=0,earned=0,combo=0;
+    float entrance=0,fury=0,flare=0;
+    V flashAt{};
+};
+struct Run {
+    uint32_t seed=1, rng=1;
+    int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
+    int seconds=0, tick=0, kills=0, bosses=0, casts=0, coins=0, level=1, lastHit=-1; // lastHit 0..24 or -1 environment
+    float waveTime=0, rest=0, eventTime=0, hp=100, maxHp=100, shield=0, xp=0, need=10;
+    V p{}, dir{1,0};
+    PowerState power{};
+    float dashCD=0, dashMax=1, dashTime=0, invuln=0, flash=0;
+    bool reward=false, dead=false, premium=false;
+    int choice[3]={}, perks[NPerks]={}; // perk stacks
+    int nEnemies=0, nShots=0, nZones=0;
+    Enemy enemies[MaxEnemies]; Shot shots[MaxShots]; Zone zones[MaxZones];
+    int nFx=0; Fx fx[MaxFx]; // valid for one step
+    // Internal timers and stats
+    V velocity{}, dashDir{};
+    int serial=0;
+    uint16_t stage=0, waiting=0; // unspawned enemies share the old 32-bit event index
+    int pending=0, queued=0, streak=0, maxStreak=0, eliteKills=0, shrines=0, bestPower=0, parries=0;
+    float spawn=0, fire=0, slow=0, frenzy=0, special=0, pulse=0, ward=0, delay=0, grace=0, heat=0, incoming=0, dealt=0;
+    uint32_t secrets=0, seen=0, regions=1;
+    int meta[NMeta]={};
+    // Additional state follows the entire v4 prefix.
+    int talents=0, path=0, weapon=0, armour=0, gift=Normal;
+    int slain[NTypes]={}, criticals=0;
+    float healing=0, powerDamage=0, blocked=0, bestHit=0, attune=0;
+    Technique skill;
+    Loadout gear;
+    Journey route;
+    Encounter ritual;
+    int drops=0;
+    int spec=0;
+    Vault vault;
+    int charm=0;
+    float blessed=0;
+    bool talent(int id) const { return (talents & (1<<id))!=0; }
+};
+void restoreRun7(Run& r,const void* bytes);
+void restoreRun8(Run& r,const void* bytes);
+V vaultGate(const Run& r);
+V vaultChest(const Run& r);
+V vaultPad(int pad);
+V vaultTrap(const Run& r,int lane);
+int vaultKey(const Run& r);
+bool vaultMatch(const Run& r,int pad);
+V pillar(int index);
+V constrainRoom(const Run& r,V point,float margin=0);
+void arrive(Run& h,int seat);
+bool guardianFloor(const Run& r);
+extern const Text Calls[NPilots][2];
+int destination(const Run& r,int slot);
+int encounter(const Run& r,int slot);
+void embark(Run& r,int tier=0);
+int roadCount(const Run& r);
+int unlocked(const Collection& book);
+void recordVictory(Collection& book,const Run& r);
+int vouchers(const Journey& j);
+bool markedFoe(const Run& r,const Enemy& foe);
+int conclusion(const Journey& j);
+bool hiddenRoad(const Journey& j,int chapter);
+void takeRoad(Run& r,int slot);
+// Only the selected hero's approved nodes and the 20 purchases travel over the wire.
+struct Training {
+    uint32_t forge=0;
+    uint16_t talents=0,rank=0;
+    int forgeCount()const;
+    int learned()const;
+};
+Training training(const Profile& p,int pilot);
+Training training(const Run& run);
+bool validTraining(Training kit);
+bool canTrain(const Profile& p,int pilot);
+void startTrained(Run& run,Training kit,uint32_t seed,int pilot);
+struct Team {
+    Score scores[4]{};
+    Rescue rescues[4]{};
+    void rescue(int mask);
+    Run world,heroes[4];
+    Input controls[4];
+    int connected=0,current=0,count=1;
+    void begin(uint32_t seed,const int* classes,const Training* kits=nullptr);
+    void tick(int mask);
+    uint8_t attacker[MaxEnemies]{},igniter[MaxEnemies]{};
+    uint32_t turn=0,attacks[4]{},spells[4]{};
+    uint16_t shotSerial=0;
+    int votes[4]{},answered=0,automatic=0;
+    void deal(bool firstLevel=false);
+    int options(int seat) const;
+    bool vote(int seat,uint32_t round,int slot);
+    void resolve();
+    void view(int seat,Run& dest) const;
+    void select(int seat);
+};
+struct Field { V point; float radius; };
+struct PowerStats {
+    int beats, ticks;
+    float delay, radius, damage, finish, heal, shield;
+};
+extern const Text Paths[NPilots][3], Gear[Mend+1], Roots[3], Crowns[NPilots][3], Creatures[NTypes], Sites[5];
+inline constexpr int Ranks[]={80,400,1200,3000};
+int points(const Profile& p,int pilot);
+bool train(Profile& p,int pilot,int node);
+const Field* fields(int biome);
+bool nearSite(const Run& r);
+PowerStats powerStats(const Run& r);
+float critChance(const Run& r,bool manual);
+float resistance(const Run& r);
+float enemyLife(int type,int wave);
+float attackRate(const Run& r);
+float stride(const Run& r);
+int waveSize(const Run& run);
+float powerDelay(const Run& run);
+float powerRadius(const Run& run);
+V powerTarget(const Run& run,V cursor);
+bool overdrive(const Run& run);
+const Text& offering(const Run& run,int slot);
+const Text& stance(const Run& run); // pending = active stance (0 none)
+int cost(int index);
+bool buy(Profile& profile,int index);
+void start(Run& run,const Profile& profile,uint32_t seed,int pilot);
+void spar(Run& run,V origin,V dummy,Input input);
+void step(Run& run,Input input); // 60Hz, no-op when reward or dead
+void choose(Run& run,int slot); // 0..2
+void finish(Profile& profile,const Run& run); // exactly once after death/abandon; coins + goals + pilots
+bool valid(const Profile& profile);
+bool valid(const Run& run);
+Input autopilot(const Run& run,int seat=0);
+#include "CombatRules.inl"
+} // namespace flight

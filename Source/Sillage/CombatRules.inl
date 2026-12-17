@@ -1,0 +1,50 @@
+// Pressure rises continuously in Survival only. Campaign rooms use their own curve.
+inline float pressure(const Run& r){
+    if(r.route.active||r.wave<=5)return 0;
+    float depth=float(r.wave-5);
+    return depth/(depth+10.f);
+}
+inline int focusRanks(const Run& r){
+    int n=r.perks[56];
+    for(int i=25;i<=34;++i)n+=r.perks[i];
+    return n;
+}
+inline float techniqueDelay(const Run& r){return Skills[r.pilot].cooldown/(1+.055f*focusRanks(r));}
+inline bool conductor(const Run& r){
+    return r.pilot==3||(r.pilot==0&&r.spec==2)||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57];
+}
+inline int elements(const Run& r){
+    auto u=r.perks;
+    bool charged=u[38]&&conductor(r);
+    bool flame=(r.pilot==1&&r.spec==2)||(r.pilot==5&&r.spec==1)||(r.pilot==2&&r.path==1)||r.pilot==4||r.weapon==Emberbrand||u[5]||u[17]||u[45]||charged;
+    bool cold=r.biome==3||r.pilot==3||(r.pilot==1&&r.path==1)||(r.pilot==5&&r.spec==2)||r.pilot==6||r.armour==Frostmail||(r.pilot==1&&r.spec==1)||u[6]||u[18]||u[31];
+    bool mark=r.pilot==2||r.pilot==1||r.pilot==7||u[9]||u[31]||charged||(cold&&r.pilot==5);
+    return flame+2*cold+4*mark;
+}
+inline int needs(int i){return i==35?1:i==36?2:i==37?3:i==39?5:0;}
+// Shared by the fixed-step simulation, transport, world and HUD. No save layout changes.
+constexpr int fxRank(int k){
+    return k==BoneBurst?5:k==PowerCast||k==Major?4:
+        k==PowerWave||k==Dash||k==Hurt||k==PetEnd||k==EmberPulse?3:
+        k==Chain||k==PetStrike||k==Detonate?2:k==Impact||k==Critical||k==Spark?0:1;
+}
+inline void queueFx(Fx* list,int& used,const Fx& f){
+    if(used<MaxFx){list[used++]=f;return;}
+    const int rank=fxRank(f.kind);
+    if(!rank)return;
+    int lowest=rank,at=-1;
+    for(int j=0;j<used&&lowest;++j){
+        int other=fxRank(list[j].kind);
+        if(other<lowest){lowest=other;at=j;}
+    }
+    if(at>=0)list[at]=f;
+}
+inline int cue(int k){return k==BoneBurst||k==Detonate?Pulse:k==PetStrike?Chain:k>=PowerWave?-1:k;}
+struct Legion {int size;float blast,hp,empty,radius;bool keep;};
+inline Legion legion(const Run& r){
+    return {r.spec==1?5:3,r.spec==1?75.f:r.spec==2?260.f:155.f,r.spec==1?0.f:r.spec==2?9.f:5.f,
+        r.spec==2?160.f:80.f,r.perks[25]?5.f:4.f,r.spec==1};
+}
+inline float auraRadius(const Run& r){return r.pilot==4?4.f:r.perks[45]?3.5f:0.f;}
+inline float burnRate(const Run& r,bool marked){return r.perks[39]&&marked?21.f:10.5f;}
+inline float burnTime(const Run& r){return r.pilot==4&&r.perks[5]?6.f:3.f;}

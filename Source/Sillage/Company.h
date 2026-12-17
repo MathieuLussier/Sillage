@@ -1,0 +1,29 @@
+#pragma once
+#include "FlightUI.h"
+
+struct FWire;
+struct FCompanyNet
+{
+    TSharedPtr<FWire> wire,retiring;
+    void Pump();
+    void FindSave(sail::Cabin& c,const FString& folder);
+    void Refresh();
+    void Visibility(bool open);
+    bool Probe(int phase);
+    void TrialDown();
+    void TrialDefeat();
+    uint32 Blends()const;
+    uint32 MonsterBlends()const;
+    uint32 Repairs()const;
+
+    flight::Run view;
+    const flight::Run& Confirmed()const;
+    FGuid match;
+    FString error;
+    bool changed=false,ended=false;
+    void Open(sail::Cabin& cabin,const FString& folder,bool host,bool local,bool french,bool test,bool browse=false);
+    void Step(sail::Cabin& cabin,float dt,flight::Input input);
+    void Start(sail::Cabin& cabin);
+    void Choose(int slot);
+    void Close(bool silent=false);
+};

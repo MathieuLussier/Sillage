@@ -1,0 +1,162 @@
+// Included by Flight.cpp. All timings use simulation ticks, including after a save.
+void beginPower(Run& r,const Input& input){
+    auto& p=r.power;
+    if(p.cooldown>0||p.ticks)return;
+    V cursor=input.target;
+    if(!input.hasTarget){
+        auto* foe=nearest(r,r.p);
+        cursor=foe?foe->p:r.p+r.dir*9;
+    }
+    const V target=powerTarget(r,cursor);
+    const V facing=normal(target-r.p,r.dir);
+    p.focus=(r.pilot==2||r.pilot>=6)?target:r.p;
+    p.yaw=std::atan2(facing.y,facing.x);
+    p.ticks=uint16_t(Powers[r.pilot].ticks);
+    p.hits=0;
+    for(int i=0;i<r.nEnemies;++i)r.enemies[i].powerHit&=uint16_t(~heroBit());
+    count(r.casts);
+    p.cooldown=(r.perks[56]&&r.casts%4==0)?0:powerDelay(r);
+    emit(r,PowerCast,r.p,powerRadius(r),target);
+    if(r.pilot==8){
+        const int countPets=legion(r).size;
+        for(int i=0;i<countPets;++i){
+            auto& pet=r.skill.minions[i];
+            pet={constrainRoom(r,r.p+angle(i*Tau/countPets)*1.6f,.3f),facing,r.path==1?16.f:12.f,0};
+            emit(r,PowerWave,pet.p,1.5f);
+        }
+    }else if(r.pilot==3){
+        r.p=target;
+        r.dashTime=0;
+        r.velocity={};
+        r.invuln=higher(r.invuln,r.path==3?1.f:.54f);
+        if(r.path==3)heal(r,9);
+        if(r.talent(4))protect(r,8);
+        if(r.spec==1)lightning(r,target,5,60);
+        if(r.spec==2)protect(r,16);
+    }else if(r.pilot==0)r.invuln=higher(r.invuln,.42f);
+    if(r.pending==2)spread(r,r.p,8,25,72,-1,0,1);
+    if(r.perks[30])lightning(r,target,3,42);
+    if(r.perks[32])protect(r,12);
+    if(r.perks[34])r.slow=1;
+}
+
+void advancePower(Run& r){
+    auto& p=r.power;
+    if(!p.ticks)return;
+    const int k=r.pilot,t=Powers[k].ticks-p.ticks;
+    const auto u=r.perks;
+    const PowerStats stats=powerStats(r);
+    float radius=stats.radius,strength=0;
+    V center=p.focus;
+    bool intercept=false;
+    switch(k){
+    case 0: // Mobile parry. Attacks in four beats, reflects between them as well.
+        center=r.p;
+        intercept=true;
+        if(t%(stats.ticks/stats.beats)==0)strength=stats.damage;
+        break;
+    case 1: // Six eruptions travel along the original bearing even after turning.
+        if(t%8==0 && t<=40){
+            center=clip(p.focus+angle(p.yaw)*(1.8f+2.55f*(t/8)),Arena-.3f);
+            if(t==40)radius*=1.52f;
+            strength=t==40?stats.finish:stats.damage;
+            intercept=true;
+        }
+        break;
+    case 2:
+        if(t%(stats.ticks/stats.beats)==0){strength=stats.damage;intercept=true;}
+        break;
+    case 3:
+        if(t==0||(stats.beats==2&&p.ticks==1)){strength=stats.damage;intercept=true;}
+        break;
+    case 5:
+    case 6:
+    case 7:{
+        if(k==5)center=r.p;
+        int interval=stats.ticks/stats.beats;
+        if(t%interval==0){
+            intercept=true;
+            strength=t/interval==stats.beats-1?stats.finish:stats.damage;
+            if(stats.shield>0)protect(r,stats.shield);
+        }
+        break;
+    }
+    case 4:
+        intercept=true;
+        if(r.path==1)center=p.focus=r.p;
+        if(t%60==0){
+            strength=t==240?stats.finish:stats.damage;
+            if(len2(r.p-center)<=sq(radius)){
+                heal(r,stats.heal);
+                protect(r,stats.shield);
+            }
+        }
+        break;
+    }
+    --p.ticks;
+    if(!intercept)return;
+    // The blink hits two circular bursts and a narrower trail between them.
+    auto covers=[&](V pos,float extra){
+        if(len2(pos-center)<=sq(radius+extra))return true;
+        return k==3 && (len2(pos-r.p)<=sq(radius+extra) ||
+            segment(pos,center,r.p)<sq(radius*.42f+extra));
+    };
+    if(strength>0){
+        emit(r,PowerWave,center,radius,r.p,{0,1});
+        const float damage=strength;
+        for(int i=0;i<r.nEnemies;++i){
+            auto& e=r.enemies[i];
+            if(e.hp<=0||!covers(e.p,e.r))continue;
+            if(!(e.powerHit&heroBit())){
+                e.powerHit|=uint16_t(heroBit());
+                ++p.hits;
+                if(k>=5&&stats.heal>0&&p.hits<=(k==5?8:6))heal(r,stats.heal);
+                if(k==2&&r.path==3&&p.hits<=6)heal(r,2);
+                if(u[26]&&p.hits<=5)heal(r,2);
+                if(u[28]&&p.hits==3)r.dashCD=0;
+                r.bestPower=higher(r.bestPower,int(p.hits));
+                if(p.hits==12)secret(r,2);
+            }
+            const float before=e.hp;
+            hit(r,e,damage*(u[33]&&e.hp<e.maxHp*.5f?2.f:1.f),true);
+            r.powerDamage+=lower(before,before-e.hp);
+            if((k==1&&r.spec==2)||(k==5&&r.spec==1))ignite(r,e,higher(e.burn,4.f));
+            if(k==0&&r.path==3&&e.type<15)e.vel=normal(center-e.p)*16;
+            if(k==1&&r.path==1)e.chill=higher(e.chill,3.f);
+            if(k==2&&r.path==1)ignite(r,e,higher(e.burn,4.f));
+            if(k==1&&e.type<15){
+                e.warn=e.rush=0;
+                e.vel=normal(e.p-center,angle(p.yaw))*(r.path==3?36.f:18.f);
+                e.clock=higher(e.clock,1.15f);
+            }
+            if(k==2){
+                e.mark=higher(e.mark,1.45f);
+                if(e.type<15){e.warn=e.rush=0;e.vel={};}
+            }
+            if(k==7){
+                if(e.type<15)e.vel=normal(center-e.p)*21;
+                if(r.path==2)e.mark=4;
+            }
+            if(k==3||k==6)e.chill=higher(e.chill,2.6f);
+            if(k==4)ignite(r,e,higher(e.burn,u[5]?6.f:3.f));
+            if(u[31]){e.chill=higher(e.chill,3.f);e.mark=4;}
+        }
+    }
+    int erased=0;
+    for(int i=r.nShots-1;i>=0;--i){
+        auto& s=r.shots[i];
+        if(!s.hostile)continue;
+        if(!covers(s.p,s.r)&&!(t==0&&r.meta[18]&&len2(s.p-r.p)<16))continue;
+        if(u[29])pulse(r,s.p,2.3f,38);
+        ++erased;
+        if(k==0){
+            if(r.path==2)protect(r,3);
+            if(r.spec==1)heal(r,2);
+            if(group)s.owner=uint8_t(group->current);
+            s.hostile=false;s.vel=s.vel*-2;s.dmg*=3;s.style=1;s.life=1.4f;
+            emit(r,Spark,s.p);
+        }else s=r.shots[--r.nShots];
+    }
+    if(erased>=10)secret(r,1);
+    count(r.parries,erased);
+}

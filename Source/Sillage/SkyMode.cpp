@@ -1,0 +1,562 @@
+#include "SkyMode.h"
+#include "Ledger.h"
+#include "Company.h"
+#include "HAL/PlatformApplicationMisc.h"
+#include "Orchestre.h"
+#include "WindStage.h"
+#include "Engine/Font.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/Canvas.h"
+#include "GameFramework/GameUserSettings.h"
+#include "InputKeyEventArgs.h"
+#include "UnrealClient.h"
+#include "RHI.h"
+#include "Misc/CommandLine.h"
+#include "Framework/Application/SlateApplication.h"
+
+namespace
+{
+using sail::Page;
+using sail::Action;
+UFont* Typeface(const TCHAR* face,int size)
+{
+    UFont* font=NewObject<UFont>();
+    font->FontCacheType=EFontCacheType::Runtime;
+    font->LegacyFontSize=size;
+    font->LegacyFontName=TEXT("Regular");
+    font->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.Emplace(
+        FName(TEXT("Regular")),FPaths::ProjectContentDir()/TEXT("Type")/face,EFontHinting::Auto,EFontLoadingPolicy::LazyLoad);
+    return font;
+}
+}
+struct FSky
+{
+    ASkyHelm* Controller=nullptr;
+    FLedger Book;
+    FVoyage& d=Book.Data;
+    flight::Run& r=d.Run;
+    sail::UI ui;
+    FCompanyNet Net;
+    flight::Run& Current(){return ui.lobby.playing?Net.view:r;}
+    FWindStage Stage;
+    FOrchestre Music;
+    TStrongObjectPtr<UFont> Title,Body;
+    bool QA=false, InFlight=false, dash=false, cast=false;
+    bool skill=false;
+    int frame=0;
+    float acc=0, hold=0, checkpoint=0;
+    // DrawHUD is still using the swap chain when a button is clicked. Resize
+    // only from PlayerTick on the following frame, before drawing starts.
+    bool applyOnTick=true, persistOnTick=false, wasWindowed=false;
+    int lastPreset=-1;
+    FIntPoint lastOutput{0,0};
+    void Log(const FString& msg)
+    {
+        UE_LOG(LogTemp,Display,TEXT("SKY %s"),*msg);
+        if(QA) FFileHelper::SaveStringToFile(msg+LINE_TERMINATOR,*(Book.Folder/TEXT("run.log")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);
+    }
+    void Notice(const FString& s){ui.notice=s;ui.noticeUntil=ui.time+4.f;}
+    bool Save()
+    {
+        if(Benchmark || Gallery || PowerTest || WaveTest || SilenceTest || CursorTest || LegendTest || KeyTest || Marathon || DisplayTest) return true;
+        if(!Book.Save()){Notice(TEXT("Échec d’écriture du carnet. Vérifiez l’espace disponible."));return false;}
+        checkpoint=0;
+        return true;
+    }
+    void ApplySettings()
+    {
+        if(QA && !DisplayTest) return;
+        const auto& opt=d.Options;
+        auto* video=UGameUserSettings::GetGameUserSettings();
+        if(!video) return;
+        if(lastPreset<0 || opt.windowed!=wasWindowed || (opt.windowed && lastPreset!=opt.resolution))
+        {
+            const auto& metrics=FSlateApplication::Get().GetCachedDisplayMetricsByRef();
+            FIntPoint size(metrics.PrimaryDisplayWidth,metrics.PrimaryDisplayHeight);
+            if(opt.windowed)
+            {
+                const auto& area=metrics.PrimaryDisplayWorkAreaRect;
+                const int availableW=FMath::Max(640,area.Right-area.Left-32);
+                const int availableH=FMath::Max(360,area.Bottom-area.Top-64);
+                const auto target=opt.resolution==sail::NativeSize?size:sail::RenderSizes[opt.resolution];
+                // Fit the client area and its title bar inside the working desktop.
+                int units=FMath::Min(availableW/16,availableH/9);
+                units=FMath::Min(units,FMath::Min(target.X/16,target.Y/9));
+                size={16*units,9*units};
+            }
+            video->SetFullscreenMode(opt.windowed?EWindowMode::Windowed:EWindowMode::WindowedFullscreen);
+            video->SetScreenResolution(size);
+            video->ApplyResolutionSettings(false);
+            video->ConfirmVideoMode();
+        }
+        wasWindowed=opt.windowed;
+        lastPreset=opt.resolution;
+        lastOutput=FIntPoint::ZeroValue;
+        if(auto* cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) cap->Set(float(opt.fps),ECVF_SetByCode);
+    }
+    void UpdateOutput()
+    {
+        FIntPoint size;
+        Controller->GetViewportSize(size.X,size.Y);
+        if(size.X<=0 || size.Y<=0) return;
+        ui.output=size;
+        if(size==lastOutput) return;
+        lastOutput=size;
+        // Change only the 3D render scale in borderless mode. Slate and the HUD
+        // stay at the output resolution, including after a manual window resize.
+        float pct=100.f;
+        if((!QA || DisplayTest) && d.Options.resolution!=sail::NativeSize)
+            pct=FMath::Clamp(100.f*sail::RenderSizes[d.Options.resolution].Y/size.Y,25.f,200.f);
+        if(!QA||DisplayTest){
+            const int cap=ui.quality==0?960:ui.quality==1?1600:0;
+            if(cap)pct=FMath::Min(pct,FMath::Clamp(100.f*cap/size.X,25.f,100.f));
+            if(auto* bloom=IConsoleManager::Get().FindConsoleVariable(TEXT("r.BloomQuality")))bloom->Set(ui.quality==0?0:ui.quality==1?2:3,ECVF_SetByCode);
+        }
+        if(auto* scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+            scale->Set(pct,ECVF_SetByCode);
+    }
+    void Open(ASkyHelm* c)
+    {
+        Controller=c;
+        QA=FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
+        DisplayTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyDisplay"));
+        Benchmark=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyBench"));
+        Gallery=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyTour"));
+        Verify=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyVerify"));
+        LegendTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyLegends"));
+        CursorTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyCursor"));
+        SilenceTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkySilence"));
+        WaveTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyWaves"));
+        PowerTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPowers"));
+        KeyTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyKeys"));
+        PendingLoad=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPendingLoad"));
+        PendingSave=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPendingSave"));
+        Marathon=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyMarathon"));
+        bool ok=Book.Open(QA);
+        FString preset;
+        if(FFileHelper::LoadFileToString(preset,*(Book.Folder/TEXT("Graphics.txt")))&&
+           (preset==TEXT("0")||preset==TEXT("1")||preset==TEXT("2")))ui.quality=FCString::Atoi(*preset);
+        FString language;
+        if(FParse::Value(FCommandLine::Get(),TEXT("SkyLang="),language))
+        {
+            if(language.Equals(TEXT("fr"),ESearchCase::IgnoreCase)) d.Options.french=1;
+            if(language.Equals(TEXT("en"),ESearchCase::IgnoreCase)) d.Options.french=0;
+        }
+        if(DisplayTest)
+        {
+            Log(FString::Printf(TEXT("READ version=%u valid=%d serial=%llu master=%d"),d.Version,int(ok),d.Serial,int(d.Options.master)));
+            d.Options=sail::Settings{};
+        }
+        ui.campaign=d.singleCampaign!=0;
+        flight::unlock(d.collection.rack,d.Profile.bosses,d.Profile.bestWave);
+        if(ok)d.Checksum=d.Hash();
+        ui.trophies=d.trophies;ui.charm=d.charm;
+        ui.collection=d.collection;ui.networkPrefs=d.networkPrefs;
+        OpenParty();
+        Net.FindSave(ui.lobby,Book.Folder);
+        ui.pilot=d.Pilot;
+        ui.suspended=d.Active!=0;
+        if(Book.BadCopies) Notice(ok?TEXT("Copie de secours chargée."):TEXT("Carnet illisible. Profil temporaire créé."));
+        Title.Reset(Typeface(TEXT("Cinzel.ttf"),106));
+        Body.Reset(Typeface(TEXT("Outfit.ttf"),32));
+        Stage.Init(c->GetWorld());
+        Music.Init(c->GetWorld());
+        Log(FString::Printf(TEXT("OPEN meshes=%d/%d file=%d serial=%llu bad=%d active=%d seed=%u tick=%d runs=%d music=%d"),Stage.loaded,int(FWindStage::Count),int(ok),d.Serial,Book.BadCopies,d.Active,r.seed,r.tick,d.Profile.runs,d.Options.music));
+    }
+#include "CampControl.inl"
+    void Grant(const flight::Run& run,int seat,int& awarded){
+        const int fresh=run.vault.earned&~d.trophies;
+        if(fresh){d.trophies|=fresh;ui.trophies=d.trophies;}
+        auto old=d.collection.rack.buildings;
+        flight::unlock(d.collection.rack,d.Profile.bosses+run.bosses,FMath::Max(run.wave,d.Profile.bestWave));
+        if(old!=d.collection.rack.buildings){
+            ui.collection=d.collection;
+            Notice(d.Options.french?TEXT("Fort-Braise s’agrandit !"):TEXT("Emberhold has grown!"));
+        }
+        if(awarded>=run.drops){if(fresh)Save();return;}
+        // Apply every confirmed drop once, in the same A/B record as the watermark.
+        for(;awarded<run.drops;++awarded){
+            int slot=0;
+            const auto piece=flight::spoils(run.seed,awarded+1,seat,slot,run.route.tier);
+            if(d.collection.rack.receive(slot,piece)){
+                const TCHAR* en[]={TEXT("Weapon"),TEXT("Helm"),TEXT("Armor"),TEXT("Boots"),TEXT("Ring"),TEXT("Amulet")};
+                const TCHAR* fr[]={TEXT("Arme"),TEXT("Casque"),TEXT("Armure"),TEXT("Bottes"),TEXT("Anneau"),TEXT("Amulette")};
+                const TCHAR* tier[]={TEXT("Common"),TEXT("Rare"),TEXT("Epic"),TEXT("Legendary")};
+                const TCHAR* rang[]={TEXT("Commun"),TEXT("Rare"),TEXT("Épique"),TEXT("Légendaire")};
+                int grade=flight::grade(piece);
+                Notice(FString(d.Options.french?fr[slot/3]:en[slot/3])+TEXT("   •   ")+(d.Options.french?rang[grade]:tier[grade]));
+            }else d.Profile.coins=FMath::Min(d.Profile.coins+5,1000000000);
+            auto item=flight::treasure(run.seed,awarded+1,seat,run.route.tier);
+            if(d.collection.collect(item)){
+                ui.lobby.newItem=d.collection.latest;
+                if(!ui.notice.Len()||ui.noticeUntil<=ui.time)Notice(d.Options.french?TEXT("Nouvel équipement dans l’armurerie"):TEXT("New gear in the armory"));
+            }else d.Profile.coins=FMath::Min(d.Profile.coins+5,1000000000);
+        }
+        if(fresh)Notice(d.Options.french?TEXT("Trophée de gardien   •   Armurerie"):TEXT("Guardian trophy   •   Armory"));
+        ui.collection=d.collection;Save();
+    }
+    void Handle(Action a)
+    {
+        if(a==Action::PlaySolo&&!Net.wire&&!InFlight){
+            if(ui.campaign!=(ui.index==1))Handle(Action::SoloMode);
+            if(d.Active)Handle(Action::Resume);
+            else ui.page=Page::Pilots;
+            return;
+        }
+        if(a==Action::SoloMode&&!Net.wire&&!InFlight){
+            Swap(d.Active,d.otherActive);Swap(r,d.other);Swap(d.soloGranted,d.otherGranted);
+            ui.campaign=!ui.campaign;d.singleCampaign=int(ui.campaign);
+            ui.suspended=d.Active!=0;
+            if(d.Active)ui.pilot=d.Pilot=r.pilot;
+            Save();return;
+        }
+        if(a==Action::NetworkPref){
+            d.networkPrefs^=1u<<ui.index;ui.networkPrefs=d.networkPrefs;
+            if(!(d.networkPrefs&4))ui.lobby.resume=false;
+            Save();return;
+        }
+        if(a==Action::Practice){
+            auto& c=ui.lobby;
+            if(InFlight||!ui.inCamp()||c.ready)return;
+            const int hero=c.resume?c.savedPilot:c.pilot;
+            ui.practice=MakeShared<flight::Run>();sparTime=0;
+            flight::startTrained(*ui.practice,c.resume?c.savedKit:flight::training(d.Profile,hero),671u,hero);
+            ui.practice->charm=c.resume?c.savedCharm:d.charm;
+            ui.practice->gear=c.resume?c.savedGear:d.collection.worn();
+            return;
+        }
+        if(a==Action::Train||a==Action::Buy||a==Action::Equip||a==Action::Smith||a==Action::Charm){
+            auto& c=ui.lobby;
+            const Page panel=a==Action::Train?Page::Tree:a==Action::Buy?Page::Workshop:Page::Armory;
+            if(InFlight||c.playing||ui.page!=panel)return;
+            if(Net.wire&&(ui.back!=Page::Lobby||c.pending||c.ready||c.unreadySeq))return;
+            // Edit the persistent profile only. A suspended run keeps its original build.
+            if(a==Action::Charm){
+                if(ui.vaultTab!=3||ui.index<0||ui.index>=5||!(d.trophies&(1<<ui.index)))return;
+                const int old=d.charm;d.charm=old==ui.index+1?0:ui.index+1;
+                if(!Save()){d.charm=old;return;}
+                c.charm=ui.charm=d.charm;ui.preview.Reset();return;
+            }
+            if(a==Action::Smith){
+                if(ui.index<0||ui.index>=72||(ui.index/18==flight::Trade&&ui.vaultTab!=2))return;
+                auto before=d.collection;int coins=d.Profile.coins;
+                if(d.collection.rack.change(ui.index%18,ui.index/18,d.Profile.coins)){
+                    if(!Save()){d.collection=before;d.Profile.coins=coins;return;}
+                    ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();
+                }
+                return;
+            }
+            if(a==Action::Equip){
+                if(ui.index<0||ui.index>=8||!d.collection.items[ui.index])return;
+                d.collection.equip(ui.index);
+                ui.collection=d.collection;
+                c.gear=d.collection.worn();
+                ui.preview.Reset();
+                Save();return;
+            }
+            const bool changed=a==Action::Train?flight::train(d.Profile,ui.treeHero,ui.index):
+                                                flight::buy(d.Profile,ui.index);
+            if(changed){
+                c.refreshTraining(d.Profile);
+                ui.preview.Reset();
+                Save();
+            }
+            return;
+        }
+        if(PartyAction(a))return;
+        switch(a)
+        {
+        case Action::Start:
+        case Action::Resume:
+            if(a==Action::Start)
+            {
+                if(d.Active || !(d.Profile.pilots & (1<<ui.pilot))) break;
+                d.Pilot=ui.pilot;
+                flight::start(r,d.Profile,ui.seed?ui.seed:FMath::Max(1u,FGuid::NewGuid().A),d.Pilot);
+                d.soloGranted=0;ui.lobby.newItem=-1;
+                r.gear=d.collection.worn();r.charm=d.charm;
+                if(ui.campaign)flight::embark(r,FMath::Min(ui.tier,flight::unlocked(d.collection)));
+                d.Active=1;
+                Save();
+            }
+            if(!d.Active) break;
+            acc=hold=ui.callTime=ui.silenceLifted=0; dash=cast=skill=false;
+            ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
+            ui.noticeUntil=0;
+            Stage.Focus=FVector2D(r.p.x*.86,r.p.y*.8);
+            Stage.streaks.Reset();
+            InFlight=true;
+            ui.suspended=false;
+            ui.page=r.route.choosing?Page::Roads:r.reward?Page::Draft:Page::Play;
+            Log(FString::Printf(TEXT("PLAY seed=%u pilot=%d tick=%d wave=%d"),r.seed,r.pilot,r.tick,r.wave));
+            break;
+        case Action::Suspend:
+            if(Save())
+            {
+                ui.page=Page::Home; ui.suspended=true; InFlight=false;
+                Notice(TEXT("Partie sauvegardée"));
+            }
+            break;
+        case Action::Abandon:
+            if(d.Active)
+            {
+                Music.Fire(19);
+                flight::finish(d.Profile,r);
+                d.Active=0; ui.suspended=false; InFlight=false;
+                ui.page=Page::Dead;
+                Log(FString::Printf(TEXT("END seed=%u wave=%d kills=%d casts=%d duration=%d damage=%.1f incoming=%.1f cause=%d runs=%d"),r.seed,r.wave,r.kills,r.casts,r.seconds,r.dealt,r.incoming,r.lastHit,d.Profile.runs));
+                Save();
+            }
+            break;
+        case Action::Road:
+            if(r.route.choosing){
+                flight::takeRoad(r,ui.index);ui.page=Page::Play;
+                Grant(r,0,d.soloGranted);acc=0;Save();
+            }
+            break;
+        case Action::Choose:
+            flight::choose(r,ui.index);
+            ui.page=r.route.choosing?Page::Roads:r.reward?Page::Draft:Page::Play;
+            dash=cast=false; acc=0; Save();
+            break;
+        case Action::Settings:
+            applyOnTick=persistOnTick=true;
+            break;
+        case Action::Quit:
+            Save();
+            FPlatformMisc::RequestExit(false);
+            break;
+        default: break;
+        }
+    }
+    void Key(FKey key)
+    {
+        if(ui.journalOpen&&ui.page==Page::Roads&&key==EKeys::Escape){ui.key=key;return;}
+        if(Net.wire&&ui.lobby.playing&&key==EKeys::Escape){
+            if(ui.lobby.help&&(ui.inspectPowers||ui.partyGuide)){ui.key=key;return;}
+            if(ui.page==Page::Play){
+                ui.lobby.help=!ui.lobby.help;
+                ui.lobby.confirm=ui.noticeUntil=0;
+                ui.key=FKey();ui.focus=0;dash=cast=skill=false;
+            }
+            else if(ui.lobby.confirm>ui.time)LeaveParty();
+            else{ui.lobby.confirm=ui.time+3;Notice(TEXT("Échap à nouveau pour quitter le groupe"));}
+            return;
+        }
+        if(ui.lobby.help){ui.key=key;return;}
+        if(ui.page==Page::Play)
+        {
+            if(!Net.wire && key==EKeys::Tab){
+                bool bound=false;
+                for(int i=0;i<sail::BindCount;++i)bound|=d.Options.key(i)==key;
+                if(!bound){ui.back=Page::Play;ui.page=Page::Sheet;ui.panel=0;ui.key=FKey();return;}
+            }
+            dash|=key==d.Options.key(sail::Dash);
+            cast|=key==d.Options.key(sail::Power);
+            skill|=key==EKeys::LeftShift||key==EKeys::RightShift;
+            if(Net.wire&&(d.networkPrefs&2)&&key==EKeys::MiddleMouseButton&&ui.hasCursor){
+                ui.lobby.marker=ui.cursorWorld;++ui.lobby.pingId;
+            }
+        }
+        ui.key=key;
+    }
+    flight::Input Sample()
+    {
+        auto held=[&](int i){return float(Controller->IsInputKeyDown(d.Options.key(i)));};
+        flight::Input in;
+        in.revive=Controller->IsInputKeyDown(EKeys::E);
+        in.move={held(sail::Up)-held(sail::Down),held(sail::Right)-held(sail::Left)};
+        FVector origin,dir;
+        if(ui.combatCursor() && Controller->DeprojectScreenPositionToWorld(ui.mouse.X,ui.mouse.Y,origin,dir) && dir.Z<-.05)
+        {
+            const FVector hit=(origin-dir*(origin.Z/dir.Z))*.01;
+            in.target={float(hit.X),float(hit.Y)};
+            in.hasTarget=true;
+            if(ui.aiming)
+            {
+                in.aim={in.target.x-Current().p.x,in.target.y-Current().p.y};
+                in.manual=true;
+            }
+        }
+        if(PowerTest){in.target={6,0};in.hasTarget=true;}
+        ui.cursorWorld=in.target;
+        ui.hasCursor=in.hasTarget;
+        return in;
+    }
+    void Sim(float dt)
+    {
+        if(!QA && (!FSlateApplication::Get().IsActive() || ui.key==EKeys::Escape)) return;
+        if(hold>0 && !Marathon){ hold-=dt;return; }
+        acc+=dt;
+        flight::Input in=Sample();
+        for(;acc>=flight::Dt;acc-=flight::Dt)
+        {
+            in.cast=cast;in.dash=dash;in.skill=skill;
+            cast=dash=skill=false;
+            if(QA && !peerTest && !Gallery && !Benchmark && !KeyTest && !PowerTest && !WaveTest && !SilenceTest && !CursorTest && !LegendTest) in=flight::autopilot(r);
+            bool arrival=r.waveTime==0 || r.rest>0;
+            if(Marathon) r.hp=r.maxHp;
+            const bool wasSilent=r.event==flight::SilenceEvent;
+            flight::step(r,in);
+            if(!QA||peerTest)Grant(r,0,d.soloGranted);
+            if(r.route.ending){
+                flight::recordVictory(d.collection,r);ui.collection=d.collection;
+                flight::finish(d.Profile,r);d.Active=0;InFlight=false;ui.suspended=false;
+                ui.page=Page::Results;Save();break;
+            }
+            if(r.route.choosing){ui.page=Page::Roads;Save();break;}
+            if(wasSilent && r.event!=flight::SilenceEvent && !r.dead) ui.silenceLifted=1.35f;
+            if(arrival && r.rest<=0 && (r.wave%5==0 || r.wave%3==0)) Music.Fire(29,r.wave%5==0?.88f:1.17f);
+            for(int i=0;i<r.nFx;++i)
+            {
+                const auto& fx=r.fx[i];
+                Stage.Burst(fx);
+                if(fx.kind==flight::PowerCast)
+                {
+                    Music.Fire(30+r.pilot%5,r.pilot>=5?.78f:1.f);
+                    ui.call=UTF8_TO_TCHAR(flight::Powers[r.pilot].name);
+                    ui.callTime=.85f;
+                    hold=.023f;
+                    continue;
+                }
+                if(fx.kind==flight::PowerWave) continue;
+                if((fx.kind==flight::Secret && fx.value==15) || fx.kind==flight::Major || (fx.kind==flight::Spark && fx.value==4&&!r.vault.room))
+                {
+                    ui.call=fx.kind==flight::Secret?TEXT("Secret découvert   •   + 15"):fx.kind==flight::Major?TEXT("Gardien vaincu"):TEXT("Autel activé");
+                    ui.callTime=1.32f;
+                }
+                if(fx.kind==flight::Fire)
+                    Music.Fire(r.pilot==2?28:r.pilot==3?0:27,.98f-.033f*r.pilot);
+                else if(flight::cue(fx.kind)>=0)Music.Fire(flight::cue(fx.kind));
+                if(fx.kind==flight::Critical) Music.Fire(26);
+                if(fx.kind==flight::Major) hold=.065f;
+            }
+            if(r.dead){ Handle(Action::Abandon);break; }
+            if(r.reward){ui.page=Page::Draft;break;}
+        }
+        checkpoint+=dt;
+        if(checkpoint>25) Save();
+    }
+    void Shot(const TCHAR* name)
+    {
+        auto file=FPaths::ConvertRelativePathToFull(Book.Folder/(FString(name)+TEXT(".png")));
+        FScreenshotRequest::RequestScreenshot(file,false,false);
+        Log(FString::Printf(TEXT("CAPTURE %s page=%d frame=%d tick=%d enemies=%d"),name,int(ui.page),frame,r.tick,r.nEnemies));
+    }
+    #include "Trial.inl"
+    #include "Party.inl"
+    #include "PartyTest.inl"
+    void Tick(float delta)
+    {
+        ++frame;
+        Net.Pump();
+        if(applyOnTick)
+        {
+            applyOnTick=false;
+            ApplySettings();
+            if(persistOnTick){
+                persistOnTick=false;Save();
+                if(!FFileHelper::SaveStringToFile(FString::FromInt(ui.quality),*(Book.Folder/TEXT("Graphics.txt"))))
+                    Notice(TEXT("Erreur d’écriture des réglages"));
+            }
+        }
+        UpdateOutput();
+        float dt=QA && !Benchmark && !peerTest ? flight::Dt : FMath::Clamp(delta,0.f,.08f);
+        if(ui.deferNotice()&&ui.noticeUntil>ui.time)ui.noticeUntil+=dt;
+        ui.time+=dt;
+        if(ui.page==Page::Home){
+            const int active=d.singleCampaign?1:0;
+            ui.savedWave[active]=d.Active?r.wave:0;
+            ui.savedWave[1-active]=d.otherActive?d.other.wave:0;
+            ui.savedHero[active]=d.Active?r.pilot:d.Pilot;
+            ui.savedHero[1-active]=d.otherActive?d.other.pilot:d.Pilot;
+        }
+        const bool hadPointer=ui.combatCursor();
+        if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
+        if(peerTest)PartyTest();
+        else if(QA) Test();
+        if(!Net.wire && !QA && ui.page==Page::Play && !FSlateApplication::Get().IsActive()) ui.page=Page::Pause;
+        ui.aiming=ui.combatCursor() && Controller->IsInputKeyDown(d.Options.key(sail::Aim));
+        // Only the surround expands. The centre and the world ray use the same raw sample.
+        if(hadPointer && ui.combatCursor() && dt>0 && d.Options.intensity>0)
+        {
+            const float scale=FMath::Min(ui.output.X/1600.f,ui.output.Y/900.f);
+            const float speed=float((ui.mouse-ui.previous).Size())/(dt*scale);
+            const float flare=FMath::Clamp((speed-350.f)/1100.f,0.f,1.f)*d.Options.intensity*.01f;
+            ui.cursorFlare=FMath::Max(flare,ui.cursorFlare-dt*3.6f);
+        }
+        else ui.cursorFlare=0;
+        CampInput(dt);
+        if(Net.wire)PartyTick(dt);
+        else if(ui.page==Page::Play)
+        {
+            ui.callTime=FMath::Max(0.f,ui.callTime-dt);
+            ui.silenceLifted=FMath::Max(0.f,ui.silenceLifted-dt);
+            Sim(Marathon?6.f*flight::Dt:dt);
+        }
+        else {dash=cast=skill=false;}
+        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play,dt);
+        int x=0,y=0;
+        Controller->GetViewportSize(x,y);
+        Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight);
+    }
+};
+ASkyMode::ASkyMode()
+{
+    PlayerControllerClass=ASkyHelm::StaticClass();
+    HUDClass=ASkyHud::StaticClass();
+    DefaultPawnClass=nullptr;
+    SpectatorClass=nullptr;
+}
+void ASkyHelm::BeginPlay()
+{
+    Super::BeginPlay();
+    if(!IsLocalPlayerController()) return;
+    bAutoManageActiveCameraTarget=false;
+    SetViewTarget(this);
+    SetActorHiddenInGame(false);
+    bShowMouseCursor=true;
+    DefaultMouseCursor=EMouseCursor::Default;
+    FInputModeGameAndUI mode;
+    mode.SetHideCursorDuringCapture(false);
+    mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    SetInputMode(mode);
+    Sky=MakeShared<FSky>();
+    Sky->Open(this);
+}
+void ASkyHelm::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if(Sky&&Sky->Net.wire)Sky->LeaveParty();
+    else if(Sky && Sky->InFlight && !Sky->QA) Sky->Save();
+    if(Sky) Sky->Music.Stop();
+    Sky.Reset();
+    Super::EndPlay(Reason);
+}
+void ASkyHelm::PlayerTick(float dt)
+{
+    Super::PlayerTick(dt);
+    if(Sky) Sky->Tick(dt);
+}
+bool ASkyHelm::InputKey(const FInputKeyEventArgs& k)
+{
+    bool got=Super::InputKey(k);
+    if(Sky && (!Sky->QA || Sky->Simulating) && (k.Event==IE_Pressed || k.Event==IE_DoubleClick)) Sky->Key(k.Key);
+    return got;
+}
+void ASkyHelm::CalcCamera(float dt,FMinimalViewInfo& v)
+{
+    if(Sky) Sky->Stage.View(v);
+    else Super::CalcCamera(dt,v);
+}
+void ASkyHud::DrawHUD()
+{
+    Super::DrawHUD();
+    auto* c=Cast<ASkyHelm>(PlayerOwner);
+    if(!c || !c->Sky || !Canvas) return;
+    auto& sky=*c->Sky;
+    sail::draw(*this,Canvas,sky.ui,sky.Current(),sky.d.Profile,sky.d.Options,sky.Title.Get(),sky.Body.Get());
+    if(sky.ui.sound) sky.Music.Fire(15+sky.ui.sound);
+    sky.Handle(sky.ui.action);
+    c->CurrentMouseCursor=sky.ui.page==Page::Play&&!sky.ui.lobby.help?EMouseCursor::Crosshairs:EMouseCursor::Default;
+}

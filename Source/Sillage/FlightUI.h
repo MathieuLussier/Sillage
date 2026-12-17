@@ -1,0 +1,175 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "InputCoreTypes.h"
+#include "Flight.h"
+#include "Haven.h"
+
+class AHUD;
+class UCanvas;
+class UFont;
+
+namespace sail
+{
+enum class Page : uint8
+{
+    Home, Pilots, Workshop, Log, Options, Keys, Credits, Guide,
+    Play, Pause, Draft, Dead, Abandon, Exit, Inventory, Sheet, Tree, Beast, Company, Lobby, Browser, Roads, Armory, Results, Network, Abilities
+};
+
+enum class Action : uint8
+{
+    None, Start, Resume, Suspend, Abandon, Choose, Buy, Settings, Quit, Train, Host, Local, Join, Leave, Invite, Launch, Paste, Browse, Refresh, SelectRoom, Visibility, Equip, Road, SoloMode, NetworkPref, Rematch, ReturnHome, PlaySolo, Smith, Practice, Charm
+};
+
+enum Binding : uint8 { Up, Left, Down, Right, Dash, Power, Aim, BindCount };
+
+// Stable preset indices. The last choice follows the current output.
+inline const FIntPoint RenderSizes[]={{1280,720},{1920,1080},{2560,1440},{3840,2160}};
+inline constexpr int NativeSize=UE_ARRAY_COUNT(RenderSizes);
+
+struct Settings
+{
+    int music = 65, effects = 80, shake = 60, intensity = 100;  // percent
+    int resolution = NativeSize;
+    int fps = 120;          // 0=unlimited
+    bool windowed = false, hints = true;
+    char keys[BindCount][32] = {"W","A","S","D","SpaceBar","RightMouseButton","LeftMouseButton"};
+    uint8 master = 100; // occupies the first reserved tail byte of the original Win64 layout
+    uint8 french = 0; // last reserved byte, English by default
+    int slider(int i) const {return i==0?master:i==1?music:i==2?effects:i==3?shake:intensity;}
+    void setSlider(int i,int value)
+    {
+        value=FMath::Clamp(value,0,100);
+        if(i==0) master=uint8(value);
+        else if(i==1) music=value;
+        else if(i==2) effects=value;
+        else if(i==3) shake=value;
+        else if(i==4) intensity=value;
+    }
+    FKey key(int index) const { return FKey(FName(ANSI_TO_TCHAR(keys[index]))); }
+};
+
+static_assert(sizeof(Settings)==252 && STRUCT_OFFSET(Settings,master)==250 && STRUCT_OFFSET(Settings,french)==251);
+
+struct Avatar{
+    flight::V p{},dir{},velocity{},focus{};
+    int pilot=0,weapon=0,armour=0,ticks=0;
+    float radius=0,dash=0,flash=0,shield=0,invuln=0,hp=0;
+    uint32 shots=0,casts=0;
+    float max=0;
+    int cooling=0;
+    flight::Loadout gear;
+    flight::Technique skill;
+    float blessed=0,aura=0;
+    int elements=0,burning=0;
+    static Avatar read(const flight::Run& r,uint32 fired=0,uint32 powers=0){
+        return {r.p,r.dir,r.velocity,r.power.focus,r.pilot,r.weapon,r.armour,int(r.power.ticks),
+            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),r.perks[45]};
+    }
+};
+struct Cabin
+{
+    FString nick,code,lastJoined;
+    bool camp=false,table=false;
+    int destination=-1;
+    haven::Visitor walkers[4];
+    flight::V campInput{};
+    bool saveError=false,help=false;
+    bool checkpointCampaign=false,campaign=false,resume=false,canResume=false,finished=false,again=false,saveRun=false;
+    int readyAgain=0,partyMask=0,checkpointWave=0;
+    int ms=0,loss=0,pingOwner=-1;
+    float pingTime=0;
+    uint32 pingId=0;
+    flight::V marker{};
+    flight::Loadout gear;
+    flight::Training kits[flight::NPilots]{},savedKit{};
+    flight::Loadout savedGear;
+    int charm=0,savedCharm=0;
+    int savedPilot=0;
+    uint32 unreadySeq=0;
+    void refreshTraining(const flight::Profile& profile){
+        for(int k=0;k<flight::NPilots;++k)kits[k]=flight::training(profile,k);
+    }
+    flight::Score scores[4]{};
+    flight::Rescue rescues[4]{};
+    int ballots[3]{},tier=0;
+    int newItem=-1;
+    struct Row{FString host,route;int seats;int mode=-1;};
+    TArray<Row> rows;
+    FString listingError;
+    int offset=0;
+    bool wantPublic=false,open=false,listing=false,searching=false,local=false;
+    bool host=false,pending=false,playing=false,ready=false,editing=false,stale=false;
+    int mask=0,seat=0,pilot=0;
+    uint32 round=0;
+    int answered=0,chosen=-1,automatic=0,secondsLeft=0;
+    float confirm=0;
+    struct Member{
+        FString name;
+        int pilot=0;
+        bool ready=false;
+        Avatar pose;
+    };
+    Member party[4];
+};
+struct UI
+{
+    Cabin lobby;
+    int quality=2;
+    uint32 networkPrefs=0;
+    flight::Collection collection;
+    int tier=0;
+    Action vigil=Action::None;
+    bool journalOpen=false;
+    bool deferNotice()const{return (page==Page::Draft||page==Page::Roads||page==Page::Results)&&lobby.confirm<=time;}
+    bool campaign=false;
+    int savedWave[2]{},savedHero[2]{};
+    int trophies=0,charm=0;
+    int selectedItem=0,vaultTab=0,salvage=-1;
+    float confirmUntil=0;
+    bool market=false;
+    TSharedPtr<flight::Run> practice;
+    bool inCamp()const{return lobby.camp&&!lobby.pending&&!lobby.playing&&!inspectPowers&&(page==Page::Company||page==Page::Lobby);}
+    Page helpReturn=Page::Pilots;
+    FIntPoint output{0,0};
+    Page page = Page::Home;
+    float time = 0;
+    FVector2D mouse = FVector2D::ZeroVector; // canvas px
+    float cursorFlare = 0;
+    bool combatCursor() const
+    {
+        return page==Page::Play && !lobby.help && mouse.X>=0 && mouse.Y>=0 && mouse.X<output.X && mouse.Y<output.Y;
+    }
+    int pilot = 0;
+    bool suspended = false;
+    FKey key;                    // one newly pressed key, including mouse, per frame
+    Action action = Action::None; // set by draw, caller handles immediately
+    int index = 0;               // Buy or Choose index
+    uint32 seed = 0;             // Start with 0 for random
+    bool aiming=false;
+    float callTime=0;
+    float silenceLifted=0; // transient feedback, never advances in menus
+    FString call;
+    flight::V cursorWorld{};
+    bool hasCursor=false;
+    int sound = 0;               // 0 none, 1 focus, 2 accept, 3 deny
+    FString notice;              // optional transient status
+    float noticeUntil = 0;       // in UI.time
+    Page last = Page::Play, back = Page::Home;
+    uint32 goalsBefore = 0, pilotsBefore = 1;
+    float entered = 0;
+    int focus = 0, section = 0, binding = -1;
+    TSharedPtr<flight::Run> preview;
+    int panel=0, beast=0;
+    bool powerNumbers=false,inspectPowers=false,partyGuide=false;
+    int treeHero=0,guideHero=0,guideSection=0,guideWrap=0;
+    int guideLines=0; // Longest wrapped description in the current guide.
+    Page returnTo=Page::Pause;
+    FVector2D previous = FVector2D(-1000,-1000);
+};
+
+bool translationReady();
+void draw(AHUD& hud, UCanvas* canvas, UI& ui, flight::Run& run,
+          flight::Profile& profile, Settings& options, UFont* title, UFont* body);
+}

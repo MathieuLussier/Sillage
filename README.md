@@ -1,6 +1,6 @@
 # Sillage
 
-Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coopération de deux à quatre joueurs. Cette copie publique présente le code de la version **1.9.0** pour la revue technique.
+Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coopération de deux à quatre joueurs. Cette copie publique présente le code de la version **1.9.1** pour la revue technique.
 
 ## Points d’entrée
 
@@ -13,6 +13,12 @@ Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coop
 | Transport et réplication | Company.cpp, Party.inl, Timeline.inl |
 | Sauvegardes | Ledger.h, Checkpoint.inl |
 | Intégration Unreal Engine 5.9 | SkyMode.cpp, FlightUI.cpp, WindStage.cpp |
+
+## Revue des salons publics
+
+Le premier commit contient la version 1.9.0. La 1.9.1 conserve le protocole 190. Dans [Directory.inl](Source/Sillage/Directory.inl), suivre les appels à `publish`, `find`, `done` et `poll`. L’hôte relit sa propre annonce. Le navigateur lance une seconde recherche par attribut public si la recherche par compartiment ne donne aucune partie utilisable. Le ticket public devient invalide quand l’hôte repasse en privé ou lance la partie.
+
+Le test `Pair` de [QA/Coop.ps1](QA/Coop.ps1) utilise deux processus, un compartiment de test aléatoire et la même identité Epic sur un seul compte Windows. [PartyTest.inl](Source/Sillage/PartyTest.inl) vérifie la découverte, la recherche de secours et le retrait. Il reste à contrôler la visibilité entre comptes sur deux réseaux.
 
 ## Tester la simulation
 

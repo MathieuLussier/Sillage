@@ -99,6 +99,8 @@ struct Cabin
     TArray<Row> rows;
     FString listingError;
     int offset=0;
+    int scans=0,ignored=0,selfRooms=0,fullRooms=0;
+    bool indexVerified=false,indexLate=false,indexFallback=false;
     bool wantPublic=false,open=false,listing=false,searching=false,local=false;
     bool host=false,pending=false,playing=false,ready=false,editing=false,stale=false;
     int mask=0,seat=0,pilot=0;

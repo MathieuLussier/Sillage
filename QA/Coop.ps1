@@ -1,4 +1,4 @@
-param([string]$Root='Local\Coop190\Windows',[ValidateSet('2','4','Epic','Migration','Profile7','Profile8','Profile9','UI','Directory','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
+param([string]$Root='Local\Coop191\Windows',[ValidateSet('2','4','Epic','Migration','Profile7','Profile8','Profile9','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -7,7 +7,8 @@ $guestDir=if($GuestRoot){(Resolve-Path -LiteralPath $GuestRoot).Path}else{$homeD
 $size=if($Mode -eq '4'){4}else{2}
 $processes=@{}
 $before=@{}
-$resolution=if($Mode -in 'Showcase','Guide','UI','Lobby','Fates','Effects'){'-ResX=1280 -ResY=720'}else{'-ResX=768 -ResY=432'}
+$pair=[guid]::NewGuid().ToString('N')
+$resolution=if($Mode -in 'Pair','Showcase','Guide','UI','Lobby','Fates','Effects'){'-ResX=1280 -ResY=720'}else{'-ResX=768 -ResY=432'}
 if($GuideUHD){
     if($Mode -ne 'Guide'){throw 'GuideUHD nécessite -Mode Guide'}
     $resolution='-ResX=3840 -ResY=2160'
@@ -25,8 +26,9 @@ function Start-PartyPeer([int]$Id){
     if($Mode -in 'Story','Restore'){$flags+=' -StoryRun'}
     if($Mode -eq 'Restore'){$flags+=' -RestoreRun'}
     if($LegacyCheckpoint -and $Mode -eq 'Restore'){$flags+=' -LegacyCheckpoint'}
-    if($Mode -notin 'Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview'}
+    if($Mode -notin 'Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview'}
     if($Mode -in 'Epic','Directory'){$flags+=' -EpicProbe'}
+    if($Mode -eq 'Pair'){$flags+=" -DirectoryPair=$pair"}
     if($Mode -eq 'Directory'){$flags+=' -DirectoryProbe'}
     if($Mode -eq 'Reload'){$flags+=' -CheckQuality'}
     if($SimLag -and $Id -eq 2){$flags+=' -SimLag'}
@@ -57,6 +59,7 @@ function Wait-Party([string]$Message){
     throw "Hôte en attente de $Message"
 }
 if($Mode -eq 'Guide'){Start-PartyPeer 94}
+elseif($Mode -eq 'Pair'){Start-PartyPeer 92;Start-Sleep -Milliseconds 800;Start-PartyPeer 91}
 elseif($Mode -eq 'Showcase'){Start-PartyPeer 95}
 elseif($Mode -eq 'Browser'){Start-PartyPeer 96}
 elseif($Mode -in 'Graphics','Reload'){Start-PartyPeer 97}

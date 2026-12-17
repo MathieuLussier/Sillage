@@ -35,14 +35,27 @@ void serverBrowser(){
     if(back()){request(Action::Leave);return;}
     if(link(90,246,558,lang(TEXT("Paste invitation   •   Private / LAN"),TEXT("Coller un code   •   Privé / LAN"))))request(Action::Join);
     if(!c.lastJoined.IsEmpty()&&link(679,246,441,lang(TEXT("Rejoin last party"),TEXT("Rejoindre le dernier groupe"))))request(Action::SelectRoom,-1);
-    if(link(1150,246,357,lang(TEXT("Refresh"),TEXT("Actualiser")))&&!c.searching)request(Action::Refresh);
+    if(link(1150,246,357,lang(TEXT("R    Refresh"),TEXT("R    Actualiser")))||u.key==EKeys::R)request(Action::Refresh);
+    if(c.listingError.IsEmpty()){
+        FString scan=c.searching?lang(TEXT("Searching…"),TEXT("Recherche…")):lang(TEXT("Auto-refresh"),TEXT("Actualisation auto"));
+        if(c.scans>0)scan+=TEXT("    /    ")+num(c.scans);
+        label(scan,1500,142,24,jade,1,460);
+    }
     const int total=c.rows.Num();
     c.offset=FMath::Clamp(c.offset,0,FMath::Max(total-1,0)/5*5);
     if(!c.listingError.IsEmpty()){
         label(lang(TEXT("Search unavailable. You can still paste a code."),TEXT("Recherche indisponible. Tu peux toujours coller un code.")),800,478,30,amber,.5f,1200);
         label(c.listingError,800,536,24,pearl,.5f,1240);
-    }else if(c.searching||!total){
-        label(c.searching?lang(TEXT("Searching…"),TEXT("Recherche en cours…")):lang(TEXT("No open parties yet"),TEXT("Aucun salon ouvert pour le moment")),800,508,35,pearl,.5f);
+    }else if(!total){
+        label(!c.scans?lang(TEXT("Searching…"),TEXT("Recherche en cours…")):lang(TEXT("No open parties yet"),TEXT("Aucun salon ouvert pour le moment")),800,458,35,pearl,.5f);
+        if(c.scans){
+            label(lang(TEXT("The host must choose Public and wait in camp or the lobby."),TEXT("L’hôte doit choisir Public et rester au camp ou dans le salon.")),800,529,25,fog,.5f,1360);
+            const auto* status=c.ignored?lang(TEXT("Epic returned incomplete listings. Retrying…"),TEXT("Annonces Epic incomplètes. Nouvelle recherche…")):
+                c.fullRooms?lang(TEXT("Full rooms are hidden."),TEXT("Les salons pleins sont masqués.")):
+                c.selfRooms?lang(TEXT("Your own rooms are hidden."),TEXT("Tes propres salons sont masqués.")):
+                lang(TEXT("Private games, LAN, saves and battles in progress are hidden."),TEXT("Parties privées, locales, reprises ou déjà lancées masquées."));
+            label(status,800,585,23,c.ignored?amber:jade,.5f,1360);
+        }
     }else{
         int count=FMath::Min(5,total-c.offset);
         nav(count);
@@ -62,7 +75,7 @@ void serverBrowser(){
             label(num(1+c.offset/5)+TEXT(" / ")+num((total+4)/5),800,788,23,pearl,.5f);
         }
     }
-    label(lang(TEXT("Compatible online parties   •   1.9.0"),TEXT("Parties en ligne compatibles   •   1.9.0")),1500,843,21,fog,1);
+    label(lang(TEXT("Online parties   •   1.9.0 / 1.9.1"),TEXT("Salons compatibles   •   1.9.0 / 1.9.1")),1500,843,21,fog,1);
 }
 void preparationNote(){
     if(u.back!=Page::Lobby&&u.back!=Page::Company)return;
@@ -72,6 +85,19 @@ void preparationNote(){
         u.back==Page::Lobby?lang(TEXT("Still in the lobby   •   Ready up again when you’re done"),TEXT("Dans le salon   •   Déclarez-vous prêt une fois vos choix terminés")):
             lang(TEXT("Changes apply to new runs"),TEXT("Modifications pour les nouvelles parties"));
     label(message,800,783,22,waiting?amber:jade,.5f,1340);
+}
+FString visibilityText()const{
+    const auto& c=u.lobby;
+    if(c.local)return lang(TEXT("Local network"),TEXT("Réseau local"));
+    if(c.resume)return lang(TEXT("Private resume"),TEXT("Reprise privée"));
+    if(!c.host)return c.open?lang(TEXT("Public"),TEXT("Public")):lang(TEXT("Private"),TEXT("Privé"));
+    if(!c.listingError.IsEmpty())return lang(TEXT("Listing failed"),TEXT("Annonce indisponible"));
+    if(c.listing||c.wantPublic!=c.open)return lang(TEXT("Updating…"),TEXT("Mise à jour…"));
+    if(!c.open)return lang(TEXT("Private"),TEXT("Privé"));
+    if(c.mask==15)return lang(TEXT("Full"),TEXT("Complet"));
+    if(c.indexVerified)return lang(TEXT("Public • Found on Epic"),TEXT("Public • Trouvé sur Epic"));
+    if(c.indexLate)return lang(TEXT("Public • Unconfirmed"),TEXT("Public • Non confirmé"));
+    return lang(TEXT("Public • Checking…"),TEXT("Public • Vérification…"));
 }
 void companyMenu()
 {
@@ -208,13 +234,12 @@ void companyMenu()
     }
     label(FString(lang(TEXT("Players    "),TEXT("Joueurs    ")))+num(count)+TEXT(" / 4"),1498,70,25,amber,1);
     if(link(624,619,430,lang(TEXT("Copy invitation"),TEXT("Copier le code"))))request(Action::Invite);
-    const auto* visibility=c.local?lang(TEXT("Local network"),TEXT("Réseau local")):
-        c.listing?lang(TEXT("Updating…"),TEXT("Mise à jour…")):
-        c.open?lang(TEXT("Public"),TEXT("Public")):lang(TEXT("Private"),TEXT("Privé"));
+    const auto visibility=visibilityText();
     if(c.host&&!c.local&&!c.resume){
-        if((link(1077,619,435,FString(visibility)+lang(TEXT("    •    Change"),TEXT("    •    Modifier")))||u.key==EKeys::V)&&!c.listing)
+        if((link(1077,619,435,TEXT("V    ")+visibility)||u.key==EKeys::V)&&!c.listing)
             request(Action::Visibility);
-        if(!c.listingError.IsEmpty())label(FString(lang(TEXT("Listing unavailable. Private code active. "),TEXT("Annonce indisponible. Code privé actif. ")))+c.listingError,1480,840,23,amber,1,1100);
+        if(c.indexLate&&c.open&&c.mask!=15)label(lang(TEXT("Epic has not confirmed visibility. Share the invitation or toggle V twice."),TEXT("Visibilité non confirmée. Partage le code ou repasse en privé puis en public.")),1480,840,23,amber,1,1100);
+        else if(!c.listingError.IsEmpty())label(FString(lang(TEXT("Listing unavailable. Private code active. "),TEXT("Annonce indisponible. Code privé actif. ")))+c.listingError,1480,840,23,amber,1,1100);
     }else label(visibility,1290,643,23,jade,.5f);
     if(c.host){
         if(c.resume&&c.mask!=c.partyMask)ready=false;

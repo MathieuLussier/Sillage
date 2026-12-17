@@ -12,11 +12,22 @@ void FCompanyNet::Open(sail::Cabin& c,const FString& folder,bool server,bool loc
     wire=MakeShared<FWire>();
     auto& w=*wire;
     w.browsing=browse;w.directory.name=c.nick;w.directory.wanted=server&&!local&&c.wantPublic;
+    c.scans=c.ignored=c.selfRooms=c.fullRooms=0;c.indexVerified=c.indexLate=c.indexFallback=false;
     c.open=c.listing=false;c.local=local;c.searching=browse;c.offset=0;c.rows.Reset();c.listingError.Reset();
     c.unreadySeq=0;c.round=0;c.chosen=-1;c.again=c.finished=c.saveError=false;c.pingId=0;c.pingTime=0;c.newItem=-1;
     w.checkpoint=folder/TEXT("Company.sav");
     if(test&&server&&!local){
         w.directory.probe=true;w.directory.bucket=TEXT("SillageQA_")+FGuid::NewGuid().ToString();
+    }
+    if(test&&!local){
+        FString pair;FGuid tag;
+        if(FParse::Value(FCommandLine::Get(),TEXT("DirectoryPair="),pair)&&FGuid::ParseExact(pair,EGuidFormats::Digits,tag)&&tag.IsValid()){
+            w.directory.bucket=TEXT("SillageQA_")+tag.ToString();
+            w.directory.probe=false;
+            // Device ID is shared by both processes on this Windows account.
+            // Only this randomized test bucket may show its own host in the browser.
+            w.directory.qaMirror=browse;
+        }
     }
     w.fr=french;w.server=server;w.name=c.nick;w.opened=FPlatformTime::Seconds();
     c.host=server;c.pending=true;c.playing=c.ready=c.editing=c.stale=false;c.mask=c.seat=0;c.confirm=0;
@@ -74,7 +85,11 @@ void FCompanyNet::Choose(int slot){
     w.nextSend=0;
 }
 void FCompanyNet::Refresh(){
-    if(wire&&wire->browsing&&wire->live)wire->directory.find();
+    if(wire&&wire->browsing){
+        auto& d=wire->directory;
+        d.queuedRefresh=true;
+        if(d.qaMirror)d.qaMiss=true; // QA exercises the public-attribute fallback after pressing R.
+    }
 }
 void FCompanyNet::Visibility(bool open){
     if(!wire||!wire->server||wire->playing||wire->restore||!wire->platform)return;
@@ -96,9 +111,9 @@ uint32 FCompanyNet::MonsterBlends()const{return wire?wire->playback.monsterBlend
 bool FCompanyNet::Probe(int phase){
     if(!wire||!wire->directory.probe)return false;
     auto& d=wire->directory;
-    if(phase==0){d.find();return true;}
-    if(phase==1)return !d.query&&d.results.Num()==1&&d.results[0].host==d.name&&d.results[0].mode==int(d.campaign)&&d.results[0].route.EndsWith(d.ticket.ToString());
-    return !d.query&&!d.busy&&d.id.IsEmpty()&&d.results.IsEmpty()&&d.issue.IsEmpty();
+    if(phase==0){if(!d.pending())d.find();return true;}
+    if(phase==1)return !d.pending()&&d.results.Num()==1&&d.results[0].host==d.name&&d.results[0].mode==int(d.campaign)&&d.results[0].route.EndsWith(d.ticket.ToString());
+    return !d.pending()&&!d.busy&&d.id.IsEmpty()&&d.results.IsEmpty()&&d.issue.IsEmpty();
 }
 // Only the isolated LAN test can stage a casualty. The guest still has to
 // send the real hold command and sustain it through the host simulation.
@@ -167,7 +182,13 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
     cmd.pilot=c.pilot;cmd.kit=c.kits[c.pilot];cmd.gear=c.gear;cmd.charm=c.charm;
     cmd.cast+=uint32(input.cast);cmd.dash+=uint32(input.dash);
     if(w.browsing){
-        c.searching=!w.live||w.directory.query;
+        if(w.live)w.directory.poll(now,true);
+        c.searching=!w.live||w.directory.pending();
+        c.scans=w.directory.searches;
+        c.ignored=w.directory.skipped;
+        c.fullRooms=w.directory.full;
+        c.selfRooms=w.directory.own;
+        c.indexFallback=w.directory.alternate;
         c.rows=w.directory.results;
         c.listingError=w.directory.issue;
         if(!w.problem.IsEmpty()||(c.searching&&now-FMath::Max(w.opened,w.directory.started)>22)){
@@ -190,6 +211,9 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
             w.simulate(now,dt,input);
             if(w.platform){
                 w.directory.sync(w.mask);
+                w.directory.poll(now,false);
+                c.indexVerified=w.directory.verified;
+                c.indexLate=w.directory.listed&&!c.indexVerified&&now-w.directory.listedAt>10;
                 c.wantPublic=w.directory.wanted;c.listing=w.directory.busy;
                 c.listingError=w.directory.issue;
             }

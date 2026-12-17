@@ -86,6 +86,17 @@ void campMenu(){
     crest(68,60,23,amber);
     title(lang(TEXT("Emberhold"),TEXT("Fort-Braise")),110,59,32,pearl,0,305);
     if(room){
+        if(c.host&&!c.local&&!c.resume&&!u.practice){
+            if((link(30,104,415,TEXT("V    ")+visibilityText())||u.key==EKeys::V)&&!c.listing)
+                request(Action::Visibility);
+            if(!c.listingError.IsEmpty()||(c.indexLate&&c.open&&c.mask!=15)){
+                tablet(30,158,415,44,opacity(ink,.94f),brass);
+                label(c.listingError.IsEmpty()?lang(TEXT("Share the invitation code"),TEXT("Partage le code d’invitation")):c.listingError,237,180,21,amber,.5f,390);
+            }
+        }else if(!u.practice){
+            tablet(30,104,415,49,opacity(ink,.94f),brass);
+            label(visibilityText(),237,128,23,jade,.5f,388);
+        }
         for(int i=0;i<4;++i)if(c.mask&(1<<i)){
             const auto& m=c.party[i];
             const float x=465+189.f*i;

@@ -82,7 +82,58 @@ void TestEnd(){
     }
     done=true;
 }
+void DirectoryPairTrial(){
+    FString value;FGuid nonce;
+    if(!FParse::Value(FCommandLine::Get(),TEXT("DirectoryPair="),value)||!FGuid::ParseExact(value,EGuidFormats::Digits,nonce)||!nonce.IsValid()){
+        Check(false,TEXT("missing directory fixture"));StopQA();return;
+    }
+    auto& c=ui.lobby;
+    const bool host=peerTest==91;
+    const auto file=FPaths::ProjectSavedDir()/TEXT("BancEssai")/nonce.ToString();
+    auto signal=[&](const TCHAR* suffix){return FFileHelper::SaveStringToFile(TEXT("1"),*(file+suffix));};
+    auto seen=[&](const TCHAR* suffix){return IFileManager::Get().FileExists(*(file+suffix));};
+    if(FPlatformTime::Seconds()-startedAt>52||!c.listingError.IsEmpty()){
+        Log(FString::Printf(TEXT("DIRECTORY stage=%d scans=%d filtered=%d error=%s"),directoryPhase,c.scans,c.ignored,*c.listingError));
+        Check(false,TEXT("pair timeout or error"));if(Net.wire)LeaveParty();StopQA();return;
+    }
+    if(frame==10){d.Options.french=host;Key(EKeys::C);}
+    if(frame==18){
+        c.campaign=true;c.resume=c.wantPublic=false;ui.collection.endings=0;
+        ui.focus=host?0:2;Key(EKeys::Enter);
+    }
+    if(frame<20)return;
+    if(host){
+        if(!directoryPhase&&ui.inCamp()&&seen(TEXT(".empty"))){
+            Check(!c.open&&!c.local&&c.host,TEXT("online camp private by default"));
+            Key(EKeys::V);directoryPhase=1;
+        }else if(directoryPhase==1&&c.open&&c.indexVerified){
+            Check(true,TEXT("public ticket verified against Epic index"));
+            Shot(TEXT("public-camp"));directoryPhase=2;
+        }else if(directoryPhase==2&&seen(TEXT(".listed"))){
+            Key(EKeys::V);directoryPhase=3;
+        }else if(directoryPhase==3&&!c.open&&!c.listing&&seen(TEXT(".hidden"))){
+            Check(true,TEXT("private revocation confirmed by independent browser"));
+            LeaveParty();StopQA();
+        }
+    }else if(ui.page==Page::Browser&&!c.searching&&c.scans){
+        if(!directoryPhase&&c.rows.IsEmpty()){
+            Check(signal(TEXT(".empty")),TEXT("browser searched before advertising"));
+            directoryPhase=1;
+        }else if(directoryPhase==1&&c.rows.Num()==1){
+            const auto& row=c.rows[0];
+            Check(row.host==TEXT("Hero91")&&row.mode==1&&row.seats==1&&row.route.Len()>60,TEXT("auto refresh discovered host with seat mode and route"));
+            Shot(TEXT("public-list"));lastDraft=c.scans;Key(EKeys::R);directoryPhase=2;
+        }else if(directoryPhase==2&&uint32(c.scans)>lastDraft&&c.indexFallback&&c.rows.Num()==1){
+            Check(signal(TEXT(".listed")),TEXT("manual refresh recovered via alternate Epic index"));
+            directoryPhase=3;
+        }else if(directoryPhase==3&&c.rows.IsEmpty()){
+            Check(signal(TEXT(".hidden")),TEXT("private listing disappeared without reopening browser"));
+            Shot(TEXT("public-empty"));Handle(Action::Leave);StopQA();
+        }
+    }
+}
 void PartyTest(){
+    if(peerTest==91||peerTest==92){DirectoryPairTrial();return;}
     if(peerTest==94){GuideTrial();return;}
     if(peerTest==95){SoloJourneyTrial();return;}
     if(peerTest==97){

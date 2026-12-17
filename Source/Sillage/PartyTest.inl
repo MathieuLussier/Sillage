@@ -77,7 +77,7 @@ void TestEnd(){
         if(partySize==2){
             Check(returned&&Net.view.pilot==1,TEXT("rejoined with same hero"));
             Check(matchesKit(flight::training(d.Profile,1),true)&&matchesKit(flight::training(Net.view)),TEXT("rejoin ignores profile edits"));
-            Check(savedPick>=0&&Net.view.perks[savedPick]!=0,TEXT("upgrade retained after reconnect"));
+            Check(savedPick>=0&&Net.view.stack(savedPick)!=0,TEXT("upgrade retained after reconnect"));
         }
     }
     done=true;
@@ -201,7 +201,7 @@ void PartyTest(){
     if(peerTest==99){
         Check(d.Version==FVoyage::CurrentVersion&&d.Serial&&d.Sound()&&!Book.BadCopies,TEXT("prior profile loaded"));
         auto prior=MakeUnique<FVoyage>(d);
-        Check(Save(),TEXT("save as v11"));
+        Check(Save(),TEXT("save in current format"));
         auto reload=MakeUnique<FLedger>();
         Check(reload->Open(true)&&reload->Data.Sound()&&FMemory::Memcmp(&reload->Data.Profile,&prior->Profile,STRUCT_OFFSET(FVoyage,sessions)-16)==0,TEXT("preserved profile options and solo"));
         const auto& saved=reload->Data;
@@ -360,6 +360,9 @@ void PartyTest(){
         if(!combatAt){combatAt=now;Log(TEXT("BATTLE"));}
         if(!burstShot&&blastsSeen){
             burstShot=true;
+            Check(c.party[1].pose.burning==1,TEXT("rank III aura is a single replicated flag"));
+            Check(c.host?(world.stack(45)==0&&world.stack(63)==0&&world.charm==0):
+                (world.stack(45)==3&&world.stack(63)==2&&world.charm==7),TEXT("independent class art, aura rank and trophy"));
             Check(blastsSeen==3&&world.enemies[0].maxHp-world.enemies[0].hp==780&&world.enemies[1].hp==world.enemies[1].maxHp,TEXT("3 blasts inside 780 outside 0"));
             Log(FString::Printf(TEXT("OSSUARY %d %.0f %.0f"),blastsSeen,world.enemies[0].hp,world.enemies[1].hp));
             Shot(TEXT("ossuary"));
@@ -413,8 +416,8 @@ void PartyTest(){
             Log(FString::Printf(TEXT("AUTO mask=%d duration=%.2f"),c.automatic,now-voteStarted));
             timedOut=(c.automatic&8)!=0&&now-voteStarted>=43.5&&now-voteStarted<47;
         }
-        if(c.round==1&&!(c.automatic&(1<<c.seat)))verifiedPick=Net.view.perks[firstChoice]!=0;
-        if(c.round==1&&(c.automatic&(1<<c.seat)))verifiedPick=Net.view.perks[firstChoice]==1;
+        if(c.round==1&&!(c.automatic&(1<<c.seat)))verifiedPick=Net.view.stack(firstChoice)!=0;
+        if(c.round==1&&(c.automatic&(1<<c.seat)))verifiedPick=Net.view.stack(firstChoice)==1;
         firstSlot=-1;
     }
     if(now-combatAt>3&&!pictured&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))){

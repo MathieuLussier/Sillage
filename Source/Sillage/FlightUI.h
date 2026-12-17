@@ -65,7 +65,7 @@ struct Avatar{
     int elements=0,burning=0;
     static Avatar read(const flight::Run& r,uint32 fired=0,uint32 powers=0){
         return {r.p,r.dir,r.velocity,r.power.focus,r.pilot,r.weapon,r.armour,int(r.power.ticks),
-            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),r.perks[45]};
+            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),int(r.perks[45]!=0)};
     }
 };
 struct Cabin
@@ -172,7 +172,7 @@ struct UI
     int focus = 0, section = 0, binding = -1;
     TSharedPtr<flight::Run> preview;
     int panel=0, beast=0;
-    bool powerNumbers=false,inspectPowers=false,partyGuide=false;
+    bool powerNumbers=false,showArts=false,inspectPowers=false,partyGuide=false;
     int treeHero=0,guideHero=0,guideSection=0,guideWrap=0;
     int guideLines=0; // Longest wrapped description in the current guide.
     Page returnTo=Page::Pause;

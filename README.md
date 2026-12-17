@@ -1,6 +1,6 @@
 # Sillage
 
-Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coopération de deux à quatre joueurs. Cette copie publique présente le code de la version **1.10.0** pour la revue technique.
+Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coopération de deux à quatre joueurs. Cette copie publique présente le code de la version **1.11.0** pour la revue technique.
 
 ## Points d’entrée
 
@@ -17,6 +17,10 @@ Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coop
 ## Relire les évolutions du jeu
 
 Le code des difficultés, du rythme de progression et des trois rangs de la 1.9.2 est inclus. Voir Ranks.inl, PickUI.inl, Team.inl et QA/Ranks.cpp.
+
+La 1.11 ajoute quatre arts à trois rangs par héros. [Lineages.inl](Source/Sillage/Lineages.inl) définit les cartes et [PathCombat.inl](Source/Sillage/PathCombat.inl) leur comportement. Dans la fiche des pouvoirs, C ouvre les quatre descriptions. Les tirages ordinaires et bonifiés gardent des historiques séparés. Le carnet v12 et le point de reprise 1110 migrent les sauvegardes de la 1.10. Tous les joueurs doivent adopter le protocole 1110.
+
+Les scénarios [Arts](QA/Arts.cpp), [Hands](QA/Hands.cpp) et [Builds](QA/Builds.cpp) vérifient les effets et mesurent les répétitions et les combats à nombre de choix égal. Utiliser `./QA/CombatCheck.ps1 -Suite Arts`, puis remplacer Arts par Hands ou Builds. Le scénario Survival mesure la fréquence du premier gain rare avec et sans trophée. L’option `-ArgsTest trace` de Hands détaille les cartes proposées, leurs rangs et le choix par place et par niveau. Les trajectoires simulées suivent des décisions programmées.
 
 La 1.10 partage les définitions des effets entre les écrans dans [Lexicon.inl](Source/Sillage/Lexicon.inl). [FieldUI.inl](Source/Sillage/FieldUI.inl) affiche les alertes en combat. Les scénarios Showcase et Effects couvrent respectivement la lecture des cartes et les effets en réseau. La simulation, le protocole 192 et le format de sauvegarde v11 restent compatibles avec la 1.9.2.
 

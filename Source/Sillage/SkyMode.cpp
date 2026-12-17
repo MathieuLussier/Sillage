@@ -169,7 +169,7 @@ struct FSky
     void Grant(const flight::Run& run,int seat,int& awarded){
         d.Record(run);
         FMemory::Memcpy(ui.records,d.records,sizeof(d.records));
-        const int fresh=run.vault.earned&~d.trophies;
+        const int fresh=(run.vault.earned|flight::legacyTrophies(run))&~d.trophies;
         if(fresh){d.trophies|=fresh;ui.trophies=d.trophies;}
         auto old=d.collection.rack.buildings;
         flight::unlock(d.collection.rack,d.Profile.bosses+run.bosses,FMath::Max(run.wave,d.Profile.bestWave));
@@ -177,7 +177,10 @@ struct FSky
             ui.collection=d.collection;
             Notice(d.Options.french?TEXT("Fort-Braise s’agrandit !"):TEXT("Emberhold has grown!"));
         }
-        if(awarded>=run.drops){if(fresh)Save();return;}
+        if(awarded>=run.drops){
+            if(fresh){Save();Notice(d.Options.french?TEXT("Nouveau trophée   •   Armurerie"):TEXT("New trophy   •   Armory"));}
+            return;
+        }
         // Apply every confirmed drop once, in the same A/B record as the watermark.
         for(;awarded<run.drops;++awarded){
             int slot=0;
@@ -196,7 +199,7 @@ struct FSky
                 if(!ui.notice.Len()||ui.noticeUntil<=ui.time)Notice(d.Options.french?TEXT("Nouvel équipement dans l’armurerie"):TEXT("New gear in the armory"));
             }else d.Profile.coins=FMath::Min(d.Profile.coins+5,1000000000);
         }
-        if(fresh)Notice(d.Options.french?TEXT("Trophée de gardien   •   Armurerie"):TEXT("Guardian trophy   •   Armory"));
+        if(fresh)Notice(d.Options.french?TEXT("Nouveau trophée   •   Armurerie"):TEXT("New trophy   •   Armory"));
         ui.collection=d.collection;Save();
     }
     void Handle(Action a)
@@ -236,7 +239,7 @@ struct FSky
             if(Net.wire&&(ui.back!=Page::Lobby||c.pending||c.ready||c.unreadySeq))return;
             // Edit the persistent profile only. A suspended run keeps its original build.
             if(a==Action::Charm){
-                if(ui.vaultTab!=3||ui.index<0||ui.index>=5||!(d.trophies&(1<<ui.index)))return;
+                if(ui.vaultTab!=3||ui.index<0||ui.index>=flight::TrophyCount||!(d.trophies&(1<<ui.index)))return;
                 const int old=d.charm;d.charm=old==ui.index+1?0:ui.index+1;
                 if(!Save()){d.charm=old;return;}
                 c.charm=ui.charm=d.charm;ui.preview.Reset();return;

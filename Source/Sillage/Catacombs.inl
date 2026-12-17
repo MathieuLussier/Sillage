@@ -29,8 +29,8 @@ void arrive(Run& h,int seat){
 static bool vaultValid(const Run& r){
     auto& v=r.vault;
     if(v.room<0||v.room>3||v.stake<0||v.stake>12||v.required<1||v.required>2||
-        v.occupied<0||v.occupied>15||v.broken<0||v.broken>15||v.earned<0||v.earned>31||
-        v.combo<0||v.combo>5||r.charm<0||r.charm>5||len2(v.flashAt)>1000||!std::isfinite(len2(v.flashAt)))return false;
+        v.occupied<0||v.occupied>15||v.broken<0||v.broken>15||v.earned<0||v.earned>255||
+        v.combo<0||v.combo>5||r.charm<0||r.charm>TrophyCount||len2(v.flashAt)>1000||!std::isfinite(len2(v.flashAt)))return false;
     for(int n:{v.opened,v.solved,v.cleared,v.awakened})if(n<0||n>1)return false;
     if(v.room&&(!r.route.active||r.route.event!=3||r.wave%5==0||
        (r.route.choosing&&(!v.solved||!v.cleared))||(v.cleared&&(r.waiting||r.nEnemies))))return false;

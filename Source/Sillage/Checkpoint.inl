@@ -1,6 +1,6 @@
 // Private host checkpoint. No transport handles, addresses or invitations are stored.
 struct CompanySave {
-    static constexpr uint32 Format=192;
+    static constexpr uint32 Format=1110;
     uint32 magic=0x53475631,version=Format;
     FGuid session,ids[4];
     uint32 users[4]{};
@@ -14,11 +14,11 @@ struct CompanySave {
     }
     bool read(const FString& path){
         TArray<uint8> bytes;
-        constexpr int legacy=283504,last=283824,modern=last+5*92;
+        constexpr int legacy=283504,last=283824,modern=last+5*92,ranked=modern+5*24;
         const int64 size=IFileManager::Get().FileSize(*path);
-        if((size!=sizeof(CompanySave)&&size!=legacy&&size!=last&&size!=modern)||!FFileHelper::LoadFileToArray(bytes,*path)||bytes.Num()!=size)return false;
-        if(size==legacy||size==last||size==modern){
-            const int old=int(size),stride=old==legacy?56536:old==last?56600:56692,delta=5*(sizeof(flight::Run)-stride);
+        if((size!=sizeof(CompanySave)&&size!=legacy&&size!=last&&size!=modern&&size!=ranked)||!FFileHelper::LoadFileToArray(bytes,*path)||bytes.Num()!=size)return false;
+        if(size==legacy||size==last||size==modern||size==ranked){
+            const int old=int(size),stride=old==legacy?56536:old==last?56600:old==ranked?56716:56692,delta=5*(sizeof(flight::Run)-stride);
             constexpr int start=STRUCT_OFFSET(CompanySave,team)+STRUCT_OFFSET(flight::Team,world);
             constexpr int end=STRUCT_OFFSET(CompanySave,team)+STRUCT_OFFSET(flight::Team,controls);
             static_assert(end-start==5*sizeof(flight::Run)&&sizeof(CompanySave)==last+5*(sizeof(flight::Run)-56600));
@@ -26,8 +26,10 @@ struct CompanySave {
             uint32 prev;FMemory::Memcpy(&prev,b+old-4,4);
             if(FCrc::MemCrc32(b,old-4)!=prev)return false;
             FMemory::Memcpy(this,b,start);
-            if(old==modern?(version!=180&&version!=190):version!=(old==legacy?160u:170u))return false;
+            if(old==ranked?version!=192:old==modern?(version!=180&&version!=190):version!=(old==legacy?160u:170u))return false;
             auto unpack=[&](flight::Run& run,const uint8* data){
+                run.line={};
+                if(old==ranked){FMemory::Memcpy(&run,data,56716);return;}
                 if(old==modern)FMemory::Memcpy(&run,data,56692);
                 else if(old==legacy)flight::restoreRun7(run,data);
                 else flight::restoreRun8(run,data);

@@ -247,7 +247,43 @@ void powerOverview(const flight::Run& run,const flight::PowerStats& v,const Less
     const int rows=paragraph(lesson.combo,555,689,23,913,pearl);
     u.guideLines=FMath::Max(rows+1,u.guideLines);
 }
+void artBook(const flight::Run& run){
+    u.guideLines=0;
+    for(int i=0;i<flight::ClassCards;++i){
+        const auto& art=flight::Arts[run.pilot][i];
+        const int rank=run.line.ranks[i];
+        const bool rare=flight::rareCard(flight::NPerks+i);
+        const auto tone=rare?gilding:jade;
+        const float x=88+727*(i%2),y=240+279*(i/2);
+        tablet(x,y,697,260,opacity(ink,.96f),opacity(tone,.68f));
+        fade(x+12,y+10,673,77,opacity(tone,.14f),deep);
+        ring(x+60,y+49,31,tone,4+i,0,1.5f);weapon(x+60,y+49,17,run.pilot,tone);
+        label(fr(art.card.name),x+111,y+49,29,pearl,0,389);
+        label(rare?lang(TEXT("RARE"),TEXT("RARE")):lang(TEXT("COMMON"),TEXT("COMMUN")),x+662,y+49,20,tone,1,146);
+        int selected=FMath::Max(1,rank);
+        for(int j=1;j<=3;++j){
+            const float xx=x+31+215*(j-1);
+            const bool hot=over(xx,y+190,205,47);
+            if(hot)selected=j;
+            const auto color=hot||rank==j?tone:fog;
+            tablet(xx,y+190,205,47,opacity(tone,hot||rank==j?.13f:.025f),opacity(color,hot||rank==j?.9f:.26f));
+            label(j==1?TEXT("I"):j==2?TEXT("II"):TEXT("III"),xx+32,y+214,21,color,.5f);
+            if(j<=rank)diamond(xx+65,y+214,4,tone);
+            label(num(art.amount[j-1]),xx+130,y+214,25,color,.5f,110);
+        }
+        FString info=fr(art.card.desc).Replace(TEXT("{n}"),*num(art.amount[selected-1]));
+        int rows=paragraph(info,x+33,y+110,22,632,pearl,0,true);
+        u.guideLines=FMath::Max(rows,u.guideLines);
+        inspectArea(x+18,y+89,661,96,fr(art.card.name),terms(info),FString(),&run);
+    }
+    label(lang(TEXT("Hover over a rank to preview it. Diamonds show ranks you own."),TEXT("Survolez un rang pour le voir. Les losanges indiquent les rangs acquis.")),807,837,23,fog,.5f,1120);
+}
 void powerPage(const flight::Run& run){
+    if(link(655,123,303,u.showArts?lang(TEXT("C    Powers"),TEXT("C    Pouvoirs")):
+        lang(TEXT("C    Class arts"),TEXT("C    Arts de classe")))||u.key==EKeys::C){
+        u.showArts=!u.showArts;u.sound=1;
+    }
+    if(u.showArts){artBook(run);return;}
     const auto stats=flight::powerStats(run);
     const auto lesson=explain(run,stats);
     if(link(1052,812,458,u.powerNumbers?lang(TEXT("D    How to play"),TEXT("D    Mode d’emploi")):
@@ -285,7 +321,7 @@ void inspectButton(float x,float y,float w,bool compact=false){
     const auto* caption=compact?lang(TEXT("P   Powers"),TEXT("P   Pouvoirs")):
         lang(TEXT("P    Power details"),TEXT("P    Fiche des pouvoirs"));
     if(link(x,y,w,caption)||u.key==EKeys::P){
-        u.preview.Reset();u.inspectPowers=true;u.powerNumbers=false;
+        u.preview.Reset();u.inspectPowers=true;u.powerNumbers=false;u.showArts=false;
         u.sound=2;
     }
 }

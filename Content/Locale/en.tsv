@@ -822,3 +822,75 @@ Maj sacrifie vos squelettes pour 260 dégâts et 9 PV chacun. Sans serviteur, fr
 Choisissez votre spécialisation	Choose a specialization
 Ce choix engage votre héros pour cette partie seulement.	Your choice lasts for this run only.
 Voie	Path
+Acier miroir	Mirrorsteel
+Parade ou Maj libère une onde de {n} dégâts sur 4 m. Délai 1 s.	A parry or Shift releases a 4 m shockwave for {n} damage. Cooldown 1 s.
+Chemin de lames	Blade Road
+Esquivez pour laisser trois lames. Chacune frappe après 0,6 s pour {n} dégâts.	Dodge to leave three blades. Each deals {n} damage after 0.6 s.
+Bastion mobile	Walking Fortress
+Votre pouvoir marque sur 6 m et gagne {n} de bouclier par ennemi, jusqu’à cinq.	Your power marks within 6 m and grants {n} shield per enemy, up to five.
+Serment du tonnerre	Thunder Oath
+Maj lance {n} éclairs de 45 dégâts. Les ennemis touchés déclenchent Conducteur.	Shift chains {n} lightning strikes for 45 damage each. Can trigger Conductor.
+Contrecoup	Aftershock
+Les coups de hache projettent une onde de {n} dégâts sur 3 m derrière la cible. Délai 0,6 s.	Axe hits send a 3 m blast behind the target for {n} damage. Cooldown 0.6 s.
+Soufflet de forge	Forge Bellows
+Fendeterre consomme jusqu’à 12 de bouclier. Dernier impact +{n} dégâts, plus 6 par point.	Earthsplitter spends up to 12 shield. Final hit gains {n} damage plus 6 per point.
+Magnétite	Lodestone
+L’esquive attire les ennemis ordinaires sur {n} m et les marque 2 s.	Dodge pulls ordinary foes within {n} m toward your starting point and marks them for 2 s.
+Faille jumelle	Twin Fault
+Maj provoque une seconde secousse de {n} dégâts sur 6 m après 0,8 s.	Shift causes a second quake after 0.8 s for {n} damage within 6 m.
+Œil du guet	Lookout
+Au-delà de 7 m, vos projectiles infligent +{n} % de dégâts.	Your projectiles deal {n}% more damage beyond 7 m.
+Battue	Roundup
+Le pouvoir attire la horde depuis {n} m vers le centre de la première volée.	Your power draws ordinary foes within {n} m to the centre of its first volley.
+Piège givrant	Frost Snare
+Esquivez pour geler sur 4 m après 0,6 s et infliger {n} dégâts.	Dodge leaves a trap that inflicts Chill and {n} damage within 4 m after 0.6 s.
+Curée	Wild Hunt
+Achever une cible marquée libère {n} flèches de 24 dégâts. Délai 0,5 s.	Killing a marked foe releases {n} arrows for 24 damage each. Cooldown 0.5 s.
+Relais astral	Astral Relay
+À l’arrivée du saut, la foudre frappe jusqu’à {n} fois pour 34 dégâts.	Blink chains up to {n} lightning strikes on arrival for 34 damage each.
+Reflet astral	Astral Echo
+Le point de départ du saut explose après 0,8 s. {n} dégâts sur 5 m.	Your blink origin explodes after 0.8 s for {n} damage within 5 m.
+Courant d’air	Slipstream
+Esquiver lance {n} éclairs de 29 dégâts depuis votre point de départ.	Dodge chains {n} lightning strikes for 29 damage from your starting point.
+Arc polaire	Polar Arc
+Vos éclairs appliquent Givre pendant {n} s et Marque pendant 2 s.	Your lightning applies Chill for {n} s and Mark for 2 s.
+Grâce débordante	Overflowing Grace
+Convertissez {n} % de vos soins excédentaires en bouclier, jusqu’à 60.	Convert {n}% of your excess healing to shield, up to 60.
+Chemin des braises	Ember Road
+L’esquive laisse trois foyers. Après 0,6 s, chacun inflige {n} dégâts et Brûlure.	Dodge leaves three embers. After 0.6 s each deals {n} damage and applies Burn.
+Consécration solaire	Sun Rite
+Maj embrase et marque les ennemis sur {n} m pendant 4 s.	Shift applies Burn and Mark for 4 s to foes within {n} m.
+Pèlerin du jour	Day Pilgrim
+En dehors de l’aube, une onde vous suit à chaque battement. {n} dégâts sur 5 m.	Outside your dawn circle, each beat releases a 5 m pulse around you for {n} damage.
+Fureur tenace	Defiance
+Sous 50 % de PV, une frappe de mêlée rend {n} de bouclier. Délai 1 s.	Below half HP, a melee hit grants {n} shield. Cooldown 1 s.
+Duel sanglant	Blood Duel
+Frappes de mêlée sur la même cible en 2 s. +{n} % par répétition, trois cumuls.	Melee hits on the same target within 2 s gain {n}% per repeat, up to three stacks.
+Soif du loup	Wolf Hunger
+Maj rend {n} PV et déclenche une onde de 85 dégâts sur 5 m.	Shift restores {n} HP and releases a 5 m shockwave for 85 damage.
+Charge cramoisie	Crimson Rush
+Esquivez pour infliger {n} dégâts sur 4 m au départ. Dégâts doublés sous 35 % de PV.	Dodge deals {n} damage within 4 m at your starting point. Double damage below 35% HP.
+Prisme vivant	Living Prism
+Votre pouvoir laisse un cristal et un autre par tir dissipé, quatre au plus. {n} dégâts par cristal.	Your power leaves a crystal plus one per shot erased, up to four at once. {n} damage each.
+Avalanche	Avalanche
+Maj brise une ligne de glace de 15 m dans la direction visée. {n} dégâts et Givre.	Shift shatters a 15 m line of ice toward your aim for {n} damage and Chill.
+Cœur de glacier	Glacier Heart
+Maj transforme chaque cible givrée en {n} de bouclier, jusqu’à six cibles.	Shift grants {n} shield for each chilled target, up to six targets.
+Sillage de grêle	Hail Trail
+L’esquive laisse trois cristaux. Chacun inflige {n} dégâts et Givre après 0,6 s.	Dodge leaves three crystals. Each deals {n} damage and Chill after 0.6 s.
+Fil des âmes	Soul Thread
+Vos coups de faux transmettent {n} dégâts à une autre cible sur 8 m. Délai 0,35 s.	Scythe hits relay {n} damage to a second foe within 8 m. Cooldown 0.35 s.
+Passeuse	Ferryman
+Achever un ennemi transfère Marque à la cible la plus proche sur 10 m pour {n} s.	A kill passes Mark to the nearest foe within 10 m for {n} s.
+Moisson pâle	Pale Harvest
+Maj rend {n} PV par cible marquée sur 8 m, jusqu’à cinq cibles.	Shift restores {n} HP per marked foe within 8 m, up to five targets.
+Porte du voile	Veil Gate
+L’esquive marque sur 6 m. Après 0,6 s le portail inflige {n} dégâts sur 4 m.	Dodge marks within 6 m. After 0.6 s the gate deals {n} damage within 4 m.
+Gardien du charnier	Boneyard Keeper
+Vos victimes et vos invocations laissent des os pendant 8 s. Ramassez-les pour {n} de bouclier.	Kills and summons leave bones for 8 s. Collect each for {n} shield.
+Guet funèbre	Grave Watch
+Vos victimes et invocations laissent des os. Maj les fait exploser sur 4 m pour {n} dégâts.	Kills and summons leave bones. Shift detonates each within 4 m for {n} damage.
+Bannière des morts	Dead Banner
+Invoquer marque les ennemis sur 9 m et donne {n} de bouclier par squelette.	Summoning marks foes within 9 m and grants {n} shield per skeleton.
+Dette des morts	Death Debt
+Maj lance {n} esprits de 35 dégâts autour de vous, même sans squelette.	Shift releases {n} spirits for 35 damage each, even without skeletons.

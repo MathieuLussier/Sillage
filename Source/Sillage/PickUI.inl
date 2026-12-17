@@ -4,7 +4,15 @@ void previewChoice(int slot){
     request(Action::PreviewCard,preview()==slot?-1:slot);
 }
 // The value line carries the variable amount. Keep the effect valid for every rank.
+const flight::Text& cardInfo(int id)const{
+    return id<flight::NPerks?flight::Perks[id]:flight::Arts[r.pilot][id-flight::NPerks].card;
+}
 FString rankEffect(int id)const{
+    if(id>=flight::NPerks){
+        const auto& art=flight::Arts[r.pilot][id-flight::NPerks];
+        int rank=FMath::Clamp(r.stack(id)+int(u.page==Page::Draft),1,3);
+        return fr(art.card.desc).Replace(TEXT("{n}"),*num(art.amount[rank-1]));
+    }
     switch(id){
     case 0:return lang(TEXT("Extra shots fan out at 65% damage."),TEXT("Les tirs latéraux infligent 65 % des dégâts."));
     case 2:return lang(TEXT("Shots pass through more enemies."),TEXT("Vos tirs traversent davantage d’ennemis."));
@@ -47,6 +55,13 @@ FString rankEffect(int id)const{
     }
 }
 FString rankLine(int id,int rank,bool next)const{
+    if(id>=flight::NPerks){
+        const auto& art=flight::Arts[r.pilot][id-flight::NPerks];
+        FString text=fr(flight::Pilots[r.pilot].name)+TEXT("    ");
+        if(rank)text+=num(art.amount[rank-1]);
+        if(next&&rank<3){if(rank)text+=TEXT(" → ");text+=num(art.amount[rank]);}
+        return text;
+    }
     const TCHAR* metric[]={
         lang(TEXT("Side shots"),TEXT("Tirs latéraux")),
         lang(TEXT("Rear shots"),TEXT("Tirs arrière")),
@@ -149,7 +164,14 @@ void confirmBar(int count){
             bool ready=(c.answered&(1<<i))!=0;
             tablet(x-111,772,222,46,deep,ready?jade:brass);
             diamond(x-90,795,6,ready?jade:fog);
-            label(c.party[i].name,x+6,795,21,ready?jade:pearl,.5f,171);
+            const int bits=c.party[i].pose.elements&(Flame|Frost|Brand);
+            int icons=0;
+            for(int t=Flame;t<=Brand;t*=2)if(bits&t)++icons;
+            label(c.party[i].name,x+6-11*icons,795,21,ready?jade:pearl,.5f,171-22*icons);
+            float xx=x+111-22*icons;
+            for(int t=Flame;t<=Brand;t*=2)if(bits&t){runeIcon(t,xx,795,.72f);xx+=22;}
+            if(bits)inspectArea(x-111,772,222,46,c.party[i].name,bits,
+                lang(TEXT("Effects available for your team’s combos."),TEXT("Effets disponibles pour les enchaînements du groupe.")));
         }
         const auto* msg=c.stale?lang(TEXT("Reconnecting"),TEXT("Reconnexion")):
             done?lang(TEXT("Confirmed   •   Waiting for allies"),TEXT("Confirmé   •   En attente des alliés")):

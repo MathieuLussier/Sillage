@@ -12,6 +12,7 @@ uint16_t treasure(uint32_t seed,int number,int seat,int tier,int challenge){
     int rank=chance<7?3:chance<26?2:chance<62?1:0;
     rank=ascendedRarity(rank,tier,chance,challenge);
     if(number%3==0)rank=higher(2,rank);
+    rank=journeyGrade(rank,number,chance,tier,challenge);
     int value=3+rank*4+int((x>>20)%4);
     return uint16_t(1+(x%8)+rank*16+value*64);
 }

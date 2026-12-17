@@ -33,7 +33,7 @@ static void cards(){
             for(int x:r.choice)for(int y:no)assert(x!=y);
             choose(r,1);
         }
-        assert(r.perks[id]==3);
+        assert(r.stack(id)==3);
         dealCards(r);for(int x:r.choice)assert(x!=id);
     }
     start(r,{},777,2);
@@ -69,8 +69,9 @@ static void selection(){
     for(int i=0;i<4;++i){
         t.view(i,r);int sum=0;
         for(int v:r.perks)sum+=v;
+        for(int v:r.line.ranks)sum+=v;
         assert(valid(r)&&sum==1);
-        if(i<3)assert(r.perks[picks[i]]==1);
+        if(i<3)assert(r.stack(picks[i])==1);
     }
     t.world.xp=t.world.need;t.tick(7);
     assert(t.world.reward&&!t.pick(1,turn,2,true));

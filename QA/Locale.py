@@ -6,8 +6,20 @@ root = Path(__file__).resolve().parents[1]
 def source(name):
     return (root / 'Source/Sillage' / name).read_text(encoding='utf-8-sig')
 
+version = re.search(r'(?m)^ProjectVersion=(\d+\.\d+\.\d+)$',
+                    (root / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig'))[1]
+for caption in ('Online parties', 'Salons compatibles'):
+    if f'{caption}   •   {version}"' not in source('CompanyUI.inl'):
+        raise ValueError(f'Wrong version for {caption}')
+launcher = (root / 'Tools/PortableLauncher.rc').read_text(encoding='utf-8-sig')
+if (f'init.ProductVersion="{version}"' not in source('Company.cpp')
+        or f'"ProductVersion", "{version}"' not in launcher
+        or f"PRODUCTVERSION {version.replace('.',',')},0" not in launcher):
+    raise ValueError('Check the Epic and Windows version numbers')
+print(f'Matching lobby, Epic and launcher versions {version}')
+
 game, ui, mode = map(source, ('Flight.cpp','FlightUI.cpp','SkyMode.cpp'))
-for file in ('Chronicle.inl','Callings.inl'):
+for file in ('Chronicle.inl','Callings.inl','Lineages.inl'):
     game=game.replace(f'#include "{file}"',source(file))
 ui=ui.replace('#include "Atlas.inl"',source('Atlas.inl'))
 catalog = game[game.index('const Text Pilots'):game.index('constexpr int WindCount')]

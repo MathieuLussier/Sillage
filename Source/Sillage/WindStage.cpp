@@ -398,6 +398,20 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     const bool coop=lobby.playing;
     using namespace flight;
     Depths(r,effects);
+    // Own ground markers stay readable independently of the effects slider.
+    for(const auto& node:r.line.nodes)if(node.life>0){
+        const bool bones=r.pilot==8;
+        const auto centre=pt(node.p,.12f);
+        auto tone=ink(bones?0x71ffd0:r.pilot==4?0xff7927:r.pilot==6||r.pilot==2?0x74e3ff:r.pilot==7?0xde91ff:0xffce79,1.6f);
+        Show(Ring,centre,bones?.59f:.68f,tone);
+        if(bones){
+            for(int side:{-1,1})Show(Bolt,centre+FVector(0,0,.14),FVector(.8,.13,.13),silk*1.7f,black,spin(side*37));
+            Show(Gem,centre+FVector(0,0,.6+.10*FMath::Sin(time*6)),.35f,tone);
+        }else{
+            Show(Gem,centre+FVector(0,0,.58),FVector(.43,.43,1.1),tone,black,spin(110*time));
+            Show(Seal,centre,1.f+1.2f*(1-node.life),tone*.5f,black,spin(time*80));
+        }
+    }
     if(r.ritual.phase==1){
         for(int side=0;side<2;++side){
             auto spot=side?r.ritual.b:r.ritual.a;

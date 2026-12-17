@@ -11,6 +11,20 @@ static int ascendedRarity(int base,int tier,int chance,int challenge=0){
     if(chance<8+9*tier)return 3;
     return higher(base,tier==1?1:2);
 }
+// New runs on the base tier build up to epic and legendary rolls. The
+// ordinal belongs to the run, so reconnecting cannot reroll a reward.
+static int journeyGrade(int rank,int number,int chance,int tier,int challenge){
+    if(tier||number>4)return rank;
+    const int bonus=challenge>0&&challenge<=3?Trials[challenge].loot/5:0;
+    const int threshold=number==1?15:number==2?32:number==3?48:62;
+    if(chance>=threshold+bonus)return 0;
+    return lower(rank,number<=2?1:2);
+}
+int legacyTrophies(const Run& r){
+    const int cleared=r.route.active?r.route.completed:r.wave-int(r.rest<=0);
+    int milestones=r.route.active?(cleared>=10?1+r.route.tier:0):cleared<10?0:1+(cleared-10)/5;
+    return ((1<<lower(3,milestones))-1)<<5;
+}
 int unlocked(const Collection& book){
     if(book.endings&0xc00u)return 3;
     if(book.endings&0x200u)return 2;

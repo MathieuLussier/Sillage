@@ -5,6 +5,7 @@ static void personal(Run& to,const Run& from){
     for(int i=0;i<NMeta;++i)to.meta[i]=from.meta[i];
     to.talents=from.talents;
     to.rules.spent=from.rules.spent;
+    to.line=from.line;to.rules.reserved[0]=from.rules.reserved[0];
     for(int k=0;k<6;++k)to.rules.recent[k]=from.rules.recent[k];
     to.route.sigils=from.route.sigils;
     to.charm=from.charm;to.blessed=from.blessed;
@@ -51,7 +52,7 @@ void Team::view(int seat,Run& dest) const{
 void Team::deal(bool firstLevel){
     ++turn;
     answered=automatic=0;
-    int shown[NPerks]={};
+    int shown[CardCount]={},classShown[NPilots][ClassCards]={};
     for(int i=0;i<4;++i){
         votes[i]=-1;
         if(world.route.choosing)continue;
@@ -62,8 +63,11 @@ void Team::deal(bool firstLevel){
         if(draw.gift==Normal){
             int allies=0;
             for(int j=0;j<4;++j)if(j!=i&&(connected&(1<<j)))allies|=elements(heroes[j]);
+            for(int a=0;a<ClassCards;++a)shown[NPerks+a]=classShown[draw.pilot][a];
             dealCards(draw,shown,allies);
-            if((connected&(1<<i))&&!overdrive(draw))for(int perk:draw.choice)++shown[perk];
+            if((connected&(1<<i))&&!overdrive(draw))for(int perk:draw.choice){
+                if(perk<NPerks)++shown[perk];else ++classShown[draw.pilot][perk-NPerks];
+            }
         }
         if(draw.gift==Legendary)dealRelics(draw);
         world.rng=draw.rng;

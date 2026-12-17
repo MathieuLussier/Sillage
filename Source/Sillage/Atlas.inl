@@ -12,7 +12,7 @@ FString decimal(float value,int precision=1) const
     }
     void openSheet(Page from,int tab)
     {
-        u.back=from;u.panel=tab;u.powerNumbers=false;set(Page::Sheet);
+        u.back=from;u.panel=tab;u.powerNumbers=false;u.showArts=false;set(Page::Sheet);
     }
     #include "PowerGuideUI.inl"
     void powerBreakdown(const flight::Run& run,const flight::PowerStats& v,const Lesson& lesson)
@@ -153,7 +153,7 @@ FString decimal(float value,int precision=1) const
         top(u.panel?SKY_TEXT("Fiche des pouvoirs"):SKY_TEXT("Statistiques"),false);
         if(!preview){
             if(link(977,123,248,u.panel?SKY_TEXT("P   Statistiques"):SKY_TEXT("P   Pouvoir")) || u.key==EKeys::P)
-                {u.panel=1-u.panel;u.powerNumbers=false;u.sound=1;}
+                {u.panel=1-u.panel;u.powerNumbers=false;u.showArts=false;u.sound=1;}
             if(link(1240,123,265,SKY_TEXT("Mes sorts"))){u.returnTo=u.back;u.back=Page::Sheet;set(Page::Inventory);}
         }
         if(preview)powerPreview(u.pilot,false);

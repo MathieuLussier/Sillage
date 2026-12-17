@@ -165,7 +165,7 @@ void Journey()
     if(frame==226)Key(EKeys::Enter);
     if(frame==230)
     {
-        Check(ui.page==Page::Play && r.perks[r.choice[0]]!=0,TEXT("choose"));
+        Check(ui.page==Page::Play && r.stack(r.choice[0])!=0,TEXT("choose"));
         r.coins=30;r.hp=1;r.invuln=0;r.shield=0;
         auto& z=r.zones[r.nZones++];z.a=r.p;z.r=4;z.kind=flight::Blast;z.time=.002f;z.total=1;
         acc=flight::Dt;
@@ -597,7 +597,7 @@ void Pending()
     if(frame==20)Key(EKeys::Enter);
     if(frame==26)
     {
-        Check(ui.page==Page::Play && r.perks[r.choice[1]]==1 && !r.reward,TEXT("accept restored card"));
+        Check(ui.page==Page::Play && r.stack(r.choice[1])==1 && !r.reward,TEXT("accept restored card"));
         Key(EKeys::Escape);
     }
     if(frame==30 || frame==33 || frame==36 || frame==39 || frame==42) Key(EKeys::Down);

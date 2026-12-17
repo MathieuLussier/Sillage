@@ -6,6 +6,7 @@ void technique(Run& r,const Input& input){
         s.cooldown=techniqueDelay(r);s.active=skill.duration;++s.uses;
         if(r.pilot!=8)emit(r,PowerWave,r.p,2);
         if(legendary(r.gear,5))heal(r,6);
+        shiftArts(r,input);
         int drains=0;
         switch(r.pilot){
         case 0:
@@ -79,22 +80,27 @@ void technique(Run& r,const Input& input){
                 ++active;
                 if(!rule.keep)pet.life=0;
                 pulse(r,pet.p,rule.radius,rule.blast,false,false,BoneBurst,rule.keep?1.f:2.f);
+                if(r.charm==8)blaze(r,pet.p,rule.radius,5);
                 if(rule.hp>0)heal(r,rule.hp);
             }
-            if(!active)pulse(r,r.p,rule.radius,rule.empty,false,false,BoneBurst);
+            if(!active){pulse(r,r.p,rule.radius,rule.empty,false,false,BoneBurst);if(r.charm==8)blaze(r,r.p,rule.radius,5);}
             break;
         }
         }
     }
     if(r.pilot==0&&s.active>0)
         for(int i=r.nShots-1;i>=0;--i)if(r.shots[i].hostile&&len2(r.shots[i].p-r.p)<=9){
-            r.shots[i]=r.shots[--r.nShots];count(r.parries);
+            r.shots[i]=r.shots[--r.nShots];count(r.parries);riposte(r);
         }
     if(r.pilot!=8)return;
     for(int i=0;i<5;++i){
         auto& pet=s.minions[i];
         if(pet.life<=0)continue;
-        if(decay(pet.life)<=0){emit(r,PetEnd,pet.p);continue;}
+        if(decay(pet.life)<=0){
+            emit(r,PetEnd,pet.p);
+            if(r.charm==7)for(int sign:{-1,1})shoot(r,pet.p,rot(pet.dir,.8f*sign)*18,66,2,-1,1);
+            continue;
+        }
         decay(pet.wait);
         Enemy* target=nearest(r,pet.p);
         V goal=target?target->p:r.p+angle(i*Tau/(r.spec==1?5:3))*1.6f;
@@ -115,6 +121,7 @@ void technique(Run& r,const Input& input){
             if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=float(r.rankValue(31));}
             r.powerDamage+=lower(previous,previous-target->hp);
             emit(r,PetStrike,pet.p,1,target->p);
+            if(r.charm==6)pulse(r,target->p,3.5f,60,false,true);
             if(r.path==3)heal(r,1);
         }
     }

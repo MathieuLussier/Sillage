@@ -57,7 +57,7 @@ void serverBrowser(){
             label(num(1+c.offset/5)+TEXT(" / ")+num((total+4)/5),800,788,23,pearl,.5f);
         }
     }
-    label(lang(TEXT("Online parties   •   1.10.0"),TEXT("Salons compatibles   •   1.10.0")),1500,843,21,fog,1);
+    label(lang(TEXT("Online parties   •   1.11.0"),TEXT("Salons compatibles   •   1.11.0")),1500,843,21,fog,1);
 }
 void preparationNote(){
     if(u.back!=Page::Lobby&&u.back!=Page::Company)return;

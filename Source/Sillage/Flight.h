@@ -129,6 +129,21 @@ struct RunRules {
 };
 static_assert(sizeof(RunRules)==24);
 int rankValue(int perk,int rank);
+#define SILLAGE_PATHS 1
+constexpr int ClassCards=4, CardCount=NPerks+ClassCards, TrophyCount=8;
+inline bool rareCard(int id){return (id>=55&&id<NPerks)||id>=NPerks+2;}
+struct ArtDef {Text card;int amount[MaxRank];};
+extern const ArtDef Arts[NPilots][ClassCards];
+struct TracePoint {V p{};float life=0;};
+struct Lineage {
+    uint8_t ranks[ClassCards]{},rare[6]{},known=0,cursor=0;
+    int target=0;
+    float guard=0,tempo=0;
+    TracePoint nodes[4]{};
+    float ember=0;
+    int streak=0;
+};
+static_assert(sizeof(Lineage)==80);
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -164,6 +179,9 @@ struct Run {
     int charm=0;
     float blessed=0;
     RunRules rules;
+    Lineage line;
+    int stack(int id)const{return id<NPerks?perks[id]:line.ranks[id-NPerks];}
+    int art(int i)const{return line.ranks[i]?Arts[pilot][i].amount[line.ranks[i]-1]:0;}
     int rankValue(int id)const{return flight::rankValue(id,perks[id]);}
     const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}
     bool talent(int id) const { return (talents & (1<<id))!=0; }
@@ -187,6 +205,7 @@ int encounter(const Run& r,int slot);
 void embark(Run& r,int tier=0);
 int roadCount(const Run& r);
 int unlocked(const Collection& book);
+int legacyTrophies(const Run& r);
 void recordVictory(Collection& book,const Run& r);
 int vouchers(const Journey& j);
 bool markedFoe(const Run& r,const Enemy& foe);

@@ -11,7 +11,7 @@ uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier,int challe
     index=int(x%(Slots*Houses));
     int chance=int((x>>9)%100);
     int rarity=chance<8?3:chance<28?2:chance<62?1:0;
-    rarity=ascendedRarity(rarity,tier,chance,challenge);
+    rarity=journeyGrade(ascendedRarity(rarity,tier,chance,challenge),number,chance,tier,challenge);
     if(challenge>0&&challenge<=3&&rarity==3&&(x>>30)==3)return makePiece(1+index%Houses,18+challenge);
     if(number%5==0)rarity=higher(2,rarity);
     return makePiece(1+index%Houses,3+4*rarity+int(x>>30));

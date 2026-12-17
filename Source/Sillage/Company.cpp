@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=60000, Version=192;
+constexpr int PayloadBytes=1080, MaxBytes=60000, Version=1110;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -116,7 +116,7 @@ bool validState(const State& data){
     for(int i=0;i<4;++i){
         const auto& a=data.members[i].pose;
         if(!(a.aura>=0&&a.aura<=4)||a.elements<0||a.elements>7||a.burning<0||a.burning>1)return false;
-        if(!(a.blessed>=0&&a.blessed<=8)||data.members[i].charm<0||data.members[i].charm>5||!flight::valid(a.gear)||!flight::validTraining(data.members[i].savedKit))return false;
+        if(!(a.blessed>=0&&a.blessed<=8)||data.members[i].charm<0||data.members[i].charm>flight::TrophyCount||!flight::valid(a.gear)||!flight::validTraining(data.members[i].savedKit))return false;
         for(auto& pet:a.skill.minions)if(!point(pet.p)||!point(pet.dir)||!(pet.life>=0&&pet.life<=16&&pet.wait>=0&&pet.wait<=1))return false;
         auto& score=data.scores[i];
         const auto& down=data.rescues[i];
@@ -264,7 +264,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="1.10.0";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="1.11.0";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -384,7 +384,11 @@ struct FWire
                 for(int j=0;j<3;++j)h.skill.minions[j]={{4.f,float(j-1)},{1,0},8,.95f};
                 w=h;w.waveTime=1;w.spawn=30;w.stage=2;w.nEnemies=w.serial=3;w.waiting=flight::waveSize(w)-3;
                 team.heroes[1].p={-3,0};
-                team.heroes[1].perks[30]=team.heroes[1].perks[45]=1;
+                // The aura flag is binary even when the owner's rank is higher.
+                team.heroes[1].perks[30]=1;
+                team.heroes[1].perks[45]=flight::MaxRank;
+                team.heroes[1].line.ranks[3]=2;
+                team.heroes[1].charm=7;
                 for(int j=0;j<3;++j){
                     auto& target=w.enemies[j];
                     target.p=j==2?flight::V{-4,1}:flight::V{4.f,j==1?7.f:0.f};

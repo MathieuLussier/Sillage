@@ -130,8 +130,8 @@ void guideLoadout(){
         lang(TEXT("Fill six slots. Tab opens cloaks, enchantments and the merchant. U improves an item. X twice dismantles it. Saved runs keep their gear."),
              TEXT("Équipez six pièces. Tab ouvre capes, enchantements et marchand. U renforce, deux fois X démantèle. Une reprise garde le matériel initial.")),3,amber);
     guideEntry(1,lang(TEXT("Find better gear"),TEXT("Améliorer son équipement")),
-        lang(TEXT("Find gear after even waves, in dungeons and on guardians. Keep the best copy of each item. Other copies give 5 shards each."),
-             TEXT("Butin aux vagues paires, dans les donjons et sur les gardiens. Vous gardez le meilleur exemplaire. Les autres donnent 5 éclats chacun.")),6,jade);
+        lang(TEXT("Find gear every fourth wave, in dungeons and on guardians. Duplicates give 5 shards. See Armory > Trophies for milestones."),
+             TEXT("Butin toutes les quatre vagues, en donjon et sur les gardiens. Doublon = 5 éclats. Paliers dans Armurerie > Trophées.")),6,jade);
     guideEntry(2,lang(TEXT("T    /    Hero talents"),TEXT("T    /    Talents des héros")),
         lang(TEXT("Open Talents at home or in the lobby. Kills earn points. Learn a top talent before the one below it. Press R to refund that hero’s points for free."),
              TEXT("Chaque héros gagne des points par ses éliminations. Apprenez le talent du haut avant celui du bas. Appuyez sur R pour récupérer ses points.")),4,amber);

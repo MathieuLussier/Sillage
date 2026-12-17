@@ -1,4 +1,4 @@
-"""Run after the 1.9.2 Verify, Showcase and four-player scenarios. Only read test profiles."""
+"""Run after the 1.11.0 Verify, Showcase and four-player scenarios. Only read test profiles."""
 import os
 from pathlib import Path
 import struct
@@ -16,15 +16,15 @@ def latest(peer):
             continue
         data = path.read_bytes()
         magic, version, serial = struct.unpack_from('<IIQ', data)
-        if version != 11:
+        if version != 12:
             continue
-        assert magic == 0x454C4953 and len(data) == 114504
-        assert zlib.crc32(data[:-4]) == struct.unpack_from('<I', data, 114500)[0]
+        assert magic == 0x454C4953 and len(data) == 114664
+        assert zlib.crc32(data[:-4]) == struct.unpack_from('<I', data, 114660)[0]
         difficulty, = struct.unpack_from('<i', data, 57280)
-        scores = struct.unpack_from('<8i', data, 114468)
+        scores = struct.unpack_from('<8i', data, 114628)
         assert 0 <= difficulty <= 3 and min(scores) >= 0 and max(scores[4:]) <= 10
         records.append((serial, difficulty, scores))
-    assert records, 'No v11 test saves in ' + str(folder)
+    assert records, 'No v12 test saves in ' + str(folder)
     return max(records)[1:]
 
 

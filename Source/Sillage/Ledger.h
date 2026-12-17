@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=11;
+    static constexpr uint32 CurrentVersion=12;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -49,8 +49,25 @@ struct FVoyage
 
             return Version==CurrentVersion && Sound();
         }
+        if(bytes.Num()==114504){
+            constexpr int delta=sizeof(flight::Lineage),end=114500;
+            constexpr int head=STRUCT_OFFSET(FVoyage,Run),middle=STRUCT_OFFSET(FVoyage,Active);
+            constexpr int next=STRUCT_OFFSET(FVoyage,other),tail=STRUCT_OFFSET(FVoyage,otherActive);
+            static_assert(STRUCT_OFFSET(flight::Run,line)==56716&&STRUCT_OFFSET(FVoyage,Checksum)==end+2*delta);
+            const auto* b=bytes.GetData();
+            uint32 prev;FMemory::Memcpy(&prev,b+end,4);
+            if(FCrc::MemCrc32(b,end)!=prev)return false;
+            FMemory::Memcpy(this,b,head);
+            if(Version!=11)return false;
+            Run.line={};other.line={};
+            FMemory::Memcpy(&Run,b+head,56716);
+            FMemory::Memcpy(&Active,b+middle-delta,next-middle);
+            FMemory::Memcpy(&other,b+next-delta,56716);
+            FMemory::Memcpy(&otherActive,b+tail-2*delta,end+2*delta-tail);
+            Version=CurrentVersion;Checksum=Hash();return Sound();
+        }
         if(bytes.Num()==114424){
-            constexpr int end=114420,delta=sizeof(flight::RunRules);
+            constexpr int end=114420,delta=sizeof(flight::Run)-56692;
             constexpr int head=STRUCT_OFFSET(FVoyage,Run),middle=STRUCT_OFFSET(FVoyage,Active);
             constexpr int next=STRUCT_OFFSET(FVoyage,other),tail=STRUCT_OFFSET(FVoyage,otherActive);
             static_assert(STRUCT_OFFSET(flight::Run,rules)==56692&&STRUCT_OFFSET(FVoyage,records)==end+2*delta);
@@ -172,7 +189,7 @@ struct FVoyage
         for(const auto& mode:records)for(int n:mode)if(n<0||n>1000000000)return false;
         if(Active && (!flight::valid(Run) || Run.dead)) return false;
         if(otherActive&&(!flight::valid(other)||other.dead))return false;
-        if(trophies<0||trophies>31||charm<0||charm>5||(charm&&!(trophies&(1<<(charm-1))))||!collection.rack.sound())return false;
+        if(trophies<0||trophies>255||charm<0||charm>flight::TrophyCount||(charm&&!(trophies&(1<<(charm-1))))||!collection.rack.sound())return false;
         if(networkPrefs>7||soloGranted<0||soloGranted>100000||collection.latest< -1||collection.latest>=8||
             collection.blade< -1||collection.blade>=4||(collection.cloak!= -1&&(collection.cloak<4||collection.cloak>=8)))return false;
         for(int i=0;i<8;++i){
@@ -208,7 +225,7 @@ struct FLedger
             if(!IFileManager::Get().FileExists(*file)) continue;
             TArray<uint8> buf;
             const int64 size=IFileManager::Get().FileSize(*file);
-            if((size==sizeof(FVoyage) || size==114424 || size==114232 || size==114064 || size==56912 || size==57200 || size==FVoyage::LegacySize) && FFileHelper::LoadFileToArray(buf,*file))
+            if((size==sizeof(FVoyage) || size==114504 || size==114424 || size==114232 || size==114064 || size==56912 || size==57200 || size==FVoyage::LegacySize) && FFileHelper::LoadFileToArray(buf,*file))
             {
                 auto temp=MakeUnique<FVoyage>();
                 if(temp->ReadBytes(buf))

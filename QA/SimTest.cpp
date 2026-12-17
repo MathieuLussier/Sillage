@@ -329,13 +329,14 @@ static void checkEveryPower(){
             if(r.gift==Calling){choose(r,seed%2);continue;}
             for(int j=0;j<3;++j){
                 assert(r.choice[j]!=r.choice[(j+1)%3]);
-                if(!overdrive(r))assert(r.perks[r.choice[j]]<MaxRank);
+                if(!overdrive(r))assert(r.stack(r.choice[j])<MaxRank);
                 else assert(r.pending!=r.choice[j]+1);
             }
             choose(r,(seed+choice)%3);
             assert(!r.reward&&valid(r));
         }
         for(int i=0;i<NPerks;++i)assert(r.perks[i]==MaxRank*int(!(i==29&&r.pilot==8)));
+        for(auto n:r.line.ranks)assert(n==MaxRank);
         assert(r.pending!=0);
     }
     std::cout<<"completion 60/60 seeded drafts, all compatible powers at rank III then distinct oaths"<<std::endl;
@@ -445,7 +446,7 @@ static void cooperation(){
                 else if(gift==Evolution)assert(h.path==selected[i]+1);
                 else if(gift==Legendary)assert(selected[i]==Mend||h.weapon==selected[i]||h.armour==selected[i]);
                 else if(stanceDraw)assert(h.pending==selected[i]+1);
-                else assert(h.perks[selected[i]]);
+                else assert(h.stack(selected[i]));
             }
         }
         for(int i=0;i<4;++i){

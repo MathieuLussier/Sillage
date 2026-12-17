@@ -187,6 +187,7 @@ const Text Goals[]={
 
 #include "Chronicle.inl"
 #include "Callings.inl"
+#include "Lineages.inl"
 namespace {
 constexpr Text Winds[]={
     {"Calme","Aucun serment actif."},
@@ -270,9 +271,12 @@ void zone(Run& r,int kind,V a,float radius,float delay,int source=-1,V b={}){
     r.zones[r.nZones++]={a,b,radius,delay,delay,kind,source};
 }
 void heal(Run& r,float n){
-    if(r.hp<=0||r.hp>=r.maxHp)return;
+    if(r.hp<=0)return;
     if(r.route.tier>=2)n*=.65f;
     if(r.route.flags&&r.route.trail[5]==2)n*=.5f;
+    if(r.pilot==4&&r.art(0)&&r.pending!=9&&r.hp+n>r.maxHp)
+        r.shield=lower(60.f,r.shield+(r.hp+n-r.maxHp)*(.01f*r.art(0)));
+    if(r.hp>=r.maxHp)return;
     if(group)group->scores[group->current].heals+=lower(n,r.maxHp-r.hp);
     r.healing+=lower(n,r.maxHp-r.hp);
     emit(r,Heal,r.p,lower(n,r.maxHp-r.hp));
@@ -380,6 +384,7 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
         emit(r,Chain,p,dmg,e->p,{float(i),float(times)});
         hit(r,*e,dmg,true);
         if(r.perks[38]){ignite(r,*e,3);e->mark=float(r.rankValue(38));}
+        if(r.pilot==3&&r.art(3)){e->chill=higher(e->chill,float(r.art(3)));e->mark=higher(e->mark,2.f);}
         p=e->p;
         previous=skip;skip=e->uid;
     }
@@ -443,6 +448,7 @@ void shoot(Run& r,V p,V v,float dmg,float life,int src=-1,int style=0,bool manua
 void spread(Run& r,V p,int countShots,float speed,float dmg,int src=-1,float offset=0,int style=0){
     for(int i=0;i<countShots;++i)shoot(r,p,angle(offset+Tau*i/countShots)*speed,dmg,src>=0?6.f:1.2f,src,style);
 }
+#include "PathCombat.inl"
 // The swing intersects enemy discs in a horizontal sector. Cleaves bypass shields and armour.
 void swing(Run& r,V aim,V arc,bool manual){
     int cleaved=0;
@@ -457,7 +463,7 @@ void swing(Run& r,V aim,V arc,bool manual){
             if(!s.hostile||!touches(s.p,s.r))continue;
             emit(r,Spark,s.p);
             if(r.talent(4))protect(r,1);
-            count(r.parries);
+            count(r.parries);riposte(r);
             s=r.shots[--r.nShots];
         }
     }
@@ -474,7 +480,25 @@ void swing(Run& r,V aim,V arc,bool manual){
         if(r.talent(3))force*=r.pilot==0?1.25f:r.pilot==4?1.3f:1.f;
         if(crit&&r.weapon==Fang)force*=1.35f;
         if(e.chill>0&&e.burn>0&&u[37])force*=r.rankValue(37);
+        if(r.pilot==5){
+            if(r.art(0)&&r.hp<.5f*r.maxHp&&!r.line.guard){protect(r,float(r.art(0)));r.line.guard=1;}
+            if(r.art(1)){
+                auto& l=r.line;
+                l.streak=l.ember&&l.target==e.uid?lower(3,l.streak+1):0;
+                l.target=e.uid;l.ember=2;
+                force*=1+.01f*r.art(1)*l.streak;
+            }
+        }
         hit(r,e,(force+2*r.meta[4])*(crit?2.f:1.f),crit);
+        if(r.pilot==1&&r.art(0)&&!r.line.guard){
+            pulse(r,e.p+normal(e.p-r.p)*1.5f,3,float(r.art(0)),false,true);r.line.guard=.6f;
+        }
+        if(r.pilot==7&&r.art(0)&&!r.line.guard){
+            if(auto* next=nearest(r,e.p,e.uid,8)){
+                emit(r,Chain,e.p,float(r.art(0)),next->p);
+                hit(r,*next,float(r.art(0)));r.line.guard=.35f;
+            }
+        }
         if(r.pilot==4||u[5])ignite(r,e,r.pilot==4&&u[5]?6.f:3.f);
         if(r.weapon==Emberbrand)ignite(r,e,higher(e.burn,4.f));
         if(u[6])e.chill=.1f*r.rankValue(6);
@@ -588,6 +612,7 @@ void projectiles(Run& r,float dt){
                 if(e.hp==e.maxHp&&u[11])n*=1+.01f*r.rankValue(11);
                 if(u[37]&&e.burn>0&&e.chill>0)n*=r.rankValue(37);
                 if(s.crit)count(r.criticals);
+                if(r.pilot==2&&r.art(0)&&len2(e.p-r.p)>49)n*=1+.01f*r.art(0);
                 hit(r,e,n,s.crit,true);
                 if(u[12]&&e.type<15&&e.hp<e.maxHp*(.01f*r.rankValue(12)))e.hp=0;
                 if(r.pilot==6)e.chill=higher(e.chill,1.25f);
@@ -621,6 +646,7 @@ void pilot(Run& r,Input input){
     decay(r.dashCD);decay(r.slow);decay(r.pulse);decay(r.ward);decay(r.grace);
     V move=clip(input.move,1.f);
     decay(r.blessed);
+    advanceArts(r);
     if(decay(r.attune)==0&&!r.vault.room&&!guardianFloor(r)&&nearSite(r)){
         r.attune=12;
         if(r.biome==0)heal(r,4);
@@ -652,6 +678,7 @@ void pilot(Run& r,Input input){
         if(legendary(r.gear,2))protect(r,3);
         r.dashDir=normal(move,normal(input.aim,r.dir));
         if(len2(r.p)>sq(17.f)&&dot(r.p,r.dashDir)>9)r.dashDir=normal(r.p)*-1;
+        dashArts(r);
         if(u[24])decay(r.power.cooldown,.1f*r.rankValue(24));
         r.dashTime=u[21]?.2f:.15f;
         r.invuln=higher(r.invuln,u[21]?.01f*r.rankValue(21):.34f);
@@ -772,11 +799,20 @@ void defeat(Run& r){
             count(group->scores[group->current].kills);
             if(lord)count(group->scores[group->current].bosses);
         }
+        if(r.pilot==8&&(r.art(0)||r.art(1)))traceAt(r,p,8);
+        if(r.pilot==2&&r.art(3)&&e.mark>0&&!r.line.guard){
+            spread(r,p,r.art(3),28,24);r.line.guard=.5f;
+        }
+        if(r.pilot==7&&r.art(1)){
+            if(auto* next=nearest(r,p,e.uid,10)){
+                next->mark=higher(next->mark,float(r.art(1)));emit(r,Chain,p,1,next->p);
+            }
+        }
         if(r.pilot==5&&r.skill.active>0)heal(r,3);
         if(r.pilot==7&&r.spec==1)heal(r,1);
         if(r.pilot==6&&r.spec==2)decay(r.skill.cooldown,.3f);
         if(setCount(r.gear,1)>=4)decay(r.power.cooldown,.15f);
-        if(lord&&!r.vault.room)++r.drops;
+        if(type>=20&&!r.vault.room)++r.drops;
         if(type>=20){
             r.vault.earned|=1<<(type-20);r.vault.entrance=0;
             r.ritual={};
@@ -1248,7 +1284,9 @@ void wave(Run& r){
     if(!r.waiting && !r.nEnemies){
         r.nZones=0;r.nShots=0;
         r.rest=4.f-.45f*r.rules.challenge;r.event=-1;r.eventTime=0;r.dashCD=0;
-        if(r.wave%2==0&&r.wave%5!=0)++r.drops;
+        // Keep the extraction reward on the original dungeon waves.
+        const bool dungeon=r.route.active&&r.route.event==3;
+        if((r.wave%4==0||(dungeon&&r.wave%2==0))&&r.wave%5!=0)++r.drops;
         earn(r,3);
         heal(r,4+5.f*r.meta[10]);
         if(r.perks[50])protect(r,float(r.rankValue(50)));
@@ -1377,7 +1415,7 @@ void draft(Run& r){
 }
 void dealCards(Run& r,const int* seen,int allies){
     int remaining=0;
-    for(int i=0;i<NPerks;++i)remaining+=r.perks[i]<MaxRank&&!(i==29&&r.pilot==8);
+    for(int i=0;i<CardCount;++i)remaining+=r.stack(i)<MaxRank&&!(i==29&&r.pilot==8);
     r.reward=true;
     // Never show duplicate cards. At saturation, rare bonuses persist and the focus shifts to trade-offs.
     r.heat=remaining<3||(!r.premium&&r.level>=24&&r.level%6==0)?1.f:0.f;
@@ -1392,31 +1430,40 @@ void dealCards(Run& r,const int* seen,int allies){
         return;
     }
     for(int j=0;j<3;++j){
-        int pool[NPerks]={}, weights[NPerks]={}, countPool=0,total=0;
-        bool rare=r.premium||toss(r,10)==0;
-        // A familiar spell may return as an upgrade. Reserve two slots for new
-        // discoveries whenever possible. The middle slot may build directly on
-        // the last pick. Declined offers cool down for two hands.
-        for(int pass=0;pass<5&&countPool==0;++pass){
-            for(int i=0;i<NPerks;++i){
-                if(pass<3&&rare!=(i>=55)&&!(pass==0&&j==1&&!r.premium))continue;
-                if(pass<2||pass==3){
-                    bool recent=false;
-                    for(auto last:r.rules.recent)recent|=last==i+1;
-                    if(recent)continue;
-                }
-                if(pass==0&&bool(r.perks[i])!=(j==1))continue;
-                if((pass==1||pass==3)&&j!=1&&r.perks[i])continue;
-                if(r.perks[i]>=MaxRank||std::find(r.choice,r.choice+j,i)!=r.choice+j)continue;
+        int pool[CardCount]={},weights[CardCount]={},countPool=0,total=0;
+        const bool specialty=j==0&&(r.level==2||r.premium||r.level%4==0);
+        const bool rare=r.premium||(!specialty&&toss(r,10)==0);
+        const bool improve=j==1&&(r.level<=1||toss(r,100)<62);
+        const int own=elements(r),available=own|allies;
+        const auto& history=r.premium?r.line.rare:r.rules.recent;
+        // Prefer fresh cards, then relax one hand at a time. Only a depleted
+        // rarity can fall back to the other pool. A newly enabled combo can return.
+        for(int pass=0;pass<7&&!countPool;++pass){
+            for(int i=0;i<CardCount;++i){
                 if(i==29&&r.pilot==8)continue;
-                int weight=12;
-                if(seen){
-                    int missing=needs(i)&~elements(r);
-                    if(missing&&!(missing&~allies))weight=22;
-                    // A provider for an ally-dependent reaction is valuable, even with identical classes.
-                    if((i==5&&!(allies&1))||(i==6&&!(allies&2))||(i==9&&!(allies&4)))weight+=5;
-                    if(seen[i])weight=1;
-                }
+                const int rank=r.stack(i);
+                if(rank>=MaxRank||std::find(r.choice,r.choice+j,i)!=r.choice+j)continue;
+                const auto* last=r.rules.recent;
+                const bool alternate=pass==4&&r.premium&&j==2&&!rareCard(i)&&!rank&&
+                    std::find(last,last+3,i+1)==last+3;
+                const bool anyUpgrade=!pass&&improve&&!r.premium;
+                if(pass<6&&rare!=rareCard(i)&&!alternate&&!anyUpgrade)continue;
+                if(!pass&&specialty&&i<NPerks)continue;
+                if(pass<2&&improve!=bool(rank))continue;
+                const int req=needs(i);
+                const bool enabled=(req&&!(req&~available)&&(req&~r.line.known))||
+                    (i==38&&conductor(r)&&!(r.line.known&8));
+                int age=2;
+                for(int a=5;a>=0;--a)if(history[a]==i+1)age=a/3;
+                if(!enabled&&((age==0&&pass<5)||(age==1&&pass<4)))continue;
+                // Give an equally eligible teammate another option before using
+                // a shared one. Personal upgrades remain available to both.
+                if(seen&&seen[i]&&!pass&&!improve)continue;
+                int weight=i>=NPerks?48:12;
+                if(req)weight=(req&~available)?3:enabled?72:29;
+                if(i==38)weight=conductor(r)?36:3;
+                if(i==r.rules.reserved[0]-1&&r.level>1)weight=2;
+                if(seen&&seen[i])weight=1;
                 total+=weight;weights[countPool]=total;pool[countPool++]=i;
             }
         }
@@ -1518,7 +1565,8 @@ void choose(Run& r,int slot){
         return;
     }
     auto grant=[&](int power){
-        if(r.perks[power]>=MaxRank)return;
+        if(r.stack(power)>=MaxRank)return;
+        if(power>=NPerks){++r.line.ranks[power-NPerks];return;}
         ++r.perks[power];
         if(power==47){r.maxHp+=r.rankValue(47)-rankValue(47,r.perks[47]-1);heal(r,r.maxHp);}
     };
@@ -1528,15 +1576,18 @@ void choose(Run& r,int slot){
         if(r.pending==9)r.shield=0;
         if(r.premium){heal(r,18);earn(r,10);}
         int remaining=0;
-        for(int i=0;i<NPerks;++i)remaining+=r.perks[i]<MaxRank&&!(r.pilot==8&&i==29);
+        for(int i=0;i<CardCount;++i)remaining+=r.stack(i)<MaxRank&&!(r.pilot==8&&i==29);
         // The last two unowned abilities arrive as gifts alongside subsequent wind changes.
-        if(remaining<=2)for(int i=0;i<NPerks;++i)if(r.perks[i]<MaxRank&&!(r.pilot==8&&i==29)){grant(i);break;}
+        if(remaining<=2)for(int i=0;i<CardCount;++i)if(r.stack(i)<MaxRank&&!(r.pilot==8&&i==29)){grant(i);break;}
     }else{
         const int id=r.choice[slot];
-        if(id<0||id>=NPerks||r.perks[id]>=MaxRank)return;
+        if(id<0||id>=CardCount||r.stack(id)>=MaxRank)return;
+        auto& history=r.premium?r.line.rare:r.rules.recent;
+        r.line.known=uint8_t(elements(r)|(conductor(r)?8:0));
+        r.rules.reserved[0]=uint8_t(id+1);
         for(int i=0;i<3;++i){
-            r.rules.recent[i+3]=r.rules.recent[i];
-            r.rules.recent[i]=i==slot?0:uint8_t(r.choice[i]+1);
+            history[i+3]=history[i];
+            history[i]=i==slot?0:uint8_t(r.choice[i]+1);
         }
         grant(id);
     }
@@ -1552,7 +1603,9 @@ const Text& offering(const Run& r,int slot){
     if(r.gift==Calling)return Calls[r.pilot][r.choice[slot]];
     if(r.gift==Evolution)return Paths[r.pilot][r.choice[slot]];
     if(r.gift==Legendary)return Gear[r.choice[slot]];
-    return overdrive(r)?Winds[1+r.choice[slot]]:Perks[r.choice[slot]];
+    if(overdrive(r))return Winds[1+r.choice[slot]];
+    const int id=r.choice[slot];
+    return id<NPerks?Perks[id]:Arts[r.pilot][id-NPerks].card;
 }
 int cost(int i){
     if(i<0||i>=NMeta)return 0;
@@ -1614,14 +1667,20 @@ bool valid(const Run& r){
     for(float n:{r.healing,r.blocked,r.powerDamage,r.bestHit,r.attune})if(!(n>=0&&n<1.e30f))return false;
     if(r.rules.challenge<0||r.rules.challenge>3||r.rules.spent<0||r.rules.spent>r.perks[58]||
         r.rules.carry<0||r.rules.carry>=100||!(r.rules.bank>=0&&r.rules.bank<=16))return false;
-    for(auto id:r.rules.recent)if(id>NPerks)return false;
+    for(auto id:r.rules.recent)if(id>CardCount)return false;
+    if(r.pilot==6&&r.line.target>15)return false;
+    for(auto id:r.line.rare)if(id>CardCount)return false;
+    for(auto rank:r.line.ranks)if(rank>MaxRank)return false;
+    if(r.line.cursor>=4||r.line.known>15||r.line.streak<0||r.line.streak>3||r.line.target<0)return false;
+    for(float t:{r.line.guard,r.line.tempo,r.line.ember})if(!(t>=0&&t<=20))return false;
+    for(const auto& node:r.line.nodes)if(!(node.life>=0&&node.life<=9&&len2(node.p)<1024))return false;
     if(r.gift && (!r.reward||r.heat!=0||r.premium))return false;
     if(r.gift==Calling&&(r.spec||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=0))return false;
     if(r.gift==Evolution&&(r.path||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=2))return false;
     if(r.gift==Legendary&&(r.choice[0]<Fang||r.choice[0]>=Aegis||r.choice[1]<Aegis||r.choice[1]>=Mend||r.choice[2]!=Mend))return false;
     if(r.stage>3||r.waiting>waveSize(r)||(r.rest>0&&(r.waiting||r.nEnemies)))return false;
     if(r.pending<0||r.pending>WindCount||!(r.heat==0||r.heat==1))return false;
-    for(int k:r.choice)if(k<0||k>=(overdrive(r)?WindCount:NPerks))return false;
+    for(int k:r.choice)if(k<0||k>=(overdrive(r)?WindCount:CardCount))return false;
     for(int k=0;k<NPerks;++k)if(r.perks[k]<0||r.perks[k]>MaxRank)return false;
     for(int k:r.meta)if(k<0||k>1)return false;
     for(int n:{r.seconds,r.kills,r.bosses,r.casts,r.coins,r.wave,r.level,r.serial,int(r.stage),r.pending,r.queued,r.streak,

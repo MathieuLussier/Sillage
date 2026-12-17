@@ -1,4 +1,4 @@
-param([string]$Archive='Livraison\Sillage-1.10.0-Portable-Win64.zip')
+param([string]$Archive='Livraison\Sillage-1.11.0-Portable-Win64.zip')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $dest="$PWD\Local\Essai portable $([guid]::NewGuid().ToString('N'))"

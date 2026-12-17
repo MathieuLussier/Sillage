@@ -164,7 +164,7 @@ void arsenal(){
         label(p.coins<fee?lang(TEXT("Not enough shards"),TEXT("Éclats insuffisants")):lang(TEXT("Auto-equipped if the slot is empty."),TEXT("Équipé si l’emplacement est vide.")),1215,639,22,fog,.5f,491);
     }else{
         if(link(960,534,509,stationLabel(haven::Vendor))||accept)u.vaultTab=2;
-        paragraph(lang(TEXT("Find items in dungeons, from bosses and after even waves. Better finds replace weaker copies."),TEXT("Butin dans les donjons, sur les boss et après les vagues paires. Vous gardez le meilleur exemplaire.")),1215,628,22,488,fog,.5f);
+        paragraph(lang(TEXT("Find gear in dungeons, from guardians and every fourth wave. Keep the best copy."),TEXT("Butin en donjon, sur les gardiens et toutes les quatre vagues. Gardez le meilleur exemplaire.")),1215,628,22,488,fog,.5f);
     }
     preparationNote();
     label(lang(TEXT("Up / Down   Slot      Left / Right   Set      I   Close"),TEXT("Haut / Bas   Emplacement      Gauche / Droite   Ensemble      I   Fermer")),1504,837,22,fog,1,1124);

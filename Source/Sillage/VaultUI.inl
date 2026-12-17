@@ -12,39 +12,51 @@ void medallion(float x,float y,float size,int sides,Color tone){
 }
 void trophyPage(){
     const TCHAR* names[]={lang(TEXT("Heartwood"),TEXT("Cœur de sève")),lang(TEXT("Siegebreaker"),TEXT("Brise-siège")),
-        lang(TEXT("Vesper bell"),TEXT("Cloche du soir")),lang(TEXT("North wind"),TEXT("Vent du nord")),lang(TEXT("Last ember"),TEXT("Dernière braise"))};
+        lang(TEXT("Vesper bell"),TEXT("Cloche du soir")),lang(TEXT("North wind"),TEXT("Vent du nord")),lang(TEXT("Last ember"),TEXT("Dernière braise")),
+        lang(TEXT("Titan Pact"),TEXT("Pacte du titan")),lang(TEXT("Hive Seal"),TEXT("Sceau de la ruche")),lang(TEXT("Ash Covenant"),TEXT("Pacte des cendres"))};
     const TCHAR* gifts[]={lang(TEXT("Recover 3 HP when you dodge."),TEXT("Chaque esquive rend 3 PV.")),
         lang(TEXT("Deal 30% more damage to elites, sentinels and guardians."),TEXT("Inflige 30 % de dégâts en plus aux élites, sentinelles et gardiens.")),
         lang(TEXT("Right-click powers recharge 12% sooner."),TEXT("Le délai du clic droit est réduit de 12 %.")),
         lang(TEXT("Move 12% faster."),TEXT("Vitesse de déplacement accrue de 12 %.")),
-        lang(TEXT("Attack 15% faster."),TEXT("Vitesse d’attaque accrue de 15 %."))};
-    const Color hues[]={jade,amber,hex(0xe7acff),hex(0x81dfff),ember};
-    label(lang(TEXT("Defeat a guardian to claim its trophy    /    One active per hero"),TEXT("Vaincs un gardien pour son trophée    /    Un seul actif par héros")),1504,185,21,fog,1,1100);
-    nav(5);
-    for(int i=0;i<5;++i){
-        float y=226+108.f*i;
+        lang(TEXT("Attack 15% faster."),TEXT("Vitesse d’attaque accrue de 15 %.")),
+        lang(TEXT("Necromancer • Field 2 skeletons, or 3 as Bone Lord. Strikes knock back for 60 area damage within 3.5 m. Other heroes • Cast to push enemies back for 96 damage within 6 m."),
+             TEXT("Nécromancien • 2 squelettes, ou 3 en Seigneur des os. Frappe de zone de 60 dégâts sur 3,5 m avec recul. Autres héros • Lancer le pouvoir repousse sur 6 m et inflige 96 dégâts.")),
+        lang(TEXT("Necromancer • Each expiring skeleton releases two seeking spirits for 2 s, 66 base damage each. No chains. Other heroes • Cast to release six seeking spirits for 30 each."),
+             TEXT("Nécromancien • Chaque squelette expiré libère deux esprits guidés de 66 dégâts de base pendant 2 s. Aucune division en chaîne. Autres héros • Lancez le pouvoir pour libérer six esprits de 30 dégâts.")),
+        lang(TEXT("Necromancer • Ossuary ignites enemies inside each blast for 5 s, including bone traps. Other heroes • Shift applies Burn for 5 s within 8 m."),
+             TEXT("Nécromancien • Ossuaire embrase 5 s dans chaque explosion, y compris les pièges d’os. Autres héros • Maj applique Brûlure pendant 5 s sur 8 m."))};
+    const Color hues[]={jade,amber,hex(0xe7acff),hex(0x81dfff),ember,gilding,jade,ember};
+    auto goal=[&](int n)->FString{
+        if(n<5)return fr(flight::Types[20+n]);
+        return FString(lang(TEXT("Wave "),TEXT("Vague ")))+num(10+(n-5)*5)+
+            lang(TEXT("  /  Campaign "),TEXT("  /  Campagne "))+TEXT("A")+num(n-5);
+    };
+    label(lang(TEXT("Guardians and milestones    /    One trophy active at a time"),TEXT("Gardiens et paliers de victoire    /    Un seul trophée actif")),1504,185,21,fog,1,1100);
+    nav(flight::TrophyCount);
+    for(int i=0;i<flight::TrophyCount;++i){
+        float y=226+67.f*i;
         bool owned=(u.trophies&(1<<i))!=0,on=u.charm==i+1;
-        bool best=selected(i,92,y,712,96);
+        bool best=selected(i,92,y,712,62);
         Color tone=owned?hues[i]:fog;
-        tablet(92,y,712,96,best?azure:deep,best?tone:brass);
-        medallion(155,y+48,34,i+3,tone);
-        label(names[i],218,y+32,27,owned?tone:pearl,0,335);
-        label(fr(flight::Types[20+i]),218,y+65,21,fog,0,363);
-        label(on?lang(TEXT("Equipped"),TEXT("Équipé")):owned?lang(TEXT("Owned"),TEXT("Acquis")):lang(TEXT("Locked"),TEXT("Verrouillé")),771,y+47,22,on?jade:fog,1,178);
-        if(hit(92,y,712,96))focus(i);
+        tablet(92,y,712,62,best?azure:deep,best?tone:brass);
+        medallion(146,y+31,23,i+3,tone);
+        label(names[i],193,y+20,23,owned?tone:pearl,0,345);
+        label(goal(i),193,y+44,18,fog,0,390);
+        label(on?lang(TEXT("Equipped"),TEXT("Équipé")):owned?lang(TEXT("Owned"),TEXT("Acquis")):lang(TEXT("Locked"),TEXT("Verrouillé")),771,y+31,22,on?jade:fog,1,178);
+        if(hit(92,y,712,62))focus(i);
     }
-    int j=FMath::Clamp(u.focus,0,4);
+    int j=FMath::Clamp(u.focus,0,flight::TrophyCount-1);
     bool unlocked=(u.trophies&(1<<j))!=0;
     Color tint=unlocked?hues[j]:fog;
     tablet(838,226,666,528,deep,tint);
-    ring(1171,361,110,opacity(tint,.22f),12,u.time*.12f,2);
-    medallion(1171,361,85,j+3,tint);
-    title(names[j],1171,513,42,pearl,.5f,568);
-    paragraph(gifts[j],1171,567,25,554,tint,.5f);
+    ring(1171,332,84,opacity(tint,.22f),12,u.time*.12f,2);
+    medallion(1171,332,65,j+3,tint);
+    title(names[j],1171,453,39,pearl,.5f,568);
+    paragraph(gifts[j],1171,506,22,570,pearl,.5f,true);
     if(unlocked){
         if(link(958,649,426,u.charm==j+1?lang(TEXT("Remove"),TEXT("Retirer")):lang(TEXT("Equip"),TEXT("Équiper")))||accept)
             request(Action::Charm,j);
-    }else label(FString(lang(TEXT("Defeat   "),TEXT("Vaincre   ")))+fr(flight::Types[20+j]),1171,679,24,amber,.5f,600);
+    }else label(FString(j<5?lang(TEXT("Defeat   "),TEXT("Vaincre   ")):lang(TEXT("Complete   "),TEXT("Terminer   ")))+goal(j),1171,679,24,amber,.5f,600);
     preparationNote();
     label(lang(TEXT("Enter   Equip or remove    /    Applies to new runs"),TEXT("Entrée   Équiper ou retirer    /    Nouvelles parties uniquement")),1504,837,22,fog,1,1124);
     if(back()||u.key==EKeys::I)set(u.back);

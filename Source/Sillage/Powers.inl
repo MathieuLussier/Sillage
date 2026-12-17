@@ -17,12 +17,14 @@ void beginPower(Run& r,const Input& input){
     count(r.casts);
     p.cooldown=(r.perks[56]&&r.casts%r.rankValue(56)==0)?0:powerDelay(r);
     emit(r,PowerCast,r.p,powerRadius(r),target);
+    castArts(r,r.p,target);
     if(r.pilot==8){
         const int countPets=legion(r).size;
         for(int i=0;i<countPets;++i){
             auto& pet=r.skill.minions[i];
             pet={constrainRoom(r,r.p+angle(i*Tau/countPets)*1.6f,.3f),facing,r.path==1?16.f:12.f,0};
             emit(r,PowerWave,pet.p,1.5f);
+            if(r.art(0)||r.art(1))traceAt(r,pet.p,8);
         }
     }else if(r.pilot==3){
         r.p=target;
@@ -60,6 +62,7 @@ void advancePower(Run& r){
             center=clip(p.focus+angle(p.yaw)*(1.8f+2.55f*(t/8)),Arena-.3f);
             if(t==40)radius*=1.52f;
             strength=t==40?stats.finish:stats.damage;
+            if(t==40&&r.art(1))strength+=r.art(1)+6*r.line.ember;
             intercept=true;
         }
         break;
@@ -89,7 +92,7 @@ void advancePower(Run& r){
             if(len2(r.p-center)<=sq(radius)){
                 heal(r,stats.heal);
                 protect(r,stats.shield);
-            }
+            }else if(r.art(3))pulse(r,r.p,5,float(r.art(3)));
         }
         break;
     }
@@ -149,6 +152,8 @@ void advancePower(Run& r){
         if(!covers(s.p,s.r)&&!(t==0&&r.meta[18]&&len2(s.p-r.p)<16))continue;
         if(u[29])pulse(r,s.p,2.3f,float(r.rankValue(29)));
         ++erased;
+        if(k==0)riposte(r);
+        if(k==6&&r.art(0))traceAt(r,s.p,1);
         if(k==0){
             if(r.path==2)protect(r,3);
             if(r.spec==1)heal(r,2);

@@ -1,8 +1,22 @@
 // These values describe the highlighted card before committing the pick.
+FString classTip(int a)const{
+    if(r.pilot==8&&a<2)return lang(TEXT("Four bones at most. With both arts, collect for shield or leave them for Shift."),TEXT("Quatre os au plus. Avec les deux arts, ramassez-les pour le bouclier ou gardez-les pour Maj."));
+    if((r.pilot==0&&a==2)||(r.pilot==4&&!a)||(r.pilot==5&&!a)||(r.pilot==6&&a==2)||(r.pilot==8&&a==2)){
+        if(r.pending==9)return lang(TEXT("Your oath blocks shield gain. Change oaths first."),TEXT("Le serment actuel bloque les gains de bouclier. Changez de serment."));
+        return lang(TEXT("Shield stops at 60. Spend it by holding the front line."),TEXT("Le bouclier est limité à 60. Restez au front pour en profiter."));
+    }
+    if(r.pilot==1&&a==1)return lang(TEXT("Build up shield before Earthsplitter. The base bonus works even at zero shield."),TEXT("Cherchez du bouclier avant Fendeterre. Le bonus de base fonctionne sans bouclier."));
+    if(r.pilot==5&&a==1)return lang(TEXT("Keep facing the same enemy. Changing melee targets resets your streak."),TEXT("Gardez le même adversaire en face de vous. Changer de cible en mêlée interrompt la série."));
+    if(r.pilot==6&&!a)return lang(TEXT("Crystals burst after 1 s, dealing damage and Chill within 3 m."),TEXT("Chaque cristal éclate après 1 s et inflige des dégâts et Givre sur 3 m."));
+    if(r.pilot==3&&a==1)return lang(TEXT("Wait for enemies to close in before blinking away from the pack."),TEXT("Laissez la horde vous encercler puis téléportez-vous hors de sa portée."));
+    if(r.pilot==7&&!a)return lang(TEXT("The second hit cannot spread again. Fight near two targets."),TEXT("Le deuxième impact ne se propage pas. Restez près de deux ennemis."));
+    if(r.pilot==2&&!a)return lang(TEXT("Distance is checked at impact. Step back while the shot travels."),TEXT("La distance est mesurée à l’impact. Reculez pendant le trajet du projectile."));
+    return lang(TEXT("Personal effect. Both specializations can use it. Allies keep their own choices."),TEXT("Effet personnel. Les deux spécialisations peuvent en profiter. Chaque allié garde ses choix."));
+}
 void glossary(int slot){
     using namespace flight;
     int id=r.choice[slot];
-    const auto* card=Perks[id].name;
+    const auto* card=cardInfo(id).name;
     int fromTeam=0;
     if(u.lobby.playing)for(int i=0;i<4;++i)
         if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))fromTeam|=u.lobby.party[i].pose.elements;
@@ -68,7 +82,7 @@ void glossary(int slot){
             id==18?lang(TEXT("At the end of a dodge, deal 12 damage and apply Chill for 2 s within 4 m."),TEXT("Fin d’esquive, 12 dégâts et 2 s de givre sur 4 m.")):
             lang(TEXT("Shots and melee attacks apply Chill for 1.5 s."),TEXT("Vos tirs et vos coups de mêlée givrent pendant 1,5 s."));
     }else if((id>=25&&id<=34)||id==56){
-        Run preview=r;preview.perks[id]=FMath::Min(flight::MaxRank,r.perks[id]+1);
+        Run preview=r;preview.perks[id]=FMath::Min(flight::MaxRank,r.stack(id)+1);
         auto now=powerStats(r),next=powerStats(preview);
         detail=FString(lang(TEXT("Power   •   Base damage  "),TEXT("Pouvoir   •   Dégâts de base  ")))+measure(now.damage)+TEXT(" → ")+measure(next.damage)
             +lang(TEXT("     Cooldown  "),TEXT("     Recharge  "))+measure(now.delay)+TEXT(" → ")+measure(next.delay)+TEXT(" s     ")+shiftKey()+TEXT("   ")+measure(techniqueDelay(r))+TEXT(" → ")+measure(techniqueDelay(preview))+TEXT(" s");
@@ -98,12 +112,12 @@ void glossary(int slot){
             +lang(TEXT("     Shield   "),TEXT("     Bouclier   "))+num(FMath::CeilToInt(r.shield))+TEXT(" / 60");
         trigger=lang(TEXT("This choice belongs to your hero and lasts for the current run. Each ally chooses separately."),TEXT("Ce choix s’applique à votre héros pour la partie en cours. Chaque allié choisit séparément."));
     }
-    if(r.perks[id]>0&&flag==jade&&!missing&&!supplied){
-        trigger=rankLine(id,r.perks[id],true);
-        state=r.perks[id]==2?lang(TEXT("Final rank"),TEXT("Dernier rang")):lang(TEXT("Upgrade"),TEXT("Amélioration"));
+    if(r.stack(id)>0&&flag==jade&&!missing&&!supplied){
+        trigger=rankLine(id,r.stack(id),true);
+        state=r.stack(id)==2?lang(TEXT("Final rank"),TEXT("Dernier rang")):lang(TEXT("Upgrade"),TEXT("Amélioration"));
     }
     if(supplied)flag=hex(0x9cceff);
-    const int nextRank=FMath::Min(r.perks[id]+1,flight::MaxRank);
+    const int nextRank=FMath::Min(r.stack(id)+1,flight::MaxRank);
     int bits=cardTerms(id);
     const bool isolated=(bits&wordFocus)!=0;
     if(isolated)bits=wordFocus;
@@ -116,12 +130,19 @@ void glossary(int slot){
         const float base=burnRate(r,false);
         trigger=FString(lang(TEXT("Burn against marked enemies   "),TEXT("Brûlure sur les cibles marquées   ")))+measure(burnRate(r,true))+TEXT(" → ")+measure(base*rankValue(id,nextRank))+lang(TEXT(" base DPS, before Mark’s 50% bonus."),TEXT(" dégâts de base/s, avant le bonus de 50 % de Marque."));
     }
-    if(id==45&&r.perks[id]){
+    if(id==45&&r.stack(id)){
         float base=r.pilot==4?55.f:27.f;
         trigger=FString(lang(TEXT("Aura damage every second   "),TEXT("Dégâts de l’aura chaque seconde   ")))+measure(base*r.rankValue(45)*.01f)+TEXT(" → ")+measure(base*rankValue(45,nextRank)*.01f)+TEXT("  •  ")+measure(auraRadius(r))+TEXT(" m");
     }
     if(id==46)trigger=FString(lang(TEXT("Below "),TEXT("Sous ")))+measure(r.maxHp*.35f)+lang(TEXT(" HP, restore "),TEXT(" PV, récupérez "))+num(rankValue(id,nextRank))+lang(TEXT(" HP per second."),TEXT(" PV par seconde."));
     if(id==58)trigger=FString(lang(TEXT("Revival charges left   "),TEXT("Résurrections restantes   ")))+num(r.perks[58]-r.rules.spent)+TEXT(" → ")+num(nextRank-r.rules.spent)+TEXT("    •    ")+detail;
+    if(id>=NPerks){
+        const int a=id-NPerks;
+        state=rareCard(id)?lang(TEXT("Rare class art"),TEXT("Art rare")):lang(TEXT("Class art"),TEXT("Art de classe"));
+        flag=rareCard(id)?gilding:jade;
+        trigger=classTip(a);
+        detail=rankLine(id,r.stack(id),true)+lang(TEXT("    •    Personal   /   Works with both specializations"),TEXT("    •    Personnel   /   Compatible avec les deux spécialisations"));
+    }
     if(bits&&((!(id>=25&&id<=34)&&id!=56)||isolated)){
         tablet(143,592,1314,163,opacity(ink,.98f),brass);
         diamond(166,619,6,flag);

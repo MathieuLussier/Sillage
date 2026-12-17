@@ -29,6 +29,7 @@ int terms(const FString& text)const{
     return bits;
 }
 int cardTerms(int id)const{
+    if(id>=flight::NPerks)return terms(rankEffect(id));
     // Use the actual card id even if a translated synonym is used.
     static constexpr int masks[]={
         0,0,0,0,0,Flame,Frost,StormBolt|Precision,Precision,Brand|Precision,

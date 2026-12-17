@@ -119,7 +119,12 @@ void SoloJourneyTrial(){
             Check(ui.powerNumbers,TEXT("advanced values"));
             if(index==8||index==13)Shot(*FString::Printf(TEXT("values%02d"),index));
         }
-        if(t==8)Key(EKeys::Escape);
+        if(t==7)Key(EKeys::C);
+        if(t==8){
+            Check(ui.showArts&&ui.guideLines>0&&ui.guideLines<=3,TEXT("four readable class arts"));
+            if(index==8||index==10||index==17)Shot(*FString::Printf(TEXT("artbook%02d"),index));
+        }
+        if(t==9)Key(EKeys::Escape);
     }
     if(frame==386)Key(EKeys::Escape);
     if(frame==391){Check(ui.page==Page::Home,TEXT("back from power guide"));Shot(TEXT("menuFR"));}
@@ -350,7 +355,40 @@ void SoloJourneyTrial(){
         Check(ui.lastEvent==-1&&ui.endedEvent==1&&ui.eventUntil>ui.time,TEXT("event end banner"));
         Shot(TEXT("floor-ended"));
     }
-    if(frame==895){InFlight=false;StopQA();}
+    if(frame==895){
+        flight::start(r,d.Profile,842,8);
+        r.reward=true;r.line.ranks[0]=1;r.choice[0]=60;r.choice[1]=61;r.choice[2]=63;
+        ui.page=Page::Draft;ui.noticeUntil=0;d.Options.french=0;
+    }
+    if(frame==903){ui.focus=1;Shot(TEXT("class-arts"));}
+    if(frame==908){d.Options.french=1;ui.focus=0;}
+    if(frame==914){Shot(TEXT("arts-fr"));Key(EKeys::Two);}
+    if(frame==917)Key(EKeys::Enter);
+    if(frame==921){
+        Check(r.stack(60)==1&&r.stack(61)==1&&ui.page==Page::Play,TEXT("class pick preserves complementary art"));
+        cast=true;
+    }
+    if(frame==924){
+        r.line.nodes[0]={{r.p.x+3,r.p.y+2},8};
+        r.line.nodes[1]={{r.p.x-3,r.p.y-2},8};
+    }
+    if(frame==927)Shot(TEXT("bones"));
+    if(frame==930)Handle(Action::Suspend);
+    if(frame==932){
+        auto ledger=MakeUnique<FLedger>();
+        Check(ledger->Open(true)&&ledger->Data.Run.stack(61)==1&&ledger->Data.Run.stack(60)==1,TEXT("saved both class cards"));
+        ui.page=Page::Armory;ui.back=Page::Home;ui.noticeUntil=0;
+    }
+    if(frame==935||frame==937||frame==939)Key(EKeys::Tab);
+    if(frame==942){ui.focus=6;d.trophies=ui.trophies=255;}
+    if(frame==946){Shot(TEXT("heirlooms-fr"));Key(EKeys::Enter);}
+    if(frame==950){d.Options.french=0;ui.focus=5;}
+    if(frame==956){
+        auto ledger=MakeUnique<FLedger>();
+        Check(ledger->Open(true)&&ledger->Data.charm==7&&d.charm==7&&r.charm==0,TEXT("new trophy saved without changing suspended run"));
+        Shot(TEXT("heirlooms"));
+    }
+    if(frame==962){InFlight=false;StopQA();}
 }
 void VaultPeerTest(double now){
     auto& c=ui.lobby;

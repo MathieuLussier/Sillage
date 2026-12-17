@@ -138,7 +138,7 @@ static void verifyConsequences(){
     std::cout<<"PASS fort damage scaling, shield, hostile volley, death warning, healing curses, offline merchant timeout"<<std::endl;
 }
 int main(){
-    static_assert(sizeof(Run)==56716&&offsetof(Run,rules)==56692&&offsetof(Journey,trail)==16);
+    static_assert(sizeof(Run)==56796&&offsetof(Run,rules)==56692&&offsetof(Journey,trail)==16);
     assert(!unlocked(book));
     for(int i=1;i<=3;++i){
         start(testRun,record,379,0);embark(testRun);testRun.route.flags=0;

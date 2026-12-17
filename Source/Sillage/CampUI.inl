@@ -149,7 +149,7 @@ void campMenu(){
         label(c.resume?lang(TEXT("Resume"),TEXT("Reprise")):modeName(c.campaign),1246,844,21,jade,1,182);
         if(link(1285,819,266,lang(TEXT("Copy invitation"),TEXT("Copier le code"))))request(Action::Invite);
     }else label(lang(TEXT("Personal camp"),TEXT("Camp personnel")),1530,844,22,jade,1,324);
-    if(u.key==EKeys::P){u.preview.Reset();u.inspectPowers=true;u.powerNumbers=false;}
+    if(u.key==EKeys::P){u.preview.Reset();u.inspectPowers=true;u.powerNumbers=false;u.showArts=false;}
     if(u.key==EKeys::M)go=haven::Map;
     if(u.key==EKeys::E)go=near;
     if(c.destination>=0&&near==c.destination)go=near;

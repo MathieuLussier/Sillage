@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=22;
+    static constexpr uint32 CurrentVersion=23;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -70,8 +70,12 @@ struct FVoyage
         {
             FMemory::Memcpy(this,bytes.GetData(),sizeof(FVoyage));
 
-            // v21 and v22 have identical offsets. Authenticate the original bytes
+            // v21 through v23 have identical offsets. Authenticate the original bytes
             // before upgrading. Never run the one-off v20 inventory reset here.
+            if(Version==22){
+                if(Hash()!=Checksum||flight::wideFen(Run.act)||flight::wideFen(other.act))return false;
+                Version=CurrentVersion;Checksum=Hash();
+            }
             if(Version==21){
                 if(Hash()!=Checksum||collection.rack.reliquary||Run.rules.reserved[1]||other.rules.reserved[1])return false;
                 Version=CurrentVersion;Checksum=Hash();
@@ -141,7 +145,7 @@ struct FLedger
     FString Path(int n) const { return Folder/(n ? TEXT("A.sav"):TEXT("B.sav")); }
     bool Open(bool QA)
     {
-        Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet4"));
+        Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet5"));
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
         int32 slot=0;
@@ -165,16 +169,20 @@ struct FLedger
             ++BadCopies;
         }
         if(!QA&&!Data.Serial&&!BadCopies){
-            const FString latest=FPaths::ProjectSavedDir()/TEXT("Carnet3");
-            const bool from21=IFileManager::Get().FileExists(*(latest/TEXT("A.sav")))||
-                              IFileManager::Get().FileExists(*(latest/TEXT("B.sav")));
-            const FString prior=from21?latest:FPaths::ProjectSavedDir()/TEXT("Carnet2");
+            FString prior=FPaths::ProjectSavedDir()/TEXT("Carnet2");
+            bool recent=false;
+            for(const TCHAR* root:{TEXT("Carnet4"),TEXT("Carnet3")}){
+                const FString folder=FPaths::ProjectSavedDir()/root;
+                if(!IFileManager::Get().FileExists(*(folder/TEXT("A.sav")))&&
+                   !IFileManager::Get().FileExists(*(folder/TEXT("B.sav"))))continue;
+                prior=folder;recent=true;break;
+            }
             for(const TCHAR* name:{TEXT("A.sav"),TEXT("B.sav")}){
                 TArray<uint8> raw;
                 if(!IFileManager::Get().FileExists(*(prior/name)))continue;
                 auto old=MakeUnique<FVoyage>();
                 if(IFileManager::Get().FileSize(*(prior/name))>sizeof(FVoyage)||
-                   !FFileHelper::LoadFileToArray(raw,*(prior/name))||!(from21?old->ReadBytes(raw):old->Import20(raw))){++BadCopies;continue;}
+                   !FFileHelper::LoadFileToArray(raw,*(prior/name))||!(recent?old->ReadBytes(raw):old->Import20(raw))){++BadCopies;continue;}
                 if(old->Serial>Data.Serial)Data=*old;
             }
             for(const TCHAR* name:{TEXT("Graphics.txt"),TEXT("Name.txt"),TEXT("Company.sav")})

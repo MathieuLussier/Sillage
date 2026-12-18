@@ -27,9 +27,9 @@ struct FWindStage
     uint32 LastSeed=0;
     bool BuildDecor=true;
     struct Walker {
-        FVector last{}, contact[2]{}, feet[2]{},takeoff{},toes[2]{},startToe{},travel{};
-        float phase=1,life=0,yaw=0,speed=0,stepSize=0;
-        int leg=0;
+        FVector last{},contact[2]{},feet[2]{},toes[2]{},travel{};
+        float phase=0,life=0,yaw=0,speed=0,idle=0,impact=0,wait=0,strike=0;
+        bool planted[2]{};
     };
     struct Sound { int id;float pitch,gain,pan; };
     TArray<Sound,TInlineAllocator<16>> sounds;
@@ -100,6 +100,24 @@ struct FWindStage
     bool buildingTerrain=false;
     UProceduralMeshComponent* loam=nullptr;
     uint16 terrainKey=0;
+    // Cosmetic anchors belong to this stage only. Never copy a plume,
+    // a footprint or a frightened animal into the authoritative simulation.
+    enum FenPart { Reed, Pad, Wisp, Crow, Toad, Vane, Branch, Chimes, Steam, Spore, Candle, ChainLamp, Blight };
+    struct FenDetail {
+        FVector p;
+        float scale,yaw;
+        int model;
+        float startled=-1;
+    };
+    TArray<FenDetail> bankLife;
+    struct GroundTrace { FVector p; float life; int kind; };
+    TArray<GroundTrace,TInlineAllocator<32>> wetPrints;
+    FVector lastPrint=FVector::ZeroVector;
+    bool leftFoot=false;
+    float outdoors=1;
+    FVector4 skyGain=FVector4(1,1,1,1);
+    void ApplyFenSky(FPostProcessSettings& settings) const;
+    void LivingFen(const flight::Run& r,float dt,float effects);
     void Wetlands(const flight::Run& r);
     void Marches(const flight::Run& r);
     void Beacons(const flight::Run& r,float effects);

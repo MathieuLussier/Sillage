@@ -7,84 +7,135 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     const auto up=FVector::UpVector;
     const auto travel=p-pose.last;
     const float dist=float(travel.Size());
-    const bool reset=pose.life==0||pet.life>pose.life+.05f||dist>1.85f;
-    if(reset){pose={};pose.yaw=deg(pet.dir);}
+    const bool reset=pose.life==0||dist>1.85f;
+    if(reset){
+        pose={};pose.yaw=deg(pet.dir);pose.wait=pet.wait;
+        pose.phase=slot%2?1.f:0.f;
+        pose.idle=1.f;
+    }
+    // A talent can extend an existing summon. Never reset its feet just
+    // because its remaining lifetime increased.
     pose.life=pet.life;pose.last=p;
-    pose.yaw=FMath::UnwindDegrees(pose.yaw+FMath::FindDeltaAngleDegrees(pose.yaw,deg(pet.dir))*FMath::Min(1.f,dt*20));
+    pose.yaw=FMath::UnwindDegrees(pose.yaw+FMath::FindDeltaAngleDegrees(pose.yaw,deg(pet.dir))*FMath::Min(1.f,dt*18));
     const auto face=spin(pose.yaw).Vector(),right=FVector::CrossProduct(up,face);
-    pose.speed=FMath::FInterpTo(pose.speed,reset||dt<=0?0.f:FMath::Min(1.f,dist/(dt*9)),dt,20);
-    const auto green=hero.blessed>0?gold:ink(0x47ffae,1.85f);
-    auto ivory=ink(0xf1e4c9,1.12f);
+    const bool moving=!reset&&dt>0&&dist>.0005f;
+    if(moving)pose.travel=travel.GetSafeNormal();
+    pose.idle=moving?0:pose.idle+dt;
+    if(moving||pose.idle>.049f){
+        const float target=moving?FMath::Min(12.f,dist/dt):0.f;
+        pose.speed=FMath::FInterpTo(pose.speed,target,dt,moving?21.f:16.f);
+    }
+    // Two contacts per cycle. The fast return to formation has a flight
+    // phase instead of advancing at 24 contacts/s using a fixed 49 cm step.
+    const float speed=pose.speed;
+    const float stride=.446f+.149f*speed;
+    const float support=FMath::Min(.98f,1.02f/stride);
+    if(moving)pose.phase=FMath::Fmod(pose.phase+FMath::Min(.88f,dist/stride),2.f);
+    const float drive=FMath::SmoothStep(.05f,2.7f,speed);
+    const float run=FMath::SmoothStep(4.f,11.f,speed);
+    const float cycle=pose.phase*UE_PI;
+    const float rock=FMath::Sin(cycle)*drive;
+    const float counter=FMath::Cos(cycle)*drive;
+    const bool stopping=pose.idle>.072f;
+    pose.impact=FMath::Max(0.f,pose.impact-9.f*dt);
+    pose.strike=FMath::Max(0.f,pose.strike-4.4f*dt);
+    if(pet.wait>pose.wait+.14f)pose.strike=1;
+    pose.wait=pet.wait;
+    const auto jade=hero.blessed>0?gold:ink(0x54ffbd,1.37f);
+    const auto steel=ink(0x21404a),trim=ink(0xe0b36e);
+    const auto ivory=ink(0xe0e5c3);
+    // Match Reach0's authored 2.154 m crown and 0.985 m hip. The same
+    // skull, teeth, ribs, hands and articulated sword read at gameplay zoom.
+    constexpr float scale=.972f;
+    constexpr float hip=.985f*scale;
     auto joint=[&](FVector a,FVector b,double w,C c){
-        auto axis=b-a;
-        Show(Bolt,(a+b)*.5,FVector(w,w,.57*axis.Size()),c,black,FRotationMatrix::MakeFromZ(axis).Rotator());
+        const auto axis=b-a;
+        if(axis.SizeSquared()>.000001)
+            Show(Bolt,(a+b)*.5,FVector(w,w,.583*axis.Size()),c,black,FRotationMatrix::MakeFromZ(axis).Rotator());
     };
-    if(reset)for(int i=0;i<2;++i){pose.feet[i]=p+right*(i?.16:-.16)+up*.12;pose.toes[i]=face;}
-    // Move along measured ground travel, including sideways corrections in coop.
-    if(!reset&&dist>.002f)pose.travel=travel.GetSafeNormal();
-    if(pose.phase>=1){
-        int freeLeg=1-pose.leg;
-        auto error=[&](int i){
-            auto delta=p+right*(i?.16:-.16)+up*.12-pose.feet[i];
-            return delta.SizeSquared()+.015*(1-FVector::DotProduct(pose.toes[i],face));
-        };
-        if(error(pose.leg)>error(freeLeg)+.085)freeLeg=pose.leg;
-        if(error(freeLeg)>.015){
-            pose.leg=freeLeg;pose.takeoff=pose.feet[freeLeg];pose.startToe=pose.toes[freeLeg];pose.phase=0;
-            pose.stepSize=FMath::Clamp(float(FMath::Sqrt(error(freeLeg)))*2.7f,.32f,1.f);
-        }
-    }
-    // Only move the swing foot. Distance sets cadence. Settle the last step on stopping.
-    if(pose.phase<1){
-        pose.phase=FMath::Min(1.f,pose.phase+FMath::Max(dt*7.3f,dist/.49f));
-        if(pose.phase>=1&&!reset&&pose.speed>.15f)cueAt(35,p,9,1.19f,mix*.91f);
-        float t=pose.phase;
-        auto goal=p+right*(pose.leg?.16:-.16)+up*.12+pose.travel*(.26*pose.speed);
-        float smooth=t*t*(3-2*t);
-        pose.feet[pose.leg]=pose.takeoff+(goal-pose.takeoff)*smooth+up*(t*(1-t)*.77*pose.stepSize);
-        pose.toes[pose.leg]=spin(deg({float(pose.startToe.X),float(pose.startToe.Y)})+
-            FMath::FindDeltaAngleDegrees(float(pose.startToe.Rotation().Yaw),pose.yaw)*smooth).Vector();
-    }
-    const float swing=FMath::Sin(pose.phase*UE_PI)*pose.stepSize;
-    const float recoil=FMath::Clamp((pet.wait-.46f)/.29f,0.f,1.f);
-    const float wind=pet.wait>0?FMath::Clamp(1-pet.wait/.23f,0.f,1.f):0;
-    const auto hips=p+up*(.62+.043*swing)+face*(.09*recoil)+right*((pose.leg?-1:1)*swing*.049);
-    const auto neck=hips+up*(.52+.03*FMath::Sin(time*4+slot))+face*(.07+.18*recoil-.10*wind+.09*pose.speed);
-    Show(Ring,p+up*.08,.48,green*.74f);
-    if(hero.blessed>0)Show(Ring,neck+up*.56,.35,gold);
-    joint(hips,neck,.115,ivory);
-    for(int j=0;j<3;++j){
-        auto rib=neck-up*(.09+.105*j);
-        joint(rib-right*(.31-.04*j),rib+right*(.31-.04*j),.071,j==1?green:ivory);
-    }
+    bool locked[2]{};
     for(int i=0;i<2;++i){
-        double sign=i?1:-1;
-        auto foot=pose.feet[i],hip=hips+right*(sign*.13);
-        auto knee=(hip+foot)*.5+face*FMath::Sqrt(FMath::Max(.004,.14-.25*(hip-foot).SizeSquared()));
-        joint(hip,knee,.087,ivory);joint(knee,foot,.079,ivory);
-        auto tip=foot+pose.toes[i]*.21;
-        joint(foot-pose.toes[i]*.1,tip,.105,ink(0x74968c));
+        const double sign=i?1:-1;
+        const float t=FMath::Fmod(pose.phase+i,2.f);
+        const auto rest=p+right*(sign*.196)+up*.098;
+        const bool supported=t<support&&!stopping;
+        const float reach=.5f*stride*support;
+        if(reset){
+            pose.feet[i]=rest;pose.toes[i]=face;
+        }else if(dt>0&&stopping){
+            // Finish the last stride without cycling on the spot.
+            pose.feet[i]=FMath::VInterpTo(pose.feet[i],rest,dt,21.f);
+            pose.toes[i]=face;
+        }else if(dt>0&&supported){
+            if(!pose.planted[i]){
+                pose.feet[i]=rest+pose.travel*(reach*(1-2*t/support));
+                pose.toes[i]=face;
+                if(moving&&speed>.83f){
+                    pose.impact=drive;
+                    cueAt(82,pose.feet[i],9,1.f,mix*.91f);
+                }
+            }else locked[i]=true;
+        }else if(dt>0){
+            const float f=(t-support)/(2.f-support);
+            const float arc=FMath::Sin(UE_PI*f);
+            const auto goal=rest+pose.travel*(reach*(2*f*f*(3-2*f)-1))+up*(arc*(.18+.21*run)*drive);
+            pose.feet[i]=FMath::VInterpTo(pose.feet[i],goal,dt,32.f);
+            pose.toes[i]=face;
+        }
+        if(dt>0||reset)pose.planted[i]=supported;
+    }
+    const float wind=pet.wait>0?FMath::Clamp(1-pet.wait/.24f,0.f,1.f):0;
+    const float slash=pose.strike*pose.strike;
+    const float bob=.056f*FMath::Abs(rock)+.082f*run*rock*rock-.095f*pose.impact+.012f*FMath::Sin(time*3+slot);
+    const auto spine=FRotator(-6*drive-6*run+7*wind-13*slash,
+        pose.yaw+7*counter+14*wind-22*slash,5*rock).Quaternion();
+    const auto hinge=up*hip;
+    const auto pelvis=p+hinge+up*bob+right*(rock*.048);
+    const auto origin=pelvis-spine.RotateVector(hinge);
+    auto socket=[&](FVector point){return origin+spine.RotateVector(point*scale);};
+    const auto dye=ink(0xc3ffe9,1.21f),shade=ink(0x051811);
+    Show(Disc,p+up*.021,FVector(.58,.4,1),ink(0x162228),black,spin(pose.yaw));
+    Show(Ring,p+up*.08,.61,jade*.69f);
+    Show(Reach0_0,origin,scale,dye,shade,spine.Rotator());
+    // A cold mantle and matching targe stay visible from behind. The warm
+    // bronze rim and emerald eyes distinguish allies from the red patrol.
+    Show(Bolt,socket(FVector(-.113,0,1.481)),FVector(.29,.46,.221),steel,black,spine.Rotator());
+    Show(Bolt,socket(FVector(-.274,0,1.486)),FVector(.132,.142,.186),trim,black,spine.Rotator());
+    Show(Bolt,socket(FVector(-.337,0,1.506)),FVector(.112,.096,.147),jade,black,spine.Rotator());
+    for(int side:{-1,1}){
+        Show(Bolt,socket(FVector(.466,side*.171,1.846)),FVector(.084,.077,.087),jade,black,spine.Rotator());
+        joint(socket(FVector(-.23,side*.109,1.43)),
+              socket(FVector(-.37-.28*drive,side*(.18+.049*rock),.87+.15*drive)),.145,ink(0x238b73));
+    }
+    if(hero.blessed>0)Show(Ring,socket(FVector(.15,0,2.24)),.39,gold);
+    for(int i=0;i<2;++i){
+        const double sign=i?1:-1;
+        const auto foot=pose.feet[i],toe=pose.toes[i];
+        const auto hipSocket=socket(FVector(0,sign*.194,.919));
+        auto bend=FVector::VectorPlaneProject(face,(hipSocket-foot).GetSafeNormal()).GetSafeNormal();
+        auto knee=(hipSocket+foot)*.5+bend*FMath::Sqrt(FMath::Max(.003,.236-.25*(hipSocket-foot).SizeSquared()));
+        joint(hipSocket,knee,.099,ivory);joint(knee,foot,.088,ivory);
+        Show(Bolt,knee,FVector(.111,.108,.13),trim);
+        auto tip=foot+toe*.238;
+        joint(foot-toe*.105,tip,.127,steel);
         if(measure){
-            if(!reset&&i!=pose.leg&&pose.phase<1)allied.sample(pose.contact[i],tip,dt);
+            if(!reset&&locked[i])allied.sample(pose.contact[i],tip,dt);
             pose.contact[i]=tip;
         }
-        auto shoulder=neck+right*(sign*.27);
-        auto hand=shoulder+right*(sign*.14)+face*(.17+sign*.21*pose.speed*FMath::Sin(pose.phase*UE_PI)*(pose.leg?1:-1)+(i?.48*recoil:0))
-            +up*(-.36+(i?.64*wind+.20*recoil:0));
-        auto elbow=(shoulder+hand)*.5+right*(sign*.095)-face*.14;
-        joint(shoulder,elbow,.091,ivory);joint(elbow,hand,.081,ivory);
-        if(i){
-            joint(hand-right*.15,hand+right*.15,.052,gold);
-            joint(hand,hand+face*(.37+.5*recoil-.58*wind)+up*(.55+.27*wind-.55*recoil),.103,green);
-        }else Show(Bolt,hand,FVector(.11,.26,.31),ink(0x234653),green*.12f,spin(pose.yaw));
-    }
-    auto skull=neck+up*.21+face*.048;
-    Show(Bolt,skull,FVector(.23,.247,.269),ivory,black,spin(pose.yaw));
-    Show(Bolt,skull+face*.118-up*.13,FVector(.128,.15,.132),ivory,black,spin(pose.yaw));
-    for(int i:{-1,1}){
-        auto eye=skull+face*.147+right*(.09*i)+up*.07;
-        Show(Bolt,eye,.091,ash);
-        Show(Bolt,eye+face*.047+up*.026,.044,green);
+        const FVector pivot(0,.281392*sign,1.568762);
+        auto arm=FRotator(-sign*24*counter+(i?48*wind-59*slash:12*slash),
+            i?31*wind-38*slash:-9*wind,sign*5*rock).Quaternion();
+        const auto rot=spine*arm;
+        const auto start=socket(pivot)-rot.RotateVector(pivot*scale);
+        Show(Reach0_1+i,start,scale,dye,shade,rot.Rotator());
+        if(i)continue;
+        const auto guard=start+rot.RotateVector(FVector(.493,-.573,1.106)*scale);
+        const auto normal=rot.RotateVector(FVector(.82,-.45,.34).GetSafeNormal());
+        const auto disk=FRotationMatrix::MakeFromZ(normal).Rotator();
+        Show(Disc,guard,.356,trim,black,disk);
+        Show(Disc,guard+normal*.017,.308,steel,black,disk);
+        Show(Disc,guard-normal*.017,.308,steel,black,disk);
+        Show(Bolt,guard,FVector(.147,.186,.19),jade,black,disk);
     }
 }
 
@@ -95,6 +146,26 @@ void FWindStage::Fall(const FWavelet& wave,float effects)
     const auto& f=wave.fx;
     const int type=int(f.c.x)-1;
     const bool frozen=f.c.y==1,burning=f.c.y==2;
+    if(type>=25&&type<33){
+        // These creatures are assembled, never index a legacy rig by death ID.
+        constexpr int hues[]={0xd5b68b,0x4aafa8,0xefe891,0x989982,0xd48cf9,0xeac99b,0x9fd34e,0x63ced2};
+        const int breed=type-25;
+        const float u=FMath::Clamp(wave.t/wave.life,0.f,1.f),tail=1-u;
+        const auto dye=ink(frozen?0x9eefff:burning?0xff842e:hues[breed]);
+        const auto root=pt(f.p,.06f)+pt(f.b)*(.49*u);
+        const bool airy=breed==2||breed==4;
+        const int pieces=effects>.65f?8:4;
+        const float radius=FMath::Clamp(f.value,.34f,1.24f);
+        for(int j=0;j<pieces;++j){
+            const float angle=360.f*j/pieces+(airy?171.f:26.f)*u+breed*23;
+            const auto axis=spin(angle).Vector();
+            const double lift=airy?1.26*u:(2.7+j%3*.5)*u*tail;
+            const auto p=root+axis*(radius*(.27+1.44*u))+FVector::UpVector*(.43*tail+lift);
+            const float width=(breed==3?.25f:breed==2?.072f:.14f)*tail;
+            Show(Bolt,p,FVector(width,width,width*(breed==0||frozen?3.2:1.6)),dye*.69f,dye*(.43f*tail),FRotator(75+173*u,angle,j*39));
+        }
+        return;
+    }
     const bool beast=type==4||type==6||type==18;
     const bool spirit=type==8||type==11||type==13||type==14||type==17||type==19;
     const bool heavy=type==5||type==12||type==15||type==16;

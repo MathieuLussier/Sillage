@@ -9,6 +9,32 @@ void technique(Run& r,const Input& input){
         if(r.pilot!=8)emit(r,PowerWave,r.p,reach,r.p,{0,-1});
         if(legendary(r.gear,5))heal(r,6);
         shiftArts(r,input);
+        // Resolve the new path before the base Shift heals, freezes or spends servants.
+        if(r.spec==4)switch(r.pilot){
+        case 0:blaze(r,r.p,5,4);heal(r,6);break;
+        case 1:lightning(r,r.p,5,48);break;
+        case 2:rime(r,r.p,7);break;
+        case 3:markRing(r,r.p,6,4,true,true);break;
+        case 4:r.dashCD=0;decay(r.power.cooldown,3);break;
+        case 5:markRing(r,r.p,7,3,true,true);if(r.hp<.5f*r.maxHp)protect(r,16);break;
+        case 6:rime(r,r.p,5);break;
+        case 7:r.invuln=higher(.8f,r.invuln);r.dashCD=0;break;
+        }
+        if(r.spec==3)switch(r.pilot){
+        case 0:wardCircle(r,12,0);r.dashCD=0;break;
+        case 1:markRing(r,r.p,8,4,true,true);r.dashCD=0;protect(r,9);break;
+        case 2:spread(r,r.p,8,36,34);r.dashCD=0;break;
+        case 3:decay(r.power.cooldown,3);protect(r,12);break;
+        case 4:blaze(r,r.p,6,4);wardCircle(r,10,0);break;
+        case 5:r.frenzy=higher(r.frenzy,6.f);decay(r.power.cooldown,r.hp<r.maxHp*.5f?3.f:1.f);break;
+        case 6:{
+            int frost=0;
+            for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].hp>0&&r.enemies[i].chill>0&&len2(r.enemies[i].p-r.p)<=64)++frost;
+            if(frost)protect(r,float(3*lower(6,frost)));
+            r.dashCD=0;break;
+        }
+        case 7:markRing(r,r.p,6,3,false,true);break;
+        }
         int drains=0,warded=0;
         switch(r.pilot){
         case 0:
@@ -44,7 +70,7 @@ void technique(Run& r,const Input& input){
                     if(r.spec==1)e.chill=higher(e.chill,4.f);
                 }else{
                     if(r.spec==1&&e.mark>0&&e.hp>0&&drains++<5)heal(r,4);
-                    if(e.mark>0&&warded++<4)protect(r,r.talent(7)?6.f:3.f);
+                    if(e.mark>0&&warded++<4)protect(r,float(reaperGuard(r)));
                     hit(r,e,e.mark>0?(r.spec==2?320.f:198.f):66.f);
                     if(r.talent(11)&&e.mark>0)e.mark=higher(e.mark,5.f);
                 }
@@ -101,6 +127,8 @@ void technique(Run& r,const Input& input){
                 if(r.charm==8||r.talent(11))blaze(r,pet.p,rule.radius,5);
                 if(rule.hp>0)heal(r,rule.hp);
             }
+            if(active&&r.spec==4)wardCircle(r,5.f*active,0);
+            if(active&&r.spec==3){raiseEchoes(r,r.p,1);decay(r.power.cooldown,2);}
             if(!active){pulse(r,r.p,rule.radius,rule.empty,false,false,BoneBurst);if(r.charm==8)blaze(r,r.p,rule.radius,5);}
             break;
         }
@@ -123,11 +151,23 @@ void technique(Run& r,const Input& input){
         }
         decay(pet.wait);
         Enemy* target=nearest(r,pet.p,-1,25);
+        const bool marsh=wideFen(r.act);
+        if(marsh&&target&&(len2(target->p-r.p)>sq(14)||crossesWall(r.act,pet.p,target->p,.12f))){
+            target=nullptr;
+            float best=sq(25);
+            for(int j=0;j<r.nEnemies;++j){
+                auto& other=r.enemies[j];
+                const float d=len2(other.p-pet.p);
+                if(other.hp>0&&d<best&&len2(other.p-r.p)<=sq(14)&&!crossesWall(r.act,pet.p,other.p,.12f)){
+                    target=&other;best=d;
+                }
+            }
+        }
         V goal=target?target->p:r.p+angle(i*Tau/5)*1.6f;
         V delta=goal-pet.p;
         pet.dir=normal(delta,pet.dir);
         float reach=target?target->r+1.1f*(1+.01f*r.rankValue(25)):.1f;
-        if(len2(delta)>sq(reach))pet.p=walkRoom(r,pet.p,pet.p+pet.dir*lower(12*Dt,std::sqrt(len2(delta))-.04f),.3f);
+        if(len2(delta)>sq(reach))pet.p=walkRoom(r,pet.p,pet.p+pet.dir*lower((marsh&&target?9.6f:12.f)*Dt,std::sqrt(len2(delta))-.04f),.3f);
         else if(target&&pet.wait<=.0001f){
             pet.wait=r.pilot==8&&r.talent(5)?.65f:.75f;
             if(r.pilot!=8){

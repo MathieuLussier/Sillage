@@ -136,6 +136,7 @@ void ossuaryPanel(float x,float b){
 // The compact chart faces the same way as the field camera: +X up, +Y right.
 // Read coordinates and objective flags from the same snapshot as the world.
 const TCHAR* landmark(int site)const{
+    if(flight::wideFen(r.act)&&flight::dungeon(r.act,site))return hallTitle(site);
     const TCHAR* names[]={
         lang(TEXT("Dawn Quay"),TEXT("Port de l’Aube")),
         lang(TEXT("The Watch"),TEXT("Le Guet")),
@@ -161,7 +162,8 @@ void marchChart(float x,float y,int goal){
     const float cx=x+w*.5f,cy=y+h*.5f;
     const auto& chart=flight::land(a);
     const bool wild=flight::wildFen(a);
-    auto place=[cx,cy,wild](flight::V p){
+    auto place=[cx,cy,wild,wide=flight::wideFen(a)](flight::V p){
+        if(wide)return XY(cx+.531f*p.y,cy-.95f*(p.x+57.f));
         return wild?XY(cx+.723f*p.y,cy-.95f*(p.x+57.f)):XY(cx+1.99f*p.y,cy-1.76f*p.x);
     };
     const float pulse=.5f+.5f*FMath::Cos(3*u.time);
@@ -213,6 +215,18 @@ void marchChart(float x,float y,int goal){
             if(a.started&(1<<i))diamond(xx,yy,4,tone);
         }
     }
+    // Only reveal a shared encounter after someone has started it. Personal
+    // receipts immediately remove its reward pin on the collecting client.
+    int taskHover=-1;
+    if(!(a.started&16))for(int slot=0;slot<flight::encounterCount(a);++slot){
+        const int phase=flight::encounterStage(a,slot);
+        if(!phase||phase==7||(a.beat[0]&flight::encounterFlag(slot)))continue;
+        const auto point=place(phase==6?flight::encounterPoint(a,slot):flight::encounterGoal(a,slot));
+        diamond(point.X,point.Y,7,ink);
+        if(phase==6)star(point.X,point.Y,6,gilding);
+        else{diamond(point.X,point.Y,4,jade);ring(point.X,point.Y,7+2*pulse,jade,12,0,1.3f);}
+        if(over(point.X-8,point.Y-8,16,16))taskHover=slot;
+    }
     auto& c=u.lobby;
     if(c.playing)for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i))){
         const auto& hero=c.party[i].pose;
@@ -228,13 +242,22 @@ void marchChart(float x,float y,int goal){
     const auto player=place(r.p);
     diamond(player.X,player.Y,7,ink);diamond(player.X,player.Y,5,pearl);
     ring(player.X,player.Y,7,pearl,16,0,1.6f);
-    if(hover>=0){
+    if(taskHover>=0){
+        const bool paid=flight::encounterStage(a,taskHover)==6;
+        const auto at=paid?flight::encounterPoint(a,taskHover):flight::encounterGoal(a,taskHover);
+        const auto* hint=paid?lang(TEXT("Claim your reward"),TEXT("Récompense à prendre")):
+            lang(TEXT("Encounter in progress"),TEXT("Rencontre en cours"));
+        tablet(x-63,y+h+9,w+63,44,opacity(ink,.96f),brass);
+        label(FString(hint)+TEXT("   •   ")+num(FMath::RoundToInt(marchDistance(at)))+TEXT(" m"),
+              x+w-15,y+h+31,20,paid?gilding:jade,1,w+34);
+    }else if(hover>=0){
         const int bit=1<<hover;
         const auto* hint=(a.loot&bit)?lang(TEXT("Unclaimed gear"),TEXT("Butin à ramasser")):
             (!hover||(a.done&bit))?lang(TEXT("Cleared"),TEXT("Terminé")):
             hover==4?lang(TEXT("Guardian"),TEXT("Gardien")):
             hover==6&&flight::drownedVault(a)?lang(TEXT("Dungeon"),TEXT("Donjon")):
             hover==6?lang(TEXT("Chest"),TEXT("Coffre")):
+            hover==7&&flight::cryptKeeper(a)&&flight::wideFen(a)?lang(TEXT("Guarded dungeon"),TEXT("Donjon gardé")):
             hover==7&&flight::cryptKeeper(a)?lang(TEXT("Guarded crypt"),TEXT("Crypte gardée")):
             hover==7?lang(TEXT("Dungeon"),TEXT("Donjon")):
             hover>4?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):lang(TEXT("Beacon"),TEXT("Relais"));
@@ -295,17 +318,21 @@ void actNavigation(float t,float y,float b){
         if(!(a.done&(1<<j)))diamond(px,y+13,3,ink);
     }
     crest(x+226,y+13,10,goal==4?amber:brass);
-    title(landmark(site),x+19,y+47,25,pearl,0,287);
+    label(landmark(site),x+19,y+47,25,pearl,0,287);
     label(num(FMath::RoundToInt(dist))+TEXT(" m"),t-9,y+47,22,tone,1,67);
     FString task;
     if(relic)task=lang(TEXT("Open your treasure chest"),TEXT("Ouvrez votre coffre de butin"));
     else if(hall<2)task=hall?lang(TEXT("Light the gallery brazier   2/2"),TEXT("Allumez le brasier de la galerie   2/2")):
         lang(TEXT("Light the entrance brazier   1/2"),TEXT("Allumez le brasier de l’entrée   1/2"));
-    else if(site==6){
+    else if(flight::wideFen(a)&&!started&&flight::dungeon(a,site)&&a.live[site]>0){
+        task=FString(lang(TEXT("Defeat the guards   •   "),TEXT("Vainquez les gardes   •   ")))+num(a.live[site]);
+        for(int j=0;j<r.nEnemies;++j)if(a.origins[j]==site)bearing(r.enemies[j].p,amber);
+    }else if(site==6){
         task=FString(lang(TEXT("Break the locks   •   "),TEXT("Brisez les verrous   •   ")))+num(FMath::Max(0,a.beat[6]-int(a.live[6]>0)))+TEXT("/3");
     }else if(holding){
         if(!started||dist>flight::marchReach(a,site)){
-            task=site==7?lang(TEXT("Enter the crypt   •   +24 HP"),TEXT("Entrez dans la crypte   •   +24 PV")):
+            task=site==7&&flight::wideFen(a)?lang(TEXT("Enter the dungeon   •   +24 HP"),TEXT("Entrez au donjon   •   +24 PV")):
+                site==7?lang(TEXT("Enter the crypt   •   +24 HP"),TEXT("Entrez dans la crypte   •   +24 PV")):
                 site==1?lang(TEXT("Rally at the Watch"),TEXT("Rejoignez le Guet")):
                 site==2?lang(TEXT("Reach the Crossroads"),TEXT("Rejoignez le Carrefour")):
                 lang(TEXT("Reach the barred gate"),TEXT("Rejoignez la herse"));
@@ -331,7 +358,10 @@ void actNavigation(float t,float y,float b){
         }
     }else if(site==4)task=started?lang(TEXT("Defeat the guardian"),TEXT("Terrassez le gardien")):
         lang(TEXT("Approach the crown"),TEXT("Rejoignez la couronne"));
-    else task=lang(TEXT("Mini-boss   •   14 s haste"),TEXT("Mini-boss   •   14 s de hâte"));
+    else if(site==8&&flight::wideFen(a)&&a.progress[site]>=1&&a.live[site]){
+        task=FString(lang(TEXT("Clear the brood   •   "),TEXT("Éliminez la portée   •   ")))+num(a.live[site]);
+        for(int j=0;j<r.nEnemies;++j)if(a.origins[j]==site)bearing(r.enemies[j].p,amber);
+    }else task=lang(TEXT("Mini-boss   •   14 s haste"),TEXT("Mini-boss   •   14 s de hâte"));
     label(task,x+19,y+81,21,tone,0,350);
     if(flight::dungeon(a,site)){
         for(int k=0;k<3;++k)gauge(x+19+k*120,y+101,113,5,k<2?float(hall>k):percent,1,k<2?amber:jade);
@@ -404,8 +434,14 @@ void actPouch(float b){
         const auto tone=id?jade:steel;
         ring(px,y+32,19,tone,6,PI/6,1.7f);
         if(id){
-            star(px,y+32,12,jade);
-            for(int n=0;n<id;++n){
+            if(id<=6)star(px,y+32,12,jade);
+            else {
+                const int tier=flight::powerRarity(flight::Attunement,id);
+                const auto hue=rarityColor(tier);
+                ring(px,y+32,10,hue,3+(id-7)%4,(id-7)*.43f,2);
+                if(id&1)diamond(px,y+32,5,hue);else star(px,y+32,7,hue);
+            }
+            for(int n=0;n<(id-1)%6+1;++n){
                 const float theta=UE_TWO_PI*n/6;
                 diamond(px+15*FMath::Cos(theta),y+32+15*FMath::Sin(theta),1.9f,pearl);
             }

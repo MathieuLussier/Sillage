@@ -7,5 +7,5 @@ $path="Local/Check$Suite"
 [void](New-Item -ItemType Directory -Force $path)
 cmd.exe /d /c "call `"$tools`" > nul && cl /nologo /O2 /std:c++20 /utf-8 /EHsc /W4 /WX /I `"$Source`" /Fo:$path/ /Fe:$path/$Suite.exe QA/$Suite.cpp"
 if($LASTEXITCODE){throw 'Compile'}
-& "$path/$Suite.exe" $ArgsTest
+if($ArgsTest){ & "$path/$Suite.exe" $ArgsTest }else{ & "$path/$Suite.exe" }
 if($LASTEXITCODE){throw 'Failed'}

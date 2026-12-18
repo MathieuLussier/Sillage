@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20080;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20094;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -128,7 +128,7 @@ bool validState(const State& data){
     if(!flight::valid(r)||r.rules.challenge!=data.challenge||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
     for(int i=0;i<r.nFx;++i){
         const auto& f=r.fx[i];
-        if(f.kind<0||f.kind>flight::SoulFire||!point(f.p)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
+        if(f.kind<0||f.kind>flight::ShardGain||!point(f.p)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
         if(f.kind==flight::Impact||f.kind==flight::Critical){
             // Hit payload is (attacker seat, enemy uid), not a position.
             // Bound both values before conversion; floats represent all integers up to 2^24.
@@ -270,7 +270,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.8";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.9.4";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -368,7 +368,17 @@ struct FWire
             }
             state.session=FGuid::NewGuid();
             team=flight::Team{};
-            team.begin(FMath::Max(1u,state.session.A),ids,kits);
+            uint32 stageSeed=FMath::Max(1u,state.session.A);
+            const bool fenTest=udp&&FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
+                FParse::Param(FCommandLine::Get(),TEXT("FenTrial"));
+            if(fenTest){
+                flight::Act map{};map.terrain=0x6feb;
+                for(uint32 candidate=1;candidate<=4096;++candidate){
+                    map.plan=flight::fenPlan(candidate);
+                    if(flight::encounterKind(map,0)==flight::DrownedBell){stageSeed=candidate;break;}
+                }
+            }
+            team.begin(stageSeed,ids,kits);
             for(int i=0;i<4;++i){
                 team.heroes[i].gear=peers[i].cmd.gear;
                 team.heroes[i].charm=peers[i].cmd.charm;
@@ -405,6 +415,14 @@ struct FWire
                (FParse::Param(FCommandLine::Get(),TEXT("StoryRun"))||FParse::Param(FCommandLine::Get(),TEXT("FateTrial"))||FParse::Param(FCommandLine::Get(),TEXT("VaultTrial"))))){
                 state.tier=state.challenge=0;
                 team.enterAct();
+                if(fenTest){
+                    const auto centre=flight::encounterPoint(team.world.act,0);
+                    for(int j=0;j<2;++j){
+                        team.heroes[j].p={centre.x,centre.y+(j?.3f:-.3f)};
+                        team.heroes[j].shield=0;
+                    }
+                    team.world.p=team.heroes[0].p;team.world.shield=0;
+                }
                 if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("MarchPeers")))
                     team.world.need=3.f;
                 if(udp&&FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&

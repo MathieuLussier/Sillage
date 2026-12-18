@@ -149,9 +149,9 @@ Lesson specializedLesson(const flight::Run& run,const flight::PowerStats& stats)
     auto lesson=baseLesson(run,stats);
     auto ransom=[&](){
         if(run.pilot==7){
-            const bool trained=run.talent(7);
-            lesson.shift.effect.ReplaceInline(TEXT("{ward}"),trained?TEXT("6"):TEXT("3"));
-            lesson.shift.effect.ReplaceInline(TEXT("{cap}"),trained?TEXT("24"):TEXT("12"));
+            const int ward=flight::reaperGuard(run);
+            lesson.shift.effect.ReplaceInline(TEXT("{ward}"),*num(ward));
+            lesson.shift.effect.ReplaceInline(TEXT("{cap}"),*num(ward*4));
         }
         return lesson;
     };
@@ -318,7 +318,7 @@ void powerPage(const flight::Run& run){
     }
     if(u.powerNumbers)powerBreakdown(run,stats,lesson);
     else powerOverview(run,stats,lesson);
-    if(run.spec>0&&run.spec<=2){
+    if(run.spec>0&&run.spec<=4){
         auto& role=flight::Calls[run.pilot][run.spec-1];
         label(fr(role.name),664,816,22,jade,.5f,701);
         label(fr(role.desc),664,847,21,pearl,.5f,713);

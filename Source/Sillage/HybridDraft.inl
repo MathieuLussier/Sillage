@@ -1,3 +1,19 @@
+// In the expanded marsh, the general pool is a set of useful changes to
+// movement, recovery, weapon handling and cooldowns. A themed card needs
+// a link to the hero's own kit. Never create a theme through a party mate.
+static bool travellerCard(const Run& r,int id){
+    switch(id){
+    case 0:case 1:case 2:case 3:case 4:case 13:case 15:
+        return r.pilot==2||r.pilot==3||r.pilot==6||r.pilot==8;
+    case 5:case 17:case 35:case 39:case 45:case 58:return (elements(r)&1)!=0;
+    case 6:case 18:case 31:case 36:return (elements(r)&2)!=0;
+    case 7:case 30:case 38:case 57:return conductor(r);
+    case 37:return (elements(r)&3)==3;
+    case 40:case 55:return r.pilot==8||r.pilot==7;
+    case 59:return r.pilot==3;
+    default:return true;
+    }
+}
 static bool connects(const Run& r,int id){
     if(classArt(id)){
         const int a=id-NPerks;
@@ -15,12 +31,42 @@ static bool connects(const Run& r,int id){
     if(id==24||id==20)return r.perks[id==20?24:20]!=0;
     return false;
 }
+// Bits 0..1 belong to the single-use tools. The upper six are an
+// individual dry streak, advanced at reveal, never on preview or redraw.
+static int rollTier(Run& r,bool premium=false){
+    const int dry=r.rules.reserved[1]>>2;
+    const int chance=premium?100:lower(50,3+2*dry+(r.act.offered>5?3:0));
+    const int pick=toss(r,100);
+    return pick<chance?2:pick<chance+34?1:0;
+}
+static void logOffer(Run& r,int id){
+    const int count=powerRarity(r.gift,id)==2?0:lower(63,1+(r.rules.reserved[1]>>2));
+    r.rules.reserved[1]=uint8_t((r.rules.reserved[1]&3)|(count<<2));
+}
+static void mixOffers(Run& r){
+    for(int j=2;j>0;--j){
+        const int i=toss(r,j+1),temp=r.choice[i];
+        r.choice[i]=r.choice[j];r.choice[j]=temp;
+    }
+}
+static void milestoneDeal(Run& r,int (&ids)[4],bool signature){
+    for(int j=0;j<3;++j){
+        const int tier=rollTier(r);
+        int matches[4]{},n=0;
+        if(j||!signature)for(int k=j;k<4;++k)if(powerRarity(r.gift,ids[k])==tier)matches[n++]=k;
+        int pick=!j&&signature?0:n?matches[toss(r,n)]:j+toss(r,4-j);
+        r.choice[j]=ids[pick];ids[pick]=ids[j];
+        logOffer(r,r.choice[j]);
+    }
+    mixOffers(r);
+}
 static void hybridHand(Run& r,bool* ready,const int* seen){
     // Draw one class direction, an alternative, and a shared tool. Exhausted
     // pools can spill over. Draws use only the owner's RNG and history.
     int filled=0;
     for(int slot=0;slot<3;++slot){
         int pool[CardCount]{},weights[CardCount]{},n=0,total=0;
+        const int tier=wideFen(r.act)?rollTier(r,slot==0&&r.premium):-1;
         bool rare=slot==0&&r.premium;
         if(!rare)rare=toss(r,100)<(slot==2?12:26);
         const bool grow=slot==0&&r.level>=4&&toss(r,100)<58;
@@ -54,15 +100,33 @@ static void hybridHand(Run& r,bool* ready,const int* seen){
                 pool[n]=id;weights[n]=higher(1,w);total+=weights[n++];
             }
         }
-        if(!slot&&r.premium){
+        if(tier>=0){
+            int costs[CardCount]{},best=100;
+            for(int j=0;j<n;++j){
+                const int id=pool[j];
+                const int offered=powerRarity(Normal,id);
+                const bool declined=!r.stack(id)&&(r.rules.recent[0]==id+1||r.rules.recent[1]==id+1||
+                    r.rules.recent[2]==id+1||r.line.rare[0]==id+1||r.line.rare[1]==id+1||r.line.rare[2]==id+1);
+                const int cost=(offered==tier?0:offered<tier?2:3)+(declined&&!(r.premium&&!slot)?4:0);
+                best=lower(best,cost);costs[j]=cost;
+            }
+            total=0;
+            for(int j=0;j<n;++j){
+                if(costs[j]!=best)weights[j]=0;
+                total+=weights[j];
+            }
+        }else if(!slot&&r.premium){
             bool haveRare=false;
             for(int j=0;j<n;++j)haveRare|=rareCard(pool[j]);
             if(haveRare)for(int j=0;j<n;++j)if(!rareCard(pool[j])){total-=weights[j];weights[j]=0;}
         }
         int ticket=toss(r,total);
         for(int j=0;j<n;++j)if((ticket-=weights[j])<0){
-            const int id=pool[j];r.choice[filled++]=id;ready[id]=false;break;
+            const int id=pool[j];r.choice[filled++]=id;ready[id]=false;
+            if(tier>=0)logOffer(r,id);
+            break;
         }
     }
+    if(wideFen(r.act))mixOffers(r);
     emit(r,Level,r.p);
 }

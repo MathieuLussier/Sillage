@@ -5,6 +5,8 @@ int peerTest=0,partySize=2,initialKills=0,prevMask=-1;
 double startedAt=0,combatAt=0,droppedAt=0;
 bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
 bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
+bool fenTrial=false,fenPaid=false;
+int fenSteps=0;
 bool effectsTrial=false,burstShot=false,iceShot=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
@@ -53,6 +55,7 @@ void TestEnd(){
     if(done)return;
     Log(TEXT("NETWORK ")+Net.error);
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
+    else if(fenTrial)Check(fenSteps==14&&fenPaid&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
     else if(guardianTrial)Check(entranceSeen&&lanesSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
     else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==1&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
@@ -245,6 +248,8 @@ void PartyTest(){
             }
         }
         if(peerTest==1&&FParse::Param(FCommandLine::Get(),TEXT("MarchPeers")))c.pilot=8;
+        fenTrial=FParse::Param(FCommandLine::Get(),TEXT("FenTrial"));
+        if(fenTrial){c.campaign=true;c.pilot=peerTest==1?0:5;}
         guardianTrial=FParse::Param(FCommandLine::Get(),TEXT("MarchGuardian"));
         if(guardianTrial){c.campaign=true;c.pilot=peerTest==1?6:5;}
         if(!epicProbe)setTrialKit(restoreProbe&&
@@ -392,6 +397,22 @@ void PartyTest(){
             if(restoreProbe)Check(matchesKit(c.savedKit),TEXT("saved training in resume lobby"));
         }
         Log(FString::Printf(TEXT("BATTLE party=%d class=%d"),c.mask,Net.view.pilot));
+    }
+    if(fenTrial){
+        const auto& here=Net.view.act;
+        const int phase=flight::encounterStage(here,0);
+        if(phase>=1&&phase<=3)fenSteps|=1<<phase;
+        if(phase==6&&(here.beat[0]&flight::encounterFlag(0))&&!fenPaid){
+            fenPaid=true;
+            Log(FString::Printf(TEXT("Bell state plan=%d stage=%d seat=%d shield=%.1f"),int(here.plan),phase,c.seat,Net.view.shield));
+            Check(flight::wideFen(here)&&flight::encounterKind(here,0)==flight::DrownedBell&&Net.view.shield>0,
+                  TEXT("Guest interaction on shared plan grants local protection"));
+        }
+        if(c.host&&now-combatAt>10.5){
+            Check(fenSteps==14&&fenPaid,TEXT("host saw all bell phases and local receipt"));
+            LeaveParty();done=true;
+        }
+        return;
     }
     if(guardianTrial){
         const auto& w=Net.view;

@@ -1026,7 +1026,7 @@ Vortex +20 % de dégâts. La première onde givre pendant 2 s.	Vortex damage +20
 Tête-à-tête	Duel
 La faux inflige 25 % de plus aux élites et aux boss.	Scythe hits deal 25% more damage to elites and bosses.
 Rançon	Ransom
-Maj double le bouclier par cible marquée, de 3 à 6, 24 max.	Shift doubles shield per marked enemy from 3 to 6, up to 24.
+Maj donne 8 de bouclier par cible marquée au lieu de 5, 32 max.	Shift grants 8 shield per marked enemy instead of 5, up to 32.
 Chaque onde du vortex ajoute 14 dégâts de base contre les cibles marquées.	Each vortex pulse adds 14 base damage against marked enemies.
 Moisson givrée	Cold Harvest
 La faux givre pendant 2 s les cibles déjà marquées.	Scythe hits chill already marked targets for 2s.
@@ -1202,3 +1202,56 @@ Réserve profonde	Deep Reserve
 Gagnez 10 de bouclier. Plafond porté de 60 à 70 pour cette partie.	Gain 10 Shield. Raise your Shield cap from 60 to 70 for this run.
 Bref répit	Quick Reprieve
 Vos éliminations et celles de vos serviteurs retirent 0,5 s à la recharge du pouvoir, une fois par seconde. Aucun gain sans victime.	Your kills and minion kills cut power cooldown by 0.5s, once per second. No kills, no reduction.
+Mur de serments	Oathwall
+Maj réarme l’esquive et donne 12 de bouclier au groupe sur 5 m, vous compris.	Shift readies dodge and grants you and allies within 5 m 12 shield.
+Faille magnétique	Lodestone
+Maj marque sur 8 m pendant 4 s, réarme l’esquive et donne 9 de bouclier.	Shift marks nearby foes within 8 m for 4s, readies dodge and grants 9 shield.
+Volée croisée	Crosswind
+Maj tire aussi 8 flèches en cercle pour 34 dégâts chacune et réarme l’esquive.	Shift also fires 8 arrows in a ring for 34 damage each and readies dodge.
+Flux de mana	Mana Current
+Maj réduit de 3 s la recharge de votre téléportation et crée 12 de bouclier.	Shift cuts teleport cooldown by 3s and grants 12 shield.
+Vigile solaire	Sun Vigil
+Maj embrase sur 6 m pendant 4 s et donne 10 de bouclier au groupe sur 5 m, vous compris.	Shift burns foes within 6 m for 4s and grants you and allies within 5 m 10 shield.
+Rage de la meute	Pack Fury
+Maj donne 6 s de hâte et réduit la recharge du pouvoir de 1 s, ou 3 s sous 50 % des PV.	Shift grants 6s of haste and cuts power cooldown by 1s, or 3s below half HP.
+Miroir de givre	Mirror of Rime
+Maj crée 3 de bouclier par cible déjà givrée sur 8 m, jusqu’à 18, puis réarme l’esquive.	Shift grants 3 shield per already chilled foe within 8 m, up to 18, then readies dodge.
+Moisson du voile	Veil Harvest
+Maj marque toutes les cibles sur 6 m pendant 3 s avant de frapper.	Shift marks every foe within 6 m for 3s before striking.
+Seconde sépulture	Second Burial
+Sacrifier avec Maj relève un serviteur de 4 s et réduit de 2 s la recharge du pouvoir.	Sacrifice at least one skeleton with Shift to raise a 4s servant and cut power cooldown by 2s.
+Reliquaire d’os	Bone reliquary
+Chaque sacrifice avec Maj confère 5 de bouclier au groupe sur 5 m, vous compris.	Each skeleton sacrificed with Shift grants 5 shield to you and allies within 5 m.
+Passage des ombres	Shadow passage
+Maj accorde 0,8 s d’invulnérabilité et réarme l’esquive.	Shift grants 0.8 s of invulnerability and resets dodge.
+Aurore boréale	Northern lights
+Avant de briser la glace, Maj givre sur 5 m pendant 2 s.	Before shattering ice, Shift chills foes within 5 m for 2 s.
+Défi du géant	Giant’s dare
+Maj attire et marque sur 7 m pendant 3 s. Sous 50 % de vie, gagnez 16 de bouclier.	Shift pulls and marks within 7 m for 3 s. Below half health, gain 16 shield.
+Sceau du pèlerin	Pilgrim’s seal
+Maj réarme l’esquive et réduit de 3 s la recharge du halo.	Shift resets dodge and cuts the halo cooldown by 3 s.
+Orage scellé	Sealed tempest
+Maj attire et marque sur 6 m pendant 4 s.	Shift pulls and marks enemies within 6 m for 4 s.
+Chasse glacée	Rime hunt
+Maj givre les ennemis sur 7 m pendant 2 s.	Shift chills foes within 7 m for 2 s.
+Enclume vivante	Living anvil
+Maj frappe de foudre jusqu’à 5 cibles pour 48 dégâts chacune.	Shift arcs lightning to up to 5 targets for 48 damage each.
+Riposte ardente	Burning riposte
+Maj embrase sur 5 m pendant 4 s et vous rend 6 PV.	Shift ignites foes within 5 m for 4 s and heals you for 6 HP.
+Défilé funèbre	Funeral march
+Invoquer la légion attire et marque sur 8 m pendant 4 s, puis réarme Maj.	Summoning your legion pulls and marks within 8 m for 4 s, then resets Shift.
+Linceul de cendres	Ash shroud
+La faux embrase sur 6 m au point visé pendant 5 s et rend 8 PV.	Casting the scythe ignites within 6 m of its target for 5 s and heals 8 HP.
+Le blizzard attire et marque au point visé sur 7 m pendant 4 s.	Casting the blizzard pulls and marks within 7 m of its target for 4 s.
+Fureur montante	Rising fury
+Lancer vos haches donne 3 s de frénésie et réduit de 3 s la recharge de Maj.	Throwing your axes grants 3 s of frenzy and cuts the Shift cooldown by 3 s.
+Couronne de verre	Glass crown
+Au lancement du halo, givrez sur 8 m pendant 2 s et gagnez 10 de bouclier.	Casting the halo chills foes within 8 m for 2 s and grants 10 shield.
+Départ de feu	Flash fire
+En vous téléportant, embrasez sur 7 m au départ pendant 5 s.	Teleporting ignites foes within 7 m of your starting point for 5 s.
+Traque céleste	Sky hunter
+La pluie de flèches marque sur 6 m au point visé pendant 5 s.	Arrow rain marks foes within 6 m of its target for 5 s.
+Cœur de granit	Granite core
+La faille donne 20 de bouclier et réarme l’esquive.	Casting the fissure grants 20 shield and resets dodge.
+Serment du cercle	Circle oath
+La danse donne 16 de bouclier au groupe sur 5 m, vous compris.	Dancing grants 16 shield to you and allies within 5 m.

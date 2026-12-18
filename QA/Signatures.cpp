@@ -103,6 +103,7 @@ static void wounds(){
 }
 static void army(){
     start(r,{},662,1);beginAct(r);r.p=land(r.act).sites[4].p;
+    r.act.terrain=0x6fea;r.p=land(r.act).sites[4].p; // Pre-legion saves retain their old guard.
     Enemy king{};king.p=r.p;king.phase=1;king.dir={1,0};
     for(int i=0;i<5;++i)wakeGuard(r,king);
     assert(r.nEnemies>=7&&r.nEnemies<=13&&r.act.live[4]==0);

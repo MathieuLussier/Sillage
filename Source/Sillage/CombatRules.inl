@@ -10,8 +10,9 @@ inline int focusRanks(const Run& r){
     return n;
 }
 inline float techniqueDelay(const Run& r){return Skills[r.pilot].cooldown/(1+.055f*focusRanks(r));}
+inline int reaperGuard(const Run& r){return r.talent(7)?8:5;}
 inline bool conductor(const Run& r){
-    return r.pilot==3||(r.pilot==0&&(r.spec==2||r.art(3)||r.talent(8)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
+    return r.pilot==3||(r.pilot==1&&r.spec==4)||(r.pilot==0&&(r.spec==2||r.art(3)||r.talent(8)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
         design(r.gear.pieces[5])==3||design(r.gear.pieces[1])==1;
 }
 inline bool burningShots(const Run& r){
@@ -24,6 +25,9 @@ inline int elements(const Run& r){
     bool cold=(!r.act.active&&r.biome==3)||r.pilot==3||(r.pilot==1&&r.path==1)||(r.pilot==5&&r.spec==2)||r.pilot==6||r.armour==Frostmail||(r.pilot==1&&r.spec==1)||u[6]||u[18]||u[31];
     bool mark=r.pilot==2||r.pilot==1||r.pilot==7||u[9]||u[31]||charged||(cold&&r.pilot==5);
     const int k=r.pilot;
+    flame|=(k==0&&r.spec==4)||((k==3||k==7)&&r.path==4);
+    cold|=(k==2&&r.spec==4)||(k==4&&r.path==4);
+    mark|=((k==3||k==5)&&r.spec==4)||((k==6||k==8)&&r.path==4);
     flame|=r.charm==8||(k==0&&r.talent(9))||(k==1&&r.talent(11))||(k==5&&r.talent(6))||(k==8&&r.talent(11));
     cold|=(k==1&&r.talent(6))||(k==2&&(r.talent(7)||r.talent(8)))||(k==7&&(r.talent(5)||r.talent(9)));
     mark|=(k==0&&r.talent(6))||(k==3&&(r.talent(0)||r.talent(7)))||(k==4&&r.talent(8))||
@@ -60,7 +64,7 @@ inline bool hasCardSource(const Run& hero,int id,int allies){
 }
 // Shared by the fixed-step simulation, transport, world and HUD. No save layout changes.
 constexpr int fxRank(int k){
-    return k==BoneBurst?5:k==PowerCast||k==Major?4:
+    return k==ShardGain?1:k==BoneBurst?5:k==PowerCast||k==Major?4:
         k==PowerWave||k==Dash||k==Hurt||k==PetEnd||k==EmberPulse||k>=SteamBurst?3:
         k==Chain||k==PetStrike||k==Detonate?2:k==Impact||k==Critical||k==Spark?0:1;
 }

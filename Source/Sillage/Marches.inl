@@ -12,10 +12,15 @@ static FVector marchLamp(const flight::Run& r,int site,int index){
     return pt(flight::land(r.act).sites[site].p)+radial(degrees[site-1][index]*(UE_PI/180.f),flight::actRadius(site)+.37f);
 }
 
+#include "FenAtmosphere.h"
 #include "Wetlands.inl"
+#include "LivingFen.inl"
 void FWindStage::Marches(const flight::Run& r)
 {
     using namespace flight;
+    bankLife.Reset();wetPrints.Reset();
+    skyGain=FVector4(1,1,1,1);
+    lastPrint=pt(r.p);leftFoot=false;outdoors=1;
     if(wildFen(r.act)){Wetlands(r);return;}
     const FVector up=FVector::UpVector;
     const C bronze=ink(0x986440), chalk=ink(0xb1a378), basalt=ink(0x223644);
@@ -524,11 +529,11 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         }
     }
     // Swim trails and small rings never share the red attack geometry.
-    if(wildFen(act)&&quality){
+    if(wildFen(act)&&!wideFen(act)&&quality){
         const int wx=FMath::FloorToInt(eye.X/4.),wy=FMath::FloorToInt(eye.Y/4.);
         for(int x=wx-3;x<=wx+4;++x)for(int y=wy-5;y<=wy+5;++y){
             const auto p=FVector(4*x+1.47*FMath::Sin(2.5*y),4*y+.56*FMath::Cos(5.1*x),-.56);
-            const float phase=FMath::Frac(time*.22f+.49f*x+.37f*y+30.f);
+            const float phase=FMath::Frac(time*.22f+.49f*x+.37f*y+220.f);
             const float sun=FMath::Sin(phase*UE_PI);
             const float wind=FMath::Sin(time*1.77f+x*.73f+y);
             const bool water=!onTrail(act,{float(p.X),float(p.Y)},-1.f);
@@ -548,7 +553,7 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
     // are additive so a silhouette can still occlude a pool of light.
     Show(Glimmer,eye+up*.028,FVector(6.1,5.8,1),ink(0xffdc96,.32f));
     Show(Glimmer,eye+up*.041,2.1,ink(0xc3f6ed,.085f));
-    if(quality)for(int x=-2;x<=2;++x)for(int y=-3;y<=3;++y){
+    if(quality&&!wideFen(act))for(int x=-2;x<=2;++x)for(int y=-3;y<=3;++y){
         const int a=FMath::FloorToInt(eye.X/8.)+x,b=FMath::FloorToInt(eye.Y/8.)+y;
         float ph=.42f*time+a*2.35f+b*5.62f;
         FVector q(a*8.+2.7*FMath::Sin(ph*.51f),b*8.+2.4*FMath::Cos(ph),.54+.21*FMath::Sin(ph));
@@ -787,11 +792,11 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         const float k=v*effects;
         if(k<.033f)continue;
         if(!onTrail(r.act,{float(p.X),float(p.Y)},-1.25f)){
-            Show(Needle,p+FVector(.24*u,.84*u,-.51),FVector(k*1.5,.05,1),ink(0x70c4bd),black,spin(82));
+            if(!wideFen(act))Show(Needle,p+FVector(.24*u,.84*u,-.51),FVector(k*1.5,.05,1),ink(0x70c4bd),black,spin(82));
             continue;
         }
         const auto leaf=p+FVector(2.3*u,.76*FMath::Sin(u*10+x),.11+4.85*(1-u));
-        Show(Needle,leaf,FVector(.14*k,.07*k,1),ink(0x97efb9),black,FRotator(u*220,u*480,21));
+        Show(Needle,leaf,FVector(.14*k,.07*k,1),ink(wideFen(act)?0xc9ab59:0x97efb9),black,FRotator(u*220,u*480,21));
         if(quality>1)
             Show(Gem,p+FVector(.4,.3*FMath::Sin(11*u),.19+1.68*u),.38*v,amber*k);
     }
@@ -811,6 +816,10 @@ void FWindStage::cueAt(int id,FVector at,float radius,float pitch,float loudness
 void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
     using namespace flight;
     const auto up=FVector::UpVector;
+    if(wideFen(r.act)){
+        LivingFen(r,dt,effects);
+        #include "EncounterWorld.inl"
+    }
     int nearest=0;double distance=1.e9;
     for(int i=0;i<SiteCount;++i){
         double sqr=(listener-pt(land(r.act).sites[i].p)).SizeSquared();
@@ -872,7 +881,7 @@ void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
             }
         }
     }
-    if(region==0||region==5){
+    if(!wideFen(r.act)&&(region==0||region==5)){
         const bool quay=region==0;
         for(int sign:{-1,1}){
             for(int j=0;j<(quality?24:8);++j){
@@ -893,7 +902,7 @@ void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
             }
         }
     }
-    if(region==5){
+    if(!wideFen(r.act)&&region==5){
         for(int s:{-1,1}){
             const auto bole=center+FVector(5.22,s*8.6,.35);
             const float flex=wind+.65f*gust;
@@ -915,7 +924,7 @@ void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
             for(int s:{-1,1})Show(Needle,bug+FVector(.089*s,0,.051),FVector(.073,.036,1),silk,black,spin(s*FMath::Sin(41*time)*45));
         }
     }
-    if(region==7&&quality&&effects>.1f)for(int i=0;i<11;++i){
+    if(!wideFen(r.act)&&region==7&&quality&&effects>.1f)for(int i=0;i<11;++i){
         const float x=FMath::Frac(.36f*time+i*.193f);
         const auto stone=center+FVector(9.4-.18*i,-10+16*x,.18+.32*FMath::Sin(x*UE_PI));
         Show(Needle,stone,FVector(.65,.026,1),ink(0x87b6cd,FMath::Sin(UE_PI*x)*.66f),black,spin(83));

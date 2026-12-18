@@ -1,39 +1,39 @@
-const Text Paths[][3]={
+const Text Paths[][4]={
 {
     {"Ouragan","Six frappes au lieu de quatre sur la même durée."},
     {"Égide solaire","Chaque projectile renvoyé donne 3 de bouclier."},
-    {"Force des marées","Chaque frappe attire les ennemis ordinaires vers vous."}
+    {"Force des marées","Chaque frappe attire les ennemis ordinaires vers vous."},{"Serment du cercle","La danse donne 16 de bouclier au groupe sur 5 m, vous compris."}
 },
 {
     {"Glacier","La faille glace chaque cible pendant 3 s."},
     {"Bouche du volcan","La dernière explosion double ses dégâts."},
-    {"Séisme","La faille s’élargit de 55 % et repousse deux fois plus fort."}
+    {"Séisme","La faille s’élargit de 55 % et repousse deux fois plus fort."},{"Cœur de granit","La faille donne 20 de bouclier et réarme l’esquive."}
 },
 {
     {"Flèches de braise","Les volées embrasent les cibles pendant 4 s."},
     {"Déluge","Huit volées sur deux secondes au lieu de cinq."},
-    {"Braconnière","Les volées volent 2 PV à chaque nouvelle cible, jusqu’à 12 PV."}
+    {"Braconnière","Les volées volent 2 PV à chaque nouvelle cible, jusqu’à 12 PV."},{"Traque céleste","La pluie de flèches marque sur 6 m au point visé pendant 5 s."}
 },
 {
     {"Rémanence","Une deuxième déchirure frappe juste avant la fin du pouvoir."},
     {"Éclat du néant","La traversée inflige 65 % de dégâts en plus."},
-    {"Refuge astral","Chaque traversée rend 9 PV et prolonge l’invulnérabilité à 1 s."}
+    {"Refuge astral","Chaque traversée rend 9 PV et prolonge l’invulnérabilité à 1 s."},{"Départ de feu","En vous téléportant, embrasez sur 7 m au départ pendant 5 s."}
 },
 {
     {"Soleil errant","Le sanctuaire suit vos pas pendant toute sa durée."},
     {"Source de vie","Chaque onde rend 6 PV et 6 de bouclier dans le halo."},
-    {"Midi ardent","La dernière onde inflige quatre fois ses dégâts."}
+    {"Midi ardent","La dernière onde inflige quatre fois ses dégâts."},{"Couronne de verre","Au lancement du halo, givrez sur 8 m pendant 2 s et gagnez 10 de bouclier."}
 },
 {{"Carnage","Huit frappes en deux secondes."},
  {"Voracité","Chaque nouvelle victime rend 4 PV au lieu de 2."},
- {"Exécution","La dernière frappe inflige le triple de dégâts."}},
+ {"Exécution","La dernière frappe inflige le triple de dégâts."},{"Fureur montante","Lancer vos haches donne 3 s de frénésie et réduit de 3 s la recharge de Maj."}},
 {{"Banquise","Le rayon du blizzard augmente de 40 %."},
  {"Grêle","Le blizzard frappe six fois."},
- {"Miroir de gel","Chaque bourrasque vous donne 4 de bouclier."}},
+ {"Miroir de gel","Chaque bourrasque vous donne 4 de bouclier."},{"Œil du blizzard","Le blizzard attire et marque au point visé sur 7 m pendant 4 s."}},
 {{"Abîme","La dernière pulsation double ses dégâts."},
  {"Entraves","Les victimes sont marquées pendant 4 s."},
- {"Tribut","La faille rend 3 PV par cible unique, jusqu’à six cibles."}},
-{{"Garde éternelle","Les squelettes durent 16 s."},{"Os tranchants","Les squelettes infligent 50 % de dégâts en plus."},{"Dîme de sang","Chaque coup de squelette vous rend 1 PV."}}
+ {"Tribut","La faille rend 3 PV par cible unique, jusqu’à six cibles."},{"Linceul de cendres","La faux embrase sur 6 m au point visé pendant 5 s et rend 8 PV."}},
+{{"Garde éternelle","Les squelettes durent 16 s."},{"Os tranchants","Les squelettes infligent 50 % de dégâts en plus."},{"Dîme de sang","Chaque coup de squelette vous rend 1 PV."},{"Défilé funèbre","Invoquer la légion attire et marque sur 8 m pendant 4 s, puis réarme Maj."}}
 };
 const Text Gear[]={
     {"Aucun objet","Vainquez un capitaine pour obtenir un premier choix."},
@@ -156,7 +156,7 @@ const Text Disciplines[][12]={
         {"Brume vitale","À l’esquive, gagnez 2 de bouclier par ennemi marqué à 3 m, jusqu’à 6."},
         {"Vortex hivernal","Vortex +20 % de dégâts. La première onde givre pendant 2 s."},
         {"Tête-à-tête","La faux inflige 25 % de plus aux élites et aux boss."},
-        {"Rançon","Maj double le bouclier par cible marquée, de 3 à 6, 24 max."},
+        {"Rançon","Maj donne 8 de bouclier par cible marquée au lieu de 5, 32 max."},
         {"Éclipse","Chaque onde du vortex ajoute 14 dégâts de base contre les cibles marquées."},
         {"Moisson givrée","La faux givre pendant 2 s les cibles déjà marquées."},
         {"Passage secret","Maj réinitialise l’esquive et donne 1,5 s de hâte."},

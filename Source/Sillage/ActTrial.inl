@@ -66,7 +66,7 @@ void ActTour(){
         int drop=0;const auto testPiece=flight::actPiece(45,4,0,drop,0,3,true);
         sample->collection.rack.receive(drop,testPiece);sample->collection.rack.worn[flight::gearSlotOf(drop)]=uint8(flight::gearHouseOf(drop));
         sample->trophies=7;sample->soloGranted=6;sample->records[1][2]=8;
-        flight::start(sample->Run,sample->Profile,45,7);flight::beginAct(sample->Run);sample->Run.act.quality[0]=0;sample->Active=1;
+        flight::start(sample->Run,sample->Profile,45,7);flight::beginAct(sample->Run);sample->Run.act.terrain=0x6fea;sample->Run.act.quality[0]=0;sample->Active=1;
         sample->other=sample->Run;sample->otherActive=1;sample->other.seed=79;
         TArray<uint8> raw;
         auto append=[&](int32 start,int32 end){raw.Append(reinterpret_cast<uint8*>(sample.Get())+start,end-start);};
@@ -87,11 +87,32 @@ void ActTour(){
         sample->collection.rack.store(0,uint16(1|(3<<6)));
         sample->Checksum=sample->Hash();
         raw.Reset();append(0,sizeof(FVoyage));
-        Check(test->ReadBytes(raw)&&test->Version==22&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
+        Check(test->ReadBytes(raw)&&test->Version==23&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
             test->collection.rack.pages==3&&test->collection.rack.reserve[0].piece&&
             test->collection.worn().pieces[flight::gearSlotOf(drop)]&&test->Active&&test->otherActive,
             TEXT("v21 preserves equipment, vault, preferences and both slots"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v21 rejects damaged record"));
+        sample->Version=22;sample->Run.act.quality[0]=1;
+        sample->Run.rules.reserved[1]=3;
+        sample->collection.rack.reliquary=uint16(4|(11<<6)|(2<<4));
+        sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
+        Check(test->ReadBytes(raw)&&test->Version==23&&test->Run.shieldCap()==70&&
+              test->collection.rack.reliquary&&test->Run.act.terrain==0x6fea&&!flight::wideFen(test->Run.act)&&
+              test->Active&&test->otherActive,TEXT("v22 keeps both save slots, tools, fourth amulet and previous banks"));
+        raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v22 rejects damaged record"));
+        sample->Version=23;
+        auto& marsh=sample->Run.act;
+        marsh.terrain=0x6feb;
+        marsh.beat[0]=flight::encounterFlag(0);
+        marsh.beat[5]=(6<<14)|(1<<17);
+        flight::encounterClock(marsh,1)=.75f;
+        sample->Run.p=flight::encounterPoint(marsh,1);
+        sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
+        Check(test->ReadBytes(raw)&&test->Run.act.beat[0]==marsh.beat[0]&&
+              flight::encounterStage(test->Run.act,0)==6&&flight::encounterStage(test->Run.act,1)==1&&
+              flight::encounterDelay(test->Run.act,1)==.75f&&!flight::wideFen(test->other.act),
+              TEXT("v23 pending objective, own receipt and old second slot"));
+        raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v23 rejects damaged record"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }
@@ -365,5 +386,63 @@ void ActTour(){
     if(frame==773)Key(EKeys::Two);
     if(frame==774){ui.compareHand=true;r.choice[2]=flight::QuickReprieve;}
     if(frame==777)Shot(TEXT("shared"));
-    if(frame==780)StopQA();
+    // Compose controlled, repeatable art and legibility probes. Real gameplay
+    // above drives all progression checks. Do not write these poses to a slot.
+    if(frame>=780&&frame<860){
+        const int scene=(frame-780)/8;
+        const TCHAR* titles[]={TEXT("banks"),TEXT("grove"),TEXT("tempest"),TEXT("village"),TEXT("abbey"),
+            TEXT("heart"),TEXT("invitation"),TEXT("annex"),TEXT("pack"),TEXT("pack-low")};
+        if((frame-780)%8==0){
+            flight::start(r,d.Profile,603711,5);flight::beginAct(r);
+            ui.page=Page::Play;ui.pickOpen=false;ui.previewCard=-1;ui.compareHand=false;
+            ui.quality=scene==9?0:2;InFlight=true;
+            constexpr int sites[]={0,2,3,5,7,4,0,7,1,1};
+            constexpr int skies[]={0,1,2,3,0,4,0,1,0,0};
+            if(scene==7)while(!flight::secretHall(r.act,7))r.act.plan=r.act.plan%255+1;
+            for(int t=0;t<16;++t){
+                r.seconds=t*flight::FrontSeconds+11+int((r.seed>>5)%3u);r.tick=17;
+                if(flight::fenWeather(r)==skies[scene])break;
+            }
+            const int site=sites[scene];
+            r.p=flight::land(r.act).sites[site].p;
+            if(scene==6){r.p=flight::encounterPoint(r.act,0);r.p.x-=1.8f;}
+            if(scene==7){r.act.beat[5]|=12;r.p=flight::hiddenRoom(r.act,7);r.p.x-=3.2f;}
+            if(scene>=8){
+                r.act.started=r.act.done=2;
+                r.nEnemies=8;
+                for(int j=0;j<8;++j){
+                    auto& foe=r.enemies[j];foe={};foe.uid=++r.serial;foe.type=j%3;foe.breed=j+1;
+                    foe.hp=foe.maxHp=300;foe.clock=3;foe.age=1;
+                    foe.p={r.p.x+(j<4?3.3f:-3.3f),r.p.y+(j%4-1.5f)*3.4f};
+                    foe.r=j==3?.9f:.58f;foe.dir={j<4?-1.f:1.f,0};
+                    if(j==0||j==6){foe.warn=.69f;foe.clock=5;}
+                }
+            }
+            Check(flight::wideFen(r.act)&&flight::fenWeather(r)==skies[scene],TEXT("Wide map and local sky"));
+        }
+        if((frame-780)%8==6)Shot(titles[scene]);
+    }
+    // Real deals in the extracted build, including both milestones. Verify
+    // retained card IDs after stepping rather than assuming a fixed slot.
+    if(frame>=860&&frame<892){
+        constexpr int levels[]={3,5,9,6};
+        const TCHAR* shots[]={TEXT("passives"),TEXT("callings"),TEXT("evolutions"),TEXT("rare-hand")};
+        const int part=(frame-860)/8;
+        if((frame-860)%8==0){
+            flight::start(r,d.Profile,5147,8);flight::beginAct(r);
+            r.level=levels[part];r.act.offered=r.level-1;
+            flight::step(r,{});
+            Check(r.reward&&r.act.offered==levels[part]&&flight::valid(r),TEXT("Validated live card IDs"));
+            ui.page=Page::Play;ui.pickOpen=true;ui.compareHand=true;ui.previewCard=-1;ui.quality=2;
+        }
+        if((frame-860)%8==5){
+            ui.pickOpen=true;ui.compareHand=true;
+        }
+        if((frame-860)%8==6){
+            Check(r.reward&&r.gift==(part==0?flight::Attunement:part==1?flight::Calling:part==2?flight::Evolution:flight::Normal),
+                TEXT("Personal hand still pending at the correct milestone"));
+            Shot(shots[part]);
+        }
+    }
+    if(frame==892)StopQA();
 }

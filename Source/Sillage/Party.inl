@@ -144,6 +144,10 @@ void PartyTick(float dt){
             }
         }
     }
+    if(fenTrial&&playing){
+        input={};
+        input.revive=!c.host&&Net.view.seconds>=1;
+    }
     if(effectsTrial&&playing){
         input={};
         if(c.host)input.skill=Net.view.tick>=32&&!Net.view.skill.uses;

@@ -29,8 +29,10 @@ static void measureHands(){
                 choose(r,0);continue;
             }
             assert(artSlot(r)==3);
-            assert(classArt(r.choice[0])&&classArt(r.choice[1])&&!classArt(r.choice[2]));
-            if(level%6==0)assert(rareCard(r.choice[0]));
+            int personal=0;bool premium=false;
+            for(int id:r.choice)if(classArt(id)){++personal;premium|=rareCard(id);}
+            assert(personal==2);
+            if(level%6==0)assert(premium);
             ++dealt;
             choose(r,(level+int(seed))%3);
         }
@@ -62,14 +64,14 @@ static void parties(){
         t.world.level=4;
         for(int i=0;i<3;++i){
             auto& h=t.heroes[i];
-            assert(artSlot(h)==3);const int at=0;
+            assert(artSlot(h)==3);const int at=classArt(h.choice[0])?0:1;
             assert(at>=0&&at<3);
             const int id=h.choice[at];
             assert(t.pick(i,2,at,true)&&h.stack(id)==1);
             assert(!t.pick(i,2,at,true));
             assert(t.pick(i,3,0,true));
             const int next=artSlot(h);
-            assert(next==3&&h.act.offered==4&&!classArt(h.choice[2]));
+            assert(next==3&&h.act.offered==4);
         }
         t.dealPersonal(3);
         assert(t.heroes[3].rng==saved&&t.heroes[3].choice[0]==waiting&&t.heroes[3].act.offered==2);

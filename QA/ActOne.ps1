@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha8\Windows',
+    [string]$Root='Livraison\ActI-Alpha94\Windows',
     [ValidateSet('Solo','Duo','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
     [switch]$UHD
@@ -20,14 +20,15 @@ if($Mode -in 'Solo','All'){
     $rows
     if($game.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ') -or
        !($rows -match '^PASS Act I sealed') -or !($rows -match '^PASS Act I isolated')){throw 'Solo ActTour failed'}
-    foreach($shot in 'settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared'){
+    $captures=@('settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared','banks','grove','tempest','village','abbey','heart','invitation','annex','pack','pack-low','passives','callings','evolutions','rare-hand')
+    foreach($shot in $captures){
         $png=Get-Item -LiteralPath (Join-Path (Split-Path -Parent $log) "$shot.png")
         if($png.LastWriteTimeUtc -lt $start){throw "Capture périmée $shot"}
         $image=[System.Drawing.Bitmap]::new($png.FullName)
         try{if($image.Width -ne $width -or $image.Height -ne $height){throw "Résolution incorrecte $shot"}}
         finally{$image.Dispose()}
     }
-    "PASS 24 captures ${width}x${height} ($Lang)"
+    "PASS $($captures.Count) captures ${width}x${height} ($Lang)"
 }
 # All stays local. Directory and Pair use Epic with a unique QA bucket.
 foreach($stage in 'Duo','Four','Directory','Pair'){

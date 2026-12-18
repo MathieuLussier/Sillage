@@ -1,7 +1,7 @@
 // One adventure. Solo and co-op use the same act.
 const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
 const TCHAR* actTitle()const{return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));}
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.8");}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.9.4");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }

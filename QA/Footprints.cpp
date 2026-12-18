@@ -120,8 +120,9 @@ int main(int argc,char** argv){
         assert(r.act.offered==j&&r.reward&&valid(r));
         assert(r.gift==(j==3?Attunement:j==5?Calling:Normal));
     }
+    const int selectedSpec=r.choice[0]+1;
     choose(r,0);step(r,{});
-    assert(r.spec==1&&!r.reward&&valid(r));
+    assert(r.spec==selectedSpec&&!r.reward&&valid(r));
     std::puts("PASS solo actions while choosing, deferred levels 2 through 5 resolved once in order");
     Act original=r.act;original.terrain=0;
     const auto next=marchWaypoint(original,Backwater[1],3);

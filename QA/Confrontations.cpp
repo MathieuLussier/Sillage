@@ -77,7 +77,7 @@ static Sample fight(int players,int pilot,int site,int trial,Style style){
         for(int i=0;i<players;++i)out.contacts+=aliveBefore[i]&&party.heroes[i].flash>.199f;
         out.seconds=Dt*(frame+1);
         if(w.act.done&(1<<site)){out.won=true;break;}
-        for(int j=0;j<w.nEnemies;++j)if(w.act.origins[j]==site){
+        for(int j=0;j<w.nEnemies;++j)if(w.act.origins[j]==site&&w.enemies[j].type>=15){
             const int now=w.enemies[j].action;
             out.casts+=now>action;action=now;
         }

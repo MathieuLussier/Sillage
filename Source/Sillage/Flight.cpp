@@ -304,12 +304,15 @@ void secret(Run& r,uint32_t bit){
     emit(r,Secret,r.p,15);
     earn(r,15);
 }
+static bool buried(const Run& r,const Enemy& e){
+    return !e.type&&e.phase&&wideFen(r.act)&&e.age<.64f+.29f*(e.uid%3);
+}
 Enemy* nearest(Run& r,V p,int skip=-1,float range=100,int skip2=-1){
     Enemy* target=nullptr;
     float d=range*range;
     for(int i=0;i<r.nEnemies;++i){
         Enemy& e=r.enemies[i];
-        if(r.act.active&&((e.type==20&&e.age<Entrance)||crossesWall(r.act,p,e.p,.05f)))continue;
+        if(r.act.active&&((e.type==20&&e.age<Entrance)||buried(r,e)||crossesWall(r.act,p,e.p,.05f)))continue;
         float dst=len2(e.p-p);
         if(e.hp>0&&e.uid!=skip&&e.uid!=skip2&&dst<d){d=dst;target=&e;}
     }
@@ -329,7 +332,8 @@ void combo(Run& r,int kind,V point){
 }
 #include "RelicHooks.inl"
 void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction=false){
-    if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance))return;
+    if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance)||buried(r,e))return;
+    if(e.ward&&n>=5){e.ward=0;n*=.55f;emit(r,Spark,e.p,1.6f);}
     if(n>=5&&!reaction)relicHit(r,e,n,crit,direct);
     if(e.mark>0)n*=1.5f;
     if(r.route.flags){
@@ -358,7 +362,13 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
         const V toHero=normal(r.p-e.p);
         if(!r.act.active||toHero.x*e.dir.x+toHero.y*e.dir.y>.25f)n*=.48f;
     }
-    if(e.elite==3&&direct)n*=.42f;
+    if(e.elite==3&&direct&&!wideFen(r.act))n*=.42f;
+    // A pulse breaks the swarm's formation. A direct shot still has value
+    // but cannot scatter it indefinitely with a stream of burn ticks.
+    if(e.breed==3&&!direct&&n>=5&&!reaction&&e.mark<.35f){
+        e.mark=1.18f;e.warn=0;e.clock=1.35f;
+        e.vel=normal(e.p-r.p)*8.f;
+    }
     if(e.type>=15&&e.phase>0)n*=.9f;
     if(e.type>=20&&direct)n*=.76f;
     // Late elite escorts wear armour against projectiles. Powers and elemental damage bypass it.
@@ -377,6 +387,13 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
     if(e.type>=20&&r.ritual.uid>0&&r.ritual.uid==e.uid){
         if(r.ritual.phase==0)n=lower(n,higher(0.f,e.hp-e.maxHp*.67f));
         if(r.ritual.phase==1)n=lower(n*.12f,higher(0.f,e.hp-1));
+    }
+    if(wideFen(r.act)&&e.type>=16&&e.type<=18){
+        // Soften a single outsized strike and simultaneous companion hits.
+        // The shell fractures with time. Every hit still inflicts damage.
+        const float chip=e.maxHp*.044f;
+        if(n>chip)n=chip+(n-chip)/(3.f+(n-chip)/(.095f*e.maxHp));
+        if(e.age<6.5f&&e.hp<e.maxHp*(.89f-.137f*e.age))n*=.19f;
     }
     const float real=higher(0.f,lower(n,e.hp));
     if(group){
@@ -626,6 +643,17 @@ static V enemyDrift(const Enemy& e,V d,float d2,V heading,bool fen){
     auto orbit=[&](float distance,float angular){return d*(d2>sq(distance)?2.2f:d2<sq(distance-2)?-1.6f:0.f)+flank*angular;};
     if(fen){
         // Match the same steering in prediction and in the authoritative tick.
+        if(type==6&&e.phase)return e.clock<.59f?V{}:orbit(7.f,1.77f);
+        switch(e.breed){
+        case 1:return orbit(7,1.35f);
+        case 2:return d*2.6f+flank*(1.15f*std::sin(2*e.age));
+        case 3:return e.mark>0?flank*.8f:d*3.45f+flank*(2.5f*std::sin(6*e.age));
+        case 4:return d*1.82f;
+        case 5:return orbit(8,1.44f);
+        case 6:return orbit(6,2.05f);
+        case 7:return d*1.75f+flank*.82f;
+        case 8:return d*3.04f+flank*(d2>sq(4)?3.5f:.7f);
+        }
         if(type==11&&e.r==.89f)return {};
         if(type==15)return e.clock<.42f?V{}:d*3.45f;
         if(type==16)return e.clock<.62f?V{}:d*2.15f;
@@ -880,6 +908,7 @@ void pilot(Run& r,Input input){
         emit(r,Pulse,r.p,3);
     }
     decay(r.power.cooldown);
+    if(!r.tick&&r.resonance.has(SlowPulse)&&r.hp<r.maxHp)heal(r,r.maxHp*.008f);
     if(input.cast)beginPower(r,input);
     technique(r,input);
     advancePower(r);
@@ -1023,11 +1052,27 @@ void spawn(Run& r,int type,V p,int elite=-1){
     r.seen|=1u<<type;
 }
 #include "MarchCombat.inl"
+static void removeFallen(Run& r,int i){
+    const int last=--r.nEnemies;
+    if(r.act.active)r.act.origins[i]=r.act.origins[last];
+    r.enemies[i]=r.enemies[last];
+    if(group){
+        group->attacker[i]=group->attacker[last];
+        group->igniter[i]=group->igniter[last];
+    }
+}
 void defeat(Run& r){
     auto u=r.perks;
     for(int i=r.nEnemies-1;i>=0;--i){
         Enemy& e=r.enemies[i];
         if(e.hp>0)continue;
+        if(!e.type&&e.phase&&wideFen(r.act)){
+            // The king's dead don't grant coins, XP, kill streaks, minions
+            // or a second cascade of on-kill effects. They own no objective.
+            emit(r,Kill,e.p,e.r,e.dir,{1,0});
+            removeFallen(r,i);
+            continue;
+        }
         if(group)group->select(group->attacker[i]);
         int type=e.type;
         V p=e.p;
@@ -1060,7 +1105,8 @@ void defeat(Run& r){
             r.ritual={};
         }
         if(design(r.gear.cloak)==7&&(r.kills+1)%10==0)heal(r,3);
-        emit(r,lord?Major:Kill,p,e.r,normal(p-r.p),{float(type+1),float(e.chill>0?1:e.burn>0?2:0)});
+        if(wideFen(r.act)&&!lord)salvageBone(r,e);
+        emit(r,lord?Major:Kill,p,e.r,normal(p-r.p),{float(e.breed&&e.breed<=8?25+e.breed:type+1),float(e.chill>0?1:e.burn>0?2:0)});
         count(r.kills);count(r.streak);count(r.slain[type]);
         if(r.weapon==Hourglass)decay(r.power.cooldown,.08f);
         if(r.armour==Chalice&&r.kills%12==0)heal(r,4);
@@ -1093,6 +1139,7 @@ void defeat(Run& r){
         }
         if(r.kills%13==0)earn(r);
         if(r.pending==5){value*=2;count(r.coins,r.coins-before);}
+        if(wideFen(r.act)&&r.coins>before)emit(r,ShardGain,p,float(r.coins-before),r.p);
         experience(r,value*(r.event==14?2:1));
         if(type==3){
             // Normal spawn consumes a wave budget, which is zero in the act.
@@ -1116,15 +1163,16 @@ void defeat(Run& r){
         if(r.event==11)spread(r,p,4,19,13);
         if(r.act.active){
             const int site=r.act.origins[i];
-            if(site&&--r.act.live[site]==0&&(site==4||site==5||site==8||r.act.progress[site]>=1))
+            // The king may fall before the last rat. Preserve his drop point
+            // through checkpoints but issue no loot until the entire pack dies.
+            if((site==5&&type==16)||(site==8&&type==18)){
+                r.act.progress[site]=1;
+                r.act.cache[site]=e.p;
+            }
+            if(site&&--r.act.live[site]==0&&(site==4||r.act.progress[site]>=1))
                 secureMarch(r,site,e.p);
-            r.act.origins[i]=r.act.origins[r.nEnemies-1];
         }
-        e=r.enemies[--r.nEnemies];
-        if(group){
-            group->attacker[i]=group->attacker[r.nEnemies];
-            group->igniter[i]=group->igniter[r.nEnemies];
-        }
+        removeFallen(r,i);
     }
 }
 void beam(Run& r,V p,V d,float radius,float delay,int src){
@@ -1232,15 +1280,18 @@ void ruler(Run& r,Enemy& e){
 }
 
 #include "Ritual.inl"
+#include "FenHunt.inl"
 void foes(Run& r,float dt){
     float difficultySpeed=movementRate(r);
+    const bool hunting=wideFen(r.act);
     int total=r.nEnemies;
     for(int i=0;i<total;++i){
         Enemy& e=r.enemies[i];
         if(e.hp<=0)continue;
         const V before=e.p;
         targetHero(r,e.p,{},false);
-        if(r.act.active&&!e.type&&e.phase&&e.age<.88f){
+        if(e.ward)--e.ward;
+        if(r.act.active&&!e.type&&e.phase&&e.age<.88f+(hunting?.29f*(e.uid%3):0.f)){
             e.age+=Dt;e.dir=normal(r.p-e.p);e.vel={};continue;
         }
         if(r.act.active&&e.type==20&&e.age<Entrance){
@@ -1277,11 +1328,21 @@ void foes(Run& r,float dt){
         // A withdrawn encounter cannot target the other bank. Return to the
         // clearing without erasing wounds or granting a second entrance.
         if(r.act.active&&r.act.origins[i]){
-            const auto& home=land(r.act).sites[r.act.origins[i]];
-            if(!nearMarch(r,home.p,home.radius+15.f)){
+            const int front=r.act.origins[i];
+            const auto home=frontArena(r.act,front);
+            const bool gallery=galleryFight(r.act,front);
+            if(!nearMarch(r,home.p,home.radius+(gallery?6.f:15.f))){
                 e.p=walkRoom(r,before,before+clip(home.p-before,delta*3.f),.35f);
                 e.dir=normal(home.p-e.p,e.dir);e.vel={};e.warn=e.rush=0;
                 e.clock=higher(e.clock,.55f);continue;
+            }
+            if(gallery&&len2(r.p-before)>sq(13.f)){
+                // Follow the bend before resuming attacks. Never shoot from
+                // the opposite chamber or chase a player beyond the approach.
+                const V target=dot(r.p-home.p,before-home.p)<0&&len2(before-home.p)>sq(4.f)?home.p:r.p;
+                const V next=home.p+clip(before+clip(target-before,delta*3.3f)-home.p,home.radius-1);
+                e.p=walkRoom(r,before,next,.35f);e.dir=normal(target-before,e.dir);
+                e.vel={};e.warn=e.rush=0;e.clock=higher(e.clock,.52f);continue;
             }
         }
         float last=e.age;
@@ -1330,7 +1391,8 @@ void foes(Run& r,float dt){
             zone(r,Blast,e.p,3.f,1.32f,type);
         if((r.route.tier>=2||r.route.event==5)&&markedFoe(r,e)&&int(last*.25f)!=int(e.age*.25f))
             spread(r,e.p,6,6,7,type,e.age*.7f);
-        if(e.elite>=0&&int(last*.31f)!=int(e.age*.31f)){
+        if(hunting&&e.elite>=0)fenBadge(r,e,last);
+        else if(e.elite>=0&&int(last*.31f)!=int(e.age*.31f)){
             switch(e.elite){
                 case 1:if(type<15)e.hp=lower(e.maxHp,e.hp+.10f*e.maxHp);else spawn(r,5,e.p+randomPos(r,2.f));break;
                 case 2:beam(r,e.p,normal(r.p-e.p),.56f,1.1f,type);break;
@@ -1341,11 +1403,25 @@ void foes(Run& r,float dt){
         }
         float d2=len2(r.p-e.p);
         V d=normal(r.p-e.p);
+        const bool specialist=e.breed>=1&&e.breed<=8;
+        const bool winding=e.warn>0;
         if(type>=20&&e.phase&&e.action==0){
             e.dir=d;
             if(decay(e.clock,r.act.active?.5f*(dt+delta):delta)==0){count(e.action);ruler(r,e);}
         }else if(r.pilot==2 && r.power.ticks && (e.powerHit&heroBit()) && type<15){
             e.vel={}; // Pin ordinary targets but keep their contact damage.
+        }else if(specialist)fenHunt(r,e,d,d2,delta,difficultySpeed);
+        else if(hunting&&e.elite==3&&e.warn>0&&e.rush==0){
+            if(!decay(e.warn,delta)){
+                // A locked distance and a cooldown are different actions.
+                count(e.action);
+                const V end=e.p+e.dir*e.clock;
+                if(!nearMarch(r,end,1.2f)&&!crossesWall(r.act,e.p,end,.45f)){
+                    e.p=walkRoom(r,e.p,end,.45f);
+                    emit(r,Chain,before,0,e.p);
+                }
+                e.clock=1.f;
+            }
         }else if(e.warn>0)decay(e.warn,delta);
         else if(e.rush>0){
             e.p=e.p+e.dir*(delta*(type>=15?25.f:21.f));
@@ -1354,6 +1430,9 @@ void foes(Run& r,float dt){
             e.dir=d;
             if(type==12)e.dir=normal(r.p+r.velocity*.42f-e.p);
             V drift=enemyDrift(e,d,d2,e.dir,r.act.active);
+            const bool archer=hunting&&(type==2||type==9||(type==6&&e.phase));
+            const bool occluded=archer&&crossesWall(r.act,e.p,r.p,.22f);
+            if(occluded)drift=d*2.f+side(d)*(e.uid%2?2.65f:-2.65f);
             if(r.act.active&&type==0&&d2<sq(2.4f)){
                 e.clock=lower(e.clock,.5f);
                 drift=d*(e.clock<.22f?4.2f:1.65f);
@@ -1364,7 +1443,10 @@ void foes(Run& r,float dt){
             // Frost still slows the whole stride, including a charge. A
             // crowned caster can keep weaving while their feet are rooted.
             const bool casting=r.act.active&&(type>=15||(type==11&&r.act.origins[i]==2));
-            if(decay(e.clock,casting?.5f*(dt+delta):delta)==0){
+            if(occluded)e.clock=higher(.44f,e.clock-delta);
+            else if(hunting&&e.clock<=delta&&(type==1||type==8||type==12||type==14)&&!pressureLane(r,e,r.p))
+                e.clock=.28f+.03f*(e.uid%7);
+            else if(decay(e.clock,casting?.5f*(dt+delta):delta)==0){
                 count(e.action);
                 e.clock=2.4f;
                 if(type>=15)ruler(r,e);
@@ -1377,9 +1459,14 @@ void foes(Run& r,float dt){
                         break;
                     case 1:if(d2<196)rush(e,.57f);else e.clock=.2f;break;
                     case 2:salvo(r,e,1,8);break;
+                    case 6:
+                        if(hunting&&e.phase){salvo(r,e,1,6.85f);e.clock=2.93f;}
+                        break;
                     case 7:
                         if(r.act.active){
-                            if(r.nEnemies<16+3*(group?group->count:1))enlist(r,0,6,e.p+randomPos(r,.8f));
+                            const int owner=r.act.origins[i];
+                            if(r.nEnemies<16+3*(group?group->count:1))
+                                enlist(r,dungeon(r.act,owner)?owner:0,6,e.p+randomPos(r,.8f));
                         }else{spawn(r,6,e.p+randomPos(r,.8f));spawn(r,6,e.p+randomPos(r,.8f));}
                         e.clock=3.6f;break;
                     case 8:beam(r,e.p,e.dir,.62f,1.06f,type);e.clock=3.2f;break;
@@ -1402,17 +1489,23 @@ void foes(Run& r,float dt){
         }
         // Guardians stay with their objective. Ranged foes cannot strand a relay on a side road.
         if(r.act.active&&r.act.origins[i]){
-            const auto& site=land(r.act).sites[r.act.origins[i]];
+            const auto site=frontArena(r.act,r.act.origins[i]);
             e.p=site.p+clip(e.p-site.p,site.radius-1);
         }
         e.p=walkRoom(r,before,e.p,r.act.active?.35f:r.vault.room?.3f:0.f);
-        if(r.act.active&&type==12&&e.rush>0&&e.warn<=0&&len2(e.p-before)<sq(.04f)){
+        if(r.act.active&&(type==12||specialist)&&e.rush>0&&e.warn<=0&&(!hunting||(!winding&&delta>.004f))&&len2(e.p-before)<sq(.04f)){
             // A wall stops a charge. Expose the knight briefly after a miss.
             e.rush=0;e.clock=2.8f;e.mark=1.45f;emit(r,Spark,e.p,1.5f);
         }
-        if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)&&!(r.act.active&&type==0)){
+        const bool melee=specialist?(!winding&&e.breed!=7&&e.rush>0&&e.warn<=0):!(r.act.active&&type==0);
+        if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)&&melee){
             const bool shove=r.act.active&&type==12&&e.rush>0&&e.warn<=0&&r.invuln<=0;
+            const float incoming=r.incoming;
             hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type);
+            if(hunting&&e.elite==1&&e.hp>0&&r.incoming>incoming){
+                e.hp=lower(e.maxHp,e.hp+.09f*e.maxHp);
+                emit(r,Chain,r.p,0,e.p);
+            }
             if(shove&&!r.dead&&r.flash>0){
                 const V from=r.p;
                 for(int step=0;step<8;++step)r.p=walkRoom(r,r.p,r.p+e.dir*.36f,.4f);
@@ -1450,7 +1543,8 @@ void areas(Run& r,float dt){
             if(d2<sq(z.r)&&r.ward<=0){heal(r,5);r.ward=.65f;}
             break;
         case Vortex:
-            if(d2<sq(z.r)&&r.dashTime<=0)pull[seat]=pull[seat]+normal(z.a-r.p,V{})*3.25f;
+            if(d2<sq(z.r)&&r.dashTime<=0)
+                pull[seat]=pull[seat]+normal(z.a-r.p,V{})*(z.source==17&&wideFen(r.act)?4.12f:3.25f);
             break;
         case Drain:if(d2<sq(dangerRadius(z))&&drainDelay(z)<0)hurt(r,9,z.source);break;
         default:
@@ -1556,8 +1650,8 @@ void openingBuffs(Run& h){
     if(h.meta[9])h.frenzy=3;
 }
 #include "Chambers.inl"
-void wave(Run& r){
-    if(r.act.active){marchStep(r);return;}
+void wave(Run& r,bool interact=false){
+    if(r.act.active){marchStep(r,interact);return;}
     decay(r.vault.flare);
     if(r.rest>0){
         if(decay(r.rest)>0)return;
@@ -1732,11 +1826,50 @@ void wave(Run& r){
 void dealCards(Run& r,const int* seen=nullptr,int allies=0,const Run* scene=nullptr);
 // Draw only when the owner is ready for the next hand. The PRNG belongs
 // to that seat, so deferring a choice never rerolls a pending hand.
+static void milestoneDeal(Run& r,int (&ids)[4],bool signature);
 void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
     if(!handLevel)handLevel=r.level;
+    // Combat, loot and the time spent looking at a hand must not consume
+    // the next roll. The actual build and health still affect eligibility.
+    struct PreserveRandom {
+        Run& owner;uint32_t before;
+        ~PreserveRandom(){if(wideFen(owner.act))owner.rng=before;}
+    } restore{r,r.rng};
+    if(wideFen(r.act)){
+        uint32_t key=r.seed^(uint32_t(r.act.seat+1)*0x9e3779b9u)^
+            (uint32_t(r.pilot+1)*0x85ebca6bu)^(uint32_t(handLevel)*0xc2b2ae35u);
+        key^=key>>16;key*=0x7feb352du;key^=key>>15;key*=0x846ca68bu;key^=key>>16;
+        r.rng=key?key:1;
+    }
     r.reward=true;r.gift=Normal;r.heat=0;r.premium=false;
     if(handLevel==3||handLevel==7){
         r.gift=Attunement;
+        if(wideFen(r.act)){
+            // Separate pools at the two milestones. Neither the ally nor a
+            // weapon determines the hero's identity. No reroll on reconnect.
+            constexpr int motif[NPilots][2]={
+                {Thornward,RedWake},{RedWake,Thornward},{RedWake,Thornward},
+                {BlackIce,Thornward},{Firefly,Thornward},{RedWake,Firefly},
+                {BlackIce,RedWake},{RedWake,Thornward},{LastRites,TwinSouls}};
+            // Two disjoint packs. Shuffle only from immutable personal context,
+            // so finishing an encounter or deferring a choice cannot reroll it.
+            int order[]={Tempo,IronHide,SlowPulse,RelayStep,SecondWind,HandOff};
+            uint32_t shuffle=r.seed^((uint32_t(r.act.seat)+11u)*0x9e3779b9u)^uint32_t(r.pilot*9871);
+            for(int j=5;j>0;--j){
+                shuffle=shuffle*1664525u+1013904223u;
+                int k=int((shuffle>>8)%uint32_t(j+1));
+                int a=order[j];order[j]=order[k];order[k]=a;
+            }
+            const int phase=handLevel==7?1:0;
+            const int first=phase*3;
+            int options[]={motif[r.pilot][phase^int((shuffle>>20)&1)],order[first],order[first+1],order[first+2]};
+            for(int& id:options)if(r.resonance.has(id)){
+                for(int n=Tempo;n<PassiveEnd;++n)if(!r.resonance.has(n)&&
+                   n!=options[1]&&n!=options[2]&&n!=options[3]){id=n;break;}
+            }
+            milestoneDeal(r,options,true);
+            return;
+        }
         int bag[RedWake]{},n=0;
         for(int i=1;i<=RedWake;++i){
             if(r.resonance.has(i))continue;
@@ -1748,7 +1881,10 @@ void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
         for(int& card:r.choice){int k=toss(r,n);card=bag[k];bag[k]=bag[--n];}
     }else if(handLevel==5||handLevel==9){
         r.gift=handLevel==5?Calling:Evolution;
-        r.choice[0]=0;r.choice[1]=1;r.choice[2]=handLevel==5?0:2;
+        if(wideFen(r.act)){
+            int options[]={0,1,2,3};
+            milestoneDeal(r,options,false);
+        }else{r.choice[0]=0;r.choice[1]=1;r.choice[2]=handLevel==5?0:2;}
     }else{
         r.premium=(handLevel==2&&r.meta[19])||handLevel%6==0;
         dealCards(r,nullptr,allies,scene);
@@ -1763,6 +1899,7 @@ void draft(Run& r){
             r.xp-=r.need;
             count(r.level);
             r.need=wildFen(r.act)?54.f+lower(20,r.level)*3.f:42.f+lower(20,r.level)*2.f;
+            if(wideFen(r.act))r.need/=1.12f;
         }
         // Pending hands are stable. Deal them in level order, just like Team::dealPersonal.
         if(!group&&!r.reward&&r.act.offered<r.level){
@@ -1801,6 +1938,7 @@ static bool readyForHand(const Run& h,const Run& scene,int id,int own,int allies
             (h.pilot==0&&(id==NPerks+4||id==NPerks+6))))return false;
     }
     if(!h.act.active||id>=NPerks)return true;
+    if(wideFen(h.act)&&!travellerCard(h,id))return false;
     if(!hasCardSource(h,id,own,allies))return false;
     if(h.pending==9&&(id==22||id==32||id==50))return false;
     if(id==50&&(scene.act.done&14)==14)return false;
@@ -1989,7 +2127,7 @@ void step(Run& r,Input input){
     if(r.dead||(r.reward&&!r.act.active)||r.route.choosing||r.route.ending)return;
     ++r.tick;
     if(r.tick>=60){r.tick=0;count(r.seconds);}
-    wave(r);
+    wave(r,input.revive);
     if((r.reward&&!r.act.active)||r.route.choosing||r.route.ending||r.vault.entrance>0)return;
     pilot(r,input);
     float dt=r.slow>0?Dt*.1f:Dt;
@@ -2004,7 +2142,7 @@ void choose(Run& r,int slot){
     if(r.gift!=Normal){
         const int id=r.choice[slot];
         if(r.gift==Attunement){
-            if(id<1||id>RedWake||r.resonance.has(id)||r.resonance.passives[1])return;
+            if(id<1||id>=PassiveEnd||r.resonance.has(id)||r.resonance.passives[1])return;
             r.resonance.passives[r.resonance.passives[0]?1:0]=uint8_t(id);
         }else if(r.gift==Caravan){
             // With no vouchers left the same three slots carry free supplies.
@@ -2013,7 +2151,7 @@ void choose(Run& r,int slot){
             else if(slot==0)protect(r,35);
             else {r.power.cooldown=0;r.skill.cooldown=0;r.frenzy=8;}
         }else if(r.gift==Calling){
-            if(slot>1||r.spec)return;
+            if(r.spec||id<0||id>(wideFen(r.act)?3:1)||(!wideFen(r.act)&&slot==2))return;
             r.spec=id+1;
         }else if(r.gift==Evolution)r.path=id+1;
         else if(id==Mend)heal(r,25);
@@ -2129,23 +2267,23 @@ bool valid(const Run& r){
            (a.won()&&((a.done&14)!=14||!(a.taken&16)))||a.won()!=bool(r.route.ending))return false;
         for(int j=0;j<SiteCount;++j)if(!(a.progress[j]>=0&&a.progress[j]<=1&&
             a.live[j]>=0&&a.live[j]<=MaxEnemies&&a.quality[j]>=0&&a.quality[j]<=4&&
-            a.next[j]>=0&&a.next[j]<=120&&a.beat[j]>=0&&a.beat[j]<(j==5&&wildFen(a)?16384:128)&&finite(a.cache[j])))return false;
+            a.next[j]>=0&&a.next[j]<=120&&a.beat[j]>=0&&a.beat[j]<encounterBeatLimit(a,j)&&finite(a.cache[j])))return false;
     }
     if(r.gift==Attunement){
         if(!r.act.active||r.resonance.passives[1])return false;
-        for(int id:r.choice)if(id<1||id>RedWake||r.resonance.has(id))return false;
+        for(int id:r.choice)if(id<1||id>=PassiveEnd||r.resonance.has(id))return false;
     }
     if(!routeValid(r)||!r.seed||!r.rng||r.biome<0||r.biome>=5||r.pilot<0||r.pilot>=NPilots||r.wave<1||r.level<1||
         r.power.ticks>Powers[r.pilot].ticks||!(r.power.cooldown>=0&&r.power.cooldown<=14)||
         !(r.power.yaw>=-3.142f&&r.power.yaw<=3.142f)||r.nEnemies<0||r.nEnemies>MaxEnemies||r.nZones<0||r.nZones>MaxZones||
         r.nShots<0||r.nShots>MaxShots||r.nFx<0||r.nFx>MaxFx||r.lastHit< -1||r.lastHit>=NTypes||
         r.event< -1||r.event>=NEvents||r.tick<0||r.tick>=60||r.secrets>=8||r.seen>=(1u<<NTypes)||r.regions>=32)return false;
-    if(!legalTree(r.talents)||traitSpent(r.talents)>MaxTraining||r.path<0||r.path>3||
+    if(!legalTree(r.talents)||traitSpent(r.talents)>MaxTraining||r.path<0||r.path>(wideFen(r.act)?4:3)||
         r.weapon<0||r.weapon>Aegis-1||(r.armour&&(r.armour<Aegis||r.armour>=Mend))||
-        r.gift<Normal||r.gift>Attunement||r.spec<0||r.spec>2||r.criticals<0||r.criticals>MaxCounter)return false;
+        r.gift<Normal||r.gift>Attunement||r.spec<0||r.spec>(wideFen(r.act)?4:2)||r.criticals<0||r.criticals>MaxCounter)return false;
     for(int n:r.slain)if(n<0||n>MaxCounter)return false;
     for(float n:{r.healing,r.blocked,r.powerDamage,r.bestHit,r.attune})if(!(n>=0&&n<1.e30f))return false;
-    if(r.rules.reserved[1]>3||r.rules.challenge<0||r.rules.challenge>3||r.rules.spent<0||r.rules.spent>r.perks[58]||
+    if((!wideFen(r.act)&&r.rules.reserved[1]>3)||r.rules.challenge<0||r.rules.challenge>3||r.rules.spent<0||r.rules.spent>r.perks[58]||
         r.rules.carry<0||r.rules.carry>=100||!(r.rules.bank>=0&&r.rules.bank<=16))return false;
     for(auto id:r.rules.recent)if(id>CardCount)return false;
     if(r.pilot==6&&r.line.target>15)return false;
@@ -2158,10 +2296,17 @@ bool valid(const Run& r){
     for(auto rank:r.line.ranks)if(rank>MaxRank)return false;
     if(r.line.cursor>=4||r.line.known>15||r.line.streak<0||r.line.streak>3||r.line.target<0)return false;
     for(float t:{r.line.guard,r.line.tempo,r.line.ember})if(!(t>=0&&t<=20))return false;
-    for(const auto& node:r.line.nodes)if(!(node.life>=0&&node.life<=9&&len2(node.p)<(r.act.active?57600:1024)))return false;
+    for(const auto& node:r.line.nodes)if(!(node.life>=0&&node.life<=9&&len2(node.p)<(r.act.active?(wideFen(r.act)?102400:57600):1024)))return false;
     if(r.gift && (!r.reward||r.heat!=0||r.premium))return false;
-    if(r.gift==Calling&&(r.spec||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=0))return false;
-    if(r.gift==Evolution&&(r.path||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=2))return false;
+    if(r.gift==Calling||r.gift==Evolution){
+        if(r.gift==Calling?r.spec!=0:r.path!=0)return false;
+        if(wideFen(r.act)){
+            for(int i=0;i<3;++i){
+                if(r.choice[i]<0||r.choice[i]>3)return false;
+                for(int j=0;j<i;++j)if(r.choice[i]==r.choice[j])return false;
+            }
+        }else if(r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=(r.gift==Calling?0:2))return false;
+    }
     if(r.gift==Legendary&&(r.choice[0]<Fang||r.choice[0]>=Aegis||r.choice[1]<Aegis||r.choice[1]>=Mend||r.choice[2]!=Mend))return false;
     if(r.stage>3||r.waiting>waveSize(r)||(r.rest>0&&(r.waiting||r.nEnemies)))return false;
     if(r.pending<0||r.pending>WindCount||!(r.heat==0||r.heat==1))return false;
@@ -2170,7 +2315,7 @@ bool valid(const Run& r){
     for(int k:r.meta)if(k<0||k>1)return false;
     for(int n:{r.seconds,r.kills,r.bosses,r.casts,r.coins,r.wave,r.level,r.serial,int(r.stage),r.pending,r.queued,r.streak,
         r.maxStreak,r.eliteKills,r.shrines,r.bestPower,r.parries})if(n<0||n>MaxCounter)return false;
-    if(!(len2(r.p)<=sq(r.act.active?200.f:Arena)&&r.hp>=0&&r.maxHp>0&&r.hp<=r.maxHp&&r.maxHp<1000&&r.need>=1&&r.shield>=0&&r.shield<=r.shieldCap()))return false;
+    if(!(len2(r.p)<=sq(r.act.active?(wideFen(r.act)?280.f:200.f):Arena)&&r.hp>=0&&r.maxHp>0&&r.hp<=r.maxHp&&r.maxHp<1000&&r.need>=1&&r.shield>=0&&r.shield<=r.shieldCap()))return false;
     for(V v:{r.velocity,r.dir,r.power.focus,r.dashDir})if(!finite(v))return false;
     for(float f:{r.waveTime,r.rest,r.eventTime,r.xp,r.need,r.dashCD,r.dashMax,r.dashTime,r.invuln,r.flash,
         r.spawn,r.fire,r.slow,r.frenzy,r.special,r.pulse,r.ward,r.delay,r.grace,r.heat,r.incoming,r.dealt})
@@ -2178,7 +2323,8 @@ bool valid(const Run& r){
     for(int i=0;i<r.nEnemies;++i){
         const auto& e=r.enemies[i];
         if(r.act.active&&r.act.origins[i]>=SiteCount)return false;
-        if(e.type<0||e.type>=NTypes||e.elite< -1||e.elite>=8||!finite(e.p)||!finite(e.dir)||!finite(e.vel)||
+        if(e.type<0||e.type>=NTypes||e.breed>10||e.ward>240||((e.breed||e.ward)&&!wideFen(r.act))||e.elite< -1||e.elite>=8||!finite(e.p)||!finite(e.dir)||!finite(e.vel)||
+           (e.breed>8&&(e.type<16||e.type>18))||(e.breed&&e.breed<=8&&(e.type>=5||e.type==3||e.elite>=0))||
            !(e.maxHp>0&&e.maxHp<1.e6f&&e.hp<=e.maxHp&&e.hp>=-1.e6f&&e.r>0&&e.r<5&&e.age>=0&&e.age<7201)
            ||e.spare||e.phase<0||e.phase>1||e.powerHit>1||e.reactionTime>48||e.reactionType>3||(e.reactionTime&&!e.reactionType)||e.action<0||e.action>MaxCounter)return false;
         for(float f:{e.flash,e.chill,e.burn,e.warn,e.clock,e.rush,e.mark})if(!(f>=0&&f<1000))return false;

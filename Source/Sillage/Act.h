@@ -46,7 +46,9 @@ struct Act {
 // index the same immutable site and road tables using the host's plan.
 // Act I pressure is intrinsic, leaving the later Curse rules independent.
 inline constexpr float FenLife=1.32f,FenDamage=1.25f;
-inline bool wildFen(const Act& a){return a.terrain==0x6fea&&a.plan!=0;}
+inline bool wideFen(const Act& a){return a.terrain==0x6feb&&a.plan!=0;}
+inline bool wildFen(const Act& a){return wideFen(a)||(a.terrain==0x6fea&&a.plan!=0);}
+inline bool secretHall(const Act& a,int site);
 struct Bend { int a,b; float radius; V axis; float inverse; };
 inline constexpr int FenNodes=33, FenSpans=34;
 // Terrain generation owns the transforms, even on a headless host.
@@ -56,14 +58,14 @@ struct FenLayout {
     FenFooting solids[11]{}; // lodge, two watch posts and up to four arches
     int solidCount=0;
     void placeBuildings(int plan);
-    ActSite sites[SiteCount]{};
+    ActSite sites[SiteCount]{},annex[2]{};
     ActPath paths[9]{};
     // The tenth branch leads to the drowned vault. Every bend is a vertex
     // for navigation as well as a physical junction in the playable terrain.
     V node[FenNodes]{};
     Bend spans[FenSpans]{};
     float costs[SiteCount][FenNodes]{};
-    void weave(int k){
+    void weave(int k,bool wide){
         uint32_t state=0x5e4dd32bu+uint32_t(k)*334214467u;
         auto draw=[&](int n){
             state^=state<<13;state^=state>>17;state^=state<<5;
@@ -78,6 +80,17 @@ struct FenLayout {
         sites[6]={{-104.f+draw(32),-bank*(67.f+draw(16))},12};
         sites[7]={{-50.f+draw(30),bank*(64.f+draw(19))},17};
         sites[8]={{4.f+draw(17),-bank*(59.f+draw(21))},15};
+        // Keep the causeway and gate exactly where they were. Broaden
+        // bends and push the two outer banks away from the direct path.
+        if(wide){
+            for(int site:{5,6,7,8}){
+                sites[site].p.y*=1.36f;
+                sites[site].radius+=3.f;
+            }
+            sites[5].p.x-=13;
+            sites[6].p.x-=8;
+            sites[2].radius+=2;
+        }
         for(int i=0;i<SiteCount;++i)node[i]=sites[i].p;
         paths[4]={draw(2),5,5.5f};
         paths[5]={5,draw(2)?7:2,6.f};
@@ -107,7 +120,7 @@ struct FenLayout {
                 V axis={node[v].x-node[u].x,node[v].y-node[u].y};
                 const float d2=axis.x*axis.x+axis.y*axis.y;
                 const float width=i==3?7.f:path.radius+1.15f+(draw(7)-2)*.8f;
-                spans[i*3+j]={u,v,width,axis,1.f/d2};
+                spans[i*3+j]={u,v,width*(wide?(i>=4?1.32f:i==3?1.f:1.11f):1.f),axis,1.f/d2};
             }
         }
         // The flooded vault and the crypt continue beyond the forest paths.
@@ -118,8 +131,16 @@ struct FenLayout {
             node[entry+1]=node[entry];
             const float dir=node[site].y<0?-1.f:1.f;
             node[entry+1].x+=draw(2)?5.f:-5.f;
-            node[entry+1].y+=dir*15.f;
-            node[site].y+=dir*32.f;
+            node[entry+1].y+=dir*(wide?20.f:15.f);
+            node[site].y+=dir*(wide?44.f:32.f);
+            if(wide){
+                Act key{};key.plan=uint8_t(k);key.terrain=0x6feb;
+                if(secretHall(key,site)){
+                    auto& room=annex[site-6];
+                    room={node[entry+1],6.f};
+                    room.p.x+=node[entry+1].x>node[entry].x?16.f:-16.f;
+                }
+            }
             sites[site].p=node[site];
             for(int j=0;j<30;++j){
                 if(spans[j].a==site)spans[j].a=entry;
@@ -128,7 +149,7 @@ struct FenLayout {
             for(int j=0;j<2;++j){
                 const int u=entry+j,v=j?site:entry+1;
                 V axis={node[v].x-node[u].x,node[v].y-node[u].y};
-                spans[entry+1+j]={u,v,j?5.4f:6.25f,axis,1.f/(axis.x*axis.x+axis.y*axis.y)};
+                spans[entry+1+j]= {u,v,wide?(j?6.7f:7.6f):(j?5.4f:6.25f),axis,1.f/(axis.x*axis.x+axis.y*axis.y)};
             }
         }
         placeBuildings(k);
@@ -151,15 +172,15 @@ struct FenLayout {
 };
 inline const FenLayout& land(const Act& a){
     struct Book {
-        FenLayout plans[511]{};
+        FenLayout plans[766]{};
         Book(){
-            for(int k=0;k<=510;++k){
+            for(int k=0;k<=765;++k){
                 auto& m=plans[k];
                 for(int i=0;i<SiteCount;++i)m.sites[i]=SitesAct[i];
                 int j=0;
                 for(auto road:PathsAct)m.paths[j++]=road;
                 if(!k)continue;
-                if(k>255){m.weave(k-255);continue;}
+                if(k>255){m.weave(1+(k-1)%255,k>510);continue;}
                 // Keep the ford, quay and gate aligned with physical collision.
                 m.sites[2].p={float(k%7-3),float(1+(k*13)%9)};
                 m.sites[5].p={float(-35+(k*5)%12),float(22+(k*7)%9)};
@@ -173,7 +194,7 @@ inline const FenLayout& land(const Act& a){
         }
     };
     static const Book book;
-    return book.plans[a.plan+(wildFen(a)?255:0)];
+    return book.plans[a.plan+(wideFen(a)?510:wildFen(a)?255:0)];
 }
 inline uint8_t fenPlan(uint32_t seed){
     seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;
@@ -210,7 +231,7 @@ inline float fenRadius(const Act& a,int site){
 }
 // Road supplies are per traveller. beat[0] holds seven personal bits.
 // beat[8] is the shared ambush mask (that guardian has no assault waves).
-inline int supplyCount(const Act& a){return a.plan?3+a.plan%5:0;}
+inline int supplyCount(const Act& a){return wideFen(a)?2+(a.plan/4)%3:a.plan?3+a.plan%5:0;}
 inline bool haunted(const Act& a,int i){return a.plan&&(i+a.plan/5)%supplyCount(a)<1+(a.plan/11)%3;}
 inline V supplyAt(const Act& a,int i){
     const auto& map=land(a);
@@ -235,3 +256,6 @@ V cryptTrap(const Act& a,int lane);
 struct Run;
 void beginAct(Run& r,int seat=0);
 int actSource(int site);
+
+inline V hiddenRoom(const Act& a,int site){return land(a).annex[site-6].p;}
+#include "EncounterDeck.h"

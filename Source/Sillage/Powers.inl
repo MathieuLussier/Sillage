@@ -19,6 +19,17 @@ void beginPower(Run& r,const Input& input){
     emit(r,PowerCast,r.p,powerRadius(r),target);
     castDiscipline(r,target);
     castArts(r,r.p,target);
+    if(r.path==4)switch(r.pilot){
+    case 0:wardCircle(r,16,0);break;
+    case 1:protect(r,20);r.dashCD=0;break;
+    case 2:markRing(r,target,6,5,false,true);break;
+    case 3:blaze(r,r.p,7,5);break;
+    case 4:rime(r,r.p,8);protect(r,10);break;
+    case 5:r.frenzy=higher(r.frenzy,3.f);decay(r.skill.cooldown,3);break;
+    case 6:markRing(r,target,7,4,true,true);break;
+    case 7:blaze(r,target,6,5);heal(r,8);break;
+    case 8:markRing(r,r.p,8,4,true,true);r.skill.cooldown=0;break;
+    }
     if(r.pilot==8){
         const int countPets=legion(r).size;
         if(r.talent(10))heal(r,2.f*countPets);

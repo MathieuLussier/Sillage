@@ -183,7 +183,7 @@ static void terrain(){
     r.resonance.passives[0]=0;
     assert(!valid(r));
     r.resonance.passives[0]=RedWake;
-    r.resonance.passives[1]=RedWake+1;
+    r.resonance.passives[1]=PassiveEnd;
     assert(!valid(r));
     std::puts("PASS 9 heroes x 9 sites, 2 valid attunements per hero, invalid IDs and duplicates rejected");
 }

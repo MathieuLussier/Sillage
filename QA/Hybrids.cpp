@@ -116,11 +116,14 @@ static void guards(){
             assert(opening(r,e)==1);
         }
         assert(e.opened==15);group=nullptr;
-        auto& b=prepare(7);b.mark=4;b.hp=b.maxHp=10000;
-        for(int i=1;i<6;++i){r.enemies[i]=b;r.enemies[i].uid=++r.serial;}
-        r.nEnemies=6;r.talents=rank==1?0:1<<7;
-        Input in{};in.skill=true;technique(r,in);
-        assert(r.shield==(rank==1?12:24));
+        for(int marked:{0,1,6}){
+            auto& b=prepare(7);b.hp=b.maxHp=10000;
+            for(int i=1;i<6;++i){r.enemies[i]=b;r.enemies[i].uid=++r.serial;}
+            for(int i=0;i<marked;++i)r.enemies[i].mark=4;
+            r.nEnemies=6;r.talents=rank==1?0:1<<7;
+            Input in{};in.skill=true;technique(r,in);
+            assert(r.shield==lower(4,marked)*(rank==1?5:8));
+        }
         prepare(8);r.spec=1;r.artRank(10)=uint8_t(rank);r.power.cooldown=10;
         assert(readyForHand(r,r,NPerks+10,0,0)==(rank<MaxRank));
         shiftArts(r,{});assert(!r.signature.echo&&r.power.cooldown==10);
@@ -174,8 +177,8 @@ static void forks(){
             r.level=r.act.offered=level;actHand(r);
             for(int i=0;i<3;++i)offers[level][i]=r.choice[i];
             const int want=level==2?60:level==4?61:-1;
-            if(want>=0&&r.choice[0]!=want&&r.choice[1]!=want)break;
-            picked[level]=int(want>=0&&r.choice[1]==want);
+            if(want>=0&&r.choice[0]!=want&&r.choice[1]!=want&&r.choice[2]!=want)break;
+            picked[level]=want<0?0:r.choice[0]==want?0:r.choice[1]==want?1:2;
             choose(r,picked[level]);
             if(level!=6)continue;
             assert(r.art(0)&&r.art(1)&&r.hollow()&&valid(r));

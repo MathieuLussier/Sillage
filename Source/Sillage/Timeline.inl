@@ -133,7 +133,14 @@ struct Playback {
             // origins is indexed by the enemy array, which still comes from a.
             for(int i=0;i<out.nEnemies;++i)out.act.origins[i]=a.run.act.origins[i];
             out.heat=hand.heat;out.premium=hand.premium;out.level=hand.level;
-            out.line=hand.line;out.resonance=hand.resonance;
+            // Keep the local reward and its visible consequences on the
+            // same snapshot. Scene poses and enemy origins still interpolate.
+            out.line=hand.line;out.resonance=hand.resonance;out.signature=hand.signature;
+            out.rules=hand.rules;out.spec=hand.spec;out.path=hand.path;out.pending=hand.pending;
+            out.hp=hand.hp;out.maxHp=hand.maxHp;out.shield=hand.shield;out.dead=hand.dead;
+            out.coins=hand.coins;out.xp=hand.xp;out.need=hand.need;
+            out.power.cooldown=hand.power.cooldown;out.skill.cooldown=hand.skill.cooldown;
+            out.dashCD=hand.dashCD;out.dashMax=hand.dashMax;out.frenzy=hand.frenzy;
             for(int i=0;i<3;++i)out.choice[i]=hand.choice[i];
             for(int i=0;i<flight::NPerks;++i)out.perks[i]=hand.perks[i];
         }

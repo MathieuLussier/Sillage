@@ -100,7 +100,10 @@ struct Input { V move{}, aim{}; bool manual=false, dash=false, cast=false; V tar
 struct Enemy {
     V p{}, dir{1,0}, vel{};
     float r=0.5f, hp=0, maxHp=0, flash=0, chill=0, burn=0, warn=0, clock=0, age=0, rush=0, mark=0;
-    int type=0, elite=-1;
+    // The upper half of the former v22 type is zero for all 25 base types.
+    int type:16=0;
+    unsigned breed:8=0, ward:8=0;
+    int elite=-1;
     // Existing v21 phases are 0/1. The high byte stays with this enemy
     // when the host compacts the array. Opening strikes are personal.
     int16_t phase:8=0;
@@ -123,7 +126,7 @@ struct Zone {
     float r=0, time=0, total=0;
     int kind=0, source=0;
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
-enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire };
+enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire, ShardGain };
 struct Fx { int kind=0; V p{}, b{}, c{}; float value=0; }; // PowerCast origin->focus; PowerWave center and radius; Dash/Chain p->b; Pulse radius value; Impact/Critical damage; Kill/Major radius
 enum Gift { Normal, Evolution, Legendary, Calling, Caravan, Attunement };
 enum Relic { None, Fang, Comet, Hourglass, Emberbrand, Stormbow, Aegis, Frostmail, Wings, Briars, Chalice, Mend };
@@ -234,6 +237,16 @@ struct Run {
     const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}
     bool talent(int id) const { return (talents & (1<<id))!=0; }
 };
+// Rarity is intrinsic to a power. Ranks are acquired independently.
+inline int powerRarity(int gift,int id){
+    if(gift==Attunement)return id==TwinSouls||id==HandOff?2:
+        id==Tempo||id==IronHide||id==SlowPulse?0:1;
+    if(gift==Calling||gift==Evolution)return id==3?2:id==0?0:1;
+    if(rareCard(id))return 2;
+    if(classArt(id))return (id-NPerks)%2;
+    return id==DeepReserve||id==3||id==8||id==11||id==20||id==22||id==24||id==27||id==34||
+        id==37||id==41||id==43||id==47||id==52?1:0;
+}
 bool bankAct(const Run& run,Collection& book,Profile& profile,int& receipt);
 void migrateRanks(Run& r);
 void restoreRun7(Run& r,const void* bytes);
@@ -251,7 +264,7 @@ float guardianShot(const Run& r);
 V constrainRoom(const Run& r,V point,float margin=0);
 void arrive(Run& h,int seat);
 bool guardianFloor(const Run& r);
-extern const Text Calls[NPilots][2];
+extern const Text Calls[NPilots][4];
 int destination(const Run& r,int slot);
 int encounter(const Run& r,int slot);
 void embark(Run& r,int tier=0);
@@ -304,7 +317,7 @@ struct PowerStats {
     int beats, ticks;
     float delay, radius, damage, finish, heal, shield;
 };
-extern const Text Paths[NPilots][3], Gear[Mend+1], Disciplines[NPilots][12], Creatures[NTypes], Sites[5];
+extern const Text Paths[NPilots][4], Gear[Mend+1], Disciplines[NPilots][12], Creatures[NTypes], Sites[5];
 inline constexpr int Ranks[]={80,200,400,700,1200,1800,2400,3000,4200,6000};
 int points(const Profile& p,int pilot);
 inline constexpr int TraitCount=21, RefundTraits=TraitCount, MaxTraining=10;

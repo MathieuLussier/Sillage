@@ -64,7 +64,7 @@ float critChance(const Run& r,bool manual){
     return chance;
 }
 float resistance(const Run& r){
-    return 1-(1-.01f*roll(r.gear.pieces[2]))*(setCount(r.gear,2)>=2?.92f:1.f)*(1-.01f*roll(r.gear.cloak))*(r.armour==Aegis?.82f:1.f)*(r.pending==4?.6f:r.pending==5?1.3f:1.f);
+    return 1-(r.resonance.has(IronHide)?.9f:1.f)*(1-.01f*roll(r.gear.pieces[2]))*(setCount(r.gear,2)>=2?.92f:1.f)*(1-.01f*roll(r.gear.cloak))*(r.armour==Aegis?.82f:1.f)*(r.pending==4?.6f:r.pending==5?1.3f:1.f);
 }
 float stride(const Run& r){
     static constexpr float speeds[]={8,7,7.7f,8.7f,7.7f,8.1f,7.65f,8.35f,7.85f};
@@ -80,7 +80,7 @@ float attackRate(const Run& r){
         rate*=close?2.f:.5f;
     }
     if(r.pilot==5)rate*=1+.85f*(1-r.hp/r.maxHp);
-    return rate*(r.charm==5?1.15f:1.f)*(1+.01f*roll(r.gear.pieces[4]))*(legendary(r.gear,4)&&r.hp<=r.maxHp*.5f?1.25f:1.f)/times[r.pilot];
+    return rate*(r.resonance.has(Tempo)?1.15f:1.f)*(r.charm==5?1.15f:1.f)*(1+.01f*roll(r.gear.pieces[4]))*(legendary(r.gear,4)&&r.hp<=r.maxHp*.5f?1.25f:1.f)/times[r.pilot];
 }
 PowerStats powerStats(const Run& r){
     const int k=r.pilot,b=r.path;

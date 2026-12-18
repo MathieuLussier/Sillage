@@ -1,6 +1,7 @@
 #pragma once
 #include "FlightUI.h"
 #include "ActMusic.h"
+#include "FenAtmosphere.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
@@ -9,7 +10,7 @@
 struct FOrchestre
 {
     static constexpr int SteamCue=50, PrisonCue=51, SoulCue=52;
-    static constexpr int FileCount=SoulCue+1;
+    static constexpr int FileCount=89;
     struct FVoice { int id; float cursor,pitch,gain,pan; };
     // Offline capture uses the same sample mixer and avoids device timing.
     bool capture=false;
@@ -54,31 +55,35 @@ struct FOrchestre
         Bus.Reset();
     }
     static bool Priority(int id){
-        return id==4||id==11||id==45||id==29||id==44||id==48||id==49;
+        return id==4||id==11||id==45||id==29||id==44||id==48||id==49||(id>=53&&id<=60)||id==75||id==77||id==86;
     }
     void Fire(int id,float pitch=1,float gain=1,float pan=0)
     {
         if((!Bus&&!capture)||id<0||id>=FileCount||gain<=0||Files!=FileCount)return;
         constexpr float volume[]={.12f,.21f,.23f,.22f,.7f,.57f,.8f,.3f,.42f,.56f,.8f,.19f,.49f,.57f,.21f,.35f,.22f,.35f,.42f,.72f,0,0,0,0,0,.225f,.32f,.29f,.39f,.69f,.62f,.72f,.57f,.57f,.60f,
             .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.78f,.41f,.11f,.082f,.88f,.83f,
-            .33f,.33f,.295f};
+            .33f,.33f,.295f,
+            .44f,.43f,.42f,.48f,.41f,.43f,.47f,.45f, .24f,.25f,.19f,.28f,.23f,.24f,.23f,.22f,
+            .53f,.21f,.25f,.27f,.24f,.24f,.68f,.51f,.67f,.45f,0,0,0,.12f,.49f,.21f,.33f,.64f,.27f,.18f};
         static_assert(UE_ARRAY_COUNT(volume)==FileCount);
         const bool fusion=id>=SteamCue&&id<=SoulCue;
         if(Cool[id]>0){
             // A batch of simultaneous hits can arrive farthest first. Keep the
             // nearest sound until mixing starts, then never interrupt its tail.
-            if(fusion)for(auto& v:Voices)if(v.id==id&&v.cursor==0&&v.gain<volume[id]*gain){
+            if(fusion||(id>=53&&id<=68))for(auto& v:Voices)if(v.id==id&&v.cursor==0&&v.gain<volume[id]*gain){
                 v.gain=volume[id]*gain;v.pan=FMath::Clamp(pan,-.7f,.7f);break;
             }
             return;
         }
         // Reserve headroom for danger signals, even in a group of four.
-        const bool bed=(id>=35&&id<=42)||id==46;
+        const bool bed=(id>=35&&id<=42)||id==46||(id>=61&&id<=74);
         if(Voices.Num()>=(id==44||id==48||id==49?26:Priority(id)?24:bed?13:21))return;
         // The fastest runs sound every other landing. All cues still start on
         // actual contacts. Keep room for the warning and frost transients.
         constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,.041f,.53f,.224f,.12f,3.05f,.78f,
-            .71f,.91f,.84f};
+            .71f,.91f,.84f,
+            .38f,.52f,.41f,.61f,.62f,.47f,.47f,.36f, .21f,.22f,.23f,.21f,.23f,.22f,.23f,.21f,
+            5.f,3.f,3.f,3.f,3.f,.36f,2.f,2.f,.72f,.72f,0,0,0,.094f,.56f,.12f,.24f,2.7f,.21f,.23f};
         static_assert(UE_ARRAY_COUNT(delays)==FileCount-35);
         Cool[id]=id>=35?delays[id-35]:id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1||id==2?.065f:.042f;
         const float drift=id==44||id==48||id==49?1.f:
@@ -93,6 +98,7 @@ struct FOrchestre
         const float gain=1.f-FMath::SmoothStep(3.f,range,FMath::Sqrt(dx*dx+dy*dy));
         int id=flight::cue(kind);
         if(kind==flight::Fire)id=event.value==2?28:event.value==3?0:27;
+        if(kind==flight::Kill&&event.c.x>=26&&event.c.x<=33)id=61+int(event.c.x)-26;
         if(kind==flight::FrostBreak)id=43;
         if(kind==flight::SteamBurst)id=SteamCue;
         if(kind==flight::StarPrison)id=PrisonCue;
@@ -103,6 +109,12 @@ struct FOrchestre
         }
         if(kind==flight::PowerCast)id=30+FMath::Clamp(int(event.c.x)-1,0,8)%5;
         if(kind==flight::Critical)Fire(26,1,gain,dy/16);
+        if(kind==flight::PowerCast&&event.c.x==9)id=83;
+        if(kind==flight::PetStrike)id=84;
+        if(kind==flight::PetEnd||kind==flight::BoneBurst)id=85;
+        if(kind==flight::Alarm&&event.value==30)id=86;
+        if(kind==flight::Major||(kind==flight::Pulse&&event.c.x>=15))id=87;
+        if(kind==flight::ShardGain)id=88;
         if(id>=0)Fire(id,kind==flight::Fire?1-event.value*.027f:1,gain,dy/16);
     }
     // Apply one gain to the complete stereo mix, including ambience and menu sounds.
@@ -110,6 +122,7 @@ struct FOrchestre
     {
         return int16(FMath::Clamp(sample,-32760.f,32760.f)*gain);
     }
+#include "FenSound.inl"
     float MasterGain=-1;
     void Step(const flight::Run& r,const sail::Settings& o,bool flying,bool paused,float dt,bool victory=false)
     {
@@ -123,6 +136,7 @@ struct FOrchestre
         }
         const int targetTheme=loadedThemes==FActMusic::Tracks?score.update(r,flying,victory,dt):-1;
         if(targetTheme>=0)key=-1;
+        FenListen(r,flying&&flight::wideFen(r.act)&&!paused&&!victory,dt);
         for(int k=0;k<4;++k) Weights[k]=FMath::FInterpTo(Weights[k],k==key?1.f:0.f,dt,1.8f);
         Lowpass=FMath::FInterpTo(Lowpass,paused?.54f:1.f,dt,8);
         float fx=.01f*o.effects, music=.0085f*o.music*Lowpass;
@@ -180,6 +194,7 @@ struct FOrchestre
                 const float level=music*score.weight[k];
                 l+=pair[0]*level;rr+=pair[1]*level;
             }
+            FenMix(l,rr,fx,music,pcm,lengths,active,activeCount);
             int windPhase=(int(Beat*speed)%lengths[24])*2;
             l+=pcm[24][windPhase]*fx*.37f;
             rr+=pcm[24][windPhase+1]*fx*.37f;

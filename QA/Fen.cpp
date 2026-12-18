@@ -159,8 +159,12 @@ int main(){
     start(r,profile,9,6);beginAct(r);
     r.act.done=r.act.started=14;r.p=land(r.act).sites[4].p;r.act.patrol=45;
     marchStep(r);assert(r.act.live[4]==1);
-    r.act.next[4]=Dt;marchStep(r);assert(r.act.beat[4]==1&&r.nZones>=3&&r.nEnemies==1);
-    r.act.next[4]=Dt;marchStep(r);assert(r.act.live[4]==1&&r.nEnemies==4);
+    assert(wideFen(r.act)&&r.nEnemies==1);
+    r.enemies[0].age=Entrance-.5f*Dt;
+    foes(r,Dt);
+    assert(r.act.beat[4]==1&&r.nZones>=3&&r.nEnemies==31&&r.act.live[4]==1);
+    for(int i=1;i<r.nEnemies;++i)assert(!r.enemies[i].type&&r.enemies[i].phase&&!r.act.origins[i]);
+    r.act.next[4]=Dt;marchStep(r);assert(r.act.live[4]==1&&r.nEnemies==31);
     r.enemies[0].hp=0;step(r,{});assert(r.act.won()&&r.route.ending&&valid(r));
     std::puts("PASS guard angle, chilled guard, effective damage, burial warning, summons and immediate victory");
     std::puts("PASS personal supply, one shared ambush, reconnect 2/3/4");

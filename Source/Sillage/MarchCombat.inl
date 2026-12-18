@@ -1,6 +1,7 @@
 // Site actors all use the normal damage, threat, projectile and co-op systems.
 // One finite reinforcement budget per pulse. No dormant enemies are erased.
 static int marchParty(const Run& r,V p,float radius);
+#include "FenPack.inl"
 // A split group can be fighting two encounters on opposite banks. Rescale each
 // front independently, using a stable base per site (never the current wave of
 // another player). Keep the fraction already paid when someone joins or leaves.
@@ -19,9 +20,23 @@ static float frontHealth(int site,int type,int elite,int players){
     }
     return life*groupHealth(players,true,type);
 }
+// Before the arena opens the guards belong to its two linked chambers.
+// Leash to the gallery, not the far end of the dungeon. A retreat must not
+// teleport a guard out of view or turn a side route into a global chase.
+static bool galleryFight(const Act& a,int site){
+    return dungeon(a,site)&&!(a.started&(1<<site));
+}
+static ActSite frontArena(const Act& a,int site){
+    if(galleryFight(a,site))return {chamber(a,site,1),wideFen(a)?27.f:20.f};
+    return land(a).sites[site];
+}
 static int frontSeats(const Run& r,int site){
-    const auto& arena=land(r.act).sites[site];
+    const auto arena=frontArena(r.act,site);
     return higher(1,marchParty(r,arena.p,arena.radius+9.f));
+}
+static float keeperLife(const Act& a,int type){
+    if(!wideFen(a))return 1.f;
+    return type==16?1.15f:type==17?1.51f:type==18?1.10f:1.f;
 }
 static void resizeFronts(Run& r){
     if(!group)return;
@@ -31,7 +46,7 @@ static void resizeFronts(Run& r){
         if(!site)continue;
         if(!seats[site])seats[site]=frontSeats(r,site);
         auto& foe=r.enemies[j];
-        const float capacity=frontHealth(site,foe.type,foe.elite,seats[site])*(wildFen(r.act)?FenLife:1.f);
+        const float capacity=frontHealth(site,foe.type,foe.elite,seats[site])*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,foe.type)*packLife(foe);
         if(foe.maxHp==capacity||foe.maxHp<=0)continue;
         foe.hp=lower(capacity,foe.hp/foe.maxHp*capacity);
         foe.maxHp=capacity;
@@ -47,7 +62,7 @@ static bool enlist(Run& r,int site,int type,V p,int elite=-1){
     r.act.origins[at]=uint8_t(site);
     if(site){
         ++r.act.live[site];
-        foe.maxHp=foe.hp=frontHealth(site,type,elite,frontSeats(r,site))*(wildFen(r.act)?FenLife:1.f);
+        foe.maxHp=foe.hp=frontHealth(site,type,elite,frontSeats(r,site))*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,type);
     }else if(group){
         // Short-lived patrols and summons only sample their own party at spawn.
         const int seats=higher(1,marchParty(r,foe.p,18));
@@ -62,6 +77,7 @@ static bool enlist(Run& r,int site,int type,V p,int elite=-1){
         foe.action=r.act.beat[site]/6;
         emit(r,Alarm,p,foe.r);
     }
+    if(wideFen(r.act))initiatePack(r,site,foe);
     return true;
 }
 static int marchParty(const Run& r,V p,float radius){
@@ -123,6 +139,13 @@ static void secureMarch(Run& r,int site,V point){
     auto& a=r.act;
     const int flag=1<<site;
     if(a.done&flag)return;
+    if(dungeon(a,site)||site==5||site==8){
+        if(!(a.started&flag)||a.live[site]||a.progress[site]<1)return;
+        if(dungeon(a,site)&&(hallStep(a,site)!=2||a.beat[site]<(site==6?3:marchPacks(7))))return;
+        for(int j=0;j<r.nEnemies;++j)
+            if(a.origins[j]==site&&r.enemies[j].hp>0)return;
+        if(site==5||site==8)point=a.cache[site];
+    }
     a.done|=flag;a.progress[site]=1;
     if(dungeon(a,site)){
         // A reward alcove against the far wall, never auto-looted in the seal.
@@ -188,9 +211,13 @@ static void marchPulse(Run& r,int site,int amount){
         for(int retry=0;retry<6&&nearMarch(r,p,3.35f);++retry)
             p=place.p+rot(p-place.p,2.39f);
         if(j==0&&r.act.beat[site]%3==1)type=leader;
-        enlist(r,site,type,p,site>1&&j==0&&r.act.beat[site]%4==3?1+toss(r,6):-1);
+        const int badge=wideFen(r.act)?packBadge(r.act,site,j):
+            site>1&&j==0&&r.act.beat[site]%4==3?1+toss(r,6):-1;
+        if(wideFen(r.act)&&(badge==1||badge==3))type=badge==1?4:5;
+        enlist(r,site,type,p,badge);
     }
 }
+#include "Encounters.inl"
 // Fire each room only once for the party. An explorer on another branch
 // remains in the same simulation. The horde may follow through the arch.
 static void wakeHall(Run& r,int site){
@@ -202,12 +229,13 @@ static void wakeHall(Run& r,int site){
     if(!nearby)return;
     const V forward=normal(chamber(a,site,depth+1)-key);
     const int pack=2+nearby;
-    if(r.nEnemies+pack>MaxEnemies||r.nZones+4>MaxZones)return;
+    if(r.nEnemies+pack>MaxEnemies-2||r.nZones+4>MaxZones)return;
     a.beat[5]|=1<<(2*(site-6)+depth);
     emit(r,Pulse,key,4);
     for(int j=0;j<pack;++j){
         V p=key+forward*7.f+side(forward)*((j-(pack-1)*.5f)*1.42f);
-        if(!nearMarch(r,p,2.f))enlist(r,0,j?site==7?2:0:depth?10:5,p);
+        const int type=wideFen(a)?hallGuard(hallFamily(a,site),j,depth):j?site==7?2:0:depth?10:5;
+        if(!nearMarch(r,p,2.f))enlist(r,site,type,p);
     }
     if(depth==0)zone(r,Shrine,key,1.75f,8.f);
     else{
@@ -219,7 +247,8 @@ static void wakeHall(Run& r,int site){
         }
         if(group)group->select(previous);
     }
-    if(depth==1)for(int j=0;j<3;++j){
+    if(depth==1&&wideFen(a))hallTrial(r,hallFamily(a,site),key,forward,depth,true);
+    else if(depth==1)for(int j=0;j<3;++j){
         const V mid=key+forward*(3.f+j*3.5f);
         const V across=side(forward)*(j==1?-1.f:1.f);
         zone(r,Beam,mid-across*5.f,.73f,1.5f+j*.63f,11,mid+across*1.6f);
@@ -266,7 +295,8 @@ static void ambushRoad(Run& r){
         }
     }
 }
-static void marchStep(Run& r){
+static void marchStep(Run& r,bool interact=false){
+    if(wideFen(r.act))encounterStep(r,interact);
     if(wildFen(r.act)){wakeHall(r,6);wakeHall(r,7);ambushRoad(r);}
     auto& a=r.act;
     r.waveTime+=Dt;
@@ -283,13 +313,21 @@ static void marchStep(Run& r){
             if(hero.dead)continue;
             bool defending=false;
             for(int k=1;k<SiteCount;++k)if((a.started&~a.done&(1<<k))&&len2(hero.p-land(r.act).sites[k].p)<196)defending=true;
+            // The two brazier fights already own their finite reinforcements.
+            // Do not overlay a fresh road ambush while clearing the gallery.
+            for(int k:{6,7})if(galleryFight(a,k)&&hallStep(a,k)>0){
+                const auto hall=frontArena(a,k);
+                if(len2(hero.p-hall.p)<=sq(hall.radius))defending=true;
+            }
             if(defending)continue;
+            const int strength=wideFen(a)?patrolStrength(r,hero):2;
+            if(!strength)continue;
             const V ahead=normal(hero.velocity,randomPos(r,1));
             V p=walkRoom(r,hero.p,hero.p+rot(ahead,random01(r)*2.f-1.f)*12,.6f);
             if(!nearMarch(r,p,5)){
                 const int roll=toss(r,6);
                 enlist(r,0,roll==5?4:roll%3,p);
-                if(roll==5||roll==4){
+                if(strength>1&&(roll==5||roll==4||wideFen(a))){
                     const V flank=walkRoom(r,p,p+side(ahead)*3.5f,.5f);
                     if(!nearMarch(r,flank,4))enlist(r,0,roll==5?4:5,flank);
                 }
@@ -300,6 +338,7 @@ static void marchStep(Run& r){
         const int bit=1<<i;
         if(a.done&bit){if(i<4)decay(a.next[i]);continue;}
         if((i==4&&!gateOpen(a))||hallStep(a,i)<2)continue;
+        if(galleryFight(a,i)&&a.live[i])continue;
         if(i>=2&&i<=4&&!(a.done&(bit>>1)))continue;
         V centre=land(r.act).sites[i].p;
         const int local=marchParty(r,centre,i==6?fenRadius(a,i):marchReach(a,i));
@@ -314,6 +353,8 @@ static void marchStep(Run& r){
                     if(group)group->select(seat);
                     if(!r.dead&&len2(r.p-centre)<=sq(land(r.act).sites[i].radius)){
                         if(r.meta[8])r.invuln=higher(r.invuln,1.f);
+                        // Once per first seal entry, no reward for leaving and returning.
+                        if(i==7&&wideFen(a)&&r.level<=3&&(!group||(group->connected&(1<<seat))))protect(r,18);
                         if(r.meta[9])r.frenzy=higher(r.frenzy,3.f);
                     }
                 }
@@ -336,6 +377,7 @@ static void marchStep(Run& r){
             }
         }
         if(i==4){
+            if(wideFen(a))continue; // The king now calls two finite grave ranks.
             if(decay(a.next[4])<=0){
                 const bool furious=r.vault.awakened!=0;
                 a.next[4]=furious?9.5f:12.f;
@@ -367,9 +409,11 @@ static void marchStep(Run& r){
             if(a.live[i]||a.beat[i]>=3||decay(a.next[i])>0||r.nEnemies+6+local>=MaxEnemies)continue;
             const int lock=a.beat[i];
             const auto post=centre+angle(Tau*(lock+.25f)/3.f)*4.7f;
+            if(wideFen(a)&&r.nZones+4>MaxZones)continue;
             if(!enlist(r,i,lock==0?5:lock==1?11:12,post))continue;
             for(int n=0;n<2+local;++n)enlist(r,i,n%2?2:0,centre+angle(1.2f*lock+Tau*n/(2+local))*6.2f);
-            zone(r,Beam,post,.78f,1.65f,11,centre+(centre-post));
+            if(wideFen(a))hallTrial(r,hallFamily(a,i),centre,normal(post-centre),lock,false);
+            else zone(r,Beam,post,.78f,1.65f,11,centre+(centre-post));
             ++a.beat[i];a.progress[i]=a.beat[i]/3.f;a.next[i]=.59f;
             continue;
         }
@@ -388,8 +432,11 @@ static void marchStep(Run& r){
         if(i==7&&decay(a.trap)==0){
             a.lane=(a.lane+1)%3;
             a.trap=3.6f;
-            zone(r,Blast,cryptTrap(r.act,a.lane),3.5f,1.15f,10);
-            if(a.progress[i]>.5f)zone(r,Blast,centre,2.6f,1.8f,10);
+            if(wideFen(a))hallTrial(r,hallFamily(a,i),centre,normal(cryptTrap(a,a.lane)-centre),a.lane,false);
+            else{
+                zone(r,Blast,cryptTrap(r.act,a.lane),3.5f,1.15f,10);
+                if(a.progress[i]>.5f)zone(r,Blast,centre,2.6f,1.8f,10);
+            }
         }
         // A fixed number of assaults, accelerated on a clean sweep. Only
         // the crypt asks a hero to stand inside a ring, for twelve seconds.
@@ -398,7 +445,9 @@ static void marchStep(Run& r){
         const int basePack=(i==1?5:i==2?6:i==3?5:4)+2*allies+(allies>0?1:0)
             -(local==1&&i>=2?1:0);
         const int pack=wildFen(a)?(basePack*14+5)/10+allies:basePack;
-        const int liveCap=wildFen(a)?20+10*allies:14+6*allies;
+        // The seal's small ring also carries the family traps. Stagger
+        // arrivals there while keeping the complete five-pack budget.
+        const int liveCap=wideFen(a)&&i==7?10+6*allies:wildFen(a)?20+10*allies:14+6*allies;
         const bool crypt=i==7;
         if(crypt)a.progress[i]=lower(a.beat[i]<beats?.999f:1.f,a.progress[i]+Dt/12.f);
         const bool due=crypt?a.progress[i]*beats>=a.beat[i]:
@@ -441,7 +490,7 @@ static void marchStep(Run& r){
                         if(group&&!(group->connected&(1<<j)))continue;
                         if(group)group->select(j);
                         if(!r.dead&&len2(r.p-centre)<=sq(land(a).sites[i].radius+1.f))
-                            protect(r,local==1?24.f:12.f);
+                            protect(r,local==1?24.f:wideFen(a)&&local==2?18.f:12.f);
                     }
                     if(group)group->select(previous);
                 }

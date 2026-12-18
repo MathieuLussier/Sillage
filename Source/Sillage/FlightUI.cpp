@@ -803,6 +803,8 @@ struct Grimoire
         }
     }
 
+    #include "EncounterUI.inl"
+    #include "SkillPortraits.inl"
     #include "FieldUI.inl"
     void play()
     {
@@ -988,7 +990,7 @@ struct Grimoire
             }
         }
         if(r.act.active){
-            if(u.page==Page::Play)actNavigation(t,y,b);
+            if(u.page==Page::Play){actNavigation(t,y,b);if(flight::wideFen(r.act))encounterPrompt();}
         }else{
         tablet(t-349,y-10,362,91,opacity(ink,.75f),opacity(amber,.67f));
         label(clockLabel(r.seconds),t-322,y+17,24,fog,0,121);
@@ -1007,7 +1009,7 @@ struct Grimoire
         for (int i=0;i<r.nEnemies;++i)
         {
             const auto& e=r.enemies[i];
-            if(e.type<15||e.hp<=0)continue;
+            if(e.hp<=0||(e.type<15&&!(r.act.active&&flight::watchLeader(r.act.origins[i],e.type))))continue;
             if(r.act.active&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
             if(!boss||e.type>boss->type)boss=&e;
         }
@@ -1016,13 +1018,28 @@ struct Grimoire
             bearing(boss->p,ember);
             tablet(550,y-9,500,71,opacity(ink,.83f),amber);
             FString name=fr(flight::Types[boss->type]);
+            if(boss->breed>=9&&boss->type>=16&&boss->type<=18){
+                const TCHAR* variants[]={
+                    lang(TEXT("Thorn Warden"),TEXT("Gardien des ronces")),lang(TEXT("Glassbreaker"),TEXT("Brise-verre")),
+                    lang(TEXT("Root Cantor"),TEXT("Chantre des racines")),lang(TEXT("Frost Cantor"),TEXT("Chantre du givre")),
+                    lang(TEXT("Burrow King"),TEXT("Roi des terriers")),lang(TEXT("Mirror King"),TEXT("Roi des miroirs"))};
+                name=variants[(boss->type-16)*2+(boss->breed==10?1:0)];
+            }
             if (boss->elite>=0) name+=TEXT("   •   ")+fr(flight::Elites[boss->elite]);
+            if(r.act.active){
+                const int site=r.act.origins[boss-r.enemies];
+                if(flight::watchLeader(site,boss->type)){
+                    const int watch=FMath::Clamp((int(r.act.beat[site])+5)/6,1,3);
+                    name=FString(site==2?lang(TEXT("Warden "),TEXT("Sentinelle ")):lang(TEXT("Captain "),TEXT("Capitaine ")))+
+                        num(watch)+TEXT("/3   •   ")+name;
+                }else if(boss->type>=16&&boss->type<=18)name=FString(lang(TEXT("Mini-boss   •   "),TEXT("Mini-boss   •   ")))+name;
+            }
             bool changing=boss->type>=20 && boss->phase && boss->action==0;
             if(changing){
                 name=SKY_TEXT("SECONDE PHASE");
                 gauge(585,y+57,430,3,1.7f-boss->clock,1.7f,amber);
             }
-            title(name,800,y+15,31,changing?ember:pearl,.5f,435);
+            label(name,800,y+15,28,changing?ember:pearl,.5f,435);
             gauge(585,y+42,430,8,boss->hp,boss->maxHp,ember);
             diamond(573,y+46,5,amber); diamond(1027,y+46,5,amber);
             diamond(800,y+46,boss->phase?7:4,boss->phase?amber:ink);
@@ -1065,8 +1082,7 @@ struct Grimoire
         tablet(x-12,b-75,643,85,opacity(ink,.78f),opacity(amber,.75f));
         auto readyText=[&](const FString& key){return key+lang(TEXT("   Ready"),TEXT("   Prêt"));};
         Color dash=ready?jade:fog;
-        arrow(x+16,b-34,1,dash,10);
-        arrow(x+27,b-34,1,dash,10);
+        skillPortrait(x+21,b-34,0,r.pilot,dash,ready);
         label(SKY_TEXT("Esquive"),x+54,b-52,20,dash,0,109);
         label(ready?readyText(bind(Dash)):decimal(FMath::Max(.1f,r.dashCD))+TEXT(" s"),x+54,b-30,Type::key,ready?jade:pearl,0,122);
         gauge(x+54,b-14,121,3,r.dashMax-r.dashCD,r.dashMax,dash);
@@ -1077,7 +1093,7 @@ struct Grimoire
             tablet(x+199,b-103,198,31,hex(0x301547),lilac);
             label(SKY_TEXT("Dégâts du pouvoir ×2"),x+298,b-88,20,gilding,.5f,178);
         }
-        weapon(x+221,b-34,19,r.pilot,powerColor);
+        skillPortrait(x+221,b-34,1,r.pilot,powerColor,charged||r.power.ticks>0);
         label(fr(flight::Powers[r.pilot].name),x+249,b-52,20,powerColor,0,136);
         label(charged?readyText(bind(Power)):decimal(FMath::Max(.1f,remaining))+TEXT(" s"),x+249,b-30,Type::key,charged?jade:pearl,0,136);
         float delay=flight::powerDelay(r);
@@ -1086,8 +1102,7 @@ struct Grimoire
         const auto& art=flight::Skills[r.pilot];
         const float cd=r.skill.cooldown;
         const Color technique=cd>0?(r.skill.active>0?amber:fog):jade;
-        ring(x+431,b-34,18,technique,4,0,2);
-        star(x+431,b-34,12,technique);
+        skillPortrait(x+431,b-34,2,r.pilot,technique,cd<=0||r.skill.active>0);
         label(fr(art.name),x+459,b-52,20,technique,0,152);
         label(cd>0?decimal(FMath::Max(cd,.1f))+SKY_TEXT(" s"):readyText(shiftKey()),x+459,b-30,Type::key,cd>0?pearl:jade,0,149);
         if(r.pilot==8)ossuaryPanel(x,b);
@@ -1096,7 +1111,10 @@ struct Grimoire
         gauge(x+459,b-14,148,3,skillMax-cd,skillMax,technique);
         tablet(t-298,b-52,312,62,opacity(ink,.74f),opacity(amber,.64f));
         label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-274,b-21,23,pearl,0,137);
-        label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,125);
+        diamond(t-138,b-22,10,amber);
+        tri({t-138,b-32},{t-138,b-12},{t-131,b-22},gilding);
+        star(t-141,b-26,6,pearl);
+        label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,110);
         if(r.act.active&&u.page==Page::Play)actPouch(b);
         if (r.pending>0&&!(r.act.active&&r.reward))
         {

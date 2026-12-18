@@ -138,6 +138,7 @@ void FWindStage::View(FMinimalViewInfo& v)
         pp.bOverride_BloomThreshold=true;pp.BloomThreshold=.86f;
         pp.bOverride_ColorContrast=true;pp.ColorContrast=FVector4(1.03,1.03,1.01,1);
         pp.bOverride_ColorSaturation=true;pp.ColorSaturation=FVector4(.96,1.,1.04,1);
+        ApplyFenSky(pp);
     }
 }
 #include "CampWorld.inl"
@@ -207,7 +208,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     focal=FMath::Lerp(focal,remains+FVector(-.87,0,1.27),double(closing));
     Camera=(focal-Pitch.Vector()*dist)*100;
     const int sector=act?MarchesSector:cellar?-4:throne?-5:game?r.biome:-1;
-    BuildDecor=quality!=ui.quality || LastBiome!=sector || LastSeed!=r.seed || (act&&terrainKey!=r.act.terrain);
+    BuildDecor=quality!=ui.quality || LastBiome!=sector || LastSeed!=r.seed || (act&&(terrainKey!=r.act.terrain||soundMap.plan!=r.act.plan));
     if(LastBiome!=sector||snap){streaks.Reset();tracks.Reset();}
     quality=ui.quality;
     LastBiome=sector;
@@ -227,7 +228,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     if(game){
         const float step=advancing?dt:0.f;
         const float effects=o.intensity*.01f*(quality==0?.3f:quality==1?.65f:1.f);
-        if(act)MarchLife(r,step,effects);
+        if(act&&!ui.finale())MarchLife(r,step,effects);
         if(!ui.finale())Combat(r,step,effects,ui.lobby);
         else{
             // Final tableau. Keep the actual party and equipment, but stage
@@ -253,12 +254,17 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         if(ending>0){
             const float t=FMath::Clamp(ending/3.f,0.f,1.f);
             const auto up=FVector::UpVector;
-            const auto ghost=ink(0x67ffdf,1.18f);
-            const float fade=1-FMath::SmoothStep(.27f,.74f,t);
+            const auto ghost=ink(0x75d7d1,1.12f);
+            const float fade=1-FMath::SmoothStep(.03f,.58f,t);
             const auto soul=remains+up*(1.62+5*t*t);
             if(fade>.001f){
-                Show(Foe+20,remains,1.38*fade,ghost*.72f,ghost*(.52f*t),FRotator(18*t,180+140*t,0));
-                Show(Glimmer,soul,6*fade,ghost*(.31f+.39f*effects));
+                // Dissolve the curse before the group poses for the tableau.
+                Show(Glimmer,soul,4*fade,ghost*(.24f+.28f*effects));
+                for(int k=0;k<9;++k){
+                    const float phi=k*UE_TWO_PI/9+3*t;
+                    const auto echo=soul+radial(phi,1.84f*fade)+up*(k%3*.42);
+                    Show(SoulRibbon,echo,FVector(.32,.39,.67)*fade,ghost*.43f,ghost*.23f,spin(phi*57));
+                }
             }
             Show(Diadem,remains+up*(.12+3.2*fade),1.39,gold,black,FRotator(0,160*t,18*fade));
             Show(Arc,remains,1.5+8*t,gold*(1-t),black,spin(126*t));
@@ -618,7 +624,7 @@ void FWindStage::Burst(const flight::Fx& fx)
         if(at<0)return;
         streaks.RemoveAtSwap(at,1,EAllowShrinking::No);
     }
-    float life=fx.kind==Major?.88f:fx.kind==PowerWave?(fx.c.x==7?.58f:.42f):fx.kind==PowerCast?.45f:fx.kind==Kill?.56f:fx.kind==Pulse?.45f:
+    float life=fx.kind==ShardGain?.72f:fx.kind==Major?.88f:fx.kind==PowerWave?(fx.c.x==7?.58f:.42f):fx.kind==PowerCast?.45f:fx.kind==Kill?.56f:fx.kind==Pulse?.45f:
         fx.kind==Chain?.29f+.083f*FMath::Clamp(fx.c.x,0.f,11.f):fx.kind==BoneBurst?.76f:fx.kind==PetEnd?.5f:
         fx.kind==SteamBurst?.64f:fx.kind==StarPrison?.83f:fx.kind==SoulFire?.76f:
         fx.kind==FrostBreak?.53f:fx.kind==EmberPulse||fx.kind==Detonate?.37f:.2f;
@@ -968,6 +974,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         C tint=e.chill>0?ink(0x72cbff):silk;
         C bias=e.burn>0?ink(0x76200c):e.chill>0?ink(0x144b71):black;
         if(e.flash>0) bias+=ink(0xffe0b5)*FMath::Square(FMath::Min(1.f,e.flash*12.5f))*effects*(r.nEnemies>36?.24f:.49f);
+#include "FenCreatures.inl"
         float lift=0,tilt=0;
         if(e.type>=20 && e.phase&&!(r.act.active&&e.type==20)){
             const int kind=e.type-20;
@@ -1068,7 +1075,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const bool bone=e.type==0||e.type==1||e.type==2;
             cueAt(bone?35:46,base,e.type>=15?13:8,e.type>=15?.68f:e.type==4?1.33f:1.f,mix*(e.type>=15?1.3f:.78f));
         }
-        if(e.warn>0&&!pose.warning)cueAt(45,base,14,e.type>=15?.73f:1.15f);
+        if(!(e.breed>=1&&e.breed<=8)&&e.warn>0&&!pose.warning)cueAt(45,base,14,e.type>=15?.73f:1.15f);
         pose.warning=e.warn>0;
         const float rock=(pose.moving?-1.f:1.f)*FMath::Sin(pose.phase*UE_PI)*pose.weight;
         const bool aimed=e.type==2||e.type==9;
@@ -1245,6 +1252,23 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         piece.t+=dt;
         const float x=piece.t/piece.life,y=1-x;
         if(x>=1){streaks.RemoveAtSwap(i,1,EAllowShrinking::No);continue;}
+        if(f.kind==ShardGain){
+            // The currency has already been credited. It should never look like
+            // loot another player could take.
+            const auto origin=pt(f.p,.27f);
+            if((origin-pt(r.p)).SizeSquared()>400)continue;
+            const float travel=FMath::SmoothStep(.25f,1.f,x);
+            const auto goal=(pt(f.b)-pt(r.p)).SizeSquared()<16?pt(r.p,1.1f):pt(f.b,1.1f);
+            const auto centre=origin+(goal-origin)*travel+FVector::UpVector*(1.22*FMath::Sin(x*UE_PI));
+            const float weight=FMath::SmoothStep(0.f,.11f,x)*(1-FMath::SmoothStep(.72f,1.f,x));
+            const auto honey=ink(0xffab35,1.52f);
+            Show(Bolt,centre,FVector(.17,.19,.42)*weight,honey,ink(0xffd081,.54f),FRotator(20,63+345*x,17));
+            for(int sign:{-1,1})Show(Bolt,centre+FVector(0,.19*sign,-.097)*weight,
+                FVector(.083,.09,.23)*weight,ink(0xffda63),honey*.27f,FRotator(0,0,sign*32));
+            Show(Glimmer,centre,1.13*weight,honey*.38f);
+            if(effects>.32f)Show(Arc,centre,weight*.49,gold,black,spin(720*x));
+            continue;
+        }
         if(f.kind==Pulse&&f.c.x>=15){
             const int id=int(f.c.x);
             const auto hue=ink(id==16?0xffad52:id==15?0xff643d:0x57efc6,1.78f);
@@ -1273,7 +1297,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             }
             continue;
         }
-        if((f.kind==Kill||f.kind==Major)&&f.c.x>=1&&f.c.x<=20){
+        if((f.kind==Kill||f.kind==Major)&&((f.c.x>=1&&f.c.x<=20)||(f.c.x>=26&&f.c.x<=33))){
             if(falls>0&&(pt(f.p)-pt(r.p)).SizeSquared()<729){
                 Fall(piece,effects);
                 --falls;

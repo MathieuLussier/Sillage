@@ -7,7 +7,13 @@ const Text& passiveInfo(int id,bool english){
         {"Haie d’épines","Esquive +4 de bouclier. Absorber des dégâts riposte pour 32 dégâts sur 4 m."},
         {"Âmes jumelles","Maj invoque un squelette de 4 s. Double toutes les invocations. Limite de cinq."},
         {"Derniers rites","Un squelette de 4 s toutes les 6 victimes. À leur mort, les squelettes explosent pour 36 sur 3 m."},
-        {"Sillage écarlate","L’esquive frappe sur 4 m pour 18 dégâts. Sous 50 % de PV, 36 dégâts et 1 s de hâte."}
+        {"Sillage écarlate","L’esquive frappe sur 4 m pour 18 dégâts. Sous 50 % de PV, 36 dégâts et 1 s de hâte."},
+        {"Cadence","Attaques automatiques 15 % plus rapides."},
+        {"Peau de fer","Réduit de 10 % les dégâts reçus, y compris sur le bouclier."},
+        {"Souffle vital","Chaque seconde, récupérez 0,8 % de vos PV maximum."},
+        {"Pas cadencé","Votre pouvoir raccourcit la recharge de l’esquive de 1,5 s."},
+        {"Reprise","Chaque esquive accélère vos attaques de 65 % pendant 1 s."},
+        {"Relève","Maj raccourcit la recharge du pouvoir de 1,5 s."}
     };
     static constexpr Text en[]={
         {"",""},
@@ -16,9 +22,16 @@ const Text& passiveInfo(int id,bool english){
         {"Thorn Hedge","Dodge grants 4 shield. Absorbing damage strikes back for 32 damage within 4 m."},
         {"Twin Souls","Shift summons a skeleton for 4s. Double all summons. Five skeletons max."},
         {"Last Rites","Every sixth kill raises a skeleton for 4s. Dying skeletons explode for 36 damage within 3 m."},
-        {"Crimson Wake","Dodge deals 18 damage within 4 m. Below half HP, deal 36 instead and gain 1s of haste."}
+        {"Crimson Wake","Dodge deals 18 damage within 4 m. Below half HP, deal 36 instead and gain 1s of haste."},
+        {"Quick Hands","Auto-attack 15% faster."},
+        {"Iron Hide","Take 10% less damage, including hits absorbed by shield."},
+        {"Steady Pulse","Recover 0.8% of maximum HP each second."},
+        {"Relay Step","Using your power takes 1.5s off dodge cooldown."},
+        {"Back in Stride","Dodging grants 65% faster attacks for 1s."},
+        {"Hand Off","Shift takes 1.5s off power cooldown."}
     };
-    return (english?en:fr)[id>=1&&id<=RedWake?id:0];
+    static_assert(sizeof(fr)/sizeof(Text)==PassiveEnd&&sizeof(en)==sizeof(fr));
+    return (english?en:fr)[id>=1&&id<PassiveEnd?id:0];
 }
 static bool validPiece(uint16_t item,int slot){
     int house=design(item),n=roll(item);

@@ -1,4 +1,4 @@
-param([string]$Root='Livraison\ActI-Alpha8\Windows',[ValidateSet('2','4','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
+param([string]$Root='Livraison\ActI-Alpha94\Windows',[ValidateSet('2','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -19,6 +19,7 @@ function Start-PartyPeer([int]$Id){
     $path="$bench\Peer$Id\run.log"
     $before[$Id]=if(Test-Path -LiteralPath $path){@(Get-Content -LiteralPath $path).Count}else{0}
     $flags="-SkyTest -CoopTest=$Id -PartySize=$size -windowed -ForceRes $resolution -nosound -nosplash -unattended -corelimit=2"
+    if($Mode -eq 'FenTrial'){$flags+=' -FenTrial'}
     if($Mode -eq 'Guardian'){$flags+=' -MarchGuardian'}
     if($Mode -eq 'Fates'){$flags+=' -FateTrial'}
     if($Mode -eq 'Effects'){$flags+=' -EffectsTrial'}

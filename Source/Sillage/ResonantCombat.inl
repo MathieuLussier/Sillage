@@ -95,6 +95,7 @@ void relicKill(Run& r,const Enemy& e){
     }
 }
 void relicDash(Run& r){
+    if(r.resonance.has(SecondWind))r.frenzy=higher(r.frenzy,1.f);
     const int boots=design(r.gear.pieces[3]);
     const float radius=float(equippedEffect(r,3));
     if(boots==1)blaze(r,r.p,radius,3);
@@ -108,6 +109,7 @@ void relicDash(Run& r){
     }
 }
 void relicCast(Run& r){
+    if(r.resonance.has(RelayStep))decay(r.dashCD,1.5f);
     if(r.resonance.has(BlackIce))rime(r,r.p,5);
     if(design(r.gear.pieces[4])==2)pulse(r,r.p,float(equippedEffect(r,4)),29,true);
     if(design(r.gear.pieces[5])==1){
@@ -123,6 +125,7 @@ void relicCast(Run& r){
     }
 }
 void relicShift(Run& r){
+    if(r.resonance.has(HandOff))decay(r.power.cooldown,1.5f);
     if(design(r.gear.pieces[4])==1)spread(r,r.p,equippedEffect(r,4),26,18,-1,0,1);
     const int amulet=design(r.gear.pieces[5]);
     if(amulet==2)protect(r,float(equippedEffect(r,5)));

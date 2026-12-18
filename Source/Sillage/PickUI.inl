@@ -241,13 +241,6 @@ void pendingPick(){
     }
     int picked=preview(),hover=-1;
     const bool valid=picked>=0&&picked<count;
-    auto disc=[&](float x,float y,float size,Color tone){
-        for(int j=0;j<32;++j){
-            const float a=j*UE_TWO_PI/32,b=a+UE_TWO_PI/32;
-            tri({x,y},{x+size*FMath::Cos(a),y+size*FMath::Sin(a)},
-                {x+size*FMath::Cos(b),y+size*FMath::Sin(b)},tone);
-        }
-    };
     for(int i=0;i<count;++i){
         const float cx=left+155+(i-(count-1)*.5f)*107;
         const bool hot=FMath::Square(mx-cx)+FMath::Square(my-cy)<=48*48||over(cx-15,cy+35,30,20);
@@ -259,7 +252,7 @@ void pendingPick(){
         const bool art=regular&&flight::classArt(id);
         const auto tone=art?gilding:sign?runeTone(sign):i==0?hex(0xe4acff):i==1?hex(0x89ddff):gilding;
         const bool chosen=i==picked;
-        const auto border=chosen?jade:hot?pearl:art?gilding:brass;
+        const auto border=chosen?jade:hot?pearl:rarityColor(flight::powerRarity(r.gift,id));
         disc(cx,cy,47,chosen?azure:art?hex(0x37281e):ink);
         ring(cx,cy,46,border,48,0,chosen?3:1.6f);
         ring(cx,cy,40,opacity(chosen?jade:tone,hot||chosen?.94f:.52f),48,0,1.3f);
@@ -268,13 +261,11 @@ void pendingPick(){
         if(art){
             const int artId=id-flight::NPerks;
             if(artId<6)weapon(cx,cy-2,24,r.pilot,tone);
-            else if(artId<8)emblem(cx,cy-2,21,artId+3,jade);
-            else if(artId<10)star(cx,cy-2,20,tone);
-            else crest(cx,cy-2,21,tone);
+            else skillPortrait(cx,cy-2,(artId-6)/2,r.pilot,tone,true);
             if(artId%2)ring(cx,cy-2,30,opacity(tone,.67f),6,.15f,1.4f);
             for(int side:{-1,1})diamond(cx+side*40,cy,5,gilding);
         }else if(sign)runeIcon(sign,cx,cy-2,1.73f);
-        else emblem(cx,cy-2,27,regular?id:100+(passive?id:r.pilot*3+i),tone);
+        else emblem(cx,cy-2,27,regular?id:100+(passive?id:r.pilot*4+id),tone);
         if(regular){
             const int rank=r.stack(id)+1;
             for(int j=0;j<rank;++j){
@@ -296,8 +287,8 @@ void pendingPick(){
     u.pickHover=hover>=0||later||ok;
     tablet(left,base,132,40,ink,later?jade:brass);
     box(left+8,base+7,48,26,later?jade:brass);
-    label(lang(TEXT("Esc"),TEXT("Échap")),left+32,base+20,17,ink,.5f,44);
-    label(lang(TEXT("Hide"),TEXT("Masquer")),left+91,base+20,19,pearl,.5f,65);
+    label(lang(TEXT("Esc"),TEXT("Échap")),left+32,base+20,16,ink,.5f,43);
+    label(lang(TEXT("Hide"),TEXT("Masquer")),left+93,base+20,18,pearl,.5f,62);
     tablet(left+136,base,174,40,valid?(ok?pearl:jade):deep,valid?jade:steel);
     box(left+145,base+7,62,26,valid?ink:steel);
     label(lang(TEXT("Enter"),TEXT("Entrée")),left+176,base+20,17,valid?jade:pearl,.5f,56);
@@ -307,7 +298,7 @@ void pendingPick(){
         label(FString(TEXT("+"))+num(levels-1),left-27,base+20,19,gilding,.5f,36);
     }
     int detail=hover>=0?hover:valid?picked:-1;
-    if(u.compareHand&&regular){
+    if(u.compareHand&&(regular||passive||r.gift==flight::Calling||r.gift==flight::Evolution)){
         // Explicit comparison stays in the side column. The centre, dodge,
         // ability keys and the per-seat confirm button all remain available.
         constexpr float widthPanel=529.f;
@@ -318,14 +309,26 @@ void pendingPick(){
             const float ty=cy-60-(count-i)*146;
             const bool hot=over(tx,ty,widthPanel,140);
             if(hot){hover=i;u.pickHover=true;}
-            const auto tone=picked==i?jade:hot||hover==i?pearl:flight::rareCard(id)?amber:brass;
+            const auto tone=picked==i?jade:hot||hover==i?pearl:rarityColor(flight::powerRarity(r.gift,id));
             tablet(tx,ty,widthPanel,140,picked==i?opacity(azure,.99f):opacity(ink,.975f),tone);
-            label(num(i+1)+TEXT("    ")+fr(card.name),tx+19,ty+28,26,picked==i?jade:gilding,0,368);
+            label(num(i+1)+TEXT("    ")+(passive?passiveName(id):fr(card.name)),tx+19,ty+28,26,picked==i?jade:gilding,0,368);
+            if(!regular){
+                const auto tier=flight::powerRarity(r.gift,id);
+                const auto kind=passive?lang(TEXT("Passive"),TEXT("Passif")):
+                    r.gift==flight::Calling?lang(TEXT("Specialization"),TEXT("Spécialisation")):
+                    lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir"));
+                label(picked==i?lang(TEXT("Selected"),TEXT("Sélection")):lang(TEXT("New"),TEXT("Nouveau")),right-21,ty+28,20,
+                    picked==i?jade:rarityColor(tier),1,111);
+                box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
+                label(FString(kind)+TEXT("   /   ")+rarity(tier),tx+20,ty+64,18,rarityColor(tier),0,widthPanel-40);
+                paragraph(passive?passiveEffect(id):fr(card.desc),tx+20,ty+84,18,widthPanel-40,pearl,0,true);
+                continue;
+            }
             label(picked==i?FString(lang(TEXT("Selected"),TEXT("Sélection"))):num(r.stack(id)+1)+TEXT(" / ")+num(flight::cardCap(id)),right-21,ty+28,21,picked==i?jade:pearl,1,111);
             box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
-            const FString tag=FString(flight::classArt(id)?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("Shared"),TEXT("Commun")))+TEXT("  /  ")+roleTag(id)+
-                (flight::rareCard(id)?lang(TEXT("  /  Rare"),TEXT("  /  Rare")):lang(TEXT("  /  Normal"),TEXT("  /  Normal")));
-            label(tag,tx+20,ty+63,17,flight::rareCard(id)?amber:jade,0,222);
+            const FString tag=FString(flight::classArt(id)?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("General"),TEXT("Général")))+TEXT("  /  ")+roleTag(id)+
+                TEXT("  /  ")+rarity(flight::powerRarity(r.gift,id));
+            label(tag,tx+20,ty+63,17,rarityColor(flight::powerRarity(r.gift,id)),0,222);
             label(rankLine(id,r.stack(id),true),right-18,ty+63,17,fog,1,244);
             paragraph(rankEffect(id,true),tx+20,ty+84,18,widthPanel-40,pearl,0,true);
         }
@@ -338,13 +341,13 @@ void pendingPick(){
         }else{
             const auto& card=flight::offering(r,detail);
             name=fr(card.name);info=regular?rankEffect(id,true):fr(card.desc);
-            sub=regular?lang(TEXT("Rank "),TEXT("Rang "))+num(r.stack(id)+1)+TEXT("/")+num(flight::cardCap(id))+TEXT("    •    ")+rankLine(id,r.stack(id),true):
+            sub=regular?(r.stack(id)?FString(lang(TEXT("Rank "),TEXT("Rang ")))+num(r.stack(id))+TEXT(" → "):FString(lang(TEXT("New  •  "),TEXT("Nouveau  •  "))))+num(r.stack(id)+1)+TEXT("/")+num(flight::cardCap(id))+TEXT("    •    ")+rankLine(id,r.stack(id),true):
                 r.gift==flight::Calling?lang(TEXT("Specialization"),TEXT("Spécialisation")):
                 r.gift==flight::Evolution?lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir")):
                 lang(TEXT("This run only"),TEXT("Pour cette partie"));
         }
         const bool art=regular&&flight::classArt(id);
-        const auto accent=art?gilding:jade;
+        const auto accent=rarityColor(flight::powerRarity(r.gift,id));
         const int branch=id-flight::NPerks;
         FString family=art?(branch<4?lang(TEXT("Class art"),TEXT("Art de classe")):
             branch<6?lang(TEXT("Weapon"),TEXT("Arme")):branch<8?lang(TEXT("Dodge"),TEXT("Esquive")):
@@ -352,8 +355,8 @@ void pendingPick(){
             regular?lang(TEXT("General upgrade"),TEXT("Amélioration générale")):
             lang(TEXT("This run only"),TEXT("Pour cette partie"));
         if(regular){
-            family=FString(art?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("Shared"),TEXT("Commun")))+TEXT("  /  ")+roleTag(id)+
-                (flight::rareCard(id)?lang(TEXT("  /  Rare"),TEXT("  /  Rare")):lang(TEXT("  /  Normal"),TEXT("  /  Normal")));
+            family=FString(art?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("General"),TEXT("Général")))+TEXT("  /  ")+roleTag(id)+
+                TEXT("  /  ")+rarity(flight::powerRarity(r.gift,id));
         }
         if(regular&&flight::needs(id)){
             const int missing=flight::needs(id)&~flight::elements(r);
@@ -366,6 +369,7 @@ void pendingPick(){
                 for(int bit=Flame;bit<=Brand;bit*=2)if(missing&bit)family+=FString(TEXT("   /   "))+runeName(bit);
             }
         }
+        if(!regular||(flight::needs(id)&~flight::elements(r)))family+=FString(TEXT("  /  "))+rarity(flight::powerRarity(r.gift,id));
         constexpr float textSize=24.f, panel=512.f, fit=panel-40.f;
         TArray<FString> words;
         info.ParseIntoArrayWS(words);
@@ -385,7 +389,7 @@ void pendingPick(){
         label(family,tx+34,ty+23,19,accent,0,290);
         label(detail==picked?FString(lang(TEXT("Selected"),TEXT("Sélection"))):TEXT("[")+num(detail+1)+TEXT("]"),
             tx+panel-20,ty+23,19,detail==picked?jade:fog,1,97);
-        title(name,tx+20,ty+54,28,pearl,0,fit);
+        label(name,tx+20,ty+54,28,pearl,0,fit);
         box(tx+20,ty+75,fit,1,opacity(accent,.45f));
         label(sub,tx+20,ty+95,20,accent,0,fit);
         paragraph(info,tx+20,ty+122,textSize,fit,pearl,0,true);

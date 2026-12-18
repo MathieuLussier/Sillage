@@ -1,0 +1,128 @@
+#pragma once
+// Included inside flight, after the Act I terrain functions. Never spend combat
+// RNG on a landmark, a family or a reward. Slot order is stable across seats.
+inline int hallFamily(const Act& a,int site){
+    if(!wideFen(a))return 0;
+    const int roll=(a.plan/3+a.plan/11)&3;
+    return site==7?roll:(roll+1+(a.plan/7)%3)&3;
+}
+inline bool secretHall(const Act& a,int site){
+    return wideFen(a)&&dungeon(a,site)&&(a.plan+site)%3==0;
+}
+// beat[0] personal: 7 road finds, 5 tales and 2 side chambers.
+// beat[5] shared: 14 road flags, 5 three-bit stages, 2 altar seat bits.
+// beat[8] shared: 7 ambush flags, then the active quarry's low 24 UID bits.
+// Stage 0 waits for consent, 1–3 track the objective, 6 and 7 are terminal.
+inline int64_t encounterBeatLimit(const Act& a,int j){
+    if(wideFen(a)){
+        if(j==5||j==8)return 0x80000000u;
+        if(!j)return 1u<<14;
+    }
+    return j==5&&wildFen(a)?16384u:128u;
+}
+inline int encounterCount(const Act& a){return wideFen(a)?3+(a.plan/2)%3:0;}
+inline int encounterStage(const Act& a,int slot){return (a.beat[5]>>(14+slot*3))&7;}
+
+enum FenTale {
+    DrownedBell,BloodAltar,WispTrail,LastSurvivors,LostCemetery,ForbiddenRite,
+    ElderHeart,GreatHunt,CursedChest,SilentHome,FalseNight,FallenChampion,TaleCount
+};
+inline int encounterFlag(int slot){return 1<<(7+slot);}
+inline int chamberFlag(int site){return 1<<(12+site-6);}
+// Three unused assault clocks and the unoccupied clearing cache. Keep
+// Act byte-for-byte compatible with alpha.8. No time is carried to a new run.
+template<class T> inline auto& encounterClock(T& a,int slot){
+    constexpr int clocks[]={0,5,8};
+    if(slot<3)return a.next[clocks[slot]];
+    return slot==3?a.cache[0].x:a.cache[0].y;
+}
+inline float encounterDelay(const Act& a,int slot){return encounterClock(a,slot);}
+inline int encounterTarget(const Act& a){return a.beat[8]>>7;}
+inline float encounterHold(int kind){return kind==BloodAltar?1.25f:.38f;}
+inline bool encounterDuel(int kind){return kind==GreatHunt||kind==FallenChampion;}
+struct FenInvitation {
+    int kind,road;
+    V centre,axis;
+    V at(float along,float across)const{
+        return {centre.x+axis.x*along-axis.y*across,centre.y+axis.y*along+axis.x*across};
+    }
+};
+// One departure visible from the main road. Other stakes are on distinct
+// detours. The eclipse is rare. A hunt and champion never share a quarry id.
+inline const FenInvitation& invitation(const Act& a,int slot){
+    struct Deck {
+        FenInvitation entry[256][5]{};
+        Deck(){
+            for(int k=1;k<=255;++k){
+                uint32_t rng=uint32_t(k)*0x9e3779b9u;
+                auto draw=[&](int n){
+                    rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
+                    return int(rng%uint32_t(n));
+                };
+                int cards[]={DrownedBell,BloodAltar,WispTrail,LastSurvivors,LostCemetery,
+                    ForbiddenRite,ElderHeart,draw(2)?GreatHunt:FallenChampion,CursedChest,SilentHome};
+                int lanes[]={4,5,6,7,8,9};
+                Act sample{};sample.active=true;sample.plan=uint8_t(k);sample.terrain=0x6feb;
+                const auto& layout=land(sample);
+                const int night=draw(9)==0?draw(encounterCount(sample)):-1;
+                for(int j=0;j<encounterCount(sample);++j){
+                    auto& dest=entry[k][j];
+                    const int drawn=draw(10-j);
+                    dest.kind=night==j?FalseNight:cards[drawn];
+                    cards[drawn]=cards[9-j];
+                    if(!j)dest.road=1+draw(2);
+                    else{
+                        const int q=draw(7-j);
+                        dest.road=lanes[q];lanes[q]=lanes[6-j];
+                    }
+                    const auto& e=layout.spans[dest.road*3+1];
+                    const float inv=std::sqrt(e.inverse);
+                    const V start=layout.node[e.a];
+                    // Use the end of a bend, away from existing ambushes and
+                    // supplies. All marks remain in the same walkable capsule.
+                    const float dir=draw(2)?1.f:-1.f,offset=draw(2)?1.5f:-1.5f;
+                    for(int attempt=0;attempt<8;++attempt){
+                        const float direction=(attempt&1)?-dir:dir,edge=(attempt&2)?-offset:offset;
+                        dest.axis={direction*e.axis.x*inv,direction*e.axis.y*inv};
+                        const float inset=attempt<4?.09f:.18f;
+                        const float t=direction>0?inset:1-inset;
+                        dest.centre={start.x+t*e.axis.x-dest.axis.y*edge,start.y+t*e.axis.y+dest.axis.x*edge};
+                        auto close=[&](V p,float minDist){
+                            const float x=p.x-dest.centre.x,y=p.y-dest.centre.y;
+                            return x*x+y*y<minDist*minDist;
+                        };
+                        bool free=true;
+                        for(int i=0;i<j;++i)if(close(entry[k][i].centre,12))free=false;
+                        for(int i=0;i<supplyCount(sample);++i)if(close(supplyAt(sample,i),5))free=false;
+                        if(free)break;
+                    }
+                }
+            }
+        }
+    };
+    static const Deck deck;
+    return deck.entry[a.plan][slot];
+}
+inline int encounterKind(const Act& a,int slot){return invitation(a,slot).kind;}
+inline V encounterPoint(const Act& a,int slot){return invitation(a,slot).centre;}
+inline V encounterGoal(const Act& a,int slot){
+    const auto& card=invitation(a,slot);
+    const int step=encounterStage(a,slot);
+    if(step>0&&step<6)switch(card.kind){
+        case WispTrail:return card.at(4.f*step,step==2?1.4f:-1.4f);
+        case LostCemetery:return card.at(step==3?6.f:2.f,step==3?0:step==1?-3.f:3.f);
+        case ForbiddenRite:return card.at(step==1?5.f:1.f,step==1?-2.75f:2.75f);
+        case ElderHeart:return card.at(step==1?3.f:0,step==1?1.7f:0);
+        case GreatHunt:return card.at(step*3.f,step==1?-1.6f:1.6f);
+        case SilentHome:return card.at(step==1?2.f:step==2?5.f:0,step==1?-2.f:step==2?2.f:0);
+        default:break;
+    }
+    return card.centre;
+}
+
+inline float encounterRange(int kind){
+    return kind==LastSurvivors?7.f:kind==DrownedBell||kind==FalseNight?6.f:kind==CursedChest?3.4f:1.45f;
+}
+inline bool quarryReleased(int kind,int stage){
+    return (kind==FallenChampion&&stage==1)||(kind==GreatHunt&&stage==3);
+}

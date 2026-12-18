@@ -263,9 +263,10 @@ struct FSky
                     if(!Save()){d.collection.rack=oldRack;d.Profile.coins=funds;return;}
                     ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();return;
                 }
-                if(ui.index<0||ui.index>=72||(ui.index/18==flight::Trade&&ui.vaultTab!=2))return;
+                const bool hollow=ui.index>=144&&ui.index<147;
+                if(!hollow&&(ui.index<0||ui.index>=72||(ui.index/18==flight::Trade&&ui.vaultTab!=2)))return;
                 auto before=d.collection;int coins=d.Profile.coins;
-                if(d.collection.rack.change(ui.index%18,ui.index/18,d.Profile.coins)){
+                if(d.collection.rack.change(hollow?flight::Reliquary:ui.index%18,hollow?ui.index-144:ui.index/18,d.Profile.coins)){
                     if(!Save()){d.collection=before;d.Profile.coins=coins;return;}
                     ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();
                 }

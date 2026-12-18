@@ -122,6 +122,7 @@ void advancePower(Run& r){
             if(!(e.powerHit&heroBit())){
                 e.powerHit|=uint16_t(heroBit());
                 ++p.hits;
+                if(k==3&&!group&&wildFen(r.act)&&p.hits<=2)protect(r,3);
                 if(k>=5&&stats.heal>0&&p.hits<=(k==5?8:6))heal(r,stats.heal);
                 if(k==2&&r.path==3&&p.hits<=6)heal(r,2);
                 if(u[26]&&p.hits<=5)heal(r,float(r.rankValue(26)));
@@ -162,7 +163,7 @@ void advancePower(Run& r){
         if(!covers(s.p,s.r)&&!(t==0&&r.meta[18]&&len2(s.p-r.p)<16))continue;
         if(u[29])pulse(r,s.p,2.3f,float(r.rankValue(29)));
         ++erased;
-        if(k==0)riposte(r);
+        if(k==0)parryArts(r);
         if(k==6&&r.art(0))traceAt(r,s.p,1);
         if(k==0){
             if(r.path==2)protect(r,3);

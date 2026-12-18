@@ -112,7 +112,7 @@ FString runeText(int t,const flight::Run& a,int id=-1,int next=0)const{
     case StormBolt:return id==38?lang(TEXT("Only your own lightning triggers Conductor. Try Thunderstorm."),TEXT("Seuls vos éclairs activent Conducteur. Essayez Orage.")):
         lang(TEXT("Jumps up to 15 m from each hit. Conductor adds Burn and Mark."),TEXT("Rebondit sur 15 m par impact. Conducteur ajoute Brûlure et Marque."));
     case Guard:return a.pending==9?lang(TEXT("Your oath prevents all shield gain."),TEXT("Votre serment empêche de gagner du bouclier.")):
-        lang(TEXT("Absorbs incoming damage before you lose HP. Maximum 60 shield."),TEXT("Absorbe les dégâts avant vos PV. Maximum de 60 points de bouclier."));
+        lang(TEXT("Absorbs incoming damage before you lose HP. Cap 60, or 70 with Deep Reserve."),TEXT("Absorbe les dégâts avant vos PV. Plafond de 60 ou 70 avec Réserve profonde."));
     case Precision:return FString(lang(TEXT("Shots ×2.1, melee ×2. Auto "),TEXT("Tirs ×2,1, mêlée ×2. Auto ")))+measure(100*flight::critChance(a,false))+lang(TEXT("%  •  Manual "),TEXT(" %  •  Manuel "))+measure(100*flight::critChance(a,true))+TEXT("%");
     case Roll:return measure(rank(21)?rank(21)*.01f:.34f)+lang(TEXT(" s of invulnerability. Dodge through bodies and shots."),TEXT(" s d’invulnérabilité. Traversez la horde et les tirs."));
     case Recovery:return lang(TEXT("Time until you can cast again. Each ability has its own timer."),TEXT("Délai avant de relancer. Chaque capacité a son propre délai."));

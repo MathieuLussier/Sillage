@@ -370,12 +370,12 @@ void actNavigation(float t,float y,float b){
 // Show a piece's exact roll and effect without mutating the profile.
 // The item's key is the encounter id, not its position in the pickup list.
 uint16 marchFind(int site,int& index)const{
-    return flight::actPiece(r.seed,site,r.act.seat,index,r.route.tier,flight::actSource(site));
+    return flight::actPiece(r.seed,site,r.act.seat,index,r.route.tier,flight::actSource(site),r.act.legacyLoot());
 }
 void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
     int index=0;
     const auto piece=marchFind(site,index);
-    const int grade=flight::grade(piece),slot=index/flight::Houses;
+    const int grade=flight::grade(piece),slot=flight::gearSlotOf(index);
     const Color hue=rarityColor(grade);
     const bool carried=(r.act.taken&(1<<site))!=0;
     const auto* state=resultsPage?(r.act.won()?lang(TEXT("Secured"),TEXT("Acquis")):lang(TEXT("Lost"),TEXT("Perdu"))):
@@ -420,7 +420,7 @@ void actPouch(float b){
         int index=0;
         const auto piece=marchFind(i,index);
         const Color hue=rarityColor(flight::grade(piece));
-        slotBadge(px,y+30,17,index/flight::Houses,hue);
+        slotBadge(px,y+30,17,flight::gearSlotOf(index),hue);
         for(int j=0;j<=flight::grade(piece);++j)diamond(px+6*(j-flight::grade(piece)*.5f),y+53,2,hue);
         if(over(px-21,y+3,42,57))hovered=i;
     }
@@ -468,7 +468,7 @@ void actPouch(float b){
         auto piece=marchFind(site,index);
         const auto tone=rarityColor(flight::grade(piece));
         tablet(x,y-83,492,73,opacity(ink,.94f),tone);
-        slotBadge(x+37,y-47,20,index/flight::Houses,tone);
+        slotBadge(x+37,y-47,20,flight::gearSlotOf(index),tone);
         label(pieceName(index),x+76,y-61,23,tone,0,242);
         label(rarity(flight::grade(piece)),x+471,y-61,20,tone,1,143);
         const FString hint=nearby?FString(lang(TEXT("Walk to the chest   •   "),TEXT("Rejoignez le coffre   •   ")))+num(FMath::CeilToInt(nearest))+TEXT(" m"):

@@ -8,7 +8,7 @@ FString classTip(int a)const{
     if(r.pilot==8&&a<2)return lang(TEXT("Four bones at most. With both arts, collect for shield or leave them for Shift."),TEXT("Quatre os au plus. Avec les deux arts, ramassez-les pour le bouclier ou gardez-les pour Maj."));
     if((r.pilot==0&&a==2)||(r.pilot==4&&!a)||(r.pilot==5&&!a)||(r.pilot==6&&a==2)||(r.pilot==8&&a==2)){
         if(r.pending==9)return lang(TEXT("Your oath blocks shield gain. Change oaths first."),TEXT("Le serment actuel bloque les gains de bouclier. Changez de serment."));
-        return lang(TEXT("Shield stops at 60. Spend it by holding the front line."),TEXT("Le bouclier est limité à 60. Restez au front pour en profiter."));
+        return lang(TEXT("Shield stops at 60, or 70 with Deep Reserve."),TEXT("Bouclier limité à 60 ou 70 avec Réserve profonde."));
     }
     if(r.pilot==1&&a==1)return lang(TEXT("Build up shield before Earthsplitter. The base bonus works even at zero shield."),TEXT("Cherchez du bouclier avant Fendeterre. Le bonus de base fonctionne sans bouclier."));
     if(r.pilot==5&&a==1)return lang(TEXT("Keep facing the same enemy. Changing melee targets resets your streak."),TEXT("Gardez le même adversaire en face de vous. Changer de cible en mêlée interrompt la série."));
@@ -114,7 +114,7 @@ void glossary(int slot){
             lang(TEXT("Every 10 kills in a streak, your dodge becomes available immediately."),TEXT("Chaque série de 10 éliminations réarme immédiatement votre esquive."));
     }else{
         detail=FString(lang(TEXT("This battle   •   Max HP   "),TEXT("Ce combat   •   PV max   ")))+num(FMath::CeilToInt(r.maxHp))
-            +lang(TEXT("     Shield   "),TEXT("     Bouclier   "))+num(FMath::CeilToInt(r.shield))+TEXT(" / 60");
+            +lang(TEXT("     Shield   "),TEXT("     Bouclier   "))+num(FMath::CeilToInt(r.shield))+TEXT(" / ")+num(int(r.shieldCap()));
         trigger=lang(TEXT("This choice belongs to your hero and lasts for the current run. Each ally chooses separately."),TEXT("Ce choix s’applique à votre héros pour la partie en cours. Chaque allié choisit séparément."));
     }
     if(r.stack(id)>0&&flag==jade&&!missing&&!supplied){
@@ -141,7 +141,7 @@ void glossary(int slot){
     }
     if(id==46)trigger=FString(lang(TEXT("Below "),TEXT("Sous ")))+measure(r.maxHp*.35f)+lang(TEXT(" HP, restore "),TEXT(" PV, récupérez "))+num(rankValue(id,nextRank))+lang(TEXT(" HP per second."),TEXT(" PV par seconde."));
     if(id==58)trigger=FString(lang(TEXT("Revival charges left   "),TEXT("Résurrections restantes   ")))+num(r.perks[58]-r.rules.spent)+TEXT(" → ")+num(nextRank-r.rules.spent)+TEXT("    •    ")+detail;
-    if(id>=NPerks){
+    if(classArt(id)){
         const int a=id-NPerks;
         state=rareCard(id)?lang(TEXT("Rare class art"),TEXT("Art rare")):lang(TEXT("Class art"),TEXT("Art de classe"));
         flag=rareCard(id)?gilding:jade;

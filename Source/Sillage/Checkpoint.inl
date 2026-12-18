@@ -1,6 +1,6 @@
 // Private host checkpoint. No transport handles, addresses or invitations are stored.
 struct CompanySave {
-    static constexpr uint32 Format=2007;
+    static constexpr uint32 Format=2008;
     uint32 magic=0x53475631,version=Format;
     FGuid session,ids[4];
     uint32 users[4]{};
@@ -35,6 +35,7 @@ struct CompanySave {
             FMemory::Memcpy(dest+start+5*sizeof(flight::Run),src+start+5*prefix,end-start-5*prefix);
             version=Format;crc=hash();
         }else FMemory::Memcpy(this,bytes.GetData(),sizeof(CompanySave));
+        if(version==2007&&crc==hash()){version=Format;crc=hash();}
         if(magic!=0x53475631||version!=Format||finished||crc!=hash()||!session.IsValid()||
            !(roster&1)||roster<3||roster>15||team.current!=0||team.world.nEnemies<0||team.world.nEnemies>flight::MaxEnemies||team.world.route.ending)return false;
         for(int i=0;i<4;++i){

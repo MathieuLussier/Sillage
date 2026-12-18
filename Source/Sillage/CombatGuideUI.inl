@@ -29,7 +29,8 @@ void guideControls(const flight::Run& hero){
     };
     static_assert(UE_ARRAY_COUNT(powers)==flight::NPilots);
     guideControl(0,movement(),lang(TEXT("Move and auto-attack"),TEXT("Déplacement et attaque automatique")),
-        k==7?lang(TEXT("Solo in the marsh. Scythe hits on marked foes heal 3 HP every 1.65s."),TEXT("Marais en solo. Une frappe de faux sur cible marquée rend 3 PV toutes les 1,65 s.")):
+        k==7?lang(TEXT("Solo in the marsh. Scythe hits on marked foes heal 4 HP every 1.65s."),TEXT("Marais en solo. Une frappe de faux sur cible marquée rend 4 PV toutes les 1,65 s.")):
+        k==3?lang(TEXT("Solo in the marsh. Your right click grants 3 shield per foe hit, up to 6."),TEXT("Marais en solo. Le clic droit donne 3 de bouclier par cible, 6 max.")):
         k==2?lang(TEXT("Solo in the marsh. Hitting a second target grants 3 shield every 1.35s."),TEXT("Marais en solo. Toucher une deuxième cible donne 3 de bouclier toutes les 1,35 s.")):
         lang(TEXT("Auto-aim leads the nearest moving enemy."),TEXT("La visée anticipe le mouvement de l’ennemi le plus proche.")));
     guideControl(1,bind(Aim),lang(TEXT("Manual aim"),TEXT("Visée manuelle")),
@@ -77,8 +78,8 @@ void guideArena(){
 }
 void guideGrowth(){
     guideEntry(0,lang(TEXT("Level up    /    Choose your card"),TEXT("Gain de niveau    /    Choisir une carte")),
-        lang(TEXT("12 arts per hero. Diamonds show rank I–III. Click or use 1–3 to select or clear. Enter confirms. Hide and reopen with Tab to compare."),
-             TEXT("12 arts par héros. Losanges de rang I à III. Clic ou 1–3 pour choisir ou retirer. Entrée confirme. Masquez puis rouvrez avec Tab pour comparer.")),7,jade);
+        lang(TEXT("Two class arts and one shared pick when available. Select or clear with 1–3. Enter confirms. Esc then Tab compares all three."),
+             TEXT("Deux arts et un choix commun si disponibles. 1–3 pour choisir ou retirer. Entrée confirme. Échap puis Tab pour comparer.")),7,jade);
     guideEntry(1,lang(TEXT("Levels 3 and 7    /    Resonance"),TEXT("Niveaux 3 et 7    /    Résonance")),
         lang(TEXT("Choose one passive for each of the two hexagons. Effects combine automatically. Hover over a hexagon to review your choice."),
              TEXT("Choisissez un passif pour chaque hexagone. Les effets compatibles se combinent automatiquement. Survolez un hexagone pour relire son effet.")),8,amber);

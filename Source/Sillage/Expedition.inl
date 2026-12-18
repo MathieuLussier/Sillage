@@ -32,7 +32,7 @@ uint16_t treasure(uint32_t seed,int number,int seat,int tier,int challenge){
 }
 #include "Arsenal.inl"
 bool valid(Loadout gear){
-    for(auto item:gear.pieces)if(item&&!validPiece(item))return false;
+    for(int i=0;i<Slots;++i)if(gear.pieces[i]&&!validPiece(gear.pieces[i],i))return false;
     auto ok=[](uint16_t item,int min){
         return !item||(design(item)>=min&&design(item)<min+4&&roll(item)>=3&&roll(item)<=22&&item==packGear(design(item),roll(item)));
     };
@@ -40,8 +40,8 @@ bool valid(Loadout gear){
 }
 Loadout Collection::worn()const{
     Loadout result;
-    for(int i=0;i<Slots;++i)if(rack.worn[i]&&rack.worn[i]<=Houses)
-        result.pieces[i]=rack.vault[i*Houses+rack.worn[i]-1];
+    for(int i=0;i<Slots;++i)if(rack.worn[i]&&rack.worn[i]<=designsFor(i))
+        result.pieces[i]=rack.piece(i*Houses+rack.worn[i]-1);
     if(blade>=0&&blade<4)result.blade=items[blade];
     if(cloak>=4&&cloak<8)result.cloak=items[cloak];
     return result;

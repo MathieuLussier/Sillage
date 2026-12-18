@@ -1,7 +1,8 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha7\Windows',
+    [string]$Root='Livraison\ActI-Alpha8\Windows',
     [ValidateSet('Watch','Steps','Places','Performance')][string]$Mode='Watch',
-    [ValidateSet('en','fr')][string]$Lang='fr'
+    [ValidateSet('en','fr')][string]$Lang='fr',
+    [switch]$UHD
 )
 # Developer tool only. No audio device, editor or capture software in the game.
 $ErrorActionPreference='Stop'
@@ -13,7 +14,9 @@ $dest="Local/Reel-$Mode.mp4"
 [void](New-Item -Type Directory -Force Local)
 $log="$folder\run.log"
 $count=if(Test-Path -LiteralPath $log){@(Get-Content -LiteralPath $log).Count}else{0}
-$flags="-SkyTest -ActReel -SkyLang=$Lang -windowed -ForceRes -ResX=1280 -ResY=720 -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
+if($UHD -and $Mode -ne 'Performance'){throw 'Use -UHD with -Mode Performance'}
+$width,$height=if($UHD){3840,2160}else{1280,720}
+$flags="-SkyTest -ActReel -SkyLang=$Lang -windowed -ForceRes -ResX=$width -ResY=$height -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
 if($Mode -eq 'Performance'){$flags+=' -MeasureRun'}
 if($Mode -eq 'Steps'){$flags+=' -FeetStudy -NoPanels'}
 if($Mode -eq 'Places'){$flags+=' -VistaStudy -NoPanels'}

@@ -5,7 +5,7 @@ const TCHAR* gearSlot(int i)const{
 }
 const TCHAR* houseName(int i)const{
     const TCHAR* names[]={lang(TEXT("Ember"),TEXT("Braise")),lang(TEXT("Bastion"),TEXT("Bastion")),lang(TEXT("Eclipse"),TEXT("Éclipse"))};
-    return names[i];
+    return names[i==3?2:i];
 }
 const TCHAR* rarity(int n)const{
     const TCHAR* tiers[]={lang(TEXT("Common"),TEXT("Commun")),lang(TEXT("Uncommon"),TEXT("Inhabituel")),lang(TEXT("Rare"),TEXT("Rare")),lang(TEXT("Epic"),TEXT("Épique")),lang(TEXT("Legendary"),TEXT("Légendaire"))};
@@ -24,6 +24,7 @@ FString passiveEffect(int id)const{
     return FString(UTF8_TO_TCHAR(item.desc));
 }
 FString pieceName(int id)const{
+    if(id==flight::Reliquary)return lang(TEXT("Hollow Reliquary"),TEXT("Reliquaire creux"));
     const TCHAR* names[]={
         lang(TEXT("Cinderwake"),TEXT("Sillage de braise")),lang(TEXT("Rimebreaker"),TEXT("Brise-givre")),lang(TEXT("Gravecall"),TEXT("Appel des tombes")),
         lang(TEXT("Stormcrest"),TEXT("Cimier d’orage")),lang(TEXT("Iron Vigil"),TEXT("Veille de fer")),lang(TEXT("The Far Eye"),TEXT("L’Œil lointain")),
@@ -36,6 +37,9 @@ FString pieceName(int id)const{
     return FString(names[FMath::Clamp(id,0,flight::Slots*flight::Houses-1)]);
 }
 FString pieceEffect(int id,bool leg=false)const{
+    if(id==flight::Reliquary)return leg?
+        lang(TEXT("Necromancer bone arts. Pickup deals 24 damage in 2 m. Blasts give 2 Shield each, up to 6 per Shift."),TEXT("Arts du Nécromancien. Os ramassé, 24 dégâts sur 2 m. Os détoné, +2 de bouclier, 6 max par Maj.")):
+        lang(TEXT("Necromancer bone arts. Pickup deals 16 damage in 2 m. Blasts give 1 Shield each, up to 3 per Shift."),TEXT("Arts du Nécromancien. Os ramassé, 16 dégâts sur 2 m. Os détoné, +1 de bouclier, 3 max par Maj."));
     const TCHAR* lines[]={
         lang(TEXT("Every 4th weapon hit ignites foes within {n} m for 3s."),TEXT("Chaque 4e coup embrase sur {n} m pendant 3 s.")),
         lang(TEXT("Every 4th weapon hit chills foes within {n} m for 2s."),TEXT("Chaque 4e coup givre sur {n} m pendant 2 s.")),
@@ -133,7 +137,7 @@ void vaultShelf(const flight::Arsenal& bag){
         tablet(x,y,201,148,chosen?azure:deep,chosen?gilding:over(x,y,201,148)?jade:hue);
         if(cell.piece){
             fade(x+9,y+9,183,123,opacity(hue,.18f),opacity(hue,0),true);
-            slotBadge(x+101,y+55,32,cell.index/Houses,hue);
+            slotBadge(x+101,y+55,32,gearSlotOf(cell.index),hue);
             label(pieceName(cell.index),x+101,y+107,22,pearl,.5f,185);
             label(rarity(grade(cell.piece)),x+101,y+132,18,hue,.5f,184);
         }else{diamond(x+101,y+63,7,steel);label(num(1+i+8*u.vaultPage),x+101,y+104,20,fog,.5f);}
@@ -145,7 +149,7 @@ void vaultShelf(const flight::Arsenal& bag){
     if(cell.piece){
         const int id=cell.index;
         title(pieceName(id),1238,436,32,rarityColor(grade(cell.piece)),.5f,475);
-        label(gearBonus(id/Houses,roll(cell.piece)),1238,483,24,pearl,.5f,490);
+        label(gearBonus(gearSlotOf(id),roll(cell.piece)),1238,483,24,pearl,.5f,490);
         paragraph(pieceEffect(id,grade(cell.piece)==4),1238,528,22,472,pearl,.5f,true);
         if(!bag.usable(id)){
             if(link(995,615,488,lang(TEXT("Equip from vault"),TEXT("Équiper depuis le coffre"))))request(Action::Smith,96+at);
@@ -200,11 +204,11 @@ void arsenal(){
     if(page==1)return;
     if(page==3){trophyPage();return;}
     label(lang(TEXT("Tab   Change section    •    New solo and co-op runs only"),TEXT("Tab   Changer de section    •    Nouvelles parties solo et coop")),1503,183,20,fog,1,912);
-    int slot=u.selectedItem/3,house=u.selectedItem%3;
+    int slot=gearSlotOf(u.selectedItem),house=gearHouseOf(u.selectedItem)-1;
     const int prior=u.selectedItem;
     if(dy)slot=(slot+dy+6)%6;
-    if(dx)house=(house+dx+3)%3;
-    const Color banners[]={hex(0xff9669),jade,hex(0xc59eff)};
+    if(dx)house=(house+dx+designsFor(slot))%designsFor(slot);
+    const Color banners[]={hex(0xff9669),jade,hex(0xc59eff),hex(0x93dcf6)};
     for(int j=0;j<6;++j){
         float y=244+j*87.f;auto item=worn.pieces[j];
         if(hit(88,y,363,79)){slot=j;house=item?design(item)-1:house;}
@@ -214,30 +218,32 @@ void arsenal(){
         label(gearSlot(j),171,y+24,24,on?jade:pearl,0,214);
         label(item?pieceName(j*Houses+design(item)-1):FString(lang(TEXT("Empty"),TEXT("Vide"))),171,y+55,20,item?rarityColor(grade(item)):fog,0,255);
     }
-    for(int j=0;j<3;++j){
-        float y=244+j*130.f;
-        int i=slot*3+j;uint16 piece=bag.vault[i];
-        if(hit(468,y,432,119))house=j;
-        tablet(468,y,432,119,j==house?azure:deep,j==house?amber:over(468,y,432,119)?jade:brass);
-        slotBadge(519,y+59,29,slot,banners[j]);
-        label(pieceName(i),573,y+27,26,banners[j],0,bag.worn[slot]==j+1?192:301);
-        if(bag.worn[slot]==j+1)label(lang(TEXT("Equipped"),TEXT("Équipé")),882,y+26,19,jade,1,104);
-        label(FString(houseName(j))+TEXT("   •   ")+(piece?rarity(grade(piece)):lang(TEXT("Not owned"),TEXT("Non acquis"))),573,y+59,20,piece?rarityColor(grade(piece)):fog,0,301);
-        if(piece)label(gearBonus(slot,roll(piece)),573,y+90,21,pearl,0,301);
-        else if(slot)label(num(merchantFee(slot))+lang(TEXT(" shards"),TEXT(" éclats")),573,y+90,21,amber);
-        else label(lang(TEXT("Loot only"),TEXT("Butin uniquement")),573,y+90,20,amber);
+    house=FMath::Clamp(house,0,designsFor(slot)-1);
+    const bool compact=slot==5;
+    for(int j=0;j<designsFor(slot);++j){
+        const float y=244+j*(compact?97.f:130.f),rowH=compact?90.f:119.f;
+        int i=slot*3+j;uint16 piece=bag.piece(i);
+        if(hit(468,y,432,rowH))house=j;
+        tablet(468,y,432,rowH,j==house?azure:deep,j==house?amber:over(468,y,432,rowH)?jade:brass);
+        slotBadge(519,y+rowH*.5f,compact?23:29,slot,banners[j]);
+        label(pieceName(i),573,y+(compact?19:27),compact?22:26,banners[j],0,bag.worn[slot]==j+1?192:301);
+        if(bag.worn[slot]==j+1)label(lang(TEXT("Equipped"),TEXT("Équipé")),882,y+(compact?19:26),19,jade,1,104);
+        label(FString(houseName(j))+TEXT("   •   ")+(piece?rarity(grade(piece)):lang(TEXT("Not owned"),TEXT("Non acquis"))),573,y+(compact?44:59),20,piece?rarityColor(grade(piece)):fog,0,301);
+        if(piece)label(gearBonus(slot,roll(piece)),573,y+(compact?68:90),21,pearl,0,301);
+        else if(slot&&i!=Reliquary)label(num(merchantFee(slot))+lang(TEXT(" shards"),TEXT(" éclats")),573,y+(compact?68:90),21,amber);
+        else label(lang(TEXT("Loot only"),TEXT("Butin uniquement")),573,y+(compact?68:90),20,amber);
     }
     int id=u.selectedItem=slot*3+house;
     if(id!=prior||u.time>u.confirmUntil)u.salvage=-1;
     const auto* two=house==0?lang(TEXT("Damage +8%"),TEXT("Dégâts +8 %")):house==1?lang(TEXT("Damage taken −8%"),TEXT("Dégâts reçus −8 %")):lang(TEXT("Power cooldown −8%"),TEXT("Recharge du pouvoir −8 %"));
     const auto* four=house==0?lang(TEXT("Kill   •   Power −0.15 s"),TEXT("Victime   •   Pouvoir −0,15 s")):house==1?lang(TEXT("Dodge   •   +5 shield"),TEXT("Esquive   •   +5 bouclier")):lang(TEXT("Power damage +25%"),TEXT("Dégâts du pouvoir +25 %"));
-    int count=setCount(worn,house+1);
+    int count=setCount(worn,house==3?3:house+1);
     tablet(468,635,432,123,deep,brass);
     label(FString(houseName(house))+TEXT("   •   ")+num(count)+TEXT(" / 6"),490,661,22,banners[house]);
     label(FString(TEXT("2    "))+two,490,699,21,count>=2?jade:fog,0,380);
     label(FString(TEXT("4    "))+four,490,732,21,count>=4?jade:fog,0,380);
     tablet(918,244,594,514,deep,brass);
-    uint16 item=bag.vault[id],current=worn.pieces[slot];
+    uint16 item=bag.piece(id),current=worn.pieces[slot];
     int strength=item?roll(item):(bag.buildings&2?7:4);
     bool equipped=item&&current==item;
     const bool leg=item&&grade(item)==4;
@@ -245,10 +251,10 @@ void arsenal(){
     fade(931,255,568,102,opacity(hue,.13f),opacity(hue,0),true);
     label(pieceName(id),1215,282,34,hue,.5f,514);
     label(FString(gearSlot(slot))+TEXT("   •   ")+houseName(house)+TEXT("   •   ")+(item?rarity(grade(item)):
-        slot?lang(TEXT("Merchant stock"),TEXT("Stock du marchand")):lang(TEXT("Loot only"),TEXT("Butin uniquement"))),1215,318,21,fog,.5f,526);
-    label(!slot&&!item?lang(TEXT("Bonus damage varies by rarity"),TEXT("Dégâts variables selon la rareté")):gearBonus(slot,strength),1215,353,25,pearl,.5f,523);
+        slot&&id!=Reliquary?lang(TEXT("Merchant stock"),TEXT("Stock du marchand")):lang(TEXT("Loot only"),TEXT("Butin uniquement"))),1215,318,21,fog,.5f,526);
+    label((!slot||id==Reliquary)&&!item?lang(TEXT("Base stat varies by rarity"),TEXT("Valeur variable selon la rareté")):gearBonus(slot,strength),1215,353,25,pearl,.5f,523);
     if(equipped)label(lang(TEXT("Equipped"),TEXT("Équipé")),1215,386,21,jade,.5f);
-    else if(current&&(slot||item)){
+    else if(current&&((slot&&id!=Reliquary)||item)){
         const int delta=strength-roll(current);
         label(FString(lang(TEXT("Equipped    "),TEXT("Équipé    ")))+gearBonus(slot,roll(current))+TEXT("    /    ")+(delta>0?TEXT("+"):TEXT(""))+(slot==1?decimal(.5f*delta):num(delta))+TEXT(" %"),1215,386,20,delta>=0?jade:ember,.5f,525);
     }
@@ -269,7 +275,7 @@ void arsenal(){
         if(can){
             if(link(960,y,509,name)||u.key==key){
                 if(op==Salvage&&u.salvage!=id){u.salvage=id;u.confirmUntil=u.time+4;u.sound=1;}
-                else{u.salvage=-1;request(Action::Smith,op*18+id);}
+                else{u.salvage=-1;request(Action::Smith,id==Reliquary?144+op:op*18+id);}
             }
         }else label(name,1215,y+25,22,fog,.5f,493);
     };
@@ -281,6 +287,8 @@ void arsenal(){
         option(2,equipped?lang(TEXT("Remove before dismantling"),TEXT("Retirez l’objet avant de le démanteler")):u.salvage==id?
             FString(lang(TEXT("X   Confirm destruction"),TEXT("X   Confirmer la destruction"))):
             FString(lang(TEXT("X   Dismantle    •    +"),TEXT("X   Démanteler    •    +")))+num(bag.salvage(id))+lang(TEXT(" shards"),TEXT(" éclats")),!equipped,EKeys::X,Salvage);
+    }else if(id==Reliquary){
+        paragraph(lang(TEXT("Loot only. Boneyard Keeper enables pickups. Grave Watch enables detonations. The cooldown bonus works for every hero."),TEXT("Butin uniquement. Gardien du charnier permet la collecte. Guet funèbre permet les détonations. Le bonus de recharge sert à tous.")),1215,561,22,488,pearl,.5f);
     }else if(!slot){
         paragraph(lang(TEXT("Weapons are found in the wild. Hunt a mini-boss or an act boss for better odds."),TEXT("Les armes se trouvent en aventure. Affrontez les mini-boss et les boss d’acte pour augmenter vos chances.")),1215,559,22,489,pearl,.5f);
         label(lang(TEXT("Finish the act to keep your finds."),TEXT("Terminez l’acte pour conserver vos trouvailles.")),1215,697,22,jade,.5f,502);

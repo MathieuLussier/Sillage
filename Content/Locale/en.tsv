@@ -114,7 +114,7 @@ Les critiques repoussent les ennemis et les rendent vulnérables.	Critical hits 
 Longue portée	Longshot
 Les tirs sont plus rapides et portent plus loin.	Shots travel faster and farther.
 Première frappe	First Strike
-Les tirs infligent 60 % de dégâts en plus aux ennemis indemnes.	Shots deal 60% more damage to enemies at full health.
+Votre premier coup d’arme contre chaque ennemi inflige 25 % de dégâts supplémentaires.	Your first weapon hit against each enemy deals 25% extra damage.
 Soleil couchant	Setting Sun
 Les tirs achèvent les ennemis ordinaires sous 25 % de vie.	Shots finish off ordinary enemies below 25% health.
 Pointe lourde	Heavy Tip
@@ -761,7 +761,7 @@ Soif de sang	Bloodlust
 Pendant 4 s, attaquez 65 % plus vite et récupérez 3 PV par élimination.	Attack 65% faster and recover 3 HP per kill for 4 s.
 Fracture	Shatter
 Sur 10 m, infligez 45 dégâts, ou 135 aux cibles glacées. Chaque cible glacée vous donne 4 de bouclier (12 max).	Within 10 m, deal 45 damage or 135 to chilled enemies. Each chilled target grants 4 shield (up to 12).
-Frappez à 7 m pour 66 dégâts, ou 297 avec le bonus de marque inclus.	Deal 66 damage within 7 m, or 297 including the mark bonus.
+À 7 m, 66 dégâts ou 297 sur cible marquée. +3 de bouclier par marque, 12 max.	Within 7 m, deal 66 damage or 297 if marked. +3 shield per mark, up to 12.
 Ossuaire	Ossuary
 Sacrifiez chaque squelette pour 155 dégâts sur 4 m et 5 PV. Sans légion, une onde de 80 dégâts vous entoure.	Sacrifice each skeleton for 155 damage within 4 m and 5 HP. Without a legion, unleash an 80 damage pulse around you.
 Gardien du seuil	Gatewarden
@@ -809,7 +809,7 @@ Esquivez pour laisser trois lames. Chacune frappe après 0,6 s pour {n} dégâts
 Bastion mobile	Walking Fortress
 Le pouvoir marque les ennemis à 6 m pendant 3 s. Gagnez {n} de bouclier par cible, cinq au plus.	Your power marks enemies within 6 m for 3 s. Gain {n} shield per enemy, up to five enemies.
 Serment du tonnerre	Thunder Oath
-Maj lance {n} éclairs de 45 dégâts. Vos éclairs marquent 2 s et peuvent activer Conducteur.	Shift chains {n} bolts for 45 damage each. Your lightning marks for 2 s and can trigger Conductor.
+Parade ou 3 frappes sous bouclier chargent la lame. Prochain coup, {n} éclairs de 45 ou 26 dégâts qui marquent 2 s.	Parry or land 3 shielded swings. Your next swing chains {n} bolts for 45 or 26 damage, marking for 2s.
 Contrecoup	Aftershock
 Les coups de hache projettent une onde de {n} dégâts sur 3 m derrière la cible. Délai 0,6 s.	Axe hits send a 3 m blast behind the target for {n} damage. Cooldown 0.6 s.
 Soufflet de forge	Forge Bellows
@@ -868,13 +868,13 @@ Porte du voile	Veil Gate
 Vortex hivernal	Winter Vortex
 L’esquive marque sur 6 m pendant 2 s. Après 0,6 s, le portail inflige {n} dégâts et givre 2 s sur 4 m.	Dodge marks within 6 m for 2 s. After 0.6 s, the gate deals {n} damage and chills for 2 s within 4 m.
 Gardien du charnier	Boneyard Keeper
-Vos victimes et vos invocations laissent des os pendant 8 s. Ramassez-les pour {n} de bouclier.	Kills and summons leave bones for 8 s. Collect each for {n} shield.
+Victimes et invocations laissent des os pendant 8 s. Approchez pour gagner {n} de bouclier. À pleine garde, l’os reste.	Kills and summons drop bones for 8s. Approach to gain {n} Shield. At full Shield the bone stays.
 Guet funèbre	Grave Watch
-Vos victimes et invocations laissent des os. Maj les fait exploser sur 4 m pour {n} dégâts.	Kills and summons leave bones. Shift detonates each within 4 m for {n} damage.
+Victimes et invocations laissent des os pendant 8 s. Maj fait exploser chaque os restant pour {n} dégâts sur 4 m.	Kills and summons drop bones for 8s. Shift detonates each remaining bone for {n} damage in 4 m.
 Bannière des morts	Dead Banner
 Chaque invocation marque les ennemis à 9 m pendant 3 s et donne {n} de bouclier par squelette levé.	Each summon marks enemies within 9 m for 3 s and grants {n} shield per skeleton raised.
 Dette des morts	Death Debt
-Même sans squelette, Maj givre 2 s sur 5 m et lance {n} esprits de 35 dégâts autour de vous.	Even without skeletons, Shift chills within 5 m for 2 s and releases {n} spirits for 35 damage each.
+Maj libère {n} esprits de 35 dégâts. Sans serviteur avant Maj, givrez 2 s sur 7 m et récupérez 2 s d’esquive.	Shift fires {n} spirits for 35 damage. Start with no minions to Chill for 2s in 7 m and cut dodge cooldown by 2s.
 Garde du fil	Swordplay
 Votre lame gagne 0,35 m de portée.	Your blade reaches 0.35 m farther.
 Pas du rempart	Shield Step
@@ -1026,7 +1026,7 @@ Vortex +20 % de dégâts. La première onde givre pendant 2 s.	Vortex damage +20
 Tête-à-tête	Duel
 La faux inflige 25 % de plus aux élites et aux boss.	Scythe hits deal 25% more damage to elites and bosses.
 Rançon	Ransom
-Maj donne 3 de bouclier par cible marquée frappée, 12 max.	Shift grants 3 shield per marked enemy hit, up to 12.
+Maj double le bouclier par cible marquée, de 3 à 6, 24 max.	Shift doubles shield per marked enemy from 3 to 6, up to 24.
 Chaque onde du vortex ajoute 14 dégâts de base contre les cibles marquées.	Each vortex pulse adds 14 base damage against marked enemies.
 Moisson givrée	Cold Harvest
 La faux givre pendant 2 s les cibles déjà marquées.	Scythe hits chill already marked targets for 2s.
@@ -1065,7 +1065,7 @@ Chaque troisième frappe marque la cible 3 s et rend {n} de bouclier.	Every thir
 Pas de fer	Iron footfall
 Esquive : repoussez à 3 m et gagnez {n} de bouclier.	Dodge to push foes back within 3m and gain {n} shield.
 Salve héraldique	Herald volley
-Esquive : libérez {n} lames de 18 dégâts en cercle.	Dodge fires {n} blades in a circle for 18 damage each.
+Esquivez pour lancer {n} lames de 18 dégâts en éventail vers votre sortie.	Dodge to fan out {n} blades for 18 damage each along your escape.
 Écu incandescent	Molten crest
 Danse : embrasez les ennemis à 5 m pendant {n} s.	Dance ignites foes within 5m for {n}s.
 Ralliement	Rally
@@ -1089,7 +1089,7 @@ Fendeterre : après 0,7 s projetez {n} éclats de 35 dégâts.	Earthsplitter fir
 Noyau de fer	Iron core
 Maj donne {n} de bouclier avant la prochaine frappe.	Shift grants {n} shield before your next strike.
 Soudure	Welding arc
-Maj : après 0,7 s, {n} dégâts sur 5 m et Brûlure 3 s.	Shift erupts after 0.7s for {n} damage and 3s burn within 5m.
+Maj embrase 3 s et frappe en ligne sur 10 m pour {n} dégâts. Visez dans l’axe du rappel.	Aim Shift along the pull. Strike a 10 m line for {n} damage and ignite for 3s.
 Traque	Stalk
 Vos flèches marquent leur cible pendant {n} s.	Arrows mark their target for {n}s.
 Barbelures	Barbed arrows
@@ -1104,7 +1104,7 @@ Chasse orageuse	Storm hunt
 Volée : frappez jusqu’à {n} cibles de 32 dégâts de foudre.	Volley chains lightning for 32 damage to up to {n} foes.
 Tir de repli	Covering fire
 Maj rend {n} s de recharge d’esquive et repousse à 4 m.	Shift restores {n}s of dodge cooldown and repels within 4m.
-Maj marque pendant {n} s à 12 m et frappe les cibles de 35 dégâts.	Shift marks within 12m for {n}s and deals 35 damage.
+Maj marque en cône sur 12 m pendant {n} s et inflige 35 dégâts aux cibles dans l’angle.	Aim Shift to mark a 12 m cone for {n}s and hit each target for 35 damage.
 Surcharge arcanique	Arc overload
 Chaque troisième impact lance {n} éclairs de 18 dégâts.	Every third impact chains {n} bolts for 18 damage.
 Éther brûlant	Searing ether
@@ -1112,7 +1112,7 @@ Vos projectiles embrasent la cible pendant {n} s.	Your shots ignite their target
 Faille froide	Cold rift
 Esquive : givrez 2 s et marquez 3 s sur {n} m.	Dodge chills for 2s and marks for 3s within {n}m.
 Miroir brisé	Broken mirror
-Esquive : libérez {n} fragments de 22 dégâts en cercle.	Dodge sprays {n} fragments in a circle for 22 damage.
+Esquive, {n} éclats de 22 dégâts autour de vous, ou au départ du dernier saut effectué dans les 4 s.	Dodge fires {n} shards for 22 damage from your last blink origin within 4s, otherwise from you.
 Singularité	Singularity
 Saut astral attire et marque les ennemis à {n} m de l’arrivée pour 3 s.	Blink pulls and marks foes within {n}m of arrival for 3s.
 Nova double	Twin nova
@@ -1120,15 +1120,15 @@ Saut astral inflige {n} dégâts à 3 m au départ et à l’arrivée.	Blink dea
 Paratonnerre	Storm rod
 Maj rend {n} de bouclier par ennemi à 8 m, maximum 5.	Shift grants {n} shield per foe within 8m, up to five.
 Onde retardée	Aftershock
-Maj : après 0,7 s, {n} dégâts et Givre 2 s sur 6 m.	Shift erupts after 0.7s for {n} damage and 2s chill within 6m.
+Maj, après 0,7 s, {n} dégâts et Givre 2 s à 6 m. Vient du départ de votre saut pendant 4 s.	Shift bursts after 0.7s for {n} damage and 2s Chill in 6 m. Uses your blink origin for 4s.
 Cierge ardent	Burning taper
-Vos attaques embrasent les ennemis pendant {n} s.	Your attacks set foes alight for {n}s.
+Embrasez pendant {n} s. Chaque troisième impact sur une cible en feu propage la flamme sur 3 m.	Ignite for {n}s. Every third hit against a burning foe spreads fire within 3 m.
 Dîme de vie	Life tithe
 Chaque troisième coup rend {n} PV, le double sur une cible en feu.	Every third strike heals {n} HP, doubled against burning foes.
 Marche du juste	Just stride
 Esquive : marquez 4 s et infligez {n} dégâts à 4 m.	Dodge marks for 4s and deals {n} damage within 4m.
 Encens	Incense
-Esquive : gagnez {n} de bouclier et soignez 2 PV.	Dodge grants {n} shield and restores 2 HP.
+Esquive, gagnez {n} de bouclier et récupérez 2 PV.	Dodge to gain {n} Shield and restore 2 HP.
 Aurore polaire	Polar dawn
 Aube sacrée givre 2 s et attire dans un rayon de {n} m.	Sacred Dawn chills for 2s and pulls within {n}m.
 Rosace	Rose window
@@ -1144,12 +1144,12 @@ Chaque troisième frappe rend {n} PV et marque la cible 4 s.	Every third strike 
 Ruée nordique	Northern rush
 Esquive : attirez et givrez 2 s les ennemis à {n} m.	Dodge pulls and chills for 2s within {n}m.
 Tison de guerre	Warbrand
-Esquive : embrasez à 4 m pour {n} s.	Dodge sets foes within 4m on fire for {n}s.
+Esquivez pour marquer le départ sur 4 m pendant 2 s. À l’arrivée, marquez 2 s et embrasez pendant {n} s sur 4 m.	Dodge marks within 4 m for 2s. On landing, mark for 2s and ignite for {n}s within 4 m.
 Pouvoir : +{n} PV par cible à 5 m, maximum 5.	Power heals {n} HP per foe within 5m, up to five.
 Haches tournantes	Whirling axes
 Pouvoir : lancez {n} haches de 32 dégâts autour de vous.	Power throws {n} axes around you for 32 damage each.
 Folie guerrière	Battle madness
-Maj : durant {n} s, frappes renforcées de 40 % sur cibles marquées.	For {n}s after Shift, strikes deal +40% to marked foes.
+Maj, pendant {n} s, marquez 2 s au premier impact. Dégâts +40 % sur les cibles déjà marquées.	For {n}s after Shift, hits mark for 2s or deal +40% damage to marked foes.
 Hurlement	Howl
 Maj : marquez 5 s à 7 m et infligez {n} dégâts avec recul.	Shift marks for 5s within 7m and knocks back for {n} damage.
 Aiguilles de givre	Rime needles
@@ -1165,7 +1165,7 @@ Blizzard attire et marque 4 s à {n} m du point visé.	Blizzard pulls and marks 
 Grêle d’été	Summer hail
 Blizzard : après 0,7 s, {n} dégâts et Brûlure 3 s sur 5 m.	After 0.7s Blizzard erupts within 5m for {n} damage and 3s burn.
 Éclats du nord	Northern splinters
-Maj lance {n} éclats de glace de 30 dégâts autour de vous.	Shift releases {n} ice shards around you for 30 damage each.
+Maj lance {n} éclats de glace de 30 dégâts en éventail vers la cible.	Shift fires a fan of {n} ice shards for 30 damage each toward your target.
 Neige vive	Living snow
 Maj : pendant {n} s, vos tirs givrent 2 s autour de leur cible sur 3 m.	For {n}s after Shift, shots chill within 3m of impact for 2s.
 Plaie ouverte	Open wound
@@ -1176,9 +1176,9 @@ Pas du bourreau	Execution step
 Esquive : attirez et marquez 3 s dans un rayon de {n} m.	Dodge pulls and marks foes within {n}m for 3s.
 Esquive : {n} dégâts à 5 m, doublés sur les cibles marquées.	Dodge deals {n} damage within 5m, doubled on marked foes.
 Linceul	Shroud
-Pouvoir : gagnez {n} de bouclier par ennemi à 7 m, maximum 5.	Power grants {n} shield per foe within 7m, up to five.
+Moisson, gagnez {n} de bouclier par ennemi à 7 m de la faille, maximum 5.	Harvest grants {n} Shield per foe within 7 m of the rift, up to 5 foes.
 Rappel des ombres	Shadow recall
-Pouvoir : invoquez {n} ombres pour 4 s, dans la limite de 5 serviteurs.	Power calls {n} shades for 4s, up to five active servants.
+Moisson lève {n} ombres pendant 4 s sur une cible marquée proche de la faille ou en son centre. Limite de 5.	Harvest calls {n} shadows for 4s at a marked foe near the rift, or at its centre. Limit 5.
 Dernier soupir	Last breath
 Maj inflige {n} dégâts à 7 m, plus autant par plaie sans les consommer.	Shift deals {n} damage within 7m plus the same per wound without consuming them.
 Faux spectrale	Spectral scythe
@@ -1195,6 +1195,10 @@ Pouvoir : prolongez la vie de vos serviteurs de {n} s, maximum 18 s.	Power exten
 Torches funèbres	Funeral torches
 Pouvoir : chaque serviteur embrase les ennemis à 4 m pour {n} s.	Power makes each servant ignite foes within 4m for {n}s.
 Âmes errantes	Wandering souls
-Maj : 0,7 s après le sacrifice, levez {n} nouveaux serviteurs pour 4 s.	Shift raises {n} servants for 4s, 0.7s after the sacrifice.
+Sacrifiez pour rappeler {n} serviteurs après 0,7 s pendant 4 s. Seigneur des os, Maj avec serviteur réduit le clic droit de {n} s.	Sacrifice to recall {n} minions after 0.7s for 4s. As Lord of Bones, Shift with minions cuts right-click cooldown by {n}s.
 Dernier tribut	Final tribute
-Maj : gagnez {n} de bouclier par serviteur présent avant le sacrifice.	Shift grants {n} shield per servant present before sacrifice.
+Maj donne {n} de bouclier par serviteur présent, même si vous gardez la légion.	Shift grants {n} Shield per active minion, even when you keep the legion.
+Réserve profonde	Deep Reserve
+Gagnez 10 de bouclier. Plafond porté de 60 à 70 pour cette partie.	Gain 10 Shield. Raise your Shield cap from 60 to 70 for this run.
+Bref répit	Quick Reprieve
+Vos éliminations et celles de vos serviteurs retirent 0,5 s à la recharge du pouvoir, une fois par seconde. Aucun gain sans victime.	Your kills and minion kills cut power cooldown by 0.5s, once per second. No kills, no reduction.

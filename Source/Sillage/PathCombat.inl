@@ -47,18 +47,37 @@ void riposte(Run& r){
     if(r.pilot!=0||!r.art(0)||r.line.guard>0)return;
     r.line.guard=1;pulse(r,r.p,4,float(r.art(0)),false,true);
 }
+void parryArts(Run& r){
+    if(!r.pilot&&r.art(3)){r.line.ember=10;r.line.streak=0;emit(r,Spark,r.p,1.8f);}
+    riposte(r);
+}
+// Only a real collection can trigger this echo. A direct, non-proccing
+// secondary hit keeps normal credit without generating bones from its victims.
+void hollowEcho(Run& r,V at){
+    const float force=legendary(r.gear,5)?24.f:16.f;
+    emit(r,BoneBurst,at,2,{},{2,force});
+    for(int i=0;i<r.nEnemies;++i){
+        auto& e=r.enemies[i];
+        if(e.hp<=0||!touchesDisc(at,2,e.p,e.r))continue;
+        hit(r,e,force,false,false,true);
+        if(e.hp<=0)e.secondary=1;
+    }
+}
 void advanceArts(Run& r){
     signatureStep(r);
     decay(r.resonance.weapon);decay(r.resonance.helm);decay(r.resonance.ring);
     auto& l=r.line;
     decay(l.guard);decay(l.tempo);
+    if(r.pilot==3)decay(l.ember);
     if(r.pilot==5&&decay(l.ember)==0)l.streak=0;
     for(auto& n:l.nodes){
         if(!n.life)continue;
         if(r.pilot==8){
             // Pickups never detonate on expiry or when the oldest one is replaced.
-            if(r.art(0)&&len2(r.p-n.p)<1.25f*1.25f){
-                protect(r,float(r.art(0)));emit(r,Heal,n.p,float(r.art(0)));n.life=0;
+            if(r.art(0)&&r.pending!=9&&r.shield<r.shieldCap()&&len2(r.p-n.p)<1.25f*1.25f){
+                n.life=0;
+                protect(r,float(r.art(0)));emit(r,Heal,n.p,float(r.art(0)));
+                if(r.hollow())hollowEcho(r,n.p);
             }else decay(n.life);
             continue;
         }
@@ -96,6 +115,7 @@ void dashArts(Run& r){
     if(r.pilot==7&&r.art(3)){markRing(r,r.p,6,2);traceAt(r,r.p,.6f);}
 }
 void castArts(Run& r,V startPoint,V target){
+    if(r.pilot==3){r.signature.origin=startPoint;r.line.ember=4;}
     relicCast(r);
     if(r.charm==6&&r.pilot!=8)pulse(r,startPoint,6,96,false,true);
     if(r.charm==7&&r.pilot!=8)spread(r,startPoint,6,27,30,-1,0,1);
@@ -123,10 +143,10 @@ void castArts(Run& r,V startPoint,V target){
 }
 void shiftArts(Run& r,const Input& input){
     relicShift(r);
-    signatureShift(r);
+    signatureShift(r,input.aim);
     if(r.charm==8&&r.pilot!=8)blaze(r,r.p,8,5);
     switch(r.pilot){
-    case 0:riposte(r);if(r.art(3))lightning(r,r.p,r.art(3),45);break;
+    case 0:riposte(r);break;
     case 1:if(r.art(3))traceAt(r,r.p,.8f);break;
     case 4:if(r.art(2)){markRing(r,r.p,float(r.art(2)),4);blaze(r,r.p,float(r.art(2)),4);}break;
     case 5:if(r.art(2)){heal(r,float(r.art(2)));pulse(r,r.p,5,85);}break;
@@ -160,15 +180,28 @@ void shiftArts(Run& r,const Input& input){
             if(marked)heal(r,float(lower(5,marked)*r.art(2)));
         }
         break;
-    case 8:
-        if(r.art(1))for(auto& n:r.line.nodes)if(n.life>0){
-            n.life=0;pulse(r,n.p,4,float(r.art(1)),false,false,BoneBurst,2);
-            if(r.charm==8)blaze(r,n.p,4,5);
+    case 8:{
+        int bones=0;
+        for(const auto& pet:r.skill.minions)if(pet.life>0)++bones;
+        if(r.art(1)){
+            int used=0;
+            for(auto& n:r.line.nodes)if(n.life>0){
+                n.life=0;++used;
+                pulse(r,n.p,4,float(r.art(1)),false,false,BoneBurst,2);
+                if(r.charm==8)blaze(r,n.p,4,5);
+            }
+            if(used&&r.hollow())protect(r,float(lower(3,used)*(legendary(r.gear,5)?2:1)));
         }
+        // Check the army before Ossuary consumes it, never after.
         if(r.art(3)){
             spread(r,r.p,r.art(3),25,35,-1,0,1);
-            chillRing(r,r.p,5);
+            if(!bones){
+                chillRing(r,r.p,7);
+                decay(r.dashCD,2.f);
+                emit(r,FrostBreak,r.p,7);
+            }
         }
         break;
+    }
     }
 }

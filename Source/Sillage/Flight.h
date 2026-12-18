@@ -26,7 +26,10 @@ struct PowerState {
 static_assert(sizeof(PowerState)==20);
 
 // Packed heirlooms carry the design (1..8), grade (0..3) and a bounded roll.
-constexpr int Slots=6, Houses=3;
+constexpr int Slots=6, Houses=3, Reliquary=Slots*Houses, PieceCount=Reliquary+1;
+constexpr int gearSlotOf(int id){return id==Reliquary?5:id/Houses;}
+constexpr int gearHouseOf(int id){return id==Reliquary?4:1+id%Houses;}
+constexpr int designsFor(int slot){return slot==5?4:3;}
 struct Loadout { uint16_t blade=0, cloak=0, pieces[Slots]{}; };
 struct Arsenal {
     uint16_t vault[Slots*Houses]{};
@@ -34,7 +37,10 @@ struct Arsenal {
     uint8_t buildings=0, last=0;
     struct Copy {uint16_t piece=0; uint8_t index=0;};
     Copy reserve[24]{};
-    int pages=1;
+    // v21 wrote a little-endian page count (1..3). Its high word was zero.
+    uint16_t pages=1, reliquary=0;
+    uint16_t& piece(int id){return id==Reliquary?reliquary:vault[id];}
+    uint16_t piece(int id)const{return id==Reliquary?reliquary:vault[id];}
     int capacity()const{return pages*8;}
     int pagePrice()const{return pages>=3?0:40*pages;}
     int store(int index,uint16_t piece);
@@ -50,7 +56,7 @@ enum SmithAction { Wear, Temper, Salvage, Trade };
 int setCount(const Loadout& g,int house);
 bool legendary(const Loadout& g,int slot);
 uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier=0,int challenge=0);
-uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source);
+uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source,bool legacy=false);
 int merchantFee(int slot);
 void unlock(Arsenal& a,int bosses,int wave);
 struct Collection {
@@ -95,7 +101,10 @@ struct Enemy {
     V p{}, dir{1,0}, vel{};
     float r=0.5f, hp=0, maxHp=0, flash=0, chill=0, burn=0, warn=0, clock=0, age=0, rush=0, mark=0;
     int type=0, elite=-1;
-    int16_t phase=0;
+    // Existing v21 phases are 0/1. The high byte stays with this enemy
+    // when the host compacts the array. Opening strikes are personal.
+    int16_t phase:8=0;
+    uint16_t opened:4=0, secondary:1=0, spare:3=0;
     // Low four bits are the original per-seat hit flags. The upper
     // bits bound overlapping reactions on this enemy across all seats.
     uint16_t powerHit:4=0,reactionTime:8=0,reactionType:4=0;
@@ -143,8 +152,14 @@ struct RunRules {
 static_assert(sizeof(RunRules)==24);
 int rankValue(int perk,int rank);
 #define SILLAGE_PATHS 1
-constexpr int ClassCards=12, CardCount=NPerks+ClassCards, TrophyCount=8;
-inline bool rareCard(int id){return (id>=55&&id<NPerks)||(id>=NPerks+2&&id<NPerks+4)||id>=NPerks+10;}
+constexpr int ClassCards=12, ArtEnd=NPerks+ClassCards, DeepReserve=ArtEnd, QuickReprieve=ArtEnd+1, CardCount=ArtEnd+2, TrophyCount=8;
+constexpr bool classArt(int id){return id>=NPerks&&id<ArtEnd;}
+constexpr int cardCap(int id){return id>=ArtEnd?1:MaxRank;}
+extern const Text CommonTools[2];
+enum class CardRole { Attack, Defense, Mobility, Control, Support, Utility };
+CardRole cardRole(int hero,int id);
+int partnerArt(int hero,int art);
+inline bool rareCard(int id){return (id>=55&&id<NPerks)||(id>=NPerks+2&&id<NPerks+4)||(id>=NPerks+10&&id<ArtEnd)||id==QuickReprieve;}
 struct ArtDef {Text card;int amount[MaxRank];};
 extern const ArtDef Arts[NPilots][ClassCards];
 struct TracePoint {V p{};float life=0;};
@@ -207,7 +222,13 @@ struct Run {
     } signature;
     uint8_t& artRank(int i){return i<4?line.ranks[i]:signature.ranks[i-4];}
     int artRank(int i)const{return i<4?line.ranks[i]:signature.ranks[i-4];}
-    int stack(int id)const{return id<NPerks?perks[id]:artRank(id-NPerks);}
+    int stack(int id)const{
+        if(id<0||id>=CardCount)return 0;
+        if(id>=ArtEnd)return (rules.reserved[1]>>(id-ArtEnd))&1;
+        return id<NPerks?perks[id]:artRank(id-NPerks);
+    }
+    float shieldCap()const{return stack(DeepReserve)?70.f:60.f;}
+    bool hollow()const{return pilot==8&&design(gear.pieces[5])==4;}
     int art(int i)const{return artRank(i)?Arts[pilot][i].amount[artRank(i)-1]:0;}
     int rankValue(int id)const{return flight::rankValue(id,perks[id]);}
     const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}

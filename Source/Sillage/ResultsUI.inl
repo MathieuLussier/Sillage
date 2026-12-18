@@ -90,7 +90,7 @@ void actResults(){
         tablet(left,612,168,97,hot?azure:deep,hue);
         const float shine=1-FMath::Clamp(FMath::Abs(age-.63f-position*.135f)*3.1f,0.f,1.f);
         if(won&&shine>0)fade(left+7,615,154,86,opacity(hue,.38f*shine),opacity(hue,0),true);
-        slotBadge(left+84,638,15,index/flight::Houses,hue);
+        slotBadge(left+84,638,15,flight::gearSlotOf(index),hue);
         label(pieceName(index),left+84,669,20,hue,.5f,150);
         label(rarity(grade),left+84,693,18,fog,.5f,150);
         if(hot){hover=i;hoverX=left+84;}

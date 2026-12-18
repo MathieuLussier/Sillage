@@ -777,9 +777,11 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     for(const auto& node:r.line.nodes)if(node.life>0){
         const bool bones=r.pilot==8;
         const auto centre=pt(node.p,.12f);
-        auto tone=ink(bones?0x71ffd0:r.pilot==4?0xff7927:r.pilot==6||r.pilot==2?0x74e3ff:r.pilot==7?0xde91ff:0xffce79,1.6f);
+        auto tone=ink(bones?(node.life<1.5f?0xffad52:0x71ffd0):r.pilot==4?0xff7927:r.pilot==6||r.pilot==2?0x74e3ff:r.pilot==7?0xde91ff:0xffce79,1.6f);
         Show(Ring,centre,bones?.59f:.68f,tone);
         if(bones){
+            if(r.art(1))Show(Seal,centre,.83f,tone*.55f,black,spin(time*32));
+            if(r.hollow())Show(Ring,centre,.74f,gold);
             for(int side:{-1,1})Show(Bolt,centre+FVector(0,0,.14),FVector(.8,.13,.13),silk*1.7f,black,spin(side*37));
             Show(WardenMask,centre+FVector(0,0,.6+.10*FMath::Sin(time*6)),.83,silk,tone*.24f,spin(180));
             if(quality)Show(Glimmer,centre+FVector(0,0,.51),1.24,tone*(effects*.58f));

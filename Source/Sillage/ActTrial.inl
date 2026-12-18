@@ -63,10 +63,10 @@ void ActTour(){
         sample->Version=20;sample->Serial=31;sample->Profile.pilots=511;
         sample->Profile.mastery[7]=3000;sample->Profile.talents[7]=73;
         sample->Options.master=33;sample->Profile.coins=256;sample->collection.rack.buildings=3;
-        int drop=0;const auto testPiece=flight::actPiece(45,4,0,drop,0,3);
-        sample->collection.rack.receive(drop,testPiece);sample->collection.rack.worn[drop/3]=uint8(drop%3+1);
+        int drop=0;const auto testPiece=flight::actPiece(45,4,0,drop,0,3,true);
+        sample->collection.rack.receive(drop,testPiece);sample->collection.rack.worn[flight::gearSlotOf(drop)]=uint8(flight::gearHouseOf(drop));
         sample->trophies=7;sample->soloGranted=6;sample->records[1][2]=8;
-        flight::start(sample->Run,sample->Profile,45,7);flight::beginAct(sample->Run);sample->Active=1;
+        flight::start(sample->Run,sample->Profile,45,7);flight::beginAct(sample->Run);sample->Run.act.quality[0]=0;sample->Active=1;
         sample->other=sample->Run;sample->otherActive=1;sample->other.seed=79;
         TArray<uint8> raw;
         auto append=[&](int32 start,int32 end){raw.Append(reinterpret_cast<uint8*>(sample.Get())+start,end-start);};
@@ -78,9 +78,20 @@ void ActTour(){
         auto test=MakeUnique<FVoyage>();
         Check(test->Import20(raw)&&test->Active&&test->otherActive&&test->Run.seed==45&&test->other.seed==79&&
             test->Profile.mastery[7]==3000&&test->Profile.talents[7]==73&&test->Options.master==33&&test->trophies==7&&
-            test->soloGranted==6&&test->records[1][2]==8&&!test->collection.rack.vault[drop]&&!test->collection.rack.worn[drop/3]&&
+            test->soloGranted==6&&test->records[1][2]==8&&!test->collection.rack.piece(drop)&&!test->collection.rack.worn[flight::gearSlotOf(drop)]&&
             test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
         raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
+        sample->Version=21;
+        sample->collection.rack.pages=3;
+        sample->collection.rack.store(0,uint16(1|(3<<6)));
+        sample->collection.rack.store(0,uint16(1|(3<<6)));
+        sample->Checksum=sample->Hash();
+        raw.Reset();append(0,sizeof(FVoyage));
+        Check(test->ReadBytes(raw)&&test->Version==22&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
+            test->collection.rack.pages==3&&test->collection.rack.reserve[0].piece&&
+            test->collection.worn().pieces[flight::gearSlotOf(drop)]&&test->Active&&test->otherActive,
+            TEXT("v21 preserves equipment, vault, preferences and both slots"));
+        raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v21 rejects damaged record"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }
@@ -333,5 +344,26 @@ void ActTour(){
         }
     }
     if(frame==760)Shot(TEXT("vault"));
-    if(frame==763)StopQA();
+    if(frame==761){
+        ui.vaultTab=0;ui.selectedItem=flight::Reliquary;
+        ui.collection.rack.receive(flight::Reliquary,uint16(4|(11<<6)|(2<<4)));
+    }
+    if(frame==765)Shot(TEXT("reliquary"));
+    if(frame==768){
+        flight::start(r,d.Profile,48299,8);flight::beginAct(r);ui.page=Page::Play;InFlight=true;
+        r.gear.pieces[5]=uint16(4|(11<<6)|(2<<4));
+        r.artRank(0)=1;r.level=r.act.offered=4;r.reward=true;
+        r.choice[0]=60;r.choice[1]=61;r.choice[2]=flight::DeepReserve;
+        ui.compareHand=false;ui.pickOpen=true;ui.previewCard=-1;
+    }
+    // Let the offer notification clear the previous selection before input.
+    if(frame==770)Key(EKeys::Two);
+    if(frame==772){
+        Check(ui.previewCard==1&&r.hollow()&&r.choice[1]==flight::NPerks+1,TEXT("Selected bone art with its matching amulet"));
+        Shot(TEXT("links"));
+    }
+    if(frame==773)Key(EKeys::Two);
+    if(frame==774){ui.compareHand=true;r.choice[2]=flight::QuickReprieve;}
+    if(frame==777)Shot(TEXT("shared"));
+    if(frame==780)StopQA();
 }

@@ -169,7 +169,7 @@ int main(){
             int slot,base;
             auto item=spoils(i,i,2,slot,tier),orig=spoils(i,i,2,base);
             auto blade=treasure(i,i,2,tier);
-            assert(slot==base&&validPiece(item)&&roll(item)>=roll(orig)&&roll(blade)>=roll(treasure(i,i,2)));
+            assert(slot==base&&validPiece(item,gearSlotOf(slot))&&roll(item)>=roll(orig)&&roll(blade)>=roll(treasure(i,i,2)));
             if(tier)assert(grade(item)>=(tier>1?2:1));
             // The Act I blade draw improves each tail with Curse. There
             // is no minimum rarity. Bit 15 is the fifth grade.

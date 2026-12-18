@@ -10,9 +10,9 @@ static int artSlot(const Run& hero){
     int slot=-1;
     for(int j=0;j<3;++j){
         const int id=hero.choice[j];
-        assert(id>=0&&id<CardCount&&hero.stack(id)<MaxRank);
+        assert(id>=0&&id<CardCount&&hero.stack(id)<cardCap(id));
         for(int i=0;i<j;++i)assert(hero.choice[i]!=id);
-        if(id>=NPerks)slot=slot<0?j:3;
+        if(classArt(id))slot=slot<0?j:3;
     }
     return slot;
 }
@@ -29,12 +29,13 @@ static void measureHands(){
                 choose(r,0);continue;
             }
             assert(artSlot(r)==3);
-            for(int id:r.choice)assert(id>=NPerks&&id<CardCount&&r.stack(id)<MaxRank);
+            assert(classArt(r.choice[0])&&classArt(r.choice[1])&&!classArt(r.choice[2]));
+            if(level%6==0)assert(rareCard(r.choice[0]));
             ++dealt;
             choose(r,(level+int(seed))%3);
         }
     }
-    std::printf("Act I: %d hands with three distinct class arts below rank III.\n",dealt);
+    std::printf("Act I: %d hands with two class arts and one shared tool within their rank limits.\n",dealt);
 }
 static void depletedDecks(){
     auto& r=draftRun;
@@ -68,7 +69,7 @@ static void parties(){
             assert(!t.pick(i,2,at,true));
             assert(t.pick(i,3,0,true));
             const int next=artSlot(h);
-            assert(next==3&&h.choice[0]!=id&&h.act.offered==4);
+            assert(next==3&&h.act.offered==4&&!classArt(h.choice[2]));
         }
         t.dealPersonal(3);
         assert(t.heroes[3].rng==saved&&t.heroes[3].choice[0]==waiting&&t.heroes[3].act.offered==2);
@@ -92,7 +93,11 @@ static void signatures(){
         if(p==2)foe.mark=2;
         Input in{};
         switch(p){
-        case 0:case 1:case 8:shiftArts(r,in);break;
+        case 0:
+            shiftArts(r,in);assert(!r.line.ember);
+            parryArts(r);assert(r.line.ember>5);
+            swing(r,{1,0},{2.4f,1.2f},false);break;
+        case 1:case 8:shiftArts(r,in);break;
         case 2:
             spawn(r,0,{2,0});r.enemies[1].mark=2;r.enemies[1].hp=0;
             defeat(r);assert(r.nShots==r.art(3));break;
@@ -103,6 +108,7 @@ static void signatures(){
         default:dashArts(r);break;
         }
         for(int j=0;j<52;++j)advanceArts(r);
+        if(r.resonance.fusion!=1+fusion[p]-SteamBurst)std::fprintf(stderr,"Fusion hero %d rank %d origin %d\n",p,rank,r.resonance.fusion);
         assert(r.resonance.fusion==1+fusion[p]-SteamBurst);
         assert(pairing(foe)==fusion[p]);
         const float before=foe.hp;

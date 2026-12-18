@@ -28,6 +28,8 @@ for file in ('Chronicle.inl','Callings.inl','Lineages.inl'):
     game=game.replace(f'#include "{file}"',source(file))
 ui=ui.replace('#include "Atlas.inl"',source('Atlas.inl'))
 catalog = game[game.index('const Text Pilots'):game.index('constexpr int WindCount')]
+# Support files with classification logic contain no translated catalogue.
+catalog = re.sub(r'(?m)^\s*#include\s+"[^"]+"', '', catalog)
 keys = set(re.findall(r'"([^"\n]+)"', catalog))
 keys.update(re.findall(r'SKY_TEXT\("([^"]+)"\)',ui))
 for line in mode.splitlines():

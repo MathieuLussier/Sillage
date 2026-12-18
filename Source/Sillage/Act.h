@@ -32,7 +32,10 @@ struct Act {
     float progress[SiteCount]{};
     int live[SiteCount]{};
     V cache[SiteCount]{};
+    // The clearing (0) never drops gear. Its unused quality cell preserves
+    // the loot table for the entire expedition, including unbanked rewards.
     int quality[SiteCount]{};
+    bool legacyLoot()const{return quality[0]==0;}
     float trap=0, patrol=0, next[SiteCount]{};
     int beat[SiteCount]{}, lane=0,seat=0;
     uint8_t origins[MaxEnemies]{};

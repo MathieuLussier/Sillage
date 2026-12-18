@@ -28,8 +28,8 @@ static void drops(){
             auto q=actPiece(seed,2,seat,b,0,source);
             auto high=actPiece(seed,2,seat,c,12,source);
             assert(a==b&&p==q&&a==c&&grade(p)<=grade(high));
-            assert(validPiece(p)&&validPiece(high));
-            assert(a>=0&&a<Slots*Houses&&a%Houses+1==design(p));
+            assert(validPiece(p,gearSlotOf(a))&&validPiece(high,gearSlotOf(c)));
+            assert(a>=0&&a<PieceCount&&gearHouseOf(a)==design(p));
             assert(grade(high)>=0&&grade(high)<=4);
             ++base[grade(p)];++top[grade(high)];
             weapons+=a<Houses;
@@ -42,19 +42,19 @@ static void drops(){
     }
     Collection book{};
     int coins=100000;
-    for(int i=0;i<Slots*Houses;++i){
+    for(int i=0;i<PieceCount;++i){
         auto& rack=book.rack;
-        if(i<Houses)assert(!rack.change(i,Trade,coins));
+        if(i<Houses||i==Reliquary)assert(!rack.change(i,Trade,coins));
         for(int rank=0;rank<5;++rank){
-            auto p=makePiece(1+i%Houses,rank*4+3);
+            auto p=makePiece(gearHouseOf(i),rank*4+3);
             assert(grade(p)==rank&&rack.receive(i,p)&&rack.sound());
-            assert(!rack.receive(i,p)&&!rack.worn[i/Houses]);
+            assert(!rack.receive(i,p)&&!rack.worn[gearSlotOf(i)]);
             assert(rack.change(i,Wear,coins)&&valid(book.worn()));
-            assert(legendary(book.worn(),i/Houses)==(rank==4));
+            assert(legendary(book.worn(),gearSlotOf(i))==(rank==4));
             assert(!rack.change(i,Salvage,coins));
             for(int j=0;j<3;++j)assert(rack.change(i,Temper,coins));
-            assert(!rack.change(i,Temper,coins)&&grade(rack.vault[i])==rank);
-            assert(rack.change(i,Wear,coins)&&!rack.worn[i/Houses]&&rack.sound());
+            assert(!rack.change(i,Temper,coins)&&grade(rack.piece(i))==rank);
+            assert(rack.change(i,Wear,coins)&&!rack.worn[gearSlotOf(i)]&&rack.sound());
         }
     }
     for(int rank=0;rank<5;++rank){
@@ -63,10 +63,12 @@ static void drops(){
         book.equip(7);assert(valid(book.worn()));
         book.equip(7);
     }
-    int accepted=0;
-    for(int i=0;i<65536;++i)accepted+=validPiece(uint16_t(i));
-    assert(accepted==3*20);
-    std::puts("PASS 18 designs at five grades, 65536 encodings, no shop weapons or forged rarity");
+    for(int slot=0;slot<Slots;++slot){
+        int accepted=0;
+        for(int i=0;i<65536;++i)accepted+=validPiece(uint16_t(i),slot);
+        assert(accepted==designsFor(slot)*20);
+    }
+    std::puts("PASS 19 designs at five grades, 65536 encodings per slot, no shop weapons or forged rarity");
 }
 static void interactions(){
     // A Berserker chooses to stay below half health. Frost from an item

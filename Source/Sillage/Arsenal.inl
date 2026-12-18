@@ -20,21 +20,21 @@ const Text& passiveInfo(int id,bool english){
     };
     return (english?en:fr)[id>=1&&id<=RedWake?id:0];
 }
-static bool validPiece(uint16_t item){
+static bool validPiece(uint16_t item,int slot){
     int house=design(item),n=roll(item);
-    return house>=1&&house<=Houses&&n>=3&&n<=22&&item==packGear(house,n);
+    return house>=1&&house<=designsFor(slot)&&n>=3&&n<=22&&item==packGear(house,n);
 }
 static uint16_t makePiece(int house,int n){
     return packGear(house,n);
 }
 // Independent of combat RNG. Preserve every input across a checkpoint.
-uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source){
+uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source,bool legacy){
     static constexpr int weaponChance[]={4,9,28,45};
     source=lower(3,higher(0,source));
     const uint32_t token=scramble(seed^uint32_t(number)*0xd1b54a35u^uint32_t(seat+1)*0x85ebca6bu);
     const int slot=int(token%100)<weaponChance[source]?0:1+int((token/100)%5);
     const uint32_t shape=scramble(token^0x6ee2a579u);
-    const int house=int(shape%Houses);
+    const int house=int(shape%(legacy?Houses:designsFor(slot)));
     const int rarity=findQuality(scramble(token^0xc2975a4du),tier,source);
     index=slot*Houses+house;
     return makePiece(house+1,3+4*rarity+int(shape>>30));
@@ -50,20 +50,20 @@ uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier,int challe
     return makePiece(1+index%Houses,3+4*rarity+int(x>>30));
 }
 int setCount(const Loadout& g,int house){
-    int n=0;for(auto p:g.pieces)n+=design(p)==house;return n;
+    int n=0;for(auto p:g.pieces)n+=(design(p)==4?3:design(p))==house;return n;
 }
 bool legendary(const Loadout& g,int slot){return grade(g.pieces[slot])==4;}
-bool Arsenal::usable(int index)const{return index>=0&&index<Slots*Houses&&vault[index]!=0;}
+bool Arsenal::usable(int index)const{return index>=0&&index<PieceCount&&this->piece(index)!=0;}
 bool Arsenal::receive(int index,uint16_t piece){
-    if(index<0||index>=Slots*Houses||!validPiece(piece)||design(piece)!=1+index%Houses||roll(vault[index])>=roll(piece))return false;
-    vault[index]=piece;last=uint8_t(index+1);
+    if(index<0||index>=PieceCount||!validPiece(piece,gearSlotOf(index))||design(piece)!=gearHouseOf(index)||roll(this->piece(index))>=roll(piece))return false;
+    this->piece(index)=piece;last=uint8_t(index+1);
     return true;
 }
 // Always retain the best roll at its known address. Store the displaced
 // item, including a former favourite. Never silently equip an empty slot.
 int Arsenal::store(int index,uint16_t piece){
-    if(index<0||index>=Slots*Houses||!validPiece(piece)||design(piece)!=1+index%Houses)return 0;
-    auto prior=vault[index];
+    if(index<0||index>=PieceCount||!validPiece(piece,gearSlotOf(index))||design(piece)!=gearHouseOf(index))return 0;
+    auto prior=this->piece(index);
     if(receive(index,piece)){
         if(!prior)return 0;
         piece=prior;
@@ -85,9 +85,9 @@ bool Arsenal::manage(int cell,int operation,int& coins){
     if(!copy.piece)return false;
     if(operation==1){
         const int index=copy.index;
-        if(vault[index])return false;
+        if(this->piece(index))return false;
         if(!receive(index,copy.piece))return false;
-        worn[index/Houses]=uint8_t(index%Houses+1);
+        worn[gearSlotOf(index)]=uint8_t(gearHouseOf(index));
     }else if(operation==2)coins=lower(1000000000,coins+4+grade(copy.piece)*6);
     else return false;
     copy={};return true;
@@ -96,17 +96,17 @@ bool Arsenal::sound()const{
     if(pages<1||pages>3)return false;
     for(int i=0;i<24;++i){
         const auto& c=reserve[i];
-        if(c.piece&&(i>=capacity()||c.index>=Slots*Houses||!validPiece(c.piece)||design(c.piece)!=1+c.index%Houses))return false;
+        if(c.piece&&(i>=capacity()||c.index>=PieceCount||!validPiece(c.piece,gearSlotOf(c.index))||design(c.piece)!=gearHouseOf(c.index)))return false;
     }
-    if(last>Slots*Houses||buildings>3)return false;
-    for(int i=0;i<Slots*Houses;++i)if(vault[i]&&(!validPiece(vault[i])||design(vault[i])!=1+i%Houses))return false;
-    for(int i=0;i<Slots;++i)if(worn[i]&&(worn[i]>Houses||!vault[i*Houses+worn[i]-1]))return false;
+    if(last>PieceCount||buildings>3)return false;
+    for(int i=0;i<PieceCount;++i)if(piece(i)&&(!validPiece(piece(i),gearSlotOf(i))||design(piece(i))!=gearHouseOf(i)))return false;
+    for(int i=0;i<Slots;++i)if(worn[i]&&(worn[i]>designsFor(i)||!piece(i*Houses+worn[i]-1)))return false;
     return true;
 }
-int Arsenal::salvage(int index)const{return usable(index)?4+grade(vault[index])*6:0;}
+int Arsenal::salvage(int index)const{return usable(index)?4+grade(this->piece(index))*6:0;}
 int Arsenal::price(int index)const{
-    if(!usable(index)||roll(vault[index])==6+4*grade(vault[index]))return 0;
-    return 6+2*roll(vault[index]);
+    if(!usable(index)||roll(this->piece(index))==6+4*grade(this->piece(index)))return 0;
+    return 6+2*roll(this->piece(index));
 }
 int merchantFee(int slot){return 14+slot*2;}
 void unlock(Arsenal& a,int bosses,int wave){
@@ -114,11 +114,11 @@ void unlock(Arsenal& a,int bosses,int wave){
     if(bosses>=1||wave>=6)a.buildings|=2;
 }
 bool Arsenal::change(int index,int action,int& coins){
-    if(index<0||index>=Slots*Houses)return false;
-    int slot=index/Houses,house=1+index%Houses;
+    if(index<0||index>=PieceCount)return false;
+    int slot=gearSlotOf(index),house=gearHouseOf(index);
     auto& pos=worn[slot];
     if(action==Trade){
-        if(!slot||usable(index)||coins<merchantFee(slot))return false;
+        if(index==Reliquary||!slot||usable(index)||coins<merchantFee(slot))return false;
         coins-=merchantFee(slot);
         return receive(index,makePiece(house,(buildings&2)?7:4));
     }
@@ -127,10 +127,10 @@ bool Arsenal::change(int index,int action,int& coins){
     else if(action==Temper){
         int fee=price(index);
         if(!fee||coins<fee)return false;
-        coins-=fee;vault[index]=makePiece(house,roll(vault[index])+1);
+        coins-=fee;this->piece(index)=makePiece(house,roll(this->piece(index))+1);
     }else if(action==Salvage){
         if(pos==house)return false;
-        coins=lower(1000000000,coins+salvage(index));vault[index]=0;
+        coins=lower(1000000000,coins+salvage(index));this->piece(index)=0;
         if(last==index+1)last=0;
     }else return false;
     return true;

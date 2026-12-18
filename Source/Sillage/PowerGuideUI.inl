@@ -113,8 +113,8 @@ Lesson baseLesson(const flight::Run& run,const flight::PowerStats& v) const {
                       TEXT("Ouvrez une faille pendant {sec} s. Trois pulsations attirent les ennemis ordinaires au centre, puis une explosion les frappe plus fort. Chaque onde dissipe les tirs."))),
             fill(lang(TEXT("3 hits of {damage}   •   Explosion   {last} damage"),TEXT("3 impacts de {damage}   •   Explosion de {last} dégâts")))},
             {lang(TEXT("Around you   •   Within 7 m of your hero"),TEXT("Autour de vous   •   À 7 m ou moins de votre héros")),
-             lang(TEXT("Strike every nearby enemy once. Marked targets take triple base damage, plus the mark’s 50% bonus. Your normal scythe attacks apply the mark."),
-                  TEXT("Frappez tous les ennemis proches. Contre une cible marquée, les dégâts de base triplent avant le bonus de 50 % de la marque. Vos coups de faux appliquent la marque.")),
+             lang(TEXT("Mark foes with your scythe. Judgment hits once, triples base damage on marked foes and grants {ward} shield per mark, up to {cap}."),
+                  TEXT("Marquez à la faux. Sentence frappe une fois, triple les dégâts de base sur cible marquée et donne {ward} de bouclier par marque, {cap} max.")),
              lang(TEXT("66 damage   •   297 including the mark bonus"),TEXT("66 dégâts   •   297 avec le bonus de marque"))},
             lang(TEXT("Pull the pack together, get close and let your scythe mark them. Use Judgment while the mark is active."),
                  TEXT("Regroupez les ennemis dans la faille, puis approchez-vous pour les marquer avec la faux. Utilisez Sentence avant que la marque disparaisse."))};
@@ -147,7 +147,15 @@ Lesson baseLesson(const flight::Run& run,const flight::PowerStats& v) const {
 
 Lesson specializedLesson(const flight::Run& run,const flight::PowerStats& stats)const{
     auto lesson=baseLesson(run,stats);
-    if(run.spec<1||run.spec>2||run.pilot==8)return lesson;
+    auto ransom=[&](){
+        if(run.pilot==7){
+            const bool trained=run.talent(7);
+            lesson.shift.effect.ReplaceInline(TEXT("{ward}"),trained?TEXT("6"):TEXT("3"));
+            lesson.shift.effect.ReplaceInline(TEXT("{cap}"),trained?TEXT("24"):TEXT("12"));
+        }
+        return lesson;
+    };
+    if(run.spec<1||run.spec>2||run.pilot==8)return ransom();
     auto& move=lesson.shift;
     const bool first=run.spec==1;
     move.aim=fr(flight::Calls[run.pilot][run.spec-1].name);
@@ -189,12 +197,12 @@ Lesson specializedLesson(const flight::Run& run,const flight::PowerStats& stats)
         if(!first)move.fact=lang(TEXT("45 damage   •   290 against chilled enemies"),TEXT("45 dégâts   •   290 sur les ennemis givrés"));
         break;
     case 7:
-        move.effect=first?lang(TEXT("Strike within 7 m. Each marked enemy hit restores 4 HP, up to 20 HP."),TEXT("Frappez sur 7 m. Chaque cible marquée touchée vous rend 4 PV, jusqu’à 20 PV.")):
-            lang(TEXT("Strike within 10 m. Dodge near enemies to mark them for 4 s before casting."),TEXT("Frappez sur 10 m. Esquivez près des ennemis pour les marquer 4 s avant de lancer le sort."));
+        move.effect=first?lang(TEXT("Within 7 m, each marked enemy hit grants {ward} shield and 4 HP. Up to {cap} shield and 20 HP."),TEXT("À 7 m, chaque cible marquée donne {ward} de bouclier et 4 PV. Maximum {cap} de bouclier et 20 PV.")):
+            lang(TEXT("Within 10 m, gain {ward} shield per marked foe hit, up to {cap}. Dodge to mark for 4 s."),TEXT("À 10 m, gagnez {ward} de bouclier par cible marquée, {cap} max. Esquivez pour marquer 4 s."));
         if(!first)move.fact=lang(TEXT("66 damage   •   480 including the Mark bonus"),TEXT("66 dégâts   •   480 avec le bonus de marque"));
         break;
     }
-    return lesson;
+    return ransom();
 }
 Lesson explain(const flight::Run& run,const flight::PowerStats& stats)const{
     auto out=specializedLesson(run,stats);

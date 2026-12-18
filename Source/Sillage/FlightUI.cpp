@@ -946,11 +946,21 @@ struct Grimoire
         for (int j=1;j<4;++j) box(x+84+j*71.5f,y+12,1.5f,14,opacity(ink,.57f));
         diamond(x+81,y+19,4.5f,amber); diamond(x+373,y+19,4.5f,amber);
         gauge(x+84,y+32,286,4,r.xp,r.need,jade);
-        if (r.shield>.1f) gauge(x+84,y+5,286,4,r.shield,60,pearl);
+        if (r.shield>.1f) gauge(x+84,y+5,286,4,r.shield,r.shieldCap(),pearl);
         label(SKY_TEXT("Niv. ")+num(r.level),x+84,y+54,22,jade,0,90);
         FString hpStr=num(FMath::CeilToInt(r.hp))+TEXT(" / ")+num(FMath::CeilToInt(r.maxHp))+SKY_TEXT(" PV");
         if (r.shield>.1f) hpStr+=lang(TEXT("   Shield "),TEXT("   Bouclier "))+num(FMath::CeilToInt(r.shield));
         label(hpStr,x+370,y+54,22,low>0?ember:pearl,1,214);
+        if(!r.pilot&&r.art(3)&&r.line.ember>0){
+            ring(x+34,y+35,36,jade,8,PI/8,2.5f);
+            star(x+62,y+10,9,gilding);
+        }
+        if(r.pilot==8&&(r.art(0)||r.art(1))){
+            for(int j=0;j<4;++j){
+                const float life=r.line.nodes[j].life;
+                diamond(x+12+15*j,y+72,5,!life?steel:life<1.5f?amber:jade);
+            }
+        }
         const bool danger=r.hp<=r.maxHp*.33f;
         if(danger||u.lobby.playing){
             FString status=u.lobby.playing?FString(lang(TEXT("You   "),TEXT("Vous   ")))+u.lobby.party[u.lobby.seat].name:fr(flight::Pilots[r.pilot].name);
@@ -1197,7 +1207,7 @@ struct Grimoire
             if(guided)y-=32;
             diamond(x+47,topY+48,20,opacity(tint,.17f));
             if(loot)relic(x+211,y+101,57,id,i==1?jade:gilding);
-            else if(guided&&id>=flight::NPerks){
+            else if(guided&&flight::classArt(id)){
                 const int a=id-flight::NPerks;
                 const auto artTone=flight::rareCard(id)?gilding:jade;
                 ring(x+211,y+100,48,artTone,a%2?6:4,u.time*.12f,2);
@@ -1216,8 +1226,8 @@ struct Grimoire
                                 : id<35 ? SKY_TEXT("Pouvoir") : id<45 ? SKY_TEXT("Réaction") : id<55 ? SKY_TEXT("Survie") : SKY_TEXT("Rare");
             if(guided){
                 const bool rarePick=flight::rareCard(id);
-                const auto accentCard=rarePick?gilding:id>=flight::NPerks?jade:fog;
-                const auto* className=id>=flight::NPerks?lang(TEXT("Class art"),TEXT("Art de classe")):
+                const auto accentCard=rarePick?gilding:flight::classArt(id)?jade:fog;
+                const auto* className=flight::classArt(id)?lang(TEXT("Class art"),TEXT("Art de classe")):
                     id==55?SKY_TEXT("Arme"):id==56?SKY_TEXT("Pouvoir"):id==57?SKY_TEXT("Esquive"):
                     id==58?SKY_TEXT("Survie"):id==59?SKY_TEXT("Réaction"):group;
                 label(className,x+387,topY+30,19,tint,1,129);
@@ -1688,7 +1698,7 @@ struct Grimoire
             if (!found && !goals) name=TEXT("?");
             if (found) star(x+19,y+23,8,co);
             else diamond(x+19,y+23,5,co);
-            FString caption=inventory ? (num(r.stack(id))+TEXT(" / 3")) : FString::Printf(TEXT("%02d"),id+1);
+            FString caption=inventory ? (num(r.stack(id))+TEXT(" / ")+num(flight::cardCap(id))) : FString::Printf(TEXT("%02d"),id+1);
             label(caption,x+36,y+21,19,co);
             label(name,x+11,y+50,22,pearl,0,165);
         }
@@ -1710,7 +1720,7 @@ struct Grimoire
             if(inventory){
                 const int cell=u.focus%25;
                 const float cx=88+195.f*(cell%5),cy=278+83.f*(cell/5);
-                const auto note=rankLine(id,r.stack(id),r.stack(id)<3)+(r.stack(id)==3?lang(TEXT("   •   Max rank"),TEXT("   •   Rang max")):TEXT(""));
+                const auto note=rankLine(id,r.stack(id),r.stack(id)<flight::cardCap(id))+(r.stack(id)==flight::cardCap(id)?lang(TEXT("   •   Max rank"),TEXT("   •   Rang max")):TEXT(""));
                 inspectArea(cx,cy,185,73,fr(item.name),cardTerms(id),note);
                 inspectArea(1060,312,458,483,fr(item.name),cardTerms(id),note);
             }

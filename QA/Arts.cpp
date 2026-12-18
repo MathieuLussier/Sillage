@@ -26,7 +26,10 @@ static void compare(int k,int a,int rank){
     case 1:case 17:case 27:r.dashDir={1,0};dashArts(r);assert(traces()==3);advance(38);assert(!traces()&&r.dealt>=n);break;
     case 2:beginPower(r,in);assert(e.mark>0&&r.shield==n*2);break;
     case 3:case 12:case 14:
-        if(k==0)shiftArts(r,in);else if(a==0)beginPower(r,in);else dashArts(r);
+        if(k==0){
+            shiftArts(r,in);assert(!r.dealt&&!r.line.ember);
+            parryArts(r);swing(r,{1,0},{2,1},false);assert(!r.line.ember&&e.mark>0);
+        }else if(a==0)beginPower(r,in);else dashArts(r);
         assert(r.dealt>0);break;
     case 4:swing(r,{1,0},{2,1},false);assert(r.line.guard>0&&r.enemies[1].hp<10000);break;
     case 5:r.shield=17;beginPower(r,in);assert(r.shield==5&&r.line.ember==12);break;

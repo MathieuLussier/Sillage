@@ -44,7 +44,7 @@ void technique(Run& r,const Input& input){
                     if(r.spec==1)e.chill=higher(e.chill,4.f);
                 }else{
                     if(r.spec==1&&e.mark>0&&e.hp>0&&drains++<5)heal(r,4);
-                    if(e.mark>0&&r.talent(7)&&warded++<4)protect(r,3);
+                    if(e.mark>0&&warded++<4)protect(r,r.talent(7)?6.f:3.f);
                     hit(r,e,e.mark>0?(r.spec==2?320.f:198.f):66.f);
                     if(r.talent(11)&&e.mark>0)e.mark=higher(e.mark,5.f);
                 }
@@ -110,7 +110,7 @@ void technique(Run& r,const Input& input){
     }
     if(r.pilot==0&&s.active>0)
         for(int i=r.nShots-1;i>=0;--i)if(r.shots[i].hostile&&len2(r.shots[i].p-r.p)<=sq(shiftRadius(r))){
-            r.shots[i]=r.shots[--r.nShots];count(r.parries);riposte(r);
+            r.shots[i]=r.shots[--r.nShots];count(r.parries);parryArts(r);
         }
     for(int i=0;i<5;++i){
         auto& pet=s.minions[i];

@@ -5,10 +5,35 @@ void previewChoice(int slot){
 }
 // The value line carries the variable amount. Keep the effect valid for every rank.
 const flight::Text& cardInfo(int id)const{
+    if(id>=flight::ArtEnd)return flight::CommonTools[id-flight::ArtEnd];
     return id<flight::NPerks?flight::Perks[id]:flight::Arts[r.pilot][id-flight::NPerks].card;
 }
+FString roleTag(int id)const{
+    const TCHAR* roles[]={
+        lang(TEXT("Attack"),TEXT("Attaque")),lang(TEXT("Defense"),TEXT("Défense")),
+        lang(TEXT("Mobility"),TEXT("Mobilité")),lang(TEXT("Control"),TEXT("Contrôle")),
+        lang(TEXT("Support"),TEXT("Soutien")),lang(TEXT("Utility"),TEXT("Utilité"))};
+    return roles[int(flight::cardRole(r.pilot,id))];
+}
+FString cardLink(int id)const{
+    using namespace flight;
+    if(id==DeepReserve&&r.shield>=55)return lang(TEXT("Make room for your next Shield gain."),TEXT("Gagnez de la place pour le prochain bouclier."));
+    if(id==QuickReprieve&&r.pilot==8)return lang(TEXT("Skeleton kills count once."),TEXT("Une victime de squelette compte une fois."));
+    if(!classArt(id))return {};
+    const int a=id-NPerks;
+    if(r.hollow()&&a==0)return lang(TEXT("Hollow Reliquary adds a burst on pickup."),TEXT("Reliquaire creux ajoute une explosion à la collecte."));
+    if(r.hollow()&&a==1)return lang(TEXT("Your bone explosions now grant Shield."),TEXT("Vos explosions d’os donnent du bouclier."));
+    if(r.pilot==2&&design(r.gear.pieces[1])==3&&a==3)return lang(TEXT("The Far Eye marks beyond 7 m."),TEXT("L’Œil lointain marque au-delà de 7 m."));
+    if(r.pilot==7&&a==4&&design(r.gear.pieces[0])==3)return lang(TEXT("Gravecall heals on bleed ticks."),TEXT("Appel des tombes soigne à chaque pulsation."));
+    if(r.pilot==0&&a==3&&r.art(0))return lang(TEXT("Mirrorsteel parries also charge your blade."),TEXT("Les parades d’Acier miroir chargent la lame."));
+    if(r.pilot==8&&a<2&&r.art(1-a))return lang(TEXT("Collect or detonate each bone once."),TEXT("Chaque os sert une fois, collecte ou explosion."));
+    const int other=partnerArt(r.pilot,a);
+    if(r.art(other))return FString(lang(TEXT("Pairs with "),TEXT("Se combine avec ")))+fr(Arts[r.pilot][other].card.name);
+    return {};
+}
 FString rankEffect(int id,bool upgrading=false)const{
-    if(id>=flight::NPerks){
+    if(id>=flight::ArtEnd)return fr(cardInfo(id).desc);
+    if(flight::classArt(id)){
         const auto& art=flight::Arts[r.pilot][id-flight::NPerks];
         int rank=FMath::Clamp(r.stack(id)+int(upgrading||u.page==Page::Draft),1,3);
         return fr(art.card.desc).Replace(TEXT("{n}"),*num(art.amount[rank-1]));
@@ -25,7 +50,7 @@ FString rankEffect(int id,bool upgrading=false)const{
     case 8:return lang(TEXT("Auto-attack multiplies your base critical chance."),TEXT("Multipliez vos chances de critique en tir automatique."));
     case 9:return lang(TEXT("Critical hits apply Mark. Everyone deals 50% more damage to the marked enemy."),TEXT("Les coups critiques appliquent Marque. Tous les héros infligent 50 % de plus à la cible."));
     case 10:return lang(TEXT("Increase both the speed and lifetime of your shots."),TEXT("Vos tirs vont plus vite et restent en vol plus longtemps."));
-    case 11:return lang(TEXT("Shots deal extra damage to enemies at full health."),TEXT("Vos tirs frappent plus fort les ennemis indemnes."));
+    case 11:return lang(TEXT("Your first weapon hit on each enemy deals bonus damage. Allies cannot spend it."),TEXT("Votre premier coup d’arme sur chaque ennemi est renforcé, même après un allié."));
     case 12:return lang(TEXT("Shots finish off ordinary enemies below the health threshold."),TEXT("Vos tirs achèvent les ennemis ordinaires sous ce seuil de vie."));
     case 13:return lang(TEXT("Your projectiles grow larger and hit harder."),TEXT("Vos projectiles grossissent et frappent plus fort."));
     case 14:return lang(TEXT("Each projectile hit can deal 13 extra damage within 2.4 m."),TEXT("Chaque impact de tir peut infliger 13 dégâts supplémentaires sur 2,4 m."));
@@ -80,7 +105,8 @@ FString rankEffect(int id,bool upgrading=false)const{
     }
 }
 FString rankLine(int id,int rank,bool next)const{
-    if(id>=flight::NPerks){
+    if(id>=flight::ArtEnd)return lang(TEXT("Once per run"),TEXT("Une fois par partie"));
+    if(flight::classArt(id)){
         const auto& art=flight::Arts[r.pilot][id-flight::NPerks];
         // The first amount is already in the effect sentence. Only repeat
         // it on an upgrade, where the comparison adds information.
@@ -230,7 +256,7 @@ void pendingPick(){
         const auto& card=passive?flight::Pilots[r.pilot]:flight::offering(r,i);
         const int bits=passive?terms(passiveEffect(id)):regular?cardTerms(id):terms(fr(card.desc));
         const int sign=bits&-bits;
-        const bool art=regular&&id>=flight::NPerks;
+        const bool art=regular&&flight::classArt(id);
         const auto tone=art?gilding:sign?runeTone(sign):i==0?hex(0xe4acff):i==1?hex(0x89ddff):gilding;
         const bool chosen=i==picked;
         const auto border=chosen?jade:hot?pearl:art?gilding:brass;
@@ -295,9 +321,13 @@ void pendingPick(){
             const auto tone=picked==i?jade:hot||hover==i?pearl:flight::rareCard(id)?amber:brass;
             tablet(tx,ty,widthPanel,140,picked==i?opacity(azure,.99f):opacity(ink,.975f),tone);
             label(num(i+1)+TEXT("    ")+fr(card.name),tx+19,ty+28,26,picked==i?jade:gilding,0,368);
-            label(picked==i?FString(lang(TEXT("Selected"),TEXT("Sélection"))):num(r.stack(id)+1)+TEXT(" / 3"),right-21,ty+28,21,picked==i?jade:pearl,1,111);
+            label(picked==i?FString(lang(TEXT("Selected"),TEXT("Sélection"))):num(r.stack(id)+1)+TEXT(" / ")+num(flight::cardCap(id)),right-21,ty+28,21,picked==i?jade:pearl,1,111);
             box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
-            paragraph(rankEffect(id,true),tx+20,ty+70,21,widthPanel-40,pearl,0,true);
+            const FString tag=FString(flight::classArt(id)?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("Shared"),TEXT("Commun")))+TEXT("  /  ")+roleTag(id)+
+                (flight::rareCard(id)?lang(TEXT("  /  Rare"),TEXT("  /  Rare")):lang(TEXT("  /  Normal"),TEXT("  /  Normal")));
+            label(tag,tx+20,ty+63,17,flight::rareCard(id)?amber:jade,0,222);
+            label(rankLine(id,r.stack(id),true),right-18,ty+63,17,fog,1,244);
+            paragraph(rankEffect(id,true),tx+20,ty+84,18,widthPanel-40,pearl,0,true);
         }
     }else if(detail>=0){
         const int id=r.choice[detail];
@@ -308,12 +338,12 @@ void pendingPick(){
         }else{
             const auto& card=flight::offering(r,detail);
             name=fr(card.name);info=regular?rankEffect(id,true):fr(card.desc);
-            sub=regular?lang(TEXT("Rank "),TEXT("Rang "))+num(r.stack(id)+1)+TEXT("/3    •    ")+rankLine(id,r.stack(id),true):
+            sub=regular?lang(TEXT("Rank "),TEXT("Rang "))+num(r.stack(id)+1)+TEXT("/")+num(flight::cardCap(id))+TEXT("    •    ")+rankLine(id,r.stack(id),true):
                 r.gift==flight::Calling?lang(TEXT("Specialization"),TEXT("Spécialisation")):
                 r.gift==flight::Evolution?lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir")):
                 lang(TEXT("This run only"),TEXT("Pour cette partie"));
         }
-        const bool art=regular&&id>=flight::NPerks;
+        const bool art=regular&&flight::classArt(id);
         const auto accent=art?gilding:jade;
         const int branch=id-flight::NPerks;
         FString family=art?(branch<4?lang(TEXT("Class art"),TEXT("Art de classe")):
@@ -321,7 +351,10 @@ void pendingPick(){
             branch<10?lang(TEXT("Right click"),TEXT("Clic droit")):lang(TEXT("Shift"),TEXT("Maj"))):
             regular?lang(TEXT("General upgrade"),TEXT("Amélioration générale")):
             lang(TEXT("This run only"),TEXT("Pour cette partie"));
-        if(regular&&flight::rareCard(id))family+=lang(TEXT("   /   Rare"),TEXT("   /   Rare"));
+        if(regular){
+            family=FString(art?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("Shared"),TEXT("Commun")))+TEXT("  /  ")+roleTag(id)+
+                (flight::rareCard(id)?lang(TEXT("  /  Rare"),TEXT("  /  Rare")):lang(TEXT("  /  Normal"),TEXT("  /  Normal")));
+        }
         if(regular&&flight::needs(id)){
             const int missing=flight::needs(id)&~flight::elements(r);
             if(missing){
@@ -343,7 +376,8 @@ void pendingPick(){
             if(!row.IsEmpty()&&width(next,textSize)>fit){++rows;row=word;}
             else row=next;
         }
-        const float h=148+(rows-1)*textSize*1.22f;
+        const FString synergy=regular?cardLink(id):FString();
+        const float h=148+(rows-1)*textSize*1.22f+(synergy.IsEmpty()?0:38);
         const float tx=left+310-panel,ty=cy-57-h;
         tablet(tx,ty,panel,h,opacity(ink,.98f),accent);
         fade(tx+12,ty+9,panel-24,57,opacity(accent,.11f),opacity(accent,0),true);
@@ -355,6 +389,11 @@ void pendingPick(){
         box(tx+20,ty+75,fit,1,opacity(accent,.45f));
         label(sub,tx+20,ty+95,20,accent,0,fit);
         paragraph(info,tx+20,ty+122,textSize,fit,pearl,0,true);
+        if(!synergy.IsEmpty()){
+            box(tx+19,ty+h-43,fit,1,opacity(jade,.52f));
+            diamond(tx+25,ty+h-23,5,jade);
+            label(synergy,tx+41,ty+h-23,19,jade,0,fit-22);
+        }
     }
     if(later&&click){u.pickOpen=false;return;}
     if(selecting||(click&&hover>=0&&elapsed>.16f))previewChoice(selecting?key:hover);

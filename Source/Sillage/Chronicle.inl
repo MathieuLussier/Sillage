@@ -156,7 +156,7 @@ const Text Disciplines[][12]={
         {"Brume vitale","À l’esquive, gagnez 2 de bouclier par ennemi marqué à 3 m, jusqu’à 6."},
         {"Vortex hivernal","Vortex +20 % de dégâts. La première onde givre pendant 2 s."},
         {"Tête-à-tête","La faux inflige 25 % de plus aux élites et aux boss."},
-        {"Rançon","Maj donne 3 de bouclier par cible marquée frappée, 12 max."},
+        {"Rançon","Maj double le bouclier par cible marquée, de 3 à 6, 24 max."},
         {"Éclipse","Chaque onde du vortex ajoute 14 dégâts de base contre les cibles marquées."},
         {"Moisson givrée","La faux givre pendant 2 s les cibles déjà marquées."},
         {"Passage secret","Maj réinitialise l’esquive et donne 1,5 s de hâte."},

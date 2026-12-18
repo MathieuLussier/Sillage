@@ -14,6 +14,6 @@
         const auto& leg=legs[side>0];
         fitting(3,Sabatons,FVector(0,side*.18*w,.84*h+raises[side>0]-bob)+leg.RotateVector({0,0,-.66*h}),w,leg.Rotator());
     }
-    fitting(0,GreatBlade,{-.33,-.19,1.13*h},.88,FRotator(0,0,-32));
+    // Slot 0 modifies combat. Each class already carries its own weapon in hand.
     fitting(4,Gem,{.08,-.50*w,1.16*h},.92,FRotator::ZeroRotator);
     fitting(5,Gem,{.32,0,1.36*h},1.33,FRotator::ZeroRotator);

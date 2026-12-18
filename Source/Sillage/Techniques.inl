@@ -4,7 +4,9 @@ void technique(Run& r,const Input& input){
     if(input.skill&&s.cooldown==0){
         const auto& skill=Skills[r.pilot];
         s.cooldown=techniqueDelay(r);s.active=skill.duration;++s.uses;
-        if(r.pilot!=8)emit(r,PowerWave,r.p,2);
+        // A Shift has a single footprint. A non-radial technique only gets a cast flash.
+        const float reach=shiftRadius(r);
+        if(r.pilot!=8)emit(r,PowerWave,r.p,reach,r.p,{0,-1});
         if(legendary(r.gear,5))heal(r,6);
         shiftArts(r,input);
         int drains=0;
@@ -16,19 +18,20 @@ void technique(Run& r,const Input& input){
         case 1:
         case 6:
         case 7:{
-            float radius=r.pilot==1?8.f:r.pilot==6||r.spec==2?10.f:7.f;
             if(r.pilot==1&&r.spec==1)protect(r,18);
-            emit(r,PowerWave,r.p,radius);
             for(int i=0;i<r.nEnemies;++i){
                 auto& e=r.enemies[i];
-                if(len2(r.p-e.p)>sq(radius))continue;
+                if(e.hp<=0||!touchesDisc(r.p,reach,e.p,e.r))continue;
                 if(r.pilot==1){
                     hit(r,e,r.spec==2?160.f:60.f);e.mark=3;
                     if(r.spec==1)e.chill=3;
                     if(e.type<15)e.vel=normal(r.p-e.p)*32;
                 }else if(r.pilot==6){
-                    hit(r,e,e.chill>0?(r.spec==2?290.f:135.f):45.f);
-                    if(r.spec==1)e.chill=4;
+                    const float before=e.hp;
+                    const bool frozen=e.chill>0;
+                    hit(r,e,frozen?(r.spec==2?290.f:135.f):45.f);
+                    if(e.hp<before)emit(r,FrostBreak,e.p,frozen?1.f:.5f,normal(e.p-r.p),{0,-1});
+                    if(r.spec==1)e.chill=higher(e.chill,4.f);
                 }else{
                     if(r.spec==1&&e.mark>0&&e.hp>0&&drains++<5)heal(r,4);
                     hit(r,e,e.mark>0?(r.spec==2?320.f:198.f):66.f);
@@ -48,9 +51,8 @@ void technique(Run& r,const Input& input){
             if(r.spec==2){r.dashCD=0;pulse(r,r.p,8,48,true);}
             break;
         case 4:{
-            const float range=r.spec==1?12.f:8.f,cure=r.spec==1?32.f:20.f;
-            emit(r,PowerWave,r.p,range);
-            if(r.spec==2)pulse(r,r.p,8,140);
+            const float range=reach,cure=r.spec==1?32.f:20.f;
+            if(r.spec==2)pulse(r,r.p,reach,140);
             for(int i=0;i<(group?4:1);++i){
                 if(group&&!(group->connected&(1<<i)))continue;
                 Run& h=group&&i!=group->current?group->heroes[i]:r;
@@ -89,7 +91,7 @@ void technique(Run& r,const Input& input){
         if(r.resonance.has(TwinSouls))raiseEchoes(r,r.p,1);
     }
     if(r.pilot==0&&s.active>0)
-        for(int i=r.nShots-1;i>=0;--i)if(r.shots[i].hostile&&len2(r.shots[i].p-r.p)<=9){
+        for(int i=r.nShots-1;i>=0;--i)if(r.shots[i].hostile&&len2(r.shots[i].p-r.p)<=sq(shiftRadius(r))){
             r.shots[i]=r.shots[--r.nShots];count(r.parries);riposte(r);
         }
     for(int i=0;i<5;++i){

@@ -131,9 +131,6 @@ void PartyTick(float dt){
     if(playing&&!c.help&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
         input=Sample();input.cast=cast;input.dash=dash;input.skill=skill;
     }
-    if(playing&&!c.help&&ui.pickOpen&&ui.page==Page::Draft&&FSlateApplication::Get().IsActive()){
-        input.move=Sample().move;
-    }
     if(peerTest&&playing&&!c.help){
         input=flight::autopilot(Net.view,c.seat);
         // The normal bot waits for nearby enemies. Exercise a real cast on
@@ -182,12 +179,13 @@ void PartyTick(float dt){
         ui.lobby.again=false;
         InFlight=true;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
-        ui.announcedOffer=0;ui.offerAt=-10;
+        ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
     }
     // Announce each hand exactly once, even if the same snapshot arrives
     // again or the player dismisses the panel and returns later.
     if(Net.view.act.active&&Net.view.reward&&!Net.view.dead&&!ui.pickOpen&&!c.help&&
        flight::guardianShot(Net.view)<0&&Net.view.act.offered>ui.announcedOffer){
+        ui.pickOpen=true;
         ui.announcedOffer=Net.view.act.offered;
         ui.offerAt=ui.time;
         Music.Fire(44);
@@ -196,7 +194,7 @@ void PartyTick(float dt){
     if(choosing&&!Net.view.reward&&(c.automatic&(1<<c.seat))){
         Notice(d.Options.french?TEXT("Délai écoulé • Choix automatique"):TEXT("Time up • Upgrade selected automatically"));
     }
-    ui.page=Net.view.route.choosing?Page::Roads:(Net.view.reward&&(!Net.view.act.active||ui.pickOpen))?Page::Draft:Page::Play;
+    ui.page=Net.view.route.choosing?Page::Roads:(Net.view.reward&&!Net.view.act.active)?Page::Draft:Page::Play;
     checkpoint+=dt;
     if(!Net.changed)return;
     CreditParty();
@@ -214,6 +212,6 @@ void PartyTick(float dt){
             }
         }
         if(guardianTrial&&fx.kind==flight::FrostBreak&&fx.b.x*fx.b.x+fx.b.y*fx.b.y>.98f)shatterSeen=true;
-        Music.Effect(fx,Net.view);
+        if(fx.kind!=flight::Level||!Net.view.act.active)Music.Effect(fx,Net.view);
     }
 }

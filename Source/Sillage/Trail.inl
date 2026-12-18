@@ -47,6 +47,46 @@ bool crossesWall(const Act& act,V from,V to,float margin){
     if(lower(y0,y1)>WallSpan+margin||higher(y0,y1)<-WallSpan-margin)return false;
     return !gateOpen(act)||higher(std::abs(y0),std::abs(y1))>GateHalfWidth-margin+.0001f;
 }
+// Guide the next leg along a traversable road. In particular, from the ford
+// the direct bearing to the next relay points across water. Never reveal the
+// hidden path to someone travelling along the main road.
+V marchWaypoint(const Act& act,V from,int site){
+    constexpr int Ford=SiteCount, Gate=Ford+3, N=Gate+1;
+    auto pos=[](int i){return i<SiteCount?SitesAct[i].p:i==Gate?Portcullis:Backwater[i-Ford];};
+    auto clear=[&](V target){
+        if(crossesWall(act,from,target,.4f))return false;
+        const V delta=target-from;
+        const int samples=1+int(std::sqrt(len2(delta))*2);
+        for(int j=1;j<=samples;++j)
+            if(!onTrail(from+delta*(float(j)/samples),.35f))return false;
+        return true;
+    };
+    const V destination=pos(site);
+    if(clear(destination))return destination;
+    float remaining[N];
+    for(auto& cost:remaining)cost=10000;
+    remaining[site]=0;
+    auto link=[&](int a,int b){
+        const float span=std::sqrt(len2(pos(a)-pos(b)));
+        remaining[a]=lower(remaining[a],remaining[b]+span);
+        remaining[b]=lower(remaining[b],remaining[a]+span);
+    };
+    for(int pass=0;pass<N;++pass){
+        for(auto road:PathsAct)if(road.b!=4)link(road.a,road.b);
+        link(3,Gate);link(Gate,4);
+        link(1,Ford);link(Ford,Ford+1);link(Ford+1,Ford+2);link(Ford+2,6);
+    }
+    V best=destination;
+    float score=10000.f;
+    for(int i=0;i<N;++i){
+        if(i==6&&site!=6)continue;
+        const float dist=std::sqrt(len2(pos(i)-from));
+        if(dist<.6f||dist+remaining[i]>=score||!clear(pos(i)))continue;
+        score=dist+remaining[i];best=pos(i);
+    }
+    if(site==4&&!gateOpen(act)&&from.x>SitesAct[3].p.x-1&&std::abs(from.y-Portcullis.y)<5)return Portcullis;
+    return best;
+}
 V walkRoom(const Run& r,V from,V point,float margin){
     V to=constrainRoom(r,point,margin);
     if(!r.act.active)return to;

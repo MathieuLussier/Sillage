@@ -275,6 +275,7 @@ float attackRate(const Run& r);
 float stride(const Run& r);
 int waveSize(const Run& run);
 float powerDelay(const Run& run);
+float shiftRadius(const Run&);
 float powerRadius(const Run& run);
 V powerTarget(const Run& run,V cursor);
 bool overdrive(const Run& run);

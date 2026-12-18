@@ -255,14 +255,15 @@ FQuat FWindStage::StepPair::joint(FVector pos,int leg,float height,float lateral
 }
 void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C light,bool dodge,int weapon,int armour,flight::Loadout heirlooms)
 {
-    const auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,walkers,steps,windup,stagger]=motion;
+    const auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,shifts,walkers,steps,windup,stagger]=motion;
     const float h=(id==1?.82f:1.f), w=id==1?1.12f:1.f;
     auto bob=FMath::Sin(time*2.6f)*.014f;
     float foot=FMath::Sin(gait)*stride;
     FQuat root=spin(yaw+turn).Quaternion();
     const float flourish=FMath::Sin(gesture*UE_PI);
     // Fire already applied damage this frame. Start at contact, then recover.
-    const float cut=swing*swing;
+    // Strike on contact, ease the wrist and torso out of the follow-through together.
+    const float cut=swing*swing*(3.f-2.f*swing);
     const float wind=windup-.35f*cut;
     float bend=dodge?-23:-(5*stride+11*cut)+7*windup+13*stagger;
     const auto pigment=silk*(id==4?.93f:1.04f);
@@ -431,12 +432,13 @@ void FWindStage::Burst(const flight::Fx& fx)
 void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float effects,bool remote)
 {
     using namespace flight;
-    auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,walkers,steps,windup,stagger]=motion;
+    auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,shifts,walkers,steps,windup,stagger]=motion;
     if(remote)effects*=.48f;
     if(r.shots!=shots){shots=r.shots;swing=1;}
     if(r.casts!=casts){casts=r.casts;gesture=1;}
+    if(r.skill.uses!=shifts){shifts=r.skill.uses;gesture=1;}
     float delta=FMath::FindDeltaAngleDegrees(yaw,deg(r.dir));
-    yaw=FMath::UnwindDegrees(yaw+delta*FMath::Min(1.f,dt*28));
+    yaw=FMath::UnwindDegrees(yaw+delta*(1.f-FMath::Exp(-dt*35.f)));
     steps.advance(pt(r.p),yaw,dt,r.pilot==1?.69f:.84f,r.pilot==1?.202f:.18f,r.dash>0);
     stride=steps.weight;
     gait=(steps.moving?UE_PI:0.f)+steps.phase*UE_PI;
@@ -478,7 +480,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         if(r.pilot==6){
             // The ring persists between damage beats. Rising crystals are drawn only on a replicated impact.
             const auto rim=ink(0x88dfff,remote?.64f:1.4f);
-            Show(Arc,pt(centre,.072f),reach,rim,black,spin(time*14));
+            Show(Edge,pt(centre,.072f),reach,rim,black,spin(time*14));
             for(int j=0;j<6;++j){
                 const float a=j*UE_PI/3+time*.18f;
                 Show(Needle,pt(centre,.11f)+radial(a,reach*.94),FVector(.42,.095,1),rim,black,spin(a*57.296f));
@@ -488,7 +490,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         {
             const bool field=r.pilot==4;
             auto aura=field?gold:ink(0x76ffa2,1.55f);
-            Show(Arc,pt(centre,.085f),reach,aura,black,spin(time*32));
+            Show(Edge,pt(centre,.085f),reach,aura,black,spin(time*32));
             Show(Seal,pt(centre,.09f),reach*.928f,aura*.75f,black,spin(-time*24));
             if(field)
                 for(int j=0;j<18*effects;++j)
@@ -601,7 +603,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             if(z.time<.23f) Line(z.a,z.b,.095f,-.37f,ink(0xffde8b,2.f));
             continue;
         }
-        Show(z.r>5.f?Seal:Arc,pt(z.a,-.32f),z.r,col,black,spin(time*22));
+        Show(Edge,pt(z.a,-.32f),z.r,col,black,spin(time*22));
         if(z.kind==Blast || z.kind==Mine) Show(Ring,pt(z.a,-.29f),z.r*(1-k*.93f),z.time<.24f?ink(0xffdab0,1.8f):col*.8f);
         else Show(z.r>4.f?Seal:Ring,pt(z.a,-.29f),z.r*(.8f+.08f*FMath::Sin(time*6)),col*.64f,black,spin(-time*24));
         if(z.kind==Shrine || z.kind==Sanctuary)
@@ -878,8 +880,16 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 Show(Arc,pt(f.p,.17f),1+1.1f*x,light,black,spin(105*x));
                 continue;
             }
-            Show(Ring,pt(f.p,.135f),radius*(1-y*y),light);
-            if(source==3) Show(Ring,pt(f.b,.135f),radius*(1-y*y),light);
+            Show(Arc,pt(f.p,.135f),radius*(1-y*y),light*.65f,black,spin(x*85));
+            if(source==3){
+                Show(Edge,pt(f.b,.135f),radius,light);
+                // The swept path is 42% of a burst radius on either side.
+                const float a=FMath::Atan2(f.b.y-f.p.y,f.b.x-f.p.x);
+                for(float sign:{-1.f,1.f}){
+                    V offset{-FMath::Sin(a)*radius*.42f*sign,FMath::Cos(a)*radius*.42f*sign};
+                    Line({f.p.x+offset.x,f.p.y+offset.y},{f.b.x+offset.x,f.b.y+offset.y},.065f,.13f,light);
+                }
+            }
             for(int j=0;j<4+12*effects;++j)
             {
                 float a=j*2.4f+piece.number;
@@ -919,7 +929,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             continue;
         }
         float range=f.kind==Major?5.f:f.kind==Kill?1.35f:f.kind==Pulse?f.value:f.kind==Level?3:.7f;
-        if(f.kind!=Impact) Show(Ring,pt(f.p,.44f),range*(1-y*y),col*y);
+        if(f.kind==Pulse)Show(Edge,pt(f.p,.13f),range,col*y);
+        else if(f.kind!=Impact)Show(Ring,pt(f.p,.44f),range*(1-y*y),col*y);
         if(f.kind==Critical && effects>.19f)
         {
             for(int ray=0;ray<2;++ray)

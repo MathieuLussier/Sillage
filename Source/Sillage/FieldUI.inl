@@ -218,6 +218,18 @@ void actNavigation(float t,float y,float b){
         if((a.done&(1<<i))||d>=nearest||d>flight::actRadius(i)+3.f)continue;
         site=i;nearest=d;
     }
+    const float elapsed=u.time-u.completionAt;
+    if(u.completedSite>0&&elapsed>=0&&elapsed<3.35f){
+        const float glow=FMath::SmoothStep(0.f,.15f,elapsed)*(1-FMath::SmoothStep(2.85f,3.35f,elapsed));
+        const float cy=56-y0+9*glow;
+        tablet(536,cy-40,528,80,opacity(ink,.95f*glow),opacity(jade,glow));
+        ring(579,cy,22,opacity(jade,glow),32,0,2);
+        line({568,cy},{576,cy+8},opacity(jade,glow),3);
+        line({576,cy+8},{590,cy-9},opacity(jade,glow),3);
+        label(FString(lang(TEXT("Complete   •   "),TEXT("Terminé   •   ")))+landmark(u.completedSite),
+            614,cy-14,23,opacity(jade,glow),0,431);
+        label(FString(lang(TEXT("Next   ›   "),TEXT("Suite   ›   ")))+landmark(goal),614,cy+15,20,opacity(gilding,glow),0,433);
+    }
     const float x=t-386;
     const float dist=marchDistance(flight::SitesAct[site].p);
     const bool optional=site>4;
@@ -279,13 +291,14 @@ void actNavigation(float t,float y,float b){
     arrow(t-8,y+142,u.actChart?1:-1,mapTint,6);
     if(u.actChart)marchChart(mapX,mapY,goal);
     // Use a ground-plane vector for distant targets that may be behind the camera.
-    if(dist>10.f){
-        auto destination=flight::SitesAct[site].p;
-        if(site==4&&r.p.x<flight::Portcullis.x-1.f)destination=flight::Portcullis;
+    if(dist>(started?flight::marchReach(site):flight::actRadius(site))){
+        const auto destination=flight::marchWaypoint(a,r.p,site);
         const XY vector(destination.y-r.p.y,r.p.x-destination.x);
         const auto dir=vector.GetSafeNormal();
         const XY perp(-dir.Y,dir.X);
-        const auto at=XY(800,450)+dir*235;
+        const auto at=XY(800,450)+dir*(231+4*FMath::Sin(4*u.time));
+        ring(at.X,at.Y,20,ink,32,0,4);
+        ring(at.X,at.Y,20,tone,32,0,1.7f);
         tri(at+dir*14,at-dir*8+perp*12,at-dir*8-perp*12,ink);
         tri(at+dir*10,at-dir*5+perp*8,at-dir*5-perp*8,tone);
         diamond(at.X-dir.X*13,at.Y-dir.Y*13,3.5f,tone);

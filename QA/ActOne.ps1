@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha5-2\Windows',
+    [string]$Root='Livraison\ActI-Alpha5-3\Windows',
     [ValidateSet('Solo','Duo','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en'
 )

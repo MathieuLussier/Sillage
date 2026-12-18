@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.5.2** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.5.3** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.2).
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.3).
 
 ## Suivre une partie dans le code
 
@@ -17,11 +17,13 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
-Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20052. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
+Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20053. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
 
-## Vérifier les changements de l’alpha.5.2
+## Vérifier les changements de l’alpha.5.3
 
-[Différence depuis l’alpha.5.1](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.1...v2.0.0-alpha.5.2). La simulation et la prédiction utilisent la même muraille. Les voies pavées suivent le réseau des chemins. Les offres coop restent personnelles. Seul le gardien final déclenche une cinématique.
+[Différence depuis l’alpha.5.2](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.2...v2.0.0-alpha.5.3). Les médaillons permettent de choisir en mouvement, en solo comme en groupe. Les zones des techniques de proximité tiennent compte du corps des cibles. Le son et le balisage suivent la progression du joueur dans l’acte I.
+
+[Footprints](QA/Footprints.cpp) vérifie les neuf héros, les contacts en bordure, les effets transmis à la vue et les changements de musique. [ActScore.py](Tools/ActScore.py) régénère les thèmes et la cadence finale avec NumPy. Le dépôt public ne contient pas les fichiers audio compilés.
 
 Les tests [Marches](QA/Marches.cpp) couvrent les esquives et les téléportations à la herse, ainsi que la séparation du groupe. [Pressure](QA/Pressure.cpp) vérifie le délai des premières attaques et la vie des mini-boss après reconnexion. [FirstAct](QA/FirstAct.cpp) parcourt aussi les détours hors carte.
 
@@ -30,6 +32,7 @@ Les tests [Marches](QA/Marches.cpp) couvrent les esquives et les téléportation
 Depuis la racine sous Windows, utiliser PowerShell 7, Visual Studio 2022 avec les outils C++ x64 et Python 3. Les tests C++ écrivent dans le dossier local ignoré par Git.
 
 ~~~powershell
+./QA/CombatCheck.ps1 -Suite Footprints
 ./QA/CombatCheck.ps1 -Suite Marches
 ./QA/CombatCheck.ps1 -Suite Resonance
 ./QA/CombatCheck.ps1 -Suite FirstAct

@@ -126,6 +126,9 @@ struct UI
     int tier=0,challenge=0,previewCard=-1,records[2][4]{};
     bool showDifficulty=false, pickOpen=false;
     int announcedOffer=0;
+    int seenSites=-1,completedSite=-1;
+    float completionAt=-10;
+    bool pickHover=false;
     float offerAt=-10.f;
     int savedFocus=0;
     Action vigil=Action::None;

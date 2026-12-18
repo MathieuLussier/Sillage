@@ -300,6 +300,7 @@ struct FSky
                 Save();
             }
             if(!d.Active) break;
+            ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
             acc=hold=ui.callTime=ui.silenceLifted=0; dash=cast=skill=false;
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
             ui.noticeUntil=0;
@@ -307,7 +308,7 @@ struct FSky
             Stage.streaks.Reset();
             InFlight=true;
             ui.suspended=false;
-            ui.page=r.route.choosing?Page::Roads:r.reward?Page::Draft:Page::Play;
+            ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
             Log(FString::Printf(TEXT("PLAY seed=%u pilot=%d tick=%d wave=%d"),r.seed,r.pilot,r.tick,r.wave));
             break;
         case Action::Suspend:
@@ -337,7 +338,7 @@ struct FSky
         case Action::Choose:
             ui.previewCard=-1;
             flight::choose(r,ui.index);
-            ui.page=r.route.choosing?Page::Roads:r.reward?Page::Draft:Page::Play;
+            ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
             dash=cast=false; acc=0; Save();
             break;
         case Action::Settings:
@@ -353,10 +354,13 @@ struct FSky
     void Key(FKey key)
     {
         if(ui.journalOpen&&ui.page==Page::Roads&&key==EKeys::Escape){ui.key=key;return;}
-        if(Net.wire&&ui.lobby.playing&&key==EKeys::Escape){
-            if(ui.page==Page::Draft&&ui.pickOpen){
-                ui.pickOpen=false;ui.page=Page::Play;ui.key=FKey();return;
+        if(ui.page==Page::Play&&Current().act.active&&Current().reward&&!ui.lobby.help){
+            if(key==EKeys::Escape&&ui.pickOpen){
+                ui.pickOpen=false;ui.key=FKey();return;
             }
+            if(ui.pickHover&&key==EKeys::LeftMouseButton){ui.key=key;return;}
+        }
+        if(Net.wire&&ui.lobby.playing&&key==EKeys::Escape){
             if(ui.lobby.help&&(ui.inspectPowers||ui.partyGuide)){ui.key=key;return;}
             if(ui.page==Page::Play){
                 ui.lobby.help=!ui.lobby.help;
@@ -370,7 +374,7 @@ struct FSky
         if(ui.lobby.help){ui.key=key;return;}
         if(ui.page==Page::Play)
         {
-            if(!Net.wire && key==EKeys::Tab){
+            if(!Net.wire && key==EKeys::Tab && !(r.act.active&&r.reward)){
                 bool bound=false;
                 for(int i=0;i<sail::BindCount;++i)bound|=d.Options.key(i)==key;
                 if(!bound){ui.back=Page::Play;ui.page=Page::Sheet;ui.panel=0;ui.key=FKey();return;}
@@ -459,7 +463,7 @@ struct FSky
                     hold=.023f;
                     continue;
                 }
-                if(fx.kind==flight::PowerWave) continue;
+                if(fx.kind==flight::Level&&r.act.active)continue;
                 if((fx.kind==flight::Secret && fx.value==15) || fx.kind==flight::Major || (fx.kind==flight::Spark && fx.value==4&&!r.vault.room))
                 {
                     ui.call=fx.kind==flight::Secret?TEXT("Secret découvert   •   + 15"):fx.kind==flight::Major?TEXT("Gardien vaincu"):TEXT("Autel activé");
@@ -469,7 +473,7 @@ struct FSky
                 if(fx.kind==flight::Major) hold=.065f;
             }
             if(r.dead){ Handle(Action::Abandon);break; }
-            if(r.reward){ui.page=Page::Draft;break;}
+            if(r.reward&&!r.act.active){ui.page=Page::Draft;break;}
         }
         checkpoint+=dt;
         if(checkpoint>25) Save();
@@ -516,7 +520,7 @@ struct FSky
         else if(peerTest)PartyTest();
         else if(QA) Test();
         if(!Net.wire && !QA && ui.page==Page::Play && !FSlateApplication::Get().IsActive()) ui.page=Page::Pause;
-        ui.aiming=ui.combatCursor() && Controller->IsInputKeyDown(d.Options.key(sail::Aim));
+        ui.aiming=ui.combatCursor() && !ui.pickHover && Controller->IsInputKeyDown(d.Options.key(sail::Aim));
         // Only the surround expands. The centre and the world ray use the same raw sample.
         if(hadPointer && ui.combatCursor() && dt>0 && d.Options.intensity>0)
         {
@@ -536,12 +540,28 @@ struct FSky
         }
         else {dash=cast=skill=false;}
 
+        if(!Net.wire&&ui.page==Page::Play&&r.act.active&&r.reward&&!r.dead&&
+            flight::guardianShot(r)<0&&r.act.offered>ui.announcedOffer){
+            ui.announcedOffer=r.act.offered;ui.offerAt=ui.time;ui.pickOpen=true;
+            ui.previewCard=-1;Music.Fire(44);
+        }
+        if(InFlight&&Current().act.active){
+            const int completedMask=Current().act.done;
+            if(ui.seenSites>=0){
+                const int gained=completedMask&~ui.seenSites;
+                for(int site=1;site<flight::SiteCount;++site)if(site!=4&&(gained&(1<<site))){
+                    ui.completedSite=site;ui.completionAt=ui.time;Music.Fire(49);
+                    break;
+                }
+            }
+            ui.seenSites=completedMask;
+        }
         int x=0,y=0;
         Controller->GetViewportSize(x,y);
         if(QA&&InFlight&&Current().act.active&&frame>40&&delta>0)ActMs.Add(1000*delta);
         Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight);
         for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
-        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play&&!(ui.lobby.playing&&ui.pickOpen),dt);
+        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play,dt,ui.page==Page::Results&&Current().act.won());
     }
 };
 ASkyMode::ASkyMode()

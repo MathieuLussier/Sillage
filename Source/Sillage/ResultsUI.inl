@@ -6,6 +6,30 @@ void actResults(){
     const Color accent=won?jade:ember;
     backdrop();
     top(won?lang(TEXT("Act I complete"),TEXT("Acte I terminé")):lang(TEXT("The last stand"),TEXT("La dernière bataille")),false);
+    if(won){
+        // The first motion resolves above the stats. Rematch and inventory remain usable.
+        const float bloom=FMath::SmoothStep(0.f,1.55f,age);
+        const float fadeOut=1-FMath::SmoothStep(1.3f,3.85f,age);
+        const float cx=885,cy=133;
+        for(int j=0;j<32;++j){
+            const float a=j*UE_TWO_PI/32+.12f*bloom;
+            XY unit(FMath::Cos(a),FMath::Sin(a)),origin(cx,cy);
+            line(origin+unit*(36+26*bloom),origin+unit*(63+(j%2?22:53)*bloom),
+                opacity(gilding,.58f*fadeOut),j%2?1:2.4f);
+        }
+        for(int side:{-1,1})for(int j=0;j<7;++j){
+            const float x=cx+side*(53+j*17)*bloom;
+            const float y=cy+29-j*j*.83f;
+            const Color leaf=opacity(amber,bloom*(1-.067f*j));
+            tri({x,y},{x+side*14,y-18},{x+side*5,y-3},leaf);
+            tri({x,y},{x+side*19,y+3},{x+side*7,y+6},leaf);
+        }
+        crest(cx,cy,32+12*bloom,gilding);
+        for(int j=0;j<28;++j){
+            const float t=FMath::Frac(age*.28f+j*.357f);
+            star(118+((j*257)%1363),238-213*t,2+(j%5),opacity(gilding,fadeOut*4*t*(1-t)));
+        }
+    }
     title(actTitle(),1500,68,26,amber,1,656);
     label(clockLabel(r.seconds)+TEXT("    /    ")+lang(TEXT("Level  "),TEXT("Niveau  "))+num(r.level),1500,154,24,fog,1,466);
     const int finds=FMath::CountBits(uint32(r.act.taken));
@@ -64,6 +88,8 @@ void actResults(){
         const Color hue=rarityColor(grade);
         const bool hot=over(left,612,168,97);
         tablet(left,612,168,97,hot?azure:deep,hue);
+        const float shine=1-FMath::Clamp(FMath::Abs(age-.63f-position*.135f)*3.1f,0.f,1.f);
+        if(won&&shine>0)fade(left+7,615,154,86,opacity(hue,.38f*shine),opacity(hue,0),true);
         slotBadge(left+84,638,15,index/flight::Houses,hue);
         label(pieceName(index),left+84,669,20,hue,.5f,150);
         label(rarity(grade),left+84,693,18,fog,.5f,150);

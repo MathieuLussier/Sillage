@@ -375,16 +375,20 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false){
         emit(r,crit?Critical:Impact,e.p,n);
     }
 }
+// Contact means intersection with the target's footprint, including tangency.
+bool touchesDisc(V center,float radius,V point,float body){
+    return len2(point-center)<=sq(radius+body);
+}
 void pulse(Run& r,V p,float radius,float dmg,bool chill=false,bool knock=false,int effect=Pulse,float tag=0){
     emit(r,effect,p,radius,{},{tag,dmg});
     for(int i=0;i<r.nEnemies;++i){
         Enemy& e=r.enemies[i];
-        if(e.hp<=0||len2(e.p-p)>sq(radius+e.r))continue;
+        if(e.hp<=0||!touchesDisc(p,radius,e.p,e.r))continue;
         const float prior=e.hp;
         hit(r,e,dmg);
         if(effect==BoneBurst)r.powerDamage+=lower(prior,prior-e.hp);
         if(effect==EmberPulse&&r.perks[45]&&e.hp>0)ignite(r,e,burnTime(r));
-        if(chill)e.chill=2;
+        if(chill)e.chill=higher(e.chill,2.f);
         if(knock&&e.type<15)e.vel=normal(e.p-p)*16.f;
     }
 }
@@ -434,7 +438,7 @@ void hurt(Run& r,float n,int source){
             pulse(r,r.p,10,150,true,true);
             emit(r,Heal,r.p,r.hp);
         }else{
-            r.hp=0;r.dead=true;r.reward=false;
+            r.hp=0;r.dead=true;r.reward=false;r.gift=Normal;
         }
     }
 }
@@ -1518,33 +1522,41 @@ void wave(Run& r){
 void dealCards(Run& r,const int* seen=nullptr,int allies=0);
 // Draw only when the owner is ready for the next hand. The PRNG belongs
 // to that seat, so deferring a choice never rerolls a pending hand.
-void actHand(Run& r,int allies=0){
+void actHand(Run& r,int allies=0,int handLevel=0){
+    if(!handLevel)handLevel=r.level;
     r.reward=true;r.gift=Normal;r.heat=0;r.premium=false;
-    if(r.level==3||r.level==7){
+    if(handLevel==3||handLevel==7){
         r.gift=Attunement;
         int bag[RedWake]{},n=0;
         for(int i=1;i<=RedWake;++i)if(!r.resonance.has(i))bag[n++]=i;
         for(int& card:r.choice){int k=toss(r,n);card=bag[k];bag[k]=bag[--n];}
-    }else if(r.level==5||r.level==9){
-        r.gift=r.level==5?Calling:Evolution;
-        r.choice[0]=0;r.choice[1]=1;r.choice[2]=r.level==5?0:2;
+    }else if(handLevel==5||handLevel==9){
+        r.gift=handLevel==5?Calling:Evolution;
+        r.choice[0]=0;r.choice[1]=1;r.choice[2]=handLevel==5?0:2;
     }else{
-        r.premium=(r.level==2&&r.meta[19])||r.level%6==0;
+        r.premium=(handLevel==2&&r.meta[19])||handLevel%6==0;
         dealCards(r,nullptr,allies);
     }
 }
 void draft(Run& r){
-    if(r.dead||r.reward)return;
+    if(r.dead)return;
     if(r.act.active){
         if(r.route.ending)return;
         advanceXP(r);
-        if(r.xp<r.need)return;
-        r.xp-=r.need;
-        count(r.level);
-        r.need=42.f+lower(20,r.level)*2.f;
-        if(!group){r.act.offered=r.level;actHand(r);emit(r,Level,r.p);}
+        if(r.xp>=r.need){
+            r.xp-=r.need;
+            count(r.level);
+            r.need=42.f+lower(20,r.level)*2.f;
+        }
+        // Pending hands are stable. Deal them in level order, just like Team::dealPersonal.
+        if(!group&&!r.reward&&r.act.offered<r.level){
+            ++r.act.offered;
+            actHand(r,0,r.act.offered);
+            emit(r,Level,r.p);
+        }
         return;
     }
+    if(r.reward)return;
     advanceXP(r);
     if(r.xp<r.need)return;
     r.xp=lower(5.f,r.xp-r.need);
@@ -1637,6 +1649,16 @@ int waveSize(const Run& r){
 float powerDelay(const Run& r){
     return Powers[r.pilot].cooldown*(r.route.sigils&4?.78f:1.f)*(r.charm==3?.88f:1.f)*(1-.01f*roll(r.gear.pieces[5]))*(setCount(r.gear,3)>=2?.92f:1.f)*(design(r.gear.cloak)==8?.91f:1.f)*(r.talent(2)?.92f:1.f)*(r.meta[12]?.90f:1.f)*(1-.01f*r.rankValue(27))/(1+.075f*focusRanks(r));
 }
+float shiftRadius(const Run& r){
+    switch(r.pilot){
+    case 0:return 3;
+    case 1:return 8;
+    case 4:return r.spec==1?12.f:8.f;
+    case 6:return 10;
+    case 7:return r.spec==2?10.f:7.f;
+    default:return 0; // Projectiles, chains, buffs and per-pet explosions have separate geometry.
+    }
+}
 float powerRadius(const Run& r){
     float scale=r.talent(5)?(r.pilot==0||r.pilot==4?1.2f:r.pilot==2?1.25f:1.f):1.f;
     if(r.pilot==6&&r.path==1)scale*=1.4f;
@@ -1678,11 +1700,11 @@ void spar(Run& r,V origin,V dummy,Input input){
 }
 void step(Run& r,Input input){
     r.nFx=0;
-    if(r.dead||r.reward||r.route.choosing||r.route.ending)return;
+    if(r.dead||(r.reward&&!r.act.active)||r.route.choosing||r.route.ending)return;
     ++r.tick;
     if(r.tick>=60){r.tick=0;count(r.seconds);}
     wave(r);
-    if(r.reward||r.route.choosing||r.route.ending||r.vault.entrance>0)return;
+    if((r.reward&&!r.act.active)||r.route.choosing||r.route.ending||r.vault.entrance>0)return;
     pilot(r,input);
     float dt=r.slow>0?Dt*.1f:Dt;
     foes(r,dt);

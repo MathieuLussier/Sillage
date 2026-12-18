@@ -1,5 +1,6 @@
 #pragma once
 #include "FlightUI.h"
+#include "ActMusic.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
@@ -7,7 +8,7 @@
 // One stereo stream with bounded polyphony and per-cue cooldowns.
 struct FOrchestre
 {
-    static constexpr int FileCount=49;
+    static constexpr int FileCount=50;
     struct FVoice { int id; float cursor,pitch,gain,pan; };
     // Offline capture uses the same sample mixer and avoids device timing.
     bool capture=false;
@@ -18,6 +19,9 @@ struct FOrchestre
     TArray<uint8> Samples[FileCount];
     TArray<FVoice> Voices;
     float Cool[FileCount]={}, Weights[4]={1,0,0,0}, Lowpass=0;
+    FActMusic score;
+    TArray<uint8> themes[FActMusic::Tracks];
+    int loadedThemes=0;
     int Beat=0, Files=0, Biome=0;
     uint64 Sent=0;
     FRandomStream Tape{71326};
@@ -27,6 +31,11 @@ struct FOrchestre
         {
             FString name=i>=25?FString::Printf(TEXT("s%d"),i-5):i<20?FString::Printf(TEXT("s%d"),i):(i==24?TEXT("wind"):FString::Printf(TEXT("m%d"),i-20));
             if(FFileHelper::LoadFileToArray(Samples[i],*(FPaths::ProjectContentDir()/TEXT("Score")/(name+TEXT(".pcm")))) && Samples[i].Num()>=4) ++Files;
+        }
+        for(int i=0;i<FActMusic::Tracks;++i){
+            FString name=i==FActMusic::Finale?TEXT("laurel.pcm"):FString::Printf(TEXT("act%d.pcm"),i);
+            if(FFileHelper::LoadFileToArray(themes[i],*(FPaths::ProjectContentDir()/TEXT("Score")/name))
+                &&themes[i].Num()>=4&&themes[i].Num()%4==0)++loadedThemes;
         }
         if(Files!=FileCount||capture) return;
         Bus.Reset(NewObject<USoundWaveProcedural>());
@@ -46,17 +55,18 @@ struct FOrchestre
     {
         if((!Bus&&!capture)||id<0||id>=FileCount||Cool[id]>0||gain<=0||Files!=FileCount)return;
         // Reserve headroom for danger signals, even in a group of four.
-        const bool alert=id==4||id==11||id==45||id==29||id==44||id==48;
+        const bool alert=id==4||id==11||id==45||id==29||id==44||id==48||id==49;
         const bool bed=(id>=35&&id<=42)||id==46;
-        if(Voices.Num()>=(id==44||id==48?26:alert?24:bed?13:21))return;
+        if(Voices.Num()>=(id==44||id==48||id==49?26:alert?24:bed?13:21))return;
         constexpr float volume[]={.12f,.21f,.23f,.22f,.7f,.57f,.8f,.3f,.42f,.56f,.8f,.19f,.49f,.57f,.21f,.35f,.22f,.35f,.42f,.72f,0,0,0,0,0,.225f,.32f,.29f,.39f,.69f,.62f,.72f,.57f,.57f,.60f,
-            .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.78f,.41f,.11f,.082f,.88f};
+            .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.78f,.41f,.11f,.082f,.88f,.83f};
         static_assert(UE_ARRAY_COUNT(volume)==FileCount);
         // The fastest runs sound every other landing. All cues still start on
         // actual contacts. Keep room for the warning and frost transients.
-        constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,.041f,.53f,.224f,.12f,3.05f};
+        constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,.041f,.53f,.224f,.12f,3.05f,.78f};
+        static_assert(UE_ARRAY_COUNT(delays)==FileCount-35);
         Cool[id]=id>=35?delays[id-35]:id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1||id==2?.065f:.042f;
-        Voices.Add({id,0,float(pitch*((id==44||id==48)?1.f:Tape.FRandRange(.932f,1.074f))),volume[id]*gain,FMath::Clamp(pan,-.7f,.7f)});
+        Voices.Add({id,0,float(pitch*((id==44||id==48||id==49)?1.f:Tape.FRandRange(.932f,1.074f))),volume[id]*gain,FMath::Clamp(pan,-.7f,.7f)});
     }
     void Effect(const flight::Fx& event,const flight::Run& listener){
         const float dx=event.p.x-listener.p.x,dy=event.p.y-listener.p.y;
@@ -67,6 +77,10 @@ struct FOrchestre
         int id=flight::cue(kind);
         if(kind==flight::Fire)id=event.value==2?28:event.value==3?0:27;
         if(kind==flight::FrostBreak)id=43;
+        if(kind==flight::PowerWave&&event.c.y<0){
+            // Cast and impact have separate cues. A miss never plays the fracture.
+            Fire(event.c.x==7?28:27,event.c.x==7?1.25f:.81f,gain*.84f,dy/16);
+        }
         if(kind==flight::PowerCast)id=30+FMath::Clamp(int(event.c.x)-1,0,8)%5;
         if(kind==flight::Critical)Fire(26,1,gain,dy/16);
         if(id>=0)Fire(id,kind==flight::Fire?1-event.value*.027f:1,gain,dy/16);
@@ -77,7 +91,7 @@ struct FOrchestre
         return int16(FMath::Clamp(sample,-32760.f,32760.f)*gain);
     }
     float MasterGain=-1;
-    void Step(const flight::Run& r,const sail::Settings& o,bool flying,bool paused,float dt)
+    void Step(const flight::Run& r,const sail::Settings& o,bool flying,bool paused,float dt,bool victory=false)
     {
         if((!Bus&&!capture)||Files!=FileCount)return;
         for(auto& t:Cool) t-=dt;
@@ -87,6 +101,8 @@ struct FOrchestre
             if(r.nEnemies>19 || r.event>=0 || r.wave%3==0) key=2;
             for(int i=0;i<r.nEnemies;++i) if(r.enemies[i].type>=20){key=3;break;}
         }
+        const int targetTheme=loadedThemes==FActMusic::Tracks?score.update(r,flying,victory,dt):-1;
+        if(targetTheme>=0)key=-1;
         for(int k=0;k<4;++k) Weights[k]=FMath::FInterpTo(Weights[k],k==key?1.f:0.f,dt,1.8f);
         Lowpass=FMath::FInterpTo(Lowpass,paused?.54f:1.f,dt,8);
         float fx=.01f*o.effects, music=.0085f*o.music*Lowpass;
@@ -106,6 +122,17 @@ struct FOrchestre
             pcm[i]=reinterpret_cast<const int16*>(Samples[i].GetData());
             lengths[i]=Samples[i].Num()/4;
         }
+        // Ramp each stem across the whole buffer. Carry loop phase independently
+        // of the menu beat and resume a previous arrangement on backtracking.
+        int active[FActMusic::Tracks],activeCount=0;
+        float slope[FActMusic::Tracks]{};
+        for(int k=0;k<FActMusic::Tracks;++k){
+            float goal=k==targetTheme?1.f:0.f;
+            if(goal==0&&score.weight[k]<.0002f){score.weight[k]=0;continue;}
+            const float tau=victory&&targetTheme>=0?.105f:.63f;
+            slope[k]=(goal-score.weight[k])*(1.f-FMath::Exp(-need/(32000.f*tau)))/need;
+            active[activeCount++]=k;
+        }
         for(int i=0;i<need;++i)
         {
             float l=0,rr=0;
@@ -114,6 +141,19 @@ struct FOrchestre
                 int phase=(Beat%lengths[k+20])*2;
                 l+=pcm[k+20][phase]*music*Weights[k];
                 rr+=pcm[k+20][phase+1]*music*Weights[k];
+            }
+            for(int j=0;j<activeCount;++j){
+                int k=active[j];
+                score.weight[k]+=slope[k];
+                int& pos=score.cursor[k];
+                const int frames=themes[k].Num()/4;
+                if(pos>=frames){
+                    if(k==FActMusic::Finale)continue;
+                    pos=0;
+                }
+                const int16* pair=reinterpret_cast<const int16*>(themes[k].GetData())+2*pos++;
+                const float level=music*score.weight[k];
+                l+=pair[0]*level;rr+=pair[1]*level;
             }
             int windPhase=(int(Beat*speed)%lengths[24])*2;
             l+=pcm[24][windPhase]*fx*.37f;

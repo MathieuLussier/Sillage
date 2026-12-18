@@ -37,6 +37,7 @@ struct Act {
 };
 inline bool gateOpen(const Act& a){return (a.done&8)&&a.next[3]<=0;}
 bool onTrail(V point,float margin=0);
+V marchWaypoint(const Act& act,V from,int site);
 V cryptTrap(int lane);
 struct Run;
 void beginAct(Run& r,int seat=0);

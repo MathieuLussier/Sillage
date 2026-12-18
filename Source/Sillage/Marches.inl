@@ -538,6 +538,30 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         const bool awake=(act.started&bit)!=0;
         const float reach=actRadius(i);
         const float phase=time*1.81f+i;
+        // Warm entry circle, then the actual area that keeps the encounter alive.
+        // Inner ticks turn mint with progress. Never give away the hidden crossing.
+        if(opened&&!finished&&i!=6&&(!awake||i<=3||i==7)){
+            const float boundary=awake?marchReach(i):reach;
+            const auto rim=(i<=4?amber:lit)*(.88f+.12f*FMath::Cos(phase));
+            Show(Edge,center+up*.094,boundary,rim*1.34f);
+            Show(Edge,center+up*.093,boundary-.115,rim*.58f);
+            for(int n=0;n<24;++n){
+                const float a=n*UE_TWO_PI/24;
+                const bool majorTick=n%3==0;
+                const auto light=act.progress[i]*24>=n+1?lit:rim;
+                auto point=center+radial(a,boundary-(majorTick?.38f:.25f))+up*.105;
+                Show(Needle,point,FVector(majorTick?.39:.16,majorTick?.118:.069,1),light,black,spin(a*57.296f));
+                if(majorTick&&effects>.1f){
+                    const float k=FMath::Frac(phase*.38f+n*.367f);
+                    Show(Bolt,point+up*(.12+1.45*k),FVector(.051,.051,.23)*(1-k),light,light*.14f);
+                }
+            }
+            if(!awake){
+                float liftMark=2.17f+.16f*FMath::Sin(phase*1.7f);
+                Show(Gem,center+up*liftMark,1.83,rim,rim*.36f,spin(time*40));
+                for(int j=0;j<3;++j)Show(Edge,center+up*(.09+.01*j),.55f+.21f*j,rim*(1-.24f*j));
+            }
+        }
         if(i<=3||i==7){
             const auto hue=finished?lit:opened?(i==7?ink(0x90cfff):amber):unlit;
             if(i==7)Show(Edge,center+up*.016,reach,hue);

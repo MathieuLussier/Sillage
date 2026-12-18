@@ -100,9 +100,9 @@ void advancePower(Run& r){
     if(!intercept)return;
     // The blink hits two circular bursts and a narrower trail between them.
     auto covers=[&](V pos,float extra){
-        if(len2(pos-center)<=sq(radius+extra))return true;
-        return k==3 && (len2(pos-r.p)<=sq(radius+extra) ||
-            segment(pos,center,r.p)<sq(radius*.42f+extra));
+        if(touchesDisc(center,radius,pos,extra))return true;
+        return k==3 && (touchesDisc(r.p,radius,pos,extra) ||
+            segment(pos,center,r.p)<=sq(radius*.42f+extra));
     };
     if(strength>0){
         emit(r,PowerWave,center,radius,r.p,{0,1});

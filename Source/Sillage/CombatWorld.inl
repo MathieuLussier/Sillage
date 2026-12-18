@@ -98,6 +98,7 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
     const auto up=FVector::UpVector;
     if(f.kind==FrostBreak){
         // Scatter along the recorded incoming heading. No persistent hazard ring.
+        if(f.c.y<0)Show(Bolt,p+up*.7,FVector(.25,.25,f.value)*y,ice*glow,black,spin(x*130));
         const float heading=FMath::Atan2(f.b.y,f.b.x);
         for(int j=0;j<(effects>.22f?8:3);++j){
             const float a=heading+((j*5)%9-4)*.34f;
@@ -152,7 +153,8 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
         const float outer=crumble?.48f:f.value;
         float d=outer*(1-y*y*y*y);
         if(!crumble){
-            Show(Ring,p,d,tint*y);
+            Show(Edge,p,outer,tint*y);
+            Show(Arc,p,d,tint*y*.48f);
             Show(Arc,p+up*.11,d*.86,tint*y,black,spin(x*(bones?160:-90)));
             if(bones){
                 // The rune sits at the actual blast limit, distinct from a minion fading out.
@@ -180,15 +182,33 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
     int source=int(f.c.x)-1;
     float radius=f.value;
     const auto accent=(source==0?ice:source==4?gold:source==5?red:source==7?ink(0xba6eff,2.2f):ink(0x6bffbb,2))*glow;
+    // The full-size outline is the simulation footprint. Only interior accents move.
+    if(radius>0)Show(Edge,p,radius,accent*(.22f+.78f*y));
+    if(f.c.y<0){
+        // Shift, never the sustained right-click blizzard. Shards at actual
+        // contact positions arrive as separate FrostBreak events from the host.
+        auto tone=(source==6?ice:source==1?gold:accent)*glow;
+        if(radius>0){
+            float front=radius*(1-y*y*y*y);
+            for(int j=0;j<8;++j){
+                const float a=j*UE_PI*.25f;
+                auto at=p+radial(a,front*.91f)+up*(.06f+x*y*.38f);
+                Show(Needle,at,FVector(radius*.14f,.105f*y,1),tone*y,black,spin(57.296f*a));
+                if(source==6&&quality)Show(Bolt,at+up*(.56f*y),FVector(.07,.07,.44)*y,silk*y,black,FRotator(53,a*57.296,0));
+            }
+        }
+        Show(Arc,p+up*(.48+x),.94f*y,tone*y,black,spin(230*x));
+        return true;
+    }
     if(source==6){
         // Front-load the first frame at the exact damage centre. The lower
         // half of each faceted crystal is buried under the floor.
         float rise=FMath::Min(1.f,.48f+7*x)*FMath::Min(1.f,y*2.6f);
-        Show(Ring,p,radius,ice*y*.68f);
+        Show(Arc,p,radius*.93f,ice*y*.51f,black,spin(35*x));
         for(int i=0;i<7+quality;++i){
             float a=i*2.4f+piece.number;
             auto root=p+radial(a,i?radius*(.3+.13*(i%4)):0);
-            float h=rise*(i?1.6f+.44f*(i%3):4.1f);
+            float h=rise*(i?1.05f+.36f*(i%3):3.25f);
             float w=h*.268f;
             root+=up*(.22*h);
             Show(Needle,p+radial(a,radius*.52f),FVector(radius*.65,.10*y,1),ink(0x79cdff)*y,black,spin(a*57.296f));

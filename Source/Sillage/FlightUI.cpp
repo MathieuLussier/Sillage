@@ -762,6 +762,9 @@ struct Grimoire
     {
         // Leave the native precision cross and the target visible through the centre.
         const XY center(mx,my);
+        if(u.pickHover){
+            ring(mx,my,7,ink,18,0,4);ring(mx,my,7,pearl,18,0,1.6f);diamond(mx,my,2,jade);return;
+        }
         const float flare=u.cursorFlare;
         const float radius=(u.aiming?18.f:22.f)+7.f*flare;
         const Color gold=hex(0xffed30), light=hex(0xfffff6);
@@ -1035,7 +1038,7 @@ struct Grimoire
         label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-274,b-21,23,pearl,0,137);
         label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,125);
         if(r.act.active&&u.page==Page::Play)actPouch(b);
-        if (r.pending>0)
+        if (r.pending>0&&!(r.act.active&&r.reward))
         {
             fade(t-280,b-100,293,43,opacity(ink,.09f),opacity(ink,.78f));
             label(fr(flight::stance(r).name),t,b-79,23,amber,1,243);
@@ -1076,7 +1079,7 @@ struct Grimoire
     void draft()
     {
         if(r.gift==flight::Caravan){caravan();return;}
-        if(r.act.active&&(u.lobby.playing||r.gift==flight::Attunement)){actDraft();return;}
+        if(r.act.active){set(Page::Play);return;}
         backdrop();
         bool peak=flight::overdrive(r);
         const bool evolve=r.gift==flight::Evolution,loot=r.gift==flight::Legendary;
@@ -1249,7 +1252,7 @@ struct Grimoire
             controlCard(805,626);
             nav(7);
             u.back=Page::Pause;
-            if (button(0,SKY_TEXT("Reprendre"),93,352,462) || esc) set(r.reward?Page::Draft:Page::Play);
+            if (button(0,SKY_TEXT("Reprendre"),93,352,462) || esc) set(r.reward&&!r.act.active?Page::Draft:Page::Play);
             if (button(1,SKY_TEXT("Mes sorts"),93,420,462)) set(Page::Inventory);
             if (button(2,TEXT("G    ")+FString(SKY_TEXT("Art du combat")),93,488,462)||u.key==EKeys::G) set(Page::Guide);
             if (button(3,SKY_TEXT("Réglages"),93,556,462)) set(Page::Options);
@@ -1702,6 +1705,7 @@ struct Grimoire
     void route()
     {
         begin();
+        u.pickHover=false;
         if (u.page==Page::Play || u.page==Page::Draft || u.page==Page::Pause)
         {
             u.goalsBefore=p.goals;
@@ -1731,7 +1735,7 @@ struct Grimoire
                 if(u.partyGuide)guide();
                 else partyHelp();
             }
-            else{play();combatExtras();if(u.lobby.playing){companyHUD();pendingPick();}}
+            else{play();combatExtras();if(u.lobby.playing)companyHUD();pendingPick();}
             break;
         case Page::Draft: draft(); break;
         case Page::Pause: case Page::Dead: report(); break;

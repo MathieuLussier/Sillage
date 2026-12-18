@@ -59,7 +59,7 @@ struct FWindStage
     void MarchLife(const flight::Run& r,float dt,float effects);
     struct Motion{
         float yaw=0,gait=0,stride=0,swing=0,gesture=0,turn=0;
-        uint32 shots=0,casts=0;
+        uint32 shots=0,casts=0,shifts=0;
         Walker walkers[5];
         StepPair steps;
         float windup=0,stagger=0;

@@ -116,8 +116,8 @@ void guideParty(){
         lang(TEXT("New online parties are public. Press V before hosting or in the lobby to switch to private. Choose Join for the list or paste a code."),
              TEXT("Les nouveaux salons sont publics. V passe en privé avant la création ou au salon. Rejoindre ouvre la liste ou permet de coller un code.")),2,amber);
     guideEntry(1,lang(TEXT("Shared XP, individual upgrades"),TEXT("XP partagée, améliorations personnelles")),
-        lang(TEXT("Tab or click the upgrade alert. Esc folds the panel and keeps the same cards. Combat continues. Later choices wait in line."),
-             TEXT("Tab ou clic sur l’alerte de montée de niveau. Échap replie le panneau et garde les mêmes cartes. Le combat continue et les choix suivants attendent.")),4,jade);
+        lang(TEXT("Hover over a medallion. Click or use 1–3 to select or clear. Enter confirms. Esc folds, Tab reopens. Combat continues."),
+             TEXT("Survolez un médaillon. Clic ou 1–3 pour sélectionner ou retirer. Entrée confirme. Échap replie, Tab rouvre. Le combat continue.")),4,jade);
     guideEntry(2,lang(TEXT("E    /    Revive an ally"),TEXT("E    /    Ranimer un allié")),
         lang(TEXT("Within 30 s, stand beside your ally and hold E for 2 s without dodging. They return with 40% HP. Lighting a beacon also revives fallen allies."),
              TEXT("Vous avez 30 s pour aider. Près de l’allié, maintenez E pendant 2 s sans esquiver. Il revient avec 40 % de ses PV. Allumer un relais le relève aussi.")),7,amber);

@@ -38,9 +38,10 @@ bool Store(UObject* Obj)
     if(!ok) UE_LOG(LogTemp,Error,TEXT("Save failed %s"),*Path);
     return ok;
 }
-UMaterial* Enamel()
+UMaterial* Enamel(bool luminous=false)
 {
-    UMaterial* M=Asset<UMaterial>(TEXT("M_Enamel"));
+    UMaterial* M=Asset<UMaterial>(luminous?TEXT("M_Glimmer"):TEXT("M_Enamel"));
+    if(luminous)M->BlendMode=BLEND_Additive;
     M->SetShadingModel(MSM_Unlit);
     M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes,true);
     M->TwoSided=true;
@@ -117,6 +118,10 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
             ids[(3-j)%3]=vi;
             normals[vi]=n;
             colors[vi]=FVector4f(rgb.R,rgb.G,rgb.B,FMath::Clamp(value/6.f,.02f,1.f));
+            if(name==TEXT("fxGlimmer")){
+                const float fall=FMath::Clamp(1.f-f.p[j].Size(),0.f,1.f);
+                colors[vi]=FVector4f(1,1,1,fall*fall*fall/6.f);
+            }
             tangent[vi]=a;
             sign[vi]=1;
             uv.Set(vi,0,FVector2f(j==1,j==2));
@@ -141,17 +146,21 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    const bool fenOnly=FParse::Param(FCommandLine::Get(),TEXT("FenOnly"));
     const bool watchOnly=FParse::Param(FCommandLine::Get(),TEXT("WatchOnly"));
     const bool rigOnly=FParse::Param(FCommandLine::Get(),TEXT("MarchRigOnly"));
     const bool campOnly=FParse::Param(FCommandLine::Get(),TEXT("HavenOnly"));
     const bool vaultOnly=FParse::Param(FCommandLine::Get(),TEXT("VaultOnly"));
-    auto* M=(campOnly||vaultOnly||rigOnly||watchOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
+    auto* M=(fenOnly||campOnly||vaultOnly||rigOnly||watchOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
     if(!M) return 1;
+    const bool fen=fenOnly||!(watchOnly||rigOnly||vaultOnly||campOnly);
+    UMaterial* mist=fen?Enamel(true):nullptr;
+    if(fen&&!mist)return 1;
     TArray<Face> faces;
     FString name;
     int rigCount=0;
     auto storePart=[&](){
-        if(!rigOnly&&!Bake(name,faces,M))return false;
+        if(!rigOnly&&!Bake(name,faces,name==TEXT("fxGlimmer")?mist:M))return false;
         if(!name.StartsWith(TEXT("foe")))return true;
         const int rig=MarchRig::index(FCString::Atoi(*name.Mid(3)));
         if(rig<0)return true;
@@ -168,8 +177,9 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
         ++rigCount;
         return true;
     };
-    for(auto file:{TEXT("Art/Fleet.txt"),TEXT("Art/Effects.txt"),TEXT("Art/Realm.txt"),TEXT("Art/Haven.txt"),TEXT("Art/Vault.txt"),TEXT("Art/Watch.txt")})
+    for(auto file:{TEXT("Art/Fleet.txt"),TEXT("Art/Effects.txt"),TEXT("Art/Realm.txt"),TEXT("Art/Haven.txt"),TEXT("Art/Vault.txt"),TEXT("Art/Watch.txt"),TEXT("Art/Fen.txt")})
     {
+        if(fenOnly&&FString(file)!=TEXT("Art/Fen.txt"))continue;
         if(watchOnly&&FString(file)!=TEXT("Art/Watch.txt"))continue;
         if(rigOnly&&FString(file)!=TEXT("Art/Fleet.txt"))continue;
         if(vaultOnly&&FString(file)!=TEXT("Art/Vault.txt"))continue;
@@ -196,7 +206,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
         }
     }
     if(!faces.Num()||!storePart())return 5;
-    return campOnly||vaultOnly||watchOnly||rigCount==MarchRig::Count?0:6;
+    return fenOnly||campOnly||vaultOnly||watchOnly||rigCount==MarchRig::Count?0:6;
 #else
     return 1;
 #endif

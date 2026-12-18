@@ -125,24 +125,24 @@ int main(int argc,char** argv){
     for(int site:{1,2,3,4}){
         r.act.done=14;r.act.next[3]=0;
         for(int i=0;i<SiteCount;++i){
-            auto p=SitesAct[i].p;
-            for(int j=0;j<350&&len2(p-SitesAct[site].p)>sq(actRadius(site));++j){
+            auto p=land(r.act).sites[i].p;
+            for(int j=0;j<350&&len2(p-land(r.act).sites[site].p)>sq(actRadius(site));++j){
                 auto dir=normal(marchWaypoint(r.act,p,site)-p);
                 p=walkRoom(r,p,p+dir*.45f,.4f);
             }
-            assert(len2(p-SitesAct[site].p)<=sq(actRadius(site)));
+            assert(len2(p-land(r.act).sites[site].p)<=sq(actRadius(site)));
         }
     }
     std::puts("PASS wayfinding from all nine sites to all four main objectives");
     FActMusic left,right;
     start(r,{},3,2);beginAct(r);r.act.done=8;r.act.next[3]=0;
     for(int i=0;i<SiteCount;++i){
-        r.p=SitesAct[i].p;
+        r.p=land(r.act).sites[i].p;
         for(int f=0;f<30;++f)left.update(r,true,false,Dt);
         assert(left.site==i);
-        r.p=SitesAct[0].p;assert(right.update(r,true,false,Dt)==0);
+        r.p=land(r.act).sites[0].p;assert(right.update(r,true,false,Dt)==0);
     }
-    r.p=SitesAct[3].p;
+    r.p=land(r.act).sites[3].p;
     assert(left.update(r,true,false,Dt)==8);
     assert(left.update(r,false,true,Dt)==9);
     left.cursor[9]=192000;assert(left.update(r,false,true,Dt)==-1);

@@ -85,11 +85,11 @@ void guideGrowth(){
 }
 void guideDepths(){
     guideEntry(0,lang(TEXT("Side roads"),TEXT("Chemins de traverse")),
-        lang(TEXT("Dotted paths lead to optional encounters. Crossed blades indicate a mini-boss. Walk close to the chest symbol to claim its loot."),
-             TEXT("Les pointillés mènent à des rencontres facultatives. Les lames croisées indiquent un mini-boss. Rejoignez le symbole de coffre pour récupérer le butin.")),1,jade);
+        lang(TEXT("Routes change each run. Crossed blades mark a mini-boss. Walk up to supply chests. A skull warns of an ambush."),
+             TEXT("Les routes varient. Les lames croisées signalent un mini-boss. Approchez des coffres de ravitaillement. Un crâne annonce une embuscade.")),1,jade);
     guideEntry(1,lang(TEXT("The sunken crypt"),TEXT("La crypte engloutie")),
-        lang(TEXT("Hold the crypt seal for 12 s and clear the room. Its chest restores 24 HP. Mini-bosses grant 14 s of haste."),
-             TEXT("Tenez le sceau de la crypte 12 s et videz la salle. Son coffre rend 24 PV. Les mini-boss 14 s de hâte.")),8,amber);
+        lang(TEXT("Hold the crypt seal for 12 s and clear the room for 24 HP. If the ossuary appears, break its three locks."),
+             TEXT("Tenez le sceau 12 s et videz la crypte pour récupérer 24 PV. Si l’ossuaire apparaît, brisez ses trois verrous.")),8,amber);
     guideEntry(2,lang(TEXT("Personal finds"),TEXT("Trouvailles personnelles")),
         lang(TEXT("On a detour each hero must approach their own drop. Beacons and the guardian send gear to the entire party. Defeat the guardian to keep it."),
              TEXT("En détour, rejoignez chacun votre butin. Les relais et le gardien donnent une pièce à tout le groupe. Battez le gardien pour les garder.")),3,amber);
@@ -98,7 +98,7 @@ void guideDepths(){
              TEXT("Les haches brisent le gel. Maj du paladin renforce les squelettes proches 8 s. Combinez feu et gel ou frappez une cible marquée.")),4,jade);
 }
 void guideModes(){
-    guideEntry(0,lang(TEXT("Act I    /    The Amber Marches"),TEXT("Acte I    /    Les Marches d’Ambre")),
+    guideEntry(0,lang(TEXT("Act I    /    The Gloamfen"),TEXT("Acte I    /    Les Marais du Crépuscule")),
         lang(TEXT("Start a solo run or use Multiplayer for 2–4 players. Explore side roads for extra XP and gear or head straight to the beacons."),
              TEXT("Lancez une partie solo ou choisissez Multijoueur à 2–4 joueurs. Explorez les détours pour gagner XP et butin ou filez vers les relais.")),0,amber);
     guideEntry(1,lang(TEXT("M    /    Field map"),TEXT("M    /    Carte du terrain")),

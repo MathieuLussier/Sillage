@@ -17,7 +17,7 @@ const Text Pilots[]={
     {"Arcaniste","Bâton runique. Deux orbes guidés et une esquive vive, mais peu de vie."},
     {"Paladin","Marteau ardent. Embrase ses cibles et irradie les ennemis proches."},
     {"Berserker écarlate","Deux haches. Vos attaques accélèrent à mesure que vos PV diminuent."},
-    {"Oracle du givre","Un trident de glace. Les éclats de votre arme ralentissent les monstres."},
+    {"Oracle du givre","Trident de glace. Les éclats ralentissent les ennemis. L’éclat central traverse une cible."},
     {"Faucheuse du voile","Une faux et un grimoire. Les frappes de faux marquent leurs cibles et les fragilisent."},
     {"Nécromancien","Un sceptre d’os. Ses projectiles poursuivent les ennemis. Levez une armée puis sacrifiez-la avec Maj."}
 };
@@ -39,7 +39,7 @@ const Skill Skills[] = {
     {"Foudre vive","La foudre frappe jusqu’à 7 fois pour 52 dégâts par impact.",7,0},
     {"Grâce","Rendez 20 PV à tous les alliés vivants dans un rayon de 8 m, vous compris.",14,0},
     {"Soif de sang","Pendant 4 s, attaquez 65 % plus vite et récupérez 3 PV par élimination.",12,4},
-    {"Fracture","À moins de 10 m, infligez 135 dégâts aux cibles glacées, 45 aux autres.",8,0},
+    {"Fracture","Sur 10 m, infligez 45 dégâts, ou 135 aux cibles glacées. Chaque cible glacée vous donne 4 de bouclier (12 max).",8,0},
     {"Sentence","Frappez à 7 m pour 66 dégâts, ou 297 avec le bonus de marque inclus.",9,0},
     {"Ossuaire","Sacrifiez chaque squelette pour 155 dégâts sur 4 m et 5 PV. Sans légion, une onde de 80 dégâts vous entoure.",9,0}
 };
@@ -252,9 +252,9 @@ void advanceXP(Run& r){
     if(r.act.active&&!r.nEnemies){
         bool holding=false;
         for(int i:{1,2,3,7})if((r.act.started&~r.act.done&(1<<i))&&r.act.progress[i]<1){
-            if(!group)holding|=len2(r.p-SitesAct[i].p)<=sq(actRadius(i));
+            if(!group)holding|=len2(r.p-land(r.act).sites[i].p)<=sq(actRadius(i));
             else for(int j=0;j<4;++j)if((group->connected&(1<<j))&&!group->heroes[j].dead)
-                holding|=len2(group->heroes[j].p-SitesAct[i].p)<=sq(actRadius(i));
+                holding|=len2(group->heroes[j].p-land(r.act).sites[i].p)<=sq(actRadius(i));
         }
         if(!holding)return;
     }
@@ -340,7 +340,10 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false){
             e.burn=0;n+=85;e.chill=higher(e.chill,3.f);combo(r,5,e.p);
         }
     }
-    if(e.type==5&&e.chill<=0&&e.burn<=0&&direct)n*=.48f;
+    if(e.type==5&&e.chill<=0&&e.burn<=0&&direct){
+        const V toHero=normal(r.p-e.p);
+        if(!r.act.active||toHero.x*e.dir.x+toHero.y*e.dir.y>.25f)n*=.48f;
+    }
     if(e.elite==3&&direct)n*=.42f;
     if(e.type>=15&&e.phase>0)n*=.9f;
     if(e.type>=20&&direct)n*=.76f;
@@ -361,18 +364,19 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false){
         if(r.ritual.phase==0)n=lower(n,higher(0.f,e.hp-e.maxHp*.67f));
         if(r.ritual.phase==1)n=lower(n*.12f,higher(0.f,e.hp-1));
     }
+    const float real=higher(0.f,lower(n,e.hp));
     if(group){
         auto& score=group->scores[group->current];
-        score.damage+=lower(n,e.hp);
+        score.damage+=real;
         score.best=higher(n,score.best);
     }
     r.bestHit=higher(r.bestHit,n);
-    r.dealt+=lower(n,e.hp);
+    r.dealt+=real;
     if(group)group->attacker[&e-r.enemies]=uint8_t(group->current);
     e.hp-=n;
     if(n>=2){
         e.flash=.08f;
-        emit(r,crit?Critical:Impact,e.p,n);
+        emit(r,crit?Critical:Impact,e.p,real,{group?float(group->current):0.f,0});
     }
 }
 // Contact means intersection with the target's footprint, including tangency.
@@ -544,16 +548,16 @@ static V enemyDrift(const Enemy& e,V d,float d2,V heading){
     V drift=d*2.6f;
     switch(type){
         case 1:drift=d*2.2f;break;
-        case 2:drift=orbit(10,.65f);break;
+        case 2:drift=e.clock<.44f?V{}:orbit(10,.95f);break;
         case 3:drift=d*1.95f;break;
         case 4:drift=d*3.6f+flank*(3.8f*std::sin(5*e.age));break;
-        case 5:drift=d*2.1f;break;
+        case 5:drift=e.chill>0||e.burn>0?d*2.1f:d*(e.clock<.65f?1.1f:2.35f);break;
         case 6:drift=d*4.5f;break;
         case 7:drift=orbit(13,.25f);break;
         case 8:drift=orbit(15,.6f);break;
-        case 9:drift=orbit(8,3.8f);break;
+        case 9:drift=e.clock<.54f?V{}:orbit(8,3.8f);break;
         case 10:drift=d*1.4f+flank*1.8f;break;
-        case 11:drift=e.age<3?d*2.5f:V{};break;
+        case 11:drift=e.age<3?d*2.5f:(e.clock<.8f?V{}:orbit(10,1.2f));break;
         case 12:drift=heading*3.7f;break;
         case 13:drift=orbit(5,2.6f);break;
         case 14:drift=d*1.5f;break;
@@ -596,7 +600,7 @@ void fire(Run& r,Input input){
     bool manual=input.manual&&len2(input.aim)>.0001f;
     if(!e&&!manual)return;
     static constexpr V arcs[]={{2.45f,1.23f},{2.1f,1.62f},{},{},{2.3f,1.3f},{2.5f,1.47f},{},{3.2f,1.65f},{}};
-    static constexpr float strength[]={23,10,43,12,24,14,16,22,22};
+    static constexpr float strength[]={23,10,43,12,24,14,19,22,22};
     static constexpr float speed[]={31,27,48,24,26,28,38,23,24};
     static constexpr float life[]={.77f,.47f,1.f,1.42f,.67f,.53f,.88f,.91f,1.35f};
     static constexpr int amount[]={1,5,1,2,1,2,3,1,1};
@@ -620,7 +624,11 @@ void fire(Run& r,Input input){
         if(!manual&&n%2==0&&j==n/2)arc=0;
         if(k==4)arc+=random01(r)*.2f-.1f;
         float strengthScale=u[0]&&(j<u[0]||j>=n-u[0])?.65f:1.f;
+        const int before=r.nShots;
         shoot(r,r.p,rot(lead,arc)*speed[k],strength[k]*strengthScale,life[k],-1,k==0&&j==n/2?4:0,manual);
+        if(k==6&&j==n/2&&r.nShots>before){
+            auto& ice=r.shots[before];++ice.pierce;ice.r+=.06f;
+        }
     }
     for(int j=0;j<r.rankValue(1);++j)shoot(r,r.p,rot(aim,.32f*(j-(r.rankValue(1)-1)*.5f))*(-speed[k]),strength[k],life[k],-1,0,manual);
     if(u[55]){
@@ -666,7 +674,7 @@ void projectiles(Run& r,float dt){
         if(r.vault.room&&len2(s.p-constrainRoom(r,s.p))>.36f)s.life=0;
         if(r.act.active){
             if(crossesWall(r.act,prev,s.p,s.r)){s=r.shots[--r.nShots];continue;}
-            if(!onTrail(s.p,-.6f))s.life=0;
+            if(!onTrail(r.act,s.p,-.6f))s.life=0;
         }
         else if(len2(s.p)>sq(Arena+.6f)){
             if(r.event==13){
@@ -1103,7 +1111,7 @@ void foes(Run& r,float dt){
             e.age+=Dt;e.dir=normal(r.p-e.p);e.vel={};
             e.burn=e.chill=e.mark=0;
             if(e.age>=Entrance){
-                const V centre=SitesAct[4].p;
+                const V centre=land(r.act).sites[4].p;
                 for(int j:{-1,1}){
                     const V d=angle(.29f*j);
                     zone(r,Beam,centre-d*15,.88f,1.85f,20,centre+d*15);
@@ -1174,7 +1182,11 @@ void foes(Run& r,float dt){
         }else{
             e.dir=d;
             if(type==12)e.dir=normal(r.p+r.velocity*.42f-e.p);
-            const V drift=enemyDrift(e,d,d2,e.dir);
+            V drift=enemyDrift(e,d,d2,e.dir);
+            if(r.act.active&&type==0&&d2<sq(2.4f)){
+                e.clock=lower(e.clock,.5f);
+                drift=d*(e.clock<.22f?4.2f:1.65f);
+            }
             if(!(r.act.active&&type==11&&r.act.origins[i]==2))
                 e.p=e.p+(drift*difficultySpeed+e.vel)*delta;
             e.vel=e.vel*.90f;
@@ -1183,9 +1195,18 @@ void foes(Run& r,float dt){
                 e.clock=2.4f;
                 if(type>=15)ruler(r,e);
                 else switch(type){
+                    case 0:
+                        if(r.act.active&&d2<sq(e.r+1.12f)){
+                            hurt(r,12,type);e.vel=d*-9.f;
+                        }
+                        break;
                     case 1:if(d2<196)rush(e,.57f);else e.clock=.2f;break;
                     case 2:salvo(r,e,1,8);break;
-                    case 7:spawn(r,6,e.p+randomPos(r,.8f));spawn(r,6,e.p+randomPos(r,.8f));e.clock=3.6f;break;
+                    case 7:
+                        if(r.act.active){
+                            if(r.nEnemies<16+3*(group?group->count:1))enlist(r,0,6,e.p+randomPos(r,.8f));
+                        }else{spawn(r,6,e.p+randomPos(r,.8f));spawn(r,6,e.p+randomPos(r,.8f));}
+                        e.clock=3.6f;break;
                     case 8:beam(r,e.p,e.dir,.62f,1.06f,type);e.clock=3.2f;break;
                     case 9:salvo(r,e,3,8,.26f);break;
                     case 10:zone(r,Mine,e.p,3,2.5f,type);break;
@@ -1206,12 +1227,23 @@ void foes(Run& r,float dt){
         }
         // Guardians stay with their objective. Ranged foes cannot strand a relay on a side road.
         if(r.act.active&&r.act.origins[i]){
-            const auto& site=SitesAct[r.act.origins[i]];
+            const auto& site=land(r.act).sites[r.act.origins[i]];
             e.p=site.p+clip(e.p-site.p,site.radius-1);
         }
         e.p=walkRoom(r,before,e.p,r.act.active?.35f:r.vault.room?.3f:0.f);
-        if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)){
+        if(r.act.active&&type==12&&e.rush>0&&e.warn<=0&&len2(e.p-before)<sq(.04f)){
+            // A wall stops a charge. Expose the knight briefly after a miss.
+            e.rush=0;e.clock=2.8f;e.mark=1.45f;emit(r,Spark,e.p,1.5f);
+        }
+        if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)&&!(r.act.active&&type==0)){
+            const bool shove=r.act.active&&type==12&&e.rush>0&&e.warn<=0&&r.invuln<=0;
             hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type);
+            if(shove&&!r.dead&&r.flash>0){
+                const V from=r.p;
+                for(int step=0;step<8;++step)r.p=walkRoom(r,r.p,r.p+e.dir*.36f,.4f);
+                e.rush=0;
+                if(len2(r.p-from)<sq(2.4f))emit(r,Spark,r.p,1.4f);
+            }
             e.vel=d*-12.f;
         }
     }
@@ -1528,7 +1560,13 @@ void actHand(Run& r,int allies=0,int handLevel=0){
     if(handLevel==3||handLevel==7){
         r.gift=Attunement;
         int bag[RedWake]{},n=0;
-        for(int i=1;i<=RedWake;++i)if(!r.resonance.has(i))bag[n++]=i;
+        for(int i=1;i<=RedWake;++i){
+            if(r.resonance.has(i))continue;
+            // A summoner can start either way. Other heroes need a source of
+            // summons before a multiplier competes with a class-neutral pick.
+            if(i==TwinSouls&&r.pilot!=8&&!r.resonance.has(LastRites)&&design(r.gear.pieces[0])!=3)continue;
+            bag[n++]=i;
+        }
         for(int& card:r.choice){int k=toss(r,n);card=bag[k];bag[k]=bag[--n];}
     }else if(handLevel==5||handLevel==9){
         r.gift=handLevel==5?Calling:Evolution;
@@ -1679,7 +1717,7 @@ void start(Run& r,const Profile& profile,uint32_t seed,int pilotIndex){
     r.pilot=pilotIndex>=0&&pilotIndex<NPilots?pilotIndex:0;
     r.seed=r.rng=seed?seed:1;
     for(int i=0;i<NMeta;++i)r.meta[i]=profile.meta[i];
-    static constexpr float life[]={100,130,94,78,106,115,84,98,90};
+    static constexpr float life[]={100,130,94,78,106,115,90,98,90};
     r.talents=profile.talents[r.pilot];
     r.hp=r.maxHp=life[r.pilot]+10.f*r.meta[0]+(r.talent(1)?12.f:0.f);
     r.shield=12.f*r.meta[1];
@@ -1904,7 +1942,7 @@ Input autopilot(const Run& r,int seat){
         int site=1;
         while(site<4&&(r.act.done&(1<<site)))++site;
         const float seconds=r.seconds+r.tick*Dt;
-        const V focus=SitesAct[site].p;
+        const V focus=land(r.act).sites[site].p;
         const V orbit=angle(seconds*1.32f+seat*1.57f);
         V goal=focus+orbit*4.1f;
         if(len2(r.p-focus)>sq(8.f))goal=focus;

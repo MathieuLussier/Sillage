@@ -42,6 +42,25 @@ static void collectMarch(Run& r){
     for(int seat=0;seat<(group?4:1);++seat){
         auto& bag=group?group->heroes[seat].act:a;
         const auto& h=group&&seat!=group->current?group->heroes[seat]:r;
+        if(!h.dead&&(!group||(group->connected&(1<<seat))))for(int j=0;j<supplyCount(a);++j){
+            const int key=1<<j;
+            if(bag.beat[0]&key)continue;
+            const V place=supplyAt(a,j);
+            if(len2(h.p-place)>sq(1.65f))continue;
+            if(group)group->select(seat);
+            bag.beat[0]|=key;
+            if(j%3==1)r.frenzy=higher(6.f,r.frenzy);
+            else if(j%3==2||r.hp>=r.maxHp)protect(r,9);
+            else heal(r,12);
+            emit(r,Spark,place,1.65f);
+            if(haunted(a,j)&&!(a.beat[8]&key)){
+                a.beat[8]|=key;
+                for(int sign:{-1,1}){
+                    const V from=walkRoom(r,place,place+V{3.7f*sign,1.f},.4f);
+                    if(enlist(r,0,sign<0?0:2,from))emit(r,BoneBurst,from,1.4f);
+                }
+            }
+        }
         for(int i=1;i<SiteCount;++i){
             const int bit=1<<i;
             if(!(a.loot&bit)||(bag.taken&bit))continue;
@@ -88,8 +107,11 @@ static void secureMarch(Run& r,int site,V point){
     collectMarch(r);
 }
 static void marchPulse(Run& r,int site,int amount){
-    const auto& place=SitesAct[site];
-    static constexpr int types[]={0,1,2,4,5,0,3,9,12,8,10,13,14};
+    const auto& place=land(r.act).sites[site];
+    // Rotating cohorts keep the dead recognisable, with one specialist per front.
+    static constexpr int types[]={0,1,2,5,0,0,3,9,12,8,10,13,14};
+    constexpr int captains[]={8,10,12,9,7,14};
+    const int leader=captains[(r.act.plan+site*7+r.act.beat[site]/3)%6];
     float offset=random01(r)*Tau;
     for(int j=0;j<amount;++j){
         int type=types[toss(r,lower(13,5+2*r.wave))];
@@ -97,6 +119,7 @@ static void marchPulse(Run& r,int site,int amount){
         for(int retry=0;retry<6&&nearMarch(r,p,3.35f);++retry)
             p=place.p+rot(p-place.p,2.39f);
         if(site==3&&j%3==1)type=1;
+        if(j==0&&r.act.beat[site]%3==1)type=leader;
         enlist(r,site,type,p,site>1&&j==0&&r.act.beat[site]%4==3?1+toss(r,6):-1);
     }
 }
@@ -114,7 +137,7 @@ static void marchStep(Run& r){
             const auto& hero=group&&j!=group->current?group->heroes[j]:r;
             if(hero.dead)continue;
             bool defending=false;
-            for(int k=1;k<SiteCount;++k)if((a.started&~a.done&(1<<k))&&len2(hero.p-SitesAct[k].p)<196)defending=true;
+            for(int k=1;k<SiteCount;++k)if((a.started&~a.done&(1<<k))&&len2(hero.p-land(r.act).sites[k].p)<196)defending=true;
             if(defending)continue;
             V p=walkRoom(r,hero.p,hero.p+randomPos(r,11),.6f);
             if(!nearMarch(r,p,5))enlist(r,0,toss(r,3),p);
@@ -125,9 +148,9 @@ static void marchStep(Run& r){
         if(a.done&bit){if(i<4)decay(a.next[i]);continue;}
         if(i==4&&!gateOpen(a))continue;
         if(i>=2&&i<=4&&!(a.done&(bit>>1)))continue;
-        V centre=SitesAct[i].p;
-        const int local=marchParty(r,centre,marchReach(i));
-        const bool close=(a.started&bit)?local>0:nearMarch(r,centre,actRadius(i));
+        V centre=land(r.act).sites[i].p;
+        const int local=marchParty(r,centre,i==6?fenRadius(a,i):marchReach(i));
+        const bool close=(a.started&bit)?local>0:nearMarch(r,centre,fenRadius(a,i));
         if(a.progress[i]>=1&&!a.live[i]){secureMarch(r,i,centre);continue;}
         if(!close)continue;
         if(!(a.started&bit)){
@@ -136,16 +159,16 @@ static void marchStep(Run& r){
                 const int old=group?group->current:0;
                 for(int seat=0;seat<(group?4:1);++seat){
                     if(group)group->select(seat);
-                    if(!r.dead&&len2(r.p-centre)<=sq(SitesAct[i].radius)){
+                    if(!r.dead&&len2(r.p-centre)<=sq(land(r.act).sites[i].radius)){
                         if(r.meta[8])r.invuln=higher(r.invuln,1.f);
                         if(r.meta[9])r.frenzy=higher(r.frenzy,3.f);
                     }
                 }
                 if(group)group->select(old);
                 zone(r,Shrine,centre+V{2,3},1.2f,24);
-                if(sharedForge(r,13))zone(r,Shrine,centre-V{2,3},1.2f,30);
+                if(sharedForge(r,13)||(a.plan&&(a.plan>>5)%3==i-1))zone(r,Shrine,centre-V{2,3},1.2f,30);
             }
-            if(i==6){secureMarch(r,i,centre);continue;}
+            if(i==6&&!drownedVault(a)){secureMarch(r,i,centre);continue;}
             if(i==4||i==5||i==8){
                 if(i==4)r.wave=5;
                 V origin=centre+V{i==4?5.f:2.f,0};
@@ -164,6 +187,21 @@ static void marchStep(Run& r){
                 const bool furious=r.vault.awakened!=0;
                 a.next[4]=furious?6.5f:9.f;
                 V dir=angle(.45f*r.waveTime);
+                // Telegraph burial plots before raising a bounded retinue.
+                // They are not guardians. Killing the king ends the encounter.
+                if((a.beat[4]&1)==0){
+                    for(int j=0;j<3;++j){
+                        V grave=centre+angle(Tau*j/3)*8.6f;
+                        zone(r,Blast,grave,1.85f,1.62f,20);
+                    }
+                    a.next[4]=1.72f;a.beat[4]=1;
+                    continue;
+                }
+                a.beat[4]=0;
+                for(int j=0;j<3&&r.nEnemies<10+players*3;++j){
+                    V grave=centre+angle(Tau*j/3)*8.6f;
+                    if(enlist(r,0,j==0?2:furious&&j==1?5:0,grave))emit(r,BoneBurst,grave,1.85f);
+                }
                 for(int sign:{-1,1}){
                     V from=centre+side(dir)*(sign*4.f);
                     zone(r,Beam,from-dir*15,.85f,1.85f,20,from+dir*15);
@@ -174,10 +212,26 @@ static void marchStep(Run& r){
             continue;
         }
         if(i==5||i==8)continue;
+        // Flooded Ossuary. Break the three locks in succession. Each chamber
+        // is an open encounter so split parties never have to change scenes.
+        if(i==6){
+            if(a.live[i]||a.beat[i]>=3||decay(a.next[i])>0||r.nEnemies+6+local>=MaxEnemies)continue;
+            const int lock=a.beat[i];
+            const auto post=centre+angle(Tau*(lock+.25f)/3.f)*4.7f;
+            if(!enlist(r,i,lock==0?5:lock==1?11:12,post))continue;
+            for(int n=0;n<2+local;++n)enlist(r,i,n%2?2:0,centre+angle(1.2f*lock+Tau*n/(2+local))*6.2f);
+            zone(r,Beam,post,.78f,1.65f,11,centre+(centre-post));
+            ++a.beat[i];a.progress[i]=a.beat[i]/3.f;a.next[i]=.59f;
+            continue;
+        }
+        if(i==7&&cryptKeeper(a)&&!a.beat[i]&&!a.live[i]&&a.progress[i]==0){
+            if(!enlist(r,i,17,centre+V{4,0}))continue;
+            emit(r,Pulse,centre,6);
+        }
         if(i==7&&decay(a.trap)==0){
             a.lane=(a.lane+1)%3;
             a.trap=3.6f;
-            zone(r,Blast,cryptTrap(a.lane),3.5f,1.15f,10);
+            zone(r,Blast,cryptTrap(r.act,a.lane),3.5f,1.15f,10);
             if(a.progress[i]>.5f)zone(r,Blast,centre,2.6f,1.8f,10);
         }
         // A fixed number of assaults, accelerated on a clean sweep. Only

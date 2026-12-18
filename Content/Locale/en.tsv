@@ -725,7 +725,7 @@ Chaque nouvelle victime rend 4 PV au lieu de 2.	Each new target restores 4 HP in
 Exécution	Execution
 La dernière frappe inflige le triple de dégâts.	The last strike deals triple damage.
 Oracle du givre	Frost Oracle
-Un trident de glace. Les éclats de votre arme ralentissent les monstres.	An ice trident. Its shards slow monsters.
+Trident de glace. Les éclats ralentissent les ennemis. L’éclat central traverse une cible.	Ice trident. Shards slow enemies. The middle shard pierces one target.
 Nuit polaire	Polar Night
 Visez le sol pour lever un blizzard. Quatre bourrasques glacent les cibles et dissipent les tirs.	Aim at the ground. Four eruptions of ice apply Chill and destroy enemy shots.
 Banquise	Ice shelf
@@ -772,7 +772,7 @@ Rendez 20 PV à tous les alliés vivants dans un rayon de 8 m, vous compris.	Res
 Soif de sang	Bloodlust
 Pendant 4 s, attaquez 65 % plus vite et récupérez 3 PV par élimination.	Attack 65% faster and recover 3 HP per kill for 4 s.
 Fracture	Shatter
-À moins de 10 m, infligez 135 dégâts aux cibles glacées, 45 aux autres.	Within 10 m, deal 135 damage to chilled foes and 45 to others.
+Sur 10 m, infligez 45 dégâts, ou 135 aux cibles glacées. Chaque cible glacée vous donne 4 de bouclier (12 max).	Within 10 m, deal 45 damage or 135 to chilled enemies. Each chilled target grants 4 shield (up to 12).
 Frappez à 7 m pour 66 dégâts, ou 297 avec le bonus de marque inclus.	Deal 66 damage within 7 m, or 297 including the mark bonus.
 Ossuaire	Ossuary
 Sacrifiez chaque squelette pour 155 dégâts sur 4 m et 5 PV. Sans légion, une onde de 80 dégâts vous entoure.	Sacrifice each skeleton for 155 damage within 4 m and 5 HP. Without a legion, unleash an 80 damage pulse around you.

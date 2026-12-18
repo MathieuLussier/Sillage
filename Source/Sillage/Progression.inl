@@ -67,12 +67,12 @@ float resistance(const Run& r){
 }
 float stride(const Run& r){
     static constexpr float speeds[]={8,7,7.7f,8.7f,7.7f,8.1f,7.65f,8.35f,7.85f};
-    return speeds[r.pilot]*(r.charm==4?1.12f:1.f)*(1+.01f*roll(r.gear.pieces[3]))*(design(r.gear.cloak)==5?1.10f:1.f)*(1.f+.07f*r.meta[2]+(r.perks[51]&&(r.act.active?!onTrail(r.p,3.5f):len2(r.p)>256)?.22f:0))*
+    return speeds[r.pilot]*(r.charm==4?1.12f:1.f)*(1+.01f*roll(r.gear.pieces[3]))*(design(r.gear.cloak)==5?1.10f:1.f)*(1.f+.07f*r.meta[2]+(r.perks[51]&&(r.act.active?!onTrail(r.act,r.p,3.5f):len2(r.p)>256)?.22f:0))*
         (r.pending==1?1.32f:r.pending==4?.8f:1.f)*(r.armour==Wings?1.18f:1.f);
 }
 float attackRate(const Run& r){
-    static constexpr float times[]={.4f,.58f,.53f,.33f,.51f,.43f,.61f,.52f,.48f};
-    float rate=1+(r.frenzy>0?.65f:0)+(r.perks[51]&&(r.act.active?!onTrail(r.p,3.5f):len2(r.p)>256)?.01f*r.rankValue(51):0)+(r.perks[52]&&len2(r.velocity)<1?.01f*r.rankValue(52):0);
+    static constexpr float times[]={.4f,.58f,.53f,.33f,.51f,.43f,.56f,.52f,.48f};
+    float rate=1+(r.frenzy>0?.65f:0)+(r.perks[51]&&(r.act.active?!onTrail(r.act,r.p,3.5f):len2(r.p)>256)?.01f*r.rankValue(51):0)+(r.perks[52]&&len2(r.velocity)<1?.01f*r.rankValue(52):0);
     if(r.pending==8){
         bool close=false;
         for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].hp>0&&len2(r.enemies[i].p-r.p)<36){close=true;break;}

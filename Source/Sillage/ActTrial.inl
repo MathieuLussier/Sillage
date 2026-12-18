@@ -28,7 +28,7 @@ void ActReel(){
         views=FParse::Param(FCommandLine::Get(),TEXT("VistaStudy"));
         flight::start(r,{},603711,Stage.closeup?8:views?6:5);
         flight::beginAct(r);
-        r.p={flight::SitesAct[1].p.x-14,flight::SitesAct[1].p.y-4};
+        r.p={flight::land(r.act).sites[1].p.x-14,flight::land(r.act).sites[1].p.y-4};
         if(Stage.closeup){r.p={-30.1f,7.65f};r.act.started=r.act.done=2;}
         InFlight=true;ui.page=Page::Play;ui.quality=2;d.Options.shake=0;
         d.Options.master=84;d.Options.music=31;d.Options.effects=85;
@@ -39,7 +39,7 @@ void ActReel(){
         int scene=(frame-25)/120;
         flight::start(r,{},603711,6);flight::beginAct(r);
         r.act.patrol=60;
-        r.p=flight::SitesAct[scene==0?0:scene==1?5:scene==2?1:7].p;
+        r.p=flight::land(r.act).sites[scene==0?0:scene==1?5:scene==2?1:7].p;
         if(scene==1){r.act.started=r.act.done=32;r.p.y-=10;}
         if(scene==3){r.act.started=r.act.done=128;r.p.y+=6;}
     }
@@ -67,18 +67,39 @@ void ActTour(){
         auto sample=MakeUnique<FWindStage>();
         for(int i=0;i<FWindStage::Count;++i)sample->batch[i].Mesh=Stage.batch[i].Mesh;
         auto count=[&](int mesh){return sample->batch[mesh].Poses.Num();};
-        bool held=true;
+        bool held=true,gestures=true;
+        Check(Stage.loaded==int(FWindStage::Count),TEXT("All staged meshes loaded"));
         for(int hero=0;hero<flight::NPilots;++hero){
+            FWindStage::Motion pose{};
+            pose.shift=.8f;
+            sample->Hero(pose,hero,FVector::ZeroVector,1,FLinearColor::Black,false);
+            auto& weapon=sample->batch[FWindStage::Weapon+hero].Poses;
+            if(weapon.IsEmpty()){gestures=false;continue;}
+            const auto shift=weapon.Last().GetRotation();
+            pose.shift=0;pose.gesture=.5f;
+            sample->Hero(pose,hero,FVector::ZeroVector,1,FLinearColor::Black,false);
+            gestures&=!shift.Equals(weapon.Last().GetRotation(),.02);
             for(int house=1;house<=flight::Houses;++house){
                 flight::Loadout gear{};
                 gear.pieces[0]=uint16((3<<6)|house);
                 sample->Hero({},hero,FVector::ZeroVector,1,FLinearColor::Black,false,0,0,gear);
             }
-            held=held&&count(FWindStage::Weapon+hero)==flight::Houses&&count(FWindStage::Guard+hero)==flight::Houses;
+            held=held&&count(FWindStage::Weapon+hero)==flight::Houses+2&&count(FWindStage::Guard+hero)==flight::Houses+2;
         }
+        Check(gestures,TEXT("9 distinct Shift and power weapon rotations"));
         Check(!count(FWindStage::GreatBlade)&&held,TEXT("All 9 heroes keep both hands and no back sword across 3 weapon families"));
     }
     if(frame==14)Shot(TEXT("home"));
+    if(frame==16){
+        ui.page=Page::Options;ui.focus=11;
+        if(!(d.networkPrefs&8)){ui.index=3;Handle(Action::NetworkPref);}
+        Shot(TEXT("settings"));
+    }
+    if(frame==19){
+        auto copy=MakeUnique<FLedger>();
+        Check(copy->Open(true)&&(copy->Data.networkPrefs&8),TEXT("Damage numbers preference survives reload"));
+        ui.index=3;Handle(Action::NetworkPref);ui.page=Page::Home;ui.focus=0;
+    }
     if(frame==20){ui.index=1;Handle(Action::PlaySolo);}
     if(frame==26){ui.pilot=5;Handle(Action::Start);}
     if(frame==37){
@@ -90,15 +111,15 @@ void ActTour(){
         Handle(Action::Suspend);
         auto backup=MakeUnique<FLedger>();
         Check(backup->Open(true)&&backup->Data.Active&&backup->Data.Run.seed==r.seed&&
-            backup->Data.Run.act.active,TEXT("Act I isolated save and reload"));
+            backup->Data.Run.act.active&&backup->Data.Run.act.plan==r.act.plan&&r.act.plan!=0,TEXT("Act I isolated save and reload"));
         Handle(Action::Resume);
-        r.p=flight::SitesAct[1].p;
+        r.p=flight::land(r.act).sites[1].p;
     }
     if(frame==49){r.p={-30,-1};ui.quality=0;}
     if(frame==51)Shot(TEXT("fork-low"));
     if(frame==53){r.p={-30,6};ui.quality=2;}
     if(frame==55)Shot(TEXT("fork-return"));
-    if(frame==57)r.p=flight::SitesAct[1].p;
+    if(frame==57)r.p=flight::land(r.act).sites[1].p;
     if(frame==62)Shot(TEXT("relay"));
     if(frame==71)r.xp=r.need;
     if(frame==73||frame==74||frame==75)ui.mouse=FVector2D(ui.output.X*.889,ui.output.Y*.7855);
@@ -120,10 +141,10 @@ void ActTour(){
     if(frame==94){Check(!r.reward,TEXT("Explicit confirmation"));r.xp=r.need;}
     if(frame==101)Key(EKeys::Two);
     if(frame==106)Shot(TEXT("passives"));
-    if(frame==116){ui.index=0;Handle(Action::Choose);r.p=flight::SitesAct[7].p;}
+    if(frame==116){ui.index=0;Handle(Action::Choose);r.p=flight::land(r.act).sites[7].p;}
     if(frame==139)Shot(TEXT("crypt"));
     if(frame==142){
-        r.p=flight::SitesAct[2].p;r.act.started=r.act.done=r.act.taken=2;
+        r.p=flight::land(r.act).sites[2].p;r.act.started=r.act.done=r.act.taken=2;
         Shot(TEXT("crossing"));
     }
     if(frame==150){
@@ -136,7 +157,7 @@ void ActTour(){
     if(frame==168){
         flight::start(r,d.Profile,91321,5);flight::beginAct(r);
         r.act.started=r.act.done=r.act.taken=494;
-        r.p=flight::SitesAct[4].p;
+        r.p=flight::land(r.act).sites[4].p;
     }
     if(frame==259){
         Check(flight::valid(r)&&r.act.live[4]==1&&flight::guardianShot(r)>1&&r.nZones==0,TEXT("Act I guardian"));
@@ -147,12 +168,32 @@ void ActTour(){
         Shot(TEXT("lanes"));
     }
     if(frame==384)for(int i=0;i<r.nEnemies;++i)r.enemies[i].hp=0;
-    if(frame==466){
+    if(frame==440){Check(ui.finale(),TEXT("Act I finale before tally"));Shot(TEXT("finale"));}
+    if(frame==557){
         Check(ui.page==Page::Results&&r.act.won()&&!d.Active&&d.soloGranted==510,TEXT("Act I sealed the four rewards"));
         int coins=d.Profile.coins;
         Grant(r,0,d.soloGranted);
         Check(d.Profile.coins==coins,TEXT("Act I receipt is idempotent"));
         Shot(TEXT("results"));
     }
-    if(frame==480)StopQA();
+    if(frame==573){
+        flight::start(r,d.Profile,603711,6);flight::beginAct(r);
+        r.p=flight::land(r.act).sites[1].p;
+        r.act.patrol=60;r.act.done=r.act.started=2;
+        r.fire=1;r.invuln=3;
+        for(int i=0;i<7;++i){
+            auto& unit=r.enemies[r.nEnemies++];
+            constexpr int types[]={0,1,2,5,7,9,10};unit={};unit.type=types[i];unit.uid=++r.serial;
+            unit.p={r.p.x+3,r.p.y+(i-3)*2.f};
+            unit.hp=unit.maxHp=440;unit.chill=i==0||i==2||i==4?2.f:0.f;
+            unit.clock=.45f;unit.age=1;
+        }
+        InFlight=true;ui.lastSample=-1;ui.callTime=0;ui.page=Page::Play;
+    }
+    if(frame==581)Shot(TEXT("shatter"));
+    if(frame==592){
+        Check(r.skill.uses==1&&r.shield>=12&&ui.dps>0&&ui.nextHit>0,TEXT("Oracle shield, visible hits and personal DPS"));
+        Shot(TEXT("combat"));
+    }
+    if(frame==604)StopQA();
 }

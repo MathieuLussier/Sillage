@@ -102,8 +102,8 @@ Lesson baseLesson(const flight::Run& run,const flight::PowerStats& v) const {
             fill(lang(TEXT("A blizzard stays at the target for {sec} s. Each ice spike hits enemies, clears shots and applies Chill for 2.6 s."),
                       TEXT("Le blizzard reste sur place pendant {sec} s. Chaque rafale blesse les ennemis, dissipe les tirs et glace les cibles pendant 2,6 s. Le givre ralentit leurs déplacements."))),hits},
             {lang(TEXT("Around you   •   Within 10 m of your hero"),TEXT("Autour de vous   •   À 10 m ou moins de votre héros")),
-             lang(TEXT("Send out one burst from your position. It hits every nearby enemy. Chilled targets take triple the base damage, even if your normal attack applied the chill."),
-                  TEXT("Déclenchez une onde depuis votre position. Elle frappe tous les ennemis proches. Les cibles glacées subissent le triple des dégâts de base, même si le givre vient de votre attaque normale.")),
+             lang(TEXT("Burst around you. Chilled enemies take bonus damage and grant 4 shield each (up to 12). Chill them first with your basic attack or blizzard."),
+                  TEXT("Frappez autour de vous. Chaque cible glacée subit plus de dégâts et donne 4 de bouclier (12 max). Utilisez d’abord une attaque normale ou le blizzard pour la glacer.")),
              lang(TEXT("45 damage   •   135 against chilled enemies"),TEXT("45 dégâts   •   135 sur les ennemis glacés"))},
             lang(TEXT("Cast the blizzard, wait for its first gust, then get within 10 m before using Shatter. A distant blizzard can be outside your burst."),
                  TEXT("Lancez le blizzard, attendez la première rafale et approchez-vous à moins de 10 m avant Fracture. L’onde part de vous, même si le blizzard est loin."))};
@@ -184,8 +184,8 @@ Lesson explain(const flight::Run& run,const flight::PowerStats& stats)const{
             TEXT("Sur 8 m, infligez 180 dégâts, repoussez et givrez 2 s. Pendant 4 s, gagnez 65 % de cadence et récupérez 3 PV par élimination."));
         break;
     case 6:
-        move.effect=first?lang(TEXT("Hit every enemy within 10 m. Chilled enemies take triple damage. Apply Chill for 4 s after the hit."),TEXT("Frappez sur 10 m. Les cibles givrées subissent le triple des dégâts. Appliquez ensuite 4 s de givre.")):
-            lang(TEXT("Hit every enemy within 10 m. Chill targets before casting for a stronger burst. Each kill removes 0.3 s from this cooldown."),TEXT("Frappez sur 10 m. Givrez les cibles avant le coup pour augmenter les dégâts. Chaque élimination réduit la recharge de 0,3 s."));
+        move.effect=first?lang(TEXT("Hit within 10 m, then chill for 4 s. Already chilled foes take triple damage and grant 4 shield each (up to 12)."),TEXT("Frappez sur 10 m et givrez 4 s. Chaque cible déjà givrée subit le triple des dégâts et donne 4 de bouclier (12 max).")):
+            lang(TEXT("Hit within 10 m. Each chilled target grants 4 shield (up to 12). Kills cut this cooldown by 0.3 s."),TEXT("Frappez sur 10 m. Chaque cible givrée donne 4 de bouclier (12 max). Chaque élimination réduit la recharge de 0,3 s."));
         if(!first)move.fact=lang(TEXT("45 damage   •   290 against chilled enemies"),TEXT("45 dégâts   •   290 sur les ennemis givrés"));
         break;
     case 7:

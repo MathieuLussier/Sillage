@@ -169,6 +169,7 @@ void PartyTick(float dt){
     if(c.finished){
         if(!wasFinished){
             CreditParty();Save();InFlight=false;ui.noticeUntil=0;
+            if(Net.view.act.won()){ui.victoryAt=ui.time;Music.Fire(49);}
         }
         ui.page=Page::Results;
         return;
@@ -177,7 +178,7 @@ void PartyTick(float dt){
         ui.showDifficulty=false;
     c.camp=c.table=false;ui.practice.Reset();
         ui.lobby.again=false;
-        InFlight=true;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
+        InFlight=true;ui.lastSample=-1;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
         ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
     }
@@ -200,7 +201,7 @@ void PartyTick(float dt){
     CreditParty();
     for(int i=0;i<Net.view.nFx;++i){
         auto& fx=Net.view.fx[i];
-        Stage.Burst(fx);
+        ui.contact(fx);Stage.Burst(fx);
         if(effectsTrial){
             if(fx.kind==flight::BoneBurst){
                 Check(fx.p.x==4&&FMath::Abs(fx.p.y)<=1&&fx.value==4,TEXT("burst at skeleton"));

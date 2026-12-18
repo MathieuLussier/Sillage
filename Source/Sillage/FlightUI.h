@@ -120,6 +120,38 @@ struct Cabin
 struct UI
 {
     Cabin lobby;
+    struct HitText { flight::V p{}; float amount=0,at=-10;bool crit=false; };
+    HitText hits[20]{};
+    int nextHit=0;
+    float victoryAt=-10;
+    bool finale()const{return page==Page::Results&&time-victoryAt<2.25f;}
+    struct Reading{int tick=-1;float amount=0;};
+    Reading readings[17]{};
+    int lastSample=-1;
+    float dps=0;
+    void sample(const flight::Run& run){
+        const int tick=run.seconds*60+run.tick;
+        const float amount=lobby.playing?lobby.scores[lobby.seat].damage:run.dealt;
+        if(lastSample<0||tick<lastSample||amount<readings[(lastSample/15)%17].amount){
+            for(auto& value:readings)value={};
+            for(auto& hit:hits)hit={};
+            dps=0;lastSample=-1;
+        }
+        if(lastSample>=0&&tick/15==lastSample/15)return;
+        lastSample=tick;
+        readings[(tick/15)%17]={tick,amount};
+        Reading oldest={tick,amount};
+        for(const auto& value:readings)if(value.tick>=0&&value.tick>=tick-240&&value.tick<oldest.tick)oldest=value;
+        dps=(amount-oldest.amount)*60.f/FMath::Max(60,tick-oldest.tick);
+    }
+    void contact(const flight::Fx& fx){
+        if((networkPrefs&8)||(fx.kind!=flight::Critical&&fx.kind!=flight::Impact)||fx.value<.5f)return;
+        if(lobby.playing&&fx.b.x!=lobby.seat)return;
+        for(auto& hit:hits)if(time-hit.at<.13f&&FMath::Square(fx.p.x-hit.p.x)+FMath::Square(fx.p.y-hit.p.y)<.5f){
+            hit.amount+=fx.value;hit.crit|=fx.kind==flight::Critical;return;
+        }
+        hits[nextHit++%20]={fx.p,fx.value,time,fx.kind==flight::Critical};
+    }
     int quality=2;
     uint32 networkPrefs=0;
     flight::Collection collection;

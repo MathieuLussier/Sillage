@@ -194,7 +194,13 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
                 const float a=j*UE_PI*.25f;
                 auto at=p+radial(a,front*.91f)+up*(.06f+x*y*.38f);
                 Show(Needle,at,FVector(radius*.14f,.105f*y,1),tone*y,black,spin(57.296f*a));
-                if(source==6&&quality)Show(Bolt,at+up*(.56f*y),FVector(.07,.07,.44)*y,silk*y,black,FRotator(53,a*57.296,0));
+                if(source==6){
+                    const float rise=y*FMath::Min(1.f,.6f+x*9);
+                    const auto foot=p+radial(a,front*.65f);
+                    Show(Bolt,foot+up*(.66*rise),FVector(.28,.21,1.28)*rise,ice*glow,black,FRotator(29,a*57.296,0));
+                    Show(Bolt,at+up*(.4*rise),FVector(.19,.15,.93)*rise,silk*glow,black,FRotator(53,a*57.296,0));
+                    if(quality)Show(Glimmer,at,2.1*rise,tone*(.3f*y));
+                }
             }
         }
         Show(Arc,p+up*(.48+x),.94f*y,tone*y,black,spin(230*x));

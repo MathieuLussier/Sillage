@@ -14,7 +14,7 @@ bool vaultMatch(const Run& r,int pad){return pad==vaultKey(r)||pad==(vaultKey(r)
 V pillar(int index){return angle(.78539816f+index*Tau*.25f)*9.25f;}
 bool guardianFloor(const Run& r){return !r.act.active&&r.wave%5==0&&r.waveTime>0&&!r.vault.room;}
 V constrainRoom(const Run& r,V point,float margin){
-    if(r.act.active){bool inside=false;return closestTrail(point,margin,inside);}
+    if(r.act.active){bool inside=false;return closestTrail(r.act,point,margin,inside);}
     if(!r.vault.room)return clip(point,Arena-margin);
     float edge=10.f-margin;
     point.x=lower(edge,higher(-edge,point.x));

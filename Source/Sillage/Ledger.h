@@ -19,7 +19,7 @@ struct FVoyage
     Credit sessions[12]{};
     flight::Collection collection;
     int granted[12]{},soloGranted=0;
-    uint32 networkPrefs=4; // diagnostics, pings, checkpoint opt-in
+    uint32 networkPrefs=4; // diagnostics, pings, checkpoint opt-in, hide combat numbers
     // A player can switch modes without abandoning a suspended solo adventure.
     flight::Run other;
     int otherActive=0,otherGranted=0,singleCampaign=1;
@@ -87,7 +87,7 @@ struct FVoyage
         if(Active && (!flight::valid(Run) || Run.dead)) return false;
         if(otherActive&&(!flight::valid(other)||other.dead))return false;
         if(trophies<0||trophies>255||charm<0||charm>flight::TrophyCount||(charm&&!(trophies&(1<<(charm-1))))||!collection.rack.sound())return false;
-        if(networkPrefs>7||soloGranted<0||soloGranted>100000||collection.latest< -1||collection.latest>=8||
+        if(networkPrefs>15||soloGranted<0||soloGranted>100000||collection.latest< -1||collection.latest>=8||
             collection.blade< -1||collection.blade>=4||(collection.cloak!= -1&&(collection.cloak<4||collection.cloak>=8)))return false;
         for(int i=0;i<8;++i){
             auto item=collection.items[i];

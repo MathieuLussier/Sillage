@@ -173,8 +173,8 @@ static void terrain(){
         pilot(r,command);
         defeat(r);
         assert(valid(r));
-        for(auto& pet:r.skill.minions)if(pet.life>0)assert(onTrail(pet.p,.29f));
-        for(auto& node:r.line.nodes)if(node.life>0)assert(onTrail(node.p,.19f));
+        for(auto& pet:r.skill.minions)if(pet.life>0)assert(onTrail(r.act,pet.p,.29f));
+        for(auto& node:r.line.nodes)if(node.life>0)assert(onTrail(r.act,node.p,.19f));
     }
     r.resonance.passives[1]=r.resonance.passives[0];
     assert(!valid(r));

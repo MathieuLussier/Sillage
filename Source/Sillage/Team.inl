@@ -45,6 +45,7 @@ void Team::view(int seat,Run& dest) const{
         dest.act.seat=seat;
         dest.act.offered=h.act.offered;
         dest.act.taken=h.act.taken;
+        dest.act.beat[0]=h.act.beat[0];
         dest.act.loot&=~h.act.taken;
         for(int j=0;j<SiteCount;++j)dest.act.quality[j]=h.act.quality[j];
         dest.reward=h.reward&&!world.route.ending;

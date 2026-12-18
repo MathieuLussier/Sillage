@@ -234,7 +234,14 @@ void combatExtras(){
         runeIcon(Life,xx-126,yy-12,.8f);
         label(c.party[i].name,xx-103,yy-12,21,pearl,0,159);
         label(num(FMath::CeilToInt(revive.time))+TEXT(" s"),xx+125,yy-12,22,ember,1,75);
-        label(i==c.seat?lang(TEXT("Down   •   Awaiting help"),TEXT("À terre   •   En attente d’aide")):lang(TEXT("Hold E nearby for 2 s"),TEXT("À proximité, maintenir E 2 s")),xx,yy+12,20,pearl,.5f,266);
-        gauge(xx-127,yy+26,254,4,revive.progress,2,jade);
+        if(revive.progress>0){
+            label(FString(lang(TEXT("Reviving   "),TEXT("Réanimation   ")))+num(FMath::FloorToInt(revive.progress*50))+TEXT(" %"),xx,yy+10,20,jade,.5f,266);
+            ring(point.X,point.Y,19,ink,24,0,6);
+            for(int k=0;k<24&&k<revive.progress*12;++k){
+                const float a=k*PI/12;
+                diamond(point.X+19*FMath::Sin(a),point.Y-19*FMath::Cos(a),3,jade);
+            }
+        }else label(i==c.seat?lang(TEXT("Down   •   Awaiting help"),TEXT("À terre   •   En attente d’aide")):lang(TEXT("Hold E nearby for 2 s"),TEXT("À proximité, maintenir E 2 s")),xx,yy+12,20,pearl,.5f,266);
+        gauge(xx-127,yy+24,254,7,revive.progress,2,jade);
     }
 }

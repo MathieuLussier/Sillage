@@ -36,8 +36,9 @@ static void foundation(int seats){
 }
 static void rewardsAndChoices(){
     const int ids[]={5,8,4,3};
-    team.begin(2149,ids);
+    team.begin(54321,ids); // seed with the quiet reliquary
     team.enterAct();
+    assert(!drownedVault(team.world.act));
     team.world.p=team.heroes[0].p=SitesAct[6].p;
     team.tick(15);
     assert(team.heroes[0].act.taken==64);
@@ -74,7 +75,7 @@ int main(){
     rewardsAndChoices();
     for(int n=2;n<=4;++n)foundation(n);
     start(view,{},43,0);beginAct(view);
-    assert(valid(view)&&!onTrail({80,0}));
+    assert(valid(view)&&!onTrail(view.act,{80,0}));
     Run gate{};beginAct(gate);
     for(int dy=-12;dy<=12;++dy){
         const auto start=Portcullis+V{-4,float(dy)},end=Portcullis+V{8,float(dy)};
@@ -87,9 +88,9 @@ int main(){
         assert((walkRoom(gate,end,start,.4f).x<Portcullis.x)==(std::abs(dy)<=2));
     }
     assert(crossesWall(gate.act,Portcullis+V{-3,6},Portcullis+V{3,0},.4f));
-    assert(!onTrail({-5,-13})&&!onTrail({-20,-18})&&!onTrail({8,-29}));
+    assert(!onTrail(gate.act,{-5,-13})&&!onTrail(gate.act,{-20,-18})&&!onTrail(gate.act,{8,-29}));
     for(int i=1;i<4;++i)for(int j=0;j<=20;++j)
-        assert(onTrail(Backwater[i-1]+(Backwater[i]-Backwater[i-1])*(j*.05f),.4f));
+        assert(onTrail(gate.act,Backwater[i-1]+(Backwater[i]-Backwater[i-1])*(j*.05f),.4f));
     // Exercise actual player inputs as well as the geometry helper.
     for(int hero:{3,7})for(int flank:{-4,0,4})for(int open=0;open<2;++open){
         start(view,{},3012031168u,hero);beginAct(view);
@@ -110,34 +111,34 @@ int main(){
     assert(view.p.x<Portcullis.x-1&&view.act.live[4]==0);
     printf("OK 12 dash/blink approaches and recovery from an invalid position\n");
     printf("OK wall sweep, closed/lifting/open centre, return and hidden ford\n");
-    for(auto road:PathsAct){
-        auto p=SitesAct[road.a].p,q=SitesAct[road.b].p;
+    for(auto road:land(view.act).paths){
+        auto p=land(view.act).sites[road.a].p,q=land(view.act).sites[road.b].p;
         for(int j=0;j<=100;++j){
             V at=p+(q-p)*(.01f*j);
-            assert(onTrail(at,.4f)&&len2(constrainRoom(view,at,.4f)-at)<.001f);
+            assert(onTrail(view.act,at,.4f)&&len2(constrainRoom(view,at,.4f)-at)<.001f);
         }
     }
     for(int i=-80;i<=80;++i)for(int j=-48;j<=48;++j){
         V at=constrainRoom(view,{float(i),float(j)},.4f);
-        assert(onTrail(at,.399f));
+        assert(onTrail(view.act,at,.399f));
     }
     const int pilots[]={5,8,6,0};
     team.begin(1,pilots);team.enterAct();
-    team.heroes[0].p=team.world.p=SitesAct[1].p;
-    team.heroes[1].p=SitesAct[5].p;
+    team.heroes[0].p=team.world.p=land(team.world.act).sites[1].p;
+    team.heroes[1].p=land(team.world.act).sites[5].p;
     team.tick(3);
     assert((team.world.act.started&34)==34);
     assert(team.world.act.live[1]&&team.world.act.live[5]);
     team.begin(91321,pilots);team.enterAct();
     team.world.act.done=team.world.act.started=14;
-    team.heroes[0].p=team.world.p=SitesAct[4].p;
-    team.heroes[1].p=SitesAct[5].p;
+    team.heroes[0].p=team.world.p=land(team.world.act).sites[4].p;
+    team.heroes[1].p=land(team.world.act).sites[5].p;
     team.controls[1].move={0,1};
     for(int j=0;j<30;++j)team.tick(3);
     team.view(0,view);
     assert(guardianShot(view)>0&&view.act.live[4]&&view.act.live[5]);
     team.view(1,view);
-    assert(guardianShot(view)<0&&view.p.y>SitesAct[5].p.y+1);
+    assert(guardianShot(view)<0&&view.p.y>land(team.world.act).sites[5].p.y+1);
     const float life=view.hp;
     hurt(view,20,16);
     assert(view.hp<life);

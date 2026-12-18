@@ -15,7 +15,7 @@ struct FActMusic {
             return victory&&cursor[Finale]<6*32000?Finale:-1;
         }
         auto distance=[&](int i){
-            const auto p=flight::SitesAct[i].p;
+            const auto p=flight::land(r.act).sites[i].p;
             float x=p.x-r.p.x,y=p.y-r.p.y;
             return x*x+y*y;
         };

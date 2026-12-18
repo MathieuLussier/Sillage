@@ -53,12 +53,12 @@ static bool solo(int pilot,bool explore){
         Input in=autopilot(view);
         if(explore){
             int site=stops[index];
-            V delta=SitesAct[site].p-view.p;
+            V delta=land(view.act).sites[site].p-view.p;
             if(index<9&&(view.act.taken&(1<<site))&&len2(delta)<36){
-                site=stops[++index];delta=SitesAct[site].p-view.p;
+                site=stops[++index];delta=land(view.act).sites[site].p-view.p;
             }
             if(site!=4){
-                V target=SitesAct[site].p;
+                V target=marchWaypoint(view.act,view.p,site);
                 const float phase=frame*Dt*1.32f;
                 if((view.act.loot&(1<<site))!=0)target=view.act.cache[site];
                 else if((view.act.started&(1<<site))&&!(view.act.done&(1<<site))){

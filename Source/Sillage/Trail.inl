@@ -1,6 +1,6 @@
 // The walkable surface is the union of the site disks and the road capsules.
 // Projection uses the nearest bank, avoiding jumps to another branch.
-static V closestTrail(V point,float margin,bool& inside){
+static V closestTrail(const Act& act,V point,float margin,bool& inside){
     V best=point;
     float bestGap=1.e20f;
     auto testBank=[&](V centre,float radius){
@@ -16,9 +16,9 @@ static V closestTrail(V point,float margin,bool& inside){
         }
         return false;
     };
-    for(const auto& site:SitesAct)if(testBank(site.p,site.radius))return point;
-    for(const auto& road:PathsAct){
-        V a=SitesAct[road.a].p,d=SitesAct[road.b].p-a;
+    for(const auto& site:land(act).sites)if(testBank(site.p,site.radius))return point;
+    for(const auto& road:land(act).paths){
+        V a=land(act).sites[road.a].p,d=land(act).sites[road.b].p-a;
         const float t=lower(1.f,higher(0.f,dot(point-a,d)/len2(d)));
         if(testBank(a+d*t,road.radius))return point;
     }
@@ -29,9 +29,9 @@ static V closestTrail(V point,float margin,bool& inside){
     }
     return best;
 }
-bool onTrail(V point,float margin){
+bool onTrail(const Act& act,V point,float margin){
     bool inside=false;
-    closestTrail(point,margin,inside);
+    closestTrail(act,point,margin,inside);
     return inside;
 }
 // Intersect with the full thickness of the curtain wall, not just the
@@ -52,13 +52,13 @@ bool crossesWall(const Act& act,V from,V to,float margin){
 // hidden path to someone travelling along the main road.
 V marchWaypoint(const Act& act,V from,int site){
     constexpr int Ford=SiteCount, Gate=Ford+3, N=Gate+1;
-    auto pos=[](int i){return i<SiteCount?SitesAct[i].p:i==Gate?Portcullis:Backwater[i-Ford];};
+    auto pos=[&](int i){return i<SiteCount?land(act).sites[i].p:i==Gate?Portcullis:Backwater[i-Ford];};
     auto clear=[&](V target){
         if(crossesWall(act,from,target,.4f))return false;
         const V delta=target-from;
         const int samples=1+int(std::sqrt(len2(delta))*2);
         for(int j=1;j<=samples;++j)
-            if(!onTrail(from+delta*(float(j)/samples),.35f))return false;
+            if(!onTrail(act,from+delta*(float(j)/samples),.35f))return false;
         return true;
     };
     const V destination=pos(site);
@@ -72,7 +72,7 @@ V marchWaypoint(const Act& act,V from,int site){
         remaining[b]=lower(remaining[b],remaining[a]+span);
     };
     for(int pass=0;pass<N;++pass){
-        for(auto road:PathsAct)if(road.b!=4)link(road.a,road.b);
+        for(auto road:land(act).paths)if(road.b!=4)link(road.a,road.b);
         link(3,Gate);link(Gate,4);
         link(1,Ford);link(Ford,Ford+1);link(Ford+1,Ford+2);link(Ford+2,6);
     }
@@ -84,7 +84,7 @@ V marchWaypoint(const Act& act,V from,int site){
         if(dist<.6f||dist+remaining[i]>=score||!clear(pos(i)))continue;
         score=dist+remaining[i];best=pos(i);
     }
-    if(site==4&&!gateOpen(act)&&from.x>SitesAct[3].p.x-1&&std::abs(from.y-Portcullis.y)<5)return Portcullis;
+    if(site==4&&!gateOpen(act)&&from.x>land(act).sites[3].p.x-1&&std::abs(from.y-Portcullis.y)<5)return Portcullis;
     return best;
 }
 V walkRoom(const Run& r,V from,V point,float margin){
@@ -104,11 +104,11 @@ V walkRoom(const Run& r,V from,V point,float margin){
     }else return to;
     // Slide along THIS face if it ends on the bank. Nearest-point projection
     // here can silently choose the opposite island and tunnel around a wall.
-    if(!onTrail(to,margin)){
+    if(!onTrail(r.act,to,margin)){
         float good=Portcullis.y,bad=to.y;
         for(int i=0;i<12;++i){
             const float mid=.5f*(good+bad);
-            if(onTrail({to.x,mid},margin))good=mid;
+            if(onTrail(r.act,{to.x,mid},margin))good=mid;
             else bad=mid;
         }
         to.y=good;
@@ -118,15 +118,15 @@ V walkRoom(const Run& r,V from,V point,float margin){
 // Camera, HUD and protection share the authoritative clock. Never select
 // a mini-boss, or take over an explorer's camera elsewhere in the act.
 float guardianShot(const Run& r){
-    if(!r.act.active||!(r.act.started&16)||(r.act.done&16)||len2(r.p-SitesAct[4].p)>sq(17.f))return -1;
+    if(!r.act.active||!(r.act.started&16)||(r.act.done&16)||len2(r.p-land(r.act).sites[4].p)>sq(17.f))return -1;
     for(int j=0;j<r.nEnemies;++j){
         const auto& e=r.enemies[j];
         if(e.type==20&&e.age<Entrance)return e.age;
     }
     return -1;
 }
-V cryptTrap(int lane){
-    return SitesAct[7].p+angle(Tau*lane/3.f)*4.65f;
+V cryptTrap(const Act& act,int lane){
+    return land(act).sites[7].p+angle(Tau*lane/3.f)*4.65f;
 }
 // Receipt and gear are persisted in the same ledger record. No speculative
 // pickup, duplicate conversion or auto-equip while an act is unfinished.
@@ -151,11 +151,11 @@ bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
 }
 int actSource(int site){return site==4?3:site==5||site==8?2:site==6||site==7?1:0;}
 void beginAct(Run& r,int seat){
-    r.act={};r.act.active=true;r.act.seat=seat;
+    r.act={};r.act.active=true;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
     r.act.patrol=1.8f;
     r.route={};r.route.active=1;
     r.rules.challenge=0;r.wave=1;r.biome=0;
-    r.p=SitesAct[0].p+V{0,(seat==0?0.f:seat==1?-1.6f:seat==2?1.6f:3.2f)};
+    r.p=land(r.act).sites[0].p+V{0,(seat==0?0.f:seat==1?-1.6f:seat==2?1.6f:3.2f)};
     r.power.focus=r.p;
     r.need=r.meta[7]?24.f:30.f;
     r.rng=(r.seed^(uint32_t(seat)*0x9e3779b9U))|1u;

@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.5.3** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.5.4** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.3).
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.4).
 
 ## Suivre une partie dans le code
 
@@ -17,9 +17,13 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
-Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20053. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
+Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20054. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
 
-## Vérifier les changements de l’alpha.5.3
+## Vérifier les changements de l’alpha.5.4
+
+[Comparaison avec l’alpha.5.3](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.3...v2.0.0-alpha.5.4). Les cartes de l’acte I partagent des repères fixes. [Fen](QA/Fen.cpp) teste 255 variantes et le tracé historique avec les collisions du jeu, les embuscades et la reconnexion. [FrostPair](QA/FrostPair.cpp) compare l’Oracle et la Faucheuse sur les mêmes graines avec permutation des sièges. Les nouveaux maillages et le rendu Unreal nécessitent les ressources du projet complet.
+
+## Changements de l’alpha.5.3
 
 [Différence depuis l’alpha.5.2](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.2...v2.0.0-alpha.5.3). Les médaillons permettent de choisir en mouvement, en solo comme en groupe. Les zones des techniques de proximité tiennent compte du corps des cibles. Le son et le balisage suivent la progression du joueur dans l’acte I.
 
@@ -32,6 +36,8 @@ Les tests [Marches](QA/Marches.cpp) couvrent les esquives et les téléportation
 Depuis la racine sous Windows, utiliser PowerShell 7, Visual Studio 2022 avec les outils C++ x64 et Python 3. Les tests C++ écrivent dans le dossier local ignoré par Git.
 
 ~~~powershell
+./QA/CombatCheck.ps1 -Suite Fen
+./QA/CombatCheck.ps1 -Suite FrostPair
 ./QA/CombatCheck.ps1 -Suite Footprints
 ./QA/CombatCheck.ps1 -Suite Marches
 ./QA/CombatCheck.ps1 -Suite Resonance

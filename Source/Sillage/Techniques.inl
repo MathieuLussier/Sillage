@@ -30,7 +30,10 @@ void technique(Run& r,const Input& input){
                     const float before=e.hp;
                     const bool frozen=e.chill>0;
                     hit(r,e,frozen?(r.spec==2?290.f:135.f):45.f);
-                    if(e.hp<before)emit(r,FrostBreak,e.p,frozen?1.f:.5f,normal(e.p-r.p),{0,-1});
+                    if(e.hp<before){
+                        if(frozen&&drains++<3)protect(r,4);
+                        emit(r,FrostBreak,e.p,frozen?1.f:.5f,normal(e.p-r.p),{0,-1});
+                    }
                     if(r.spec==1)e.chill=higher(e.chill,4.f);
                 }else{
                     if(r.spec==1&&e.mark>0&&e.hp>0&&drains++<5)heal(r,4);

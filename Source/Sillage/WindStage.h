@@ -19,7 +19,7 @@ struct FWavelet
 };
 struct FWindStage
 {
-    enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, WatchTower, CurfewBell, IronGate, Briar, RookWing, Runner, Count=Runner+MarchRig::Count*3 };
+    enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, WatchTower, CurfewBell, IronGate, Briar, RookWing, Willow, Snag, Sedge, Lily, FenGrave, FenWater, Mire, Glimmer, WardenMask, Cairn, Reach0_0, Reach0_1, Reach0_2, Reach1_0, Reach1_1, Reach1_2, Reach2_0, Reach2_1, Reach2_2, Reach5_0, Reach5_1, Reach5_2, Reach7_0, Reach7_1, Reach7_2, Reach9_0, Reach9_1, Reach9_2, Reach10_0, Reach10_1, Reach10_2, Runner, Count=Runner+MarchRig::Count*3 };
     int quality=2,LastBiome=-2;
     uint32 LastSeed=0;
     bool BuildDecor=true;
@@ -47,13 +47,15 @@ struct FWindStage
     struct StepPair {
         FVector previous{},contact[2]{},ground[2]{},from{},travel{};
         float phase=1,yaw=0,weight=0,toe[2]{},startYaw=0;
-        int moving=0;
+        int moving=0,action=-1;
+        float release=0;
         bool planted=false,seen=false,landed=false,warning=false;
         void advance(FVector pos,float facing,float dt,float hip,float width,bool slide);
         FQuat joint(FVector pos,int leg,float height,float lateral)const;
     };
     TMap<int,StepPair> tracks;
     float gust=0,insect=0,ambience=0;
+    flight::Act soundMap{};
     int region=-1;
     bool heralded=false,buzzed=false;
     void MarchLife(const flight::Run& r,float dt,float effects);
@@ -62,7 +64,7 @@ struct FWindStage
         uint32 shots=0,casts=0,shifts=0;
         Walker walkers[5];
         StepPair steps;
-        float windup=0,stagger=0;
+        float windup=0,stagger=0,shift=0;
     };
     Motion solo,party[4];
     void Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float dt);

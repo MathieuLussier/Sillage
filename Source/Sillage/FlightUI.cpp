@@ -814,6 +814,29 @@ struct Grimoire
             const FVector screen=hud.Project(FVector(p.x*100,p.y*100,z*100));
             return XY(screen.X/scale-x0,screen.Y/scale-y0);
         };
+        if(r.act.active&&flight::guardianShot(r)<0&&!(r.reward&&u.pickOpen)&&!u.lobby.help){
+            // Reveal wounds, not an opaque wall of bars above a fresh pack.
+            for(int i=0;i<r.nEnemies;++i){
+                const auto& foe=r.enemies[i];
+                if(foe.type>=15||foe.hp<=0||foe.hp>=foe.maxHp)continue;
+                const XY at=project(foe.p,2.46f*foe.r+.82f);
+                if(at.X<24||at.X>1576||at.Y<106||at.Y>801)continue;
+                const float length=foe.elite>=0?52.f:33.f;
+                const auto tone=foe.chill>0?hex(0x8be1fc):foe.elite>=0?amber:hex(0xf68168);
+                box(at.X-length*.5f-2,at.Y-3,length+4,7,opacity(ink,.9f));
+                box(at.X-length*.5f,at.Y-1,length*foe.hp/foe.maxHp,3,tone);
+            }
+            if(!(u.networkPrefs&8))for(int i=0;i<20;++i){
+                const auto& info=u.hits[i];const float t=(u.time-info.at)/.74f;
+                if(t<0||t>=1)continue;
+                const XY at=project(info.p,2.74f);
+                if(at.X<25||at.X>1575||at.Y<148||at.Y>803)continue;
+                const float xx=at.X+((i%3)-1)*16*t, yy=at.Y-12-t*(43+7*(i%4));
+                const auto tint=info.crit?gilding:pearl;
+                label(num(FMath::RoundToInt(info.amount)),xx,yy,info.crit?25:19,
+                    opacity(tint,1-FMath::SmoothStep(.52f,1.f,t)),.5f,88);
+            }
+        }
         const float remaining=FMath::Max(r.power.cooldown,r.power.ticks*flight::Dt);
         const bool charged=remaining<=0;
         if (charged && u.combatCursor() && u.hasCursor && ((r.pilot>=1 && r.pilot<=3)||r.pilot==6||r.pilot==7))
@@ -929,13 +952,30 @@ struct Grimoire
         if (r.shield>.1f) hpStr+=lang(TEXT("   Shield "),TEXT("   Bouclier "))+num(FMath::CeilToInt(r.shield));
         label(hpStr,x+370,y+54,22,low>0?ember:pearl,1,214);
         const bool danger=r.hp<=r.maxHp*.33f;
-        if(danger||r.frenzy>0||r.blessed>0||u.lobby.playing){
+        if(danger||u.lobby.playing){
             FString status=u.lobby.playing?FString(lang(TEXT("You   "),TEXT("Vous   ")))+u.lobby.party[u.lobby.seat].name:fr(flight::Pilots[r.pilot].name);
             if(danger)status+=r.dead?lang(TEXT("   •   Down"),TEXT("   •   À terre")):lang(TEXT("   •   Low HP"),TEXT("   •   PV faibles"));
-            if(r.frenzy>0)status+=lang(TEXT("   •   Haste "),TEXT("   •   Hâte "))+decimal(r.frenzy)+TEXT(" s");
-            if(r.blessed>0)status+=lang(TEXT("   •   Blessing "),TEXT("   •   Grâce "))+decimal(r.blessed)+TEXT(" s");
             box(x-6,y+84,399,30,opacity(ink,.88f));
             label(status,x+8,y+99,Type::key,danger?ember:jade,0,371);
+        }
+        if(r.act.active&&flight::guardianShot(r)<0){
+            float px=x-6;
+            const float py=y+126;
+            auto badge=[&](int icon,float seconds,Color color){
+                if(seconds<=0)return;
+                box(px,py-13,70,27,opacity(ink,.89f));
+                runeIcon(icon,px+15,py,.68f);
+                label(num(FMath::CeilToInt(seconds))+TEXT("s"),px+64,py+1,17,color,1,33);
+                px+=74;
+            };
+            badge(Silenced,silent?r.eventTime:0,lilac);
+            badge(StormBolt,r.frenzy,jade);
+            badge(Life,r.blessed,gilding);
+            badge(TechniqueSign,r.skill.active,pearl);
+            if(!(u.networkPrefs&8)){
+                box(px,py-13,100,27,opacity(ink,.9f));
+                label(num(FMath::RoundToInt(u.dps))+lang(TEXT(" DPS"),TEXT(" DPS")),px+50,py+1,18,amber,.5f,87);
+            }
         }
         if(r.act.active){
             if(u.page==Page::Play)actNavigation(t,y,b);
@@ -1313,6 +1353,7 @@ struct Grimoire
         if(id<5) s.setSlider(id,s.slider(id)+delta*10);
         if(id==5) s.hints=!s.hints;
         if(id==9) s.french=!s.french;
+        if(id==11){request(Action::NetworkPref,3);return;}
         if(id==10)u.quality=(u.quality+3+delta)%3;
         if(id==6) s.windowed=!s.windowed;
         if(id==7) s.resolution=(s.resolution+NativeSize+1+delta)%(NativeSize+1);
@@ -1330,11 +1371,11 @@ struct Grimoire
         backdrop();
         top(SKY_TEXT("Réglages"),false);
         settingsLink();
-        nav(12);
-        const TCHAR* captions[]={SKY_TEXT("Volume général"),SKY_TEXT("Musique"),SKY_TEXT("Effets sonores"),SKY_TEXT("Secousses de caméra"),SKY_TEXT("Intensité des effets visuels"),SKY_TEXT("Conseils en combat"),SKY_TEXT("Affichage"),SKY_TEXT("Résolution de rendu"),SKY_TEXT("Limite d’images par seconde"),SKY_TEXT("Langue"),SKY_TEXT("Qualité graphique")};
-        for(int i=0;i<11;++i)
+        nav(13);
+        const TCHAR* captions[]={SKY_TEXT("Volume général"),SKY_TEXT("Musique"),SKY_TEXT("Effets sonores"),SKY_TEXT("Secousses de caméra"),SKY_TEXT("Intensité des effets visuels"),SKY_TEXT("Conseils en combat"),SKY_TEXT("Affichage"),SKY_TEXT("Résolution de rendu"),SKY_TEXT("Limite d’images par seconde"),SKY_TEXT("Langue"),SKY_TEXT("Qualité graphique"),lang(TEXT("Damage numbers and DPS"),TEXT("Dégâts et DPS"))};
+        for(int i=0;i<12;++i)
         {
-            float y=247.f+i*50.f;
+            float y=237.f+i*47.f;
             bool on=selected(i,90,y-23,924,53);
             Color tint=on ? jade : pearl;
             if(on)
@@ -1366,6 +1407,7 @@ struct Grimoire
                 }
                 if(i==8) var=s.fps ? num(s.fps) : SKY_TEXT("Illimitée");
                 if(i==10)var=uiQuality();
+                if(i==11)var=(u.networkPrefs&8)?SKY_TEXT("Non"):SKY_TEXT("Oui");
                 if(i==9) var=s.french?TEXT("Français"):TEXT("English");
                 label(var,803,y+3,25,tint,.5f,296);
             }
@@ -1378,7 +1420,7 @@ struct Grimoire
             else if(dx || accept || hit(596,y-23,420,53))
                 chooseSetting(i,dx?dx:(click && mx<801 ? -1 : 1));
         }
-        if(button(11,SKY_TEXT("Configurer les commandes"),1094,282,412,64)) set(Page::Keys);
+        if(button(12,SKY_TEXT("Configurer les commandes"),1094,282,412,64)) set(Page::Keys);
         if(u.key==EKeys::Tab) set(Page::Keys);
         label(SKY_TEXT("Tab    Commandes"),1097,383,23,amber);
         if(u.focus==10)graphicsHelp();
@@ -1721,7 +1763,15 @@ struct Grimoire
         case Page::Roads: roads(); break;
         case Page::Armory: arsenal(); break;
         case Page::Network: networkPage(); break;
-        case Page::Results: results(); break;
+        case Page::Results:
+            if(u.finale()){
+                const float phase=u.time-u.victoryAt;
+                const float fadeIn=FMath::SmoothStep(.36f,1.1f,phase);
+                fade(0,657,1600,243,opacity(ink,0),opacity(ink,.91f),true);
+                title(lang(TEXT("ACT I CLEARED"),TEXT("ACTE I TERMINÉ")),800,773,51,opacity(gilding,fadeIn),.5f);
+                label(lang(TEXT("Your spoils are safe"),TEXT("Votre butin est en sécurité")),800,827,24,opacity(pearl,fadeIn),.5f);
+            }else results();
+            break;
         case Page::Abilities: skills(); break;
         case Page::Home: home(); break;
         case Page::Company: case Page::Lobby: companyMenu(); break;

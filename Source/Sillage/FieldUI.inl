@@ -130,6 +130,7 @@ const TCHAR* landmark(int site)const{
         lang(TEXT("The Sunken Crypt"),TEXT("La Crypte engloutie")),
         lang(TEXT("The Spears"),TEXT("Les Lances"))};
     static_assert(UE_ARRAY_COUNT(names)==flight::SiteCount);
+    if(site==6&&flight::drownedVault(r.act))return lang(TEXT("Drowned Ossuary"),TEXT("Ossuaire noyé"));
     return names[site];
 }
 float marchDistance(flight::V at)const{
@@ -143,8 +144,8 @@ void marchChart(float x,float y,int goal){
     const float cx=x+w*.5f,cy=y+h*.5f;
     auto place=[cx,cy](flight::V p){return XY(cx+1.99f*p.y,cy-1.76f*p.x);};
     const float pulse=.5f+.5f*FMath::Cos(3*u.time);
-    for(const auto& path:flight::PathsAct){
-        const auto from=place(flight::SitesAct[path.a].p),to=place(flight::SitesAct[path.b].p);
+    for(const auto& path:flight::land(r.act).paths){
+        const auto from=place(flight::land(r.act).sites[path.a].p),to=place(flight::land(r.act).sites[path.b].p);
         const bool main=path.b<=4;
         line(from,to,opacity(main?amber:jade,main?.32f:.18f),main?9:5);
         if(main)line(from,to,opacity(amber,path.b<=goal?.94f:.46f),2);
@@ -152,8 +153,8 @@ void marchChart(float x,float y,int goal){
     }
     int hover=-1;
     for(int i=0;i<flight::SiteCount;++i){
-        if(i==6&&!(a.taken&64))continue;
-        const auto point=place(flight::SitesAct[i].p);
+        if(i==6&&!((a.taken|a.started)&64))continue;
+        const auto point=place(flight::land(r.act).sites[i].p);
         const float xx=point.X,yy=point.Y;
         const bool clear=i==0||(a.done&(1<<i));
         const bool loot=a.loot&(1<<i);
@@ -196,13 +197,15 @@ void marchChart(float x,float y,int goal){
         const auto* hint=(a.loot&bit)?lang(TEXT("Unclaimed gear"),TEXT("Butin à ramasser")):
             (!hover||(a.done&bit))?lang(TEXT("Cleared"),TEXT("Terminé")):
             hover==4?lang(TEXT("Guardian"),TEXT("Gardien")):
+            hover==6&&flight::drownedVault(a)?lang(TEXT("Dungeon"),TEXT("Donjon")):
             hover==6?lang(TEXT("Chest"),TEXT("Coffre")):
+            hover==7&&flight::cryptKeeper(a)?lang(TEXT("Guarded crypt"),TEXT("Crypte gardée")):
             hover==7?lang(TEXT("Dungeon"),TEXT("Donjon")):
             hover>4?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):lang(TEXT("Beacon"),TEXT("Relais"));
         const float yy=y+h+9;
         tablet(x-63,yy,w+63,69,opacity(ink,.96f),brass);
         label(landmark(hover),x+w-15,yy+21,22,pearl,1,w+34);
-        label(FString(hint)+TEXT("   •   ")+num(FMath::RoundToInt(marchDistance(flight::SitesAct[hover].p)))+TEXT(" m"),
+        label(FString(hint)+TEXT("   •   ")+num(FMath::RoundToInt(marchDistance(flight::land(r.act).sites[hover].p)))+TEXT(" m"),
               x+w-15,yy+48,20,hover>4?jade:amber,1,w+34);
     }
 }
@@ -213,9 +216,9 @@ void actNavigation(float t,float y,float b){
     int site=goal;
     float nearest=17;
     for(int i=5;i<flight::SiteCount;++i){
-        if(i==6)continue;
-        float d=marchDistance(flight::SitesAct[i].p);
-        if((a.done&(1<<i))||d>=nearest||d>flight::actRadius(i)+3.f)continue;
+        if(i==6&&!flight::drownedVault(a))continue;
+        float d=marchDistance(flight::land(r.act).sites[i].p);
+        if((a.done&(1<<i))||d>=nearest||d>flight::fenRadius(a,i)+3.f)continue;
         site=i;nearest=d;
     }
     const float elapsed=u.time-u.completionAt;
@@ -231,7 +234,7 @@ void actNavigation(float t,float y,float b){
         label(FString(lang(TEXT("Next   ›   "),TEXT("Suite   ›   ")))+landmark(goal),614,cy+15,20,opacity(gilding,glow),0,433);
     }
     const float x=t-386;
-    const float dist=marchDistance(flight::SitesAct[site].p);
+    const float dist=marchDistance(flight::land(r.act).sites[site].p);
     const bool optional=site>4;
     const bool started=a.started&(1<<site);
     const bool holding=site<4||site==7;
@@ -251,7 +254,9 @@ void actNavigation(float t,float y,float b){
     title(landmark(site),x+19,y+47,25,pearl,0,287);
     label(num(FMath::RoundToInt(dist))+TEXT(" m"),t-9,y+47,22,tone,1,67);
     FString task;
-    if(holding){
+    if(site==6){
+        task=FString(lang(TEXT("Break the locks   •   "),TEXT("Brisez les verrous   •   ")))+num(FMath::Max(0,a.beat[6]-int(a.live[6]>0)))+TEXT("/3");
+    }else if(holding){
         if(!started||dist>flight::marchReach(site)){
             task=site==7?lang(TEXT("Enter the crypt   •   +24 HP"),TEXT("Entrez dans la crypte   •   +24 PV")):
                 site==1?lang(TEXT("Rally at the Watch"),TEXT("Rejoignez le Guet")):
@@ -279,7 +284,7 @@ void actNavigation(float t,float y,float b){
         lang(TEXT("Approach the crown"),TEXT("Rejoignez la couronne"));
     else task=lang(TEXT("Mini-boss   •   14 s haste"),TEXT("Mini-boss   •   14 s de hâte"));
     label(task,x+19,y+81,21,tone,0,350);
-    if(holding)gauge(x+20,y+101,355,4,percent,1,tone);
+    if(holding||site==6)gauge(x+20,y+101,355,4,percent,1,tone);
     else flourish(x+198,y+100,125,opacity(tone,.79f));
     const float mapX=t-186,mapY=y+162;
     bool mapKey=true;
@@ -291,7 +296,7 @@ void actNavigation(float t,float y,float b){
     arrow(t-8,y+142,u.actChart?1:-1,mapTint,6);
     if(u.actChart)marchChart(mapX,mapY,goal);
     // Use a ground-plane vector for distant targets that may be behind the camera.
-    if(dist>(started?flight::marchReach(site):flight::actRadius(site))){
+    if(dist>(started?flight::marchReach(site):flight::fenRadius(a,site))){
         const auto destination=flight::marchWaypoint(a,r.p,site);
         const XY vector(destination.y-r.p.y,r.p.x-destination.x);
         const auto dir=vector.GetSafeNormal();

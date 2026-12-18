@@ -42,7 +42,7 @@ static void contracts(){
     }
     for(int site:{5,8})for(int n=2;n<=4;++n){
         team.begin(54321,ids);team.enterAct();
-        team.world.p=team.heroes[0].p=SitesAct[site].p;
+        team.world.p=team.heroes[0].p=land(team.world.act).sites[site].p;
         const int mask=(1<<n)-1;
         team.tick(mask);
         const auto& mini=team.world.enemies[0];
@@ -77,14 +77,14 @@ static void contracts(){
     for(int id:{5,8}){
         for(int wave:{1,4}){
             start(view,{},3012031168u,7);beginAct(view);
-            view.p=SitesAct[id].p;view.wave=wave;
+            view.p=land(view.act).sites[id].p;view.wave=wave;
             step(view,{});
             assert(guardianShot(view)<0&&view.act.live[id]==1&&view.enemies[0].maxHp>=1480);
             const float hp=view.enemies[0].maxHp;
             int frames=0;
             for(;frames<2400&&view.act.live[id]&&!view.dead;++frames){
-                Input in=autopilot(view);in.move=normal(side(view.p-SitesAct[id].p)+V{.1f,.05f});
-                if(len2(view.p-SitesAct[id].p)>25)in.move=normal(SitesAct[id].p-view.p);
+                Input in=autopilot(view);in.move=normal(side(view.p-land(view.act).sites[id].p)+V{.1f,.05f});
+                if(len2(view.p-land(view.act).sites[id].p)>25)in.move=normal(land(view.act).sites[id].p-view.p);
                 step(view,in);
             }
             printf("mini site=%d wave=%d hp=%.0f duration=%.2f heroAlive=%d defeated=%d\n",id,wave,hp,frames*Dt,!view.dead,!view.act.live[id]);

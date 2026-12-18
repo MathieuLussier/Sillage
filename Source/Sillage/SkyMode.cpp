@@ -305,7 +305,7 @@ struct FSky
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
             ui.noticeUntil=0;
             Stage.Focus=FVector2D(r.p.x*.86,r.p.y*.8);
-            Stage.streaks.Reset();
+            ui.lastSample=-1;Stage.streaks.Reset();
             InFlight=true;
             ui.suspended=false;
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
@@ -422,6 +422,9 @@ struct FSky
             in.cast=cast;in.dash=dash;in.skill=skill;
             cast=dash=skill=false;
             if(QA && !peerTest && !Gallery && !Benchmark && !KeyTest && !PowerTest && !WaveTest && !SilenceTest && !CursorTest && !LegendTest) in=flight::autopilot(r);
+            if(QA&&!peerTest&&frame>=573&&FParse::Param(FCommandLine::Get(),TEXT("ActTour"))){
+                in={};in.skill=frame>=575;
+            }
             if(actReel){
                 const int step=frame-25;
                 in={};
@@ -446,6 +449,7 @@ struct FSky
             if(r.route.ending){
                 flight::recordVictory(d.collection,r);ui.collection=d.collection;
                 flight::finish(d.Profile,r);d.Active=0;InFlight=false;ui.suspended=false;
+                if(r.act.won()){ui.victoryAt=ui.time;Music.Fire(49);}
                 ui.page=Page::Results;Save();break;
             }
             if(r.route.choosing){ui.page=Page::Roads;Save();break;}
@@ -454,7 +458,7 @@ struct FSky
             for(int i=0;i<r.nFx;++i)
             {
                 const auto& fx=r.fx[i];
-                Stage.Burst(fx);
+                ui.contact(fx);Stage.Burst(fx);
                 if(fx.kind==flight::PowerCast)
                 {
                     Music.Fire(30+r.pilot%5,r.pilot>=5?.78f:1.f);
@@ -559,7 +563,8 @@ struct FSky
         int x=0,y=0;
         Controller->GetViewportSize(x,y);
         if(QA&&InFlight&&Current().act.active&&frame>40&&delta>0)ActMs.Add(1000*delta);
-        Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight);
+        if(InFlight&&ui.page==Page::Play)ui.sample(Current());
+        Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight||ui.finale());
         for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
         Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play,dt,ui.page==Page::Results&&Current().act.won());
     }

@@ -20,13 +20,14 @@ static void wardenHex(Run& r,Enemy& witch){
 // Two calls per encounter, never a farmable loop. The battle ledger of
 // site four is shared with reconnecting seats. Real skeletons emerge in
 // three staggered ranks with a clear corridor on the hero's side.
-static void graveLegion(Run& r,const Enemy& king){
+static void graveLegion(Run& r,const Enemy& king,bool reinforce=false){
     auto& calls=r.act.beat[4];
-    if(calls>=2||(calls&&!king.phase))return;
+    const bool surge=windingFen(r.act);
+    if(calls>=(surge?5:2)||(!reinforce&&calls&&(!king.phase||calls>=2)))return;
     const int seats=frontSeats(r,4);
-    const int cap=28+2*seats;
-    const int quota=calls?8+2*seats:cap;
-    ++calls;
+    const int cap=(surge?34:28)+2*seats;
+    const int quota=calls?(surge?12:8)+2*seats:cap;
+    if(reinforce&&calls==0)return;
     int live=0;
     for(int i=0;i<r.nEnemies;++i)
         if(!r.enemies[i].type&&r.enemies[i].phase&&r.enemies[i].hp>0)++live;
@@ -46,7 +47,7 @@ static void graveLegion(Run& r,const Enemy& king){
         bone.hp=bone.maxHp*=.92f;
         ++live;++spawned;
     }
-    if(spawned)emit(r,Alarm,centre,30.f);
+    if(spawned){++calls;emit(r,Alarm,centre,30.f);}
 }
 // Raised skeletons never belong to the objective. Keep the safe lane
 // between two crescents and the original roster of the encounter intact.
@@ -74,6 +75,7 @@ static void funeralMarch(Run& r,Enemy& king){
     const bool fallen=king.hp<.24f*king.maxHp;
     const int beat=(king.action-1)%4;
     king.clock=raised?2.06f:2.34f;
+    if(beat==2&&windingFen(r.act))graveLegion(r,king,true);
     if(beat==2&&!wideFen(r.act))wakeGuard(r,king);
     switch(beat){
     case 0:

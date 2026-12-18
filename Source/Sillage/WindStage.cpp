@@ -1,4 +1,5 @@
 #include "WindStage.h"
+#include "FenShore.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -69,7 +70,7 @@ void FSilk::Flush()
 }
 void FWindStage::Init(UWorld* world)
 {
-    static const TCHAR* names[]={TEXT("Court"),TEXT("Moss"),TEXT("Grave"),TEXT("Pine"),TEXT("Elder"),TEXT("Crystal"),TEXT("Spire"),TEXT("Rampart"),TEXT("Keep"),TEXT("Standard"),TEXT("Brazier"),TEXT("Ridge"),TEXT("Bastion"),TEXT("Crypt"),TEXT("Winter"),TEXT("Rift"),TEXT("fxSky"),TEXT("fxSlash"),TEXT("fxRing"),TEXT("fxArc"),TEXT("fxDisc"),TEXT("fxEdge"),TEXT("fxSeal"),TEXT("fxBolt"),TEXT("fxRay"),TEXT("fxHaze"),TEXT("fxNeedle"),TEXT("Haven"),TEXT("Smithy"),TEXT("Hall"),TEXT("Outfit"),TEXT("Bazaar"),TEXT("WarTable"),TEXT("Straw"),TEXT("CrestHelm"),TEXT("Pauldrons"),TEXT("Sabatons"),TEXT("Gem"),TEXT("GreatBlade"),TEXT("Underhall"),TEXT("Archway"),TEXT("Coffer"),TEXT("Spikes"),TEXT("Obelisk"),TEXT("Ruin"),TEXT("Diadem"),TEXT("Dais"),TEXT("WatchTower"),TEXT("CurfewBell"),TEXT("IronGate"),TEXT("Briar"),TEXT("RookWing"),TEXT("Willow"),TEXT("Snag"),TEXT("Sedge"),TEXT("Lily"),TEXT("FenGrave"),TEXT("FenWater"),TEXT("Mire"),TEXT("fxGlimmer"),TEXT("WardenMask"),TEXT("Cairn"),TEXT("Reach0_0"),TEXT("Reach0_1"),TEXT("Reach0_2"),TEXT("Reach1_0"),TEXT("Reach1_1"),TEXT("Reach1_2"),TEXT("Reach2_0"),TEXT("Reach2_1"),TEXT("Reach2_2"),TEXT("Reach5_0"),TEXT("Reach5_1"),TEXT("Reach5_2"),TEXT("Reach7_0"),TEXT("Reach7_1"),TEXT("Reach7_2"),TEXT("Reach9_0"),TEXT("Reach9_1"),TEXT("Reach9_2"),TEXT("Reach10_0"),TEXT("Reach10_1"),TEXT("Reach10_2"),TEXT("FenStalk"),TEXT("FenMoth"),TEXT("FenBell"),TEXT("FenReef"),TEXT("MarshCedar"),TEXT("MarshRoot"),TEXT("MarshOrchid"),TEXT("MarshLantern"),TEXT("MarshLodge"),TEXT("MarshCap"),TEXT("MarshRush"),TEXT("MarshGate"),TEXT("fxVeilMist"),TEXT("fxVeilRime"),TEXT("fxVeilCinder"),TEXT("fxVeilOath"),TEXT("fxVeilWarning"),TEXT("fxVeilSpire"),TEXT("fxReliquary"),TEXT("fxPlume"),TEXT("fxSoulRibbon"),TEXT("fxGlaive"),TEXT("Cast11_0"),TEXT("Cast11_1"),TEXT("Cast11_2"),TEXT("Cast15_0"),TEXT("Cast15_1"),TEXT("Cast15_2"),TEXT("Cast16_0"),TEXT("Cast16_1"),TEXT("Cast16_2"),TEXT("Cast17_0"),TEXT("Cast17_1"),TEXT("Cast17_2"),TEXT("Cast20_0"),TEXT("Cast20_1"),TEXT("Cast20_2")};
+    static const TCHAR* names[]={TEXT("Court"),TEXT("Moss"),TEXT("Grave"),TEXT("Pine"),TEXT("Elder"),TEXT("Crystal"),TEXT("Spire"),TEXT("Rampart"),TEXT("Keep"),TEXT("Standard"),TEXT("Brazier"),TEXT("Ridge"),TEXT("Bastion"),TEXT("Crypt"),TEXT("Winter"),TEXT("Rift"),TEXT("fxSky"),TEXT("fxSlash"),TEXT("fxRing"),TEXT("fxArc"),TEXT("fxDisc"),TEXT("fxEdge"),TEXT("fxSeal"),TEXT("fxBolt"),TEXT("fxRay"),TEXT("fxHaze"),TEXT("fxNeedle"),TEXT("Haven"),TEXT("Smithy"),TEXT("Hall"),TEXT("Outfit"),TEXT("Bazaar"),TEXT("WarTable"),TEXT("Straw"),TEXT("CrestHelm"),TEXT("Pauldrons"),TEXT("Sabatons"),TEXT("Gem"),TEXT("GreatBlade"),TEXT("Underhall"),TEXT("Archway"),TEXT("Coffer"),TEXT("Spikes"),TEXT("Obelisk"),TEXT("Ruin"),TEXT("Diadem"),TEXT("Dais"),TEXT("WatchTower"),TEXT("CurfewBell"),TEXT("IronGate"),TEXT("Briar"),TEXT("RookWing"),TEXT("Willow"),TEXT("Snag"),TEXT("Sedge"),TEXT("Lily"),TEXT("FenGrave"),TEXT("FenWater"),TEXT("Mire"),TEXT("fxGlimmer"),TEXT("WardenMask"),TEXT("Cairn"),TEXT("Reach0_0"),TEXT("Reach0_1"),TEXT("Reach0_2"),TEXT("Reach1_0"),TEXT("Reach1_1"),TEXT("Reach1_2"),TEXT("Reach2_0"),TEXT("Reach2_1"),TEXT("Reach2_2"),TEXT("Reach5_0"),TEXT("Reach5_1"),TEXT("Reach5_2"),TEXT("Reach7_0"),TEXT("Reach7_1"),TEXT("Reach7_2"),TEXT("Reach9_0"),TEXT("Reach9_1"),TEXT("Reach9_2"),TEXT("Reach10_0"),TEXT("Reach10_1"),TEXT("Reach10_2"),TEXT("FenStalk"),TEXT("FenMoth"),TEXT("FenBell"),TEXT("FenReef"),TEXT("MarshCedar"),TEXT("MarshRoot"),TEXT("MarshOrchid"),TEXT("MarshLantern"),TEXT("MarshLodge"),TEXT("MarshCap"),TEXT("MarshRush"),TEXT("MarshGate"),TEXT("fxVeilMist"),TEXT("fxVeilRime"),TEXT("fxVeilCinder"),TEXT("fxVeilOath"),TEXT("fxVeilWarning"),TEXT("fxVeilSpire"),TEXT("fxReliquary"),TEXT("fxPlume"),TEXT("fxSoulRibbon"),TEXT("fxGlaive"),TEXT("Cast11_0"),TEXT("Cast11_1"),TEXT("Cast11_2"),TEXT("Cast15_0"),TEXT("Cast15_1"),TEXT("Cast15_2"),TEXT("Cast16_0"),TEXT("Cast16_1"),TEXT("Cast16_2"),TEXT("Cast17_0"),TEXT("Cast17_1"),TEXT("Cast17_2"),TEXT("Cast20_0"),TEXT("Cast20_1"),TEXT("Cast20_2"),TEXT("CacheWood"),TEXT("CacheLeaf"),TEXT("CacheTide"),TEXT("CacheNight"),TEXT("CacheSun"),TEXT("Regent"),TEXT("RegentLeft"),TEXT("RegentRight")};
     static const TCHAR* parts[]={TEXT("body"),TEXT("left"),TEXT("right"),TEXT("sword"),TEXT("guard")};
     static_assert(UE_ARRAY_COUNT(names)==Runner-Court);
     AActor* scene=world->SpawnActor<AActor>();
@@ -694,6 +695,11 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
                     (footAt-a-axis*projection).SizeSquared()<1.25*1.25)foot=36;
             }
         }
+        if(wideFen(soundMap)){
+            const auto& layout=land(soundMap);
+            const auto bank=sampleMarsh(layout,r.p.x,r.p.y);
+            if(bank.shore<1.2f&&bank.road>1.4f&&!inMarshHall(soundMap,layout,r.p.x,r.p.y))foot=116;
+        }
         cueAt(foot,pt(r.p),10,1-r.pilot*.019f,remote?.35f:.84f);
     }
     if(windup<=0&&r.reload>0&&r.reload<.13f)cueAt(47,pt(r.p),9,1-r.pilot*.012f,.72f);
@@ -872,6 +878,18 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 Show(Ring,pt(end,.181f),radius,col);
             }
             Line(z.a,z.b,radius*(2-1.96f*k),.128f,col);
+            // A pair of broken inlays closes towards the strike, while
+            // the outside rails never move off the collision boundary.
+            const auto ray=pt(z.b)-pt(z.a);
+            const auto normal=FVector(-ray.Y,ray.X,0).GetSafeNormal();
+            const int glyphs=FMath::Clamp(int(ray.Size()/2.35),1,quality?13:5);
+            for(int j=0;j<glyphs;++j){
+                const auto mid=pt(z.a,.202f)+ray*((j+.5)/glyphs);
+                for(int sign:{1,-1}){
+                    const auto slash=(normal*sign*radius*.53-ray.GetSafeNormal()*.33);
+                    Show(Ray,mid+slash*.5,FVector(slash.Size(),.063,1),z.time<.23f?light:ink(0xff9162),black,slash.Rotation());
+                }
+            }
             if(z.time<.23f)Line(z.a,z.b,.095f,.175f,light);
             continue;
         }
@@ -883,7 +901,13 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Ring,pt(z.a,.181f),radius,col);
             Show(Edge,pt(z.a,.187f),radius*.95f,light);
             Show(Ring,pt(z.a,.193f),radius*filled,left<.24f?light:col);
-            if(drain)Show(Warning,pt(z.a,.149f),radius,col*(left<0?.76f:.33f));
+            Show(Warning,pt(z.a,.149f),radius,col*(drain&&left<0?.76f:left<.24f?.45f:.21f),black,spin(z.kind*21));
+            const int petals=drain?6:4;
+            for(int j=0;j<petals;++j){
+                const float angle=UE_TWO_PI*j/petals+(drain?.47f:.785f);
+                const auto at=pt(z.a,.20f)+radial(angle,radius*.86f);
+                Show(Bolt,at,FVector(.14,.063,.046)*FMath::Min(radius,1.95f),left<.24f?light:ink(0xffaa72),black,spin(angle*57.296f));
+            }
         }else if(z.kind==Vortex){
             // Inward chevrons describe the actual pulling field. Keep
             // the centre clear for any delayed detonation beneath it.
@@ -920,6 +944,13 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         float sway=FMath::Sin(e.age*11+e.uid);
         const auto p=pt(e.p,.02f*(1+sway));
         float size=foeScale(e.type,e.r);
+        if(r.act.active&&e.type<15&&e.age<.38f&&(e.type||!e.phase)){
+            const float ease=FMath::SmoothStep(.0f,.38f,e.age);
+            // Keep an immediately dangerous creature readable from frame one.
+            size*=.72f+.28f*ease;
+            Show(Arc,pt(e.p,.091f),e.r*(1.58-.57*ease),ink(0xacd8bb)*(1-ease),black,spin(e.uid*37+ease*72));
+            if(quality)Show(Vapour,pt(e.p,.114f),e.r*(.85+ease),ink(0xbadaa8)*(.75f*(1-ease)));
+        }
         Show(Disc,pt(e.p,.012f),e.r*.78,ink(0x252932));
         Show(Disc,pt(e.p,.009f)+FVector(.32,.13,0)*e.r,FVector(1.1,.63,1)*e.r,ink(0x2c3438),black,spin(19));
         if(flight::markedFoe(r,e))
@@ -1027,12 +1058,12 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                     Show(Gem,pt(e.p,.25f+rise*2.53f)+radial(time+j*UE_PI/4,2.11f+rise*2.8f),2.94,color);
             }
             if(e.phase){
-                if(!(r.act.active&&e.type==20))Show(Diadem,pt(e.p,lift+2.4f),1.41,silk,color*.12f,spin(time*25));
+                if(e.type!=15&&!(r.act.active&&e.type==20))Show(Diadem,pt(e.p,lift+2.4f),1.41,silk,color*.12f,spin(time*25));
                 tint*=ink(hues[e.type-20])*.54f+silk*.44f;
                 bias+=color*.044f;
             }
         }
-        if(r.vault.room==3&&e.type>=15&&e.type<20)Show(Diadem,pt(e.p,1.98f),.79,silk,gold*.15f,spin(time*26));
+        if(r.vault.room==3&&e.type>15&&e.type<20)Show(Diadem,pt(e.p,1.98f),.79,silk,gold*.15f,spin(time*26));
         const int rig=MarchRig::index(e.type);
         const float recoil=FMath::Clamp(e.flash/.08f,0.f,1.f);
         const float brace=e.warn>0?FMath::Min(1.f,3*e.warn):0;
@@ -1075,7 +1106,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const bool bone=e.type==0||e.type==1||e.type==2;
             cueAt(bone?35:46,base,e.type>=15?13:8,e.type>=15?.68f:e.type==4?1.33f:1.f,mix*(e.type>=15?1.3f:.78f));
         }
-        if(!(e.breed>=1&&e.breed<=8)&&e.warn>0&&!pose.warning)cueAt(45,base,14,e.type>=15?.73f:1.15f);
+        if(!(e.breed>=1&&e.breed<=8)&&e.warn>0&&!pose.warning)cueAt(e.type==20?117:e.type>=15?45:118,base,e.type==20?23:14,e.type>=15?.82f:1.15f);
         pose.warning=e.warn>0;
         const float rock=(pose.moving?-1.f:1.f)*FMath::Sin(pose.phase*UE_PI)*pose.weight;
         const bool aimed=e.type==2||e.type==9;
@@ -1198,7 +1229,11 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         {
             Show(Disc,center,size*1.32,ink(0x680e39));
             Show(Disc,center+FVector(0,0,.015),size,col);
-            Show(Disc,center+FVector(0,0,.025),size*.48,silk*3);
+            Show(Bolt,center+FVector(0,0,.025),FVector(.85,.45,.4)*size,ink(0xffdc8d,2),black,rot);
+            if(quality){
+                const auto tail=pt(s.vel).GetSafeNormal()*size;
+                Show(Bolt,center-tail*1.11,FVector(1.73,.40,.28)*size,ink(0xfe7348,1.45f),black,rot);
+            }
         }
         else{
             // Ownership survives interpolation and reflection. Never infer a shooter by proximity.

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cmath>
+#include <span>
 #include <initializer_list>
 
 // C++20, no engine dependencies. Metres and seconds. Do not hold array references across steps.
@@ -176,6 +177,33 @@ struct Lineage {
 };
 static_assert(sizeof(Lineage)==80);
 #include "Resonance.inl"
+// Per-expedition discoveries. Host visits are merged before each snapshot.
+// 8 m squares cover [-208,112) x [-224,224); the old road also fits.
+struct Survey {
+    uint32_t bits[70]{};
+    static int cell(V p){
+        if(!(p.x>=-208&&p.x<112&&p.y>=-224&&p.y<224))return -1;
+        return int((p.x+208.0)/8)*56+int((p.y+224.0)/8);
+    }
+    bool knows(V p)const{
+        int k=cell(p);return k>=0&&(bits[k/32]&(1u<<(k%32)));
+    }
+    void reveal(V p){
+        for(int x=-2;x<=2;++x)for(int y=-2;y<=2;++y)if(x*x+y*y<=5){
+            const int k=cell({p.x+8*x,p.y+8*y});
+            if(k>=0)bits[k/32]|=1u<<(k%32);
+        }
+    }
+    // Regular life, boss life, damage, reinforcement rate, patrol size.
+    uint16_t factor[5]={100,100,100,100,100};
+    uint8_t enabled=0,actor=0;
+    uint32_t revision=0;
+    float scale(int key)const{return factor[key]*.01f;}
+    bool sound()const{
+        for(auto f:factor)if(f<50||f>250||f%10)return false;
+        return enabled<=1&&actor<=3;
+    }
+};
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -223,6 +251,7 @@ struct Run {
         V anchor{},origin{};
         Wound wounds[16]{};
     } signature;
+    Survey survey;
     uint8_t& artRank(int i){return i<4?line.ranks[i]:signature.ranks[i-4];}
     int artRank(int i)const{return i<4?line.ranks[i]:signature.ranks[i-4];}
     int stack(int id)const{
@@ -362,6 +391,7 @@ void start(Run& run,const Profile& profile,uint32_t seed,int pilot);
 struct Practice {int damage=0,shield=0,heal=0,marks=0,chill=0,fire=0;};
 Practice study(Run& run,int hero,int last);
 void spar(Run& run,V origin,V dummy,Input input);
+bool adjustTrial(Run& run,int actor,int action);
 void step(Run& run,Input input); // 60Hz, no-op when reward or dead
 void choose(Run& run,int slot); // 0..2
 void finish(Profile& profile,const Run& run); // exactly once after death/abandon; coins + goals + pilots

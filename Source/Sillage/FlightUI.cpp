@@ -118,6 +118,7 @@ struct Grimoire
         moved=click || (u.mouse-u.previous).SizeSquared()>.01;
         u.previous=u.mouse;
         accept=u.key==EKeys::Enter || u.key==EKeys::SpaceBar;
+        if(u.page!=Page::Play||!r.act.active||r.dead)u.termsOpen=u.actChart=u.trialPanel=false;
         esc=u.key==EKeys::Escape;
         dx=int(u.key==EKeys::Right)-int(u.key==EKeys::Left);
         dy=int(u.key==EKeys::Down || u.key==EKeys::MouseScrollDown)-int(u.key==EKeys::Up || u.key==EKeys::MouseScrollUp);
@@ -1154,6 +1155,7 @@ struct Grimoire
     #include "ChallengeUI.inl"
     #include "PickUI.inl"
     #include "GlossaryUI.inl"
+    #include "SurveyUI.inl"
     void draft()
     {
         if(r.gift==flight::Caravan){caravan();return;}
@@ -1823,7 +1825,11 @@ struct Grimoire
                 if(u.partyGuide)guide();
                 else partyHelp();
             }
-            else{play();combatExtras();if(u.lobby.playing)companyHUD();pendingPick();}
+            else{play();combatExtras();if(u.lobby.playing)companyHUD();if(!u.actChart&&!u.termsOpen&&!u.trialPanel)pendingPick();
+                if(r.act.active&&u.pickOpen&&wordFocus&&tipName.IsEmpty()){
+                    tipBits=wordFocus;tipName=runeName(wordFocus);tipX=mx;tipY=my;tipRun=&r;u.pickHover=true;
+                }
+                fieldTools();}
             break;
         case Page::Draft: draft(); break;
         case Page::Pause: case Page::Dead: report(); break;

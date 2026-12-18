@@ -8,7 +8,7 @@ void FenLayout::placeBuildings(int plan){
             const V axis=angle(Tau*(k-7)/48);
             const V p=centre+axis*distance;
             float room=reserve;
-            for(const auto& e:spans)
+            for(const auto& e:roads())
                 room=lower(room,std::sqrt(segment(p,node[e.a],node[e.b]))-e.radius);
             // Prefer the far bank so the roof never hides a player.
             const float score=room+.18f*axis.x-.03f*axis.y;

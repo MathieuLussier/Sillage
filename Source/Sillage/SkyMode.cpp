@@ -26,7 +26,7 @@ UFont* Typeface(const TCHAR* face,int size)
     font->LegacyFontSize=size;
     font->LegacyFontName=TEXT("Regular");
     font->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.Emplace(
-        FName(TEXT("Regular")),FPaths::ProjectContentDir()/TEXT("Type")/face,EFontHinting::Auto,EFontLoadingPolicy::LazyLoad);
+        FName(TEXT("Regular")),FPaths::ProjectContentDir()/TEXT("Type")/face,EFontHinting::AutoLight,EFontLoadingPolicy::LazyLoad);
     return font;
 }
 }
@@ -361,6 +361,9 @@ struct FSky
     }
     void Key(FKey key)
     {
+        if(ui.page==Page::Play&&key==EKeys::Escape&&(ui.termsOpen||ui.actChart||ui.trialPanel)){
+            ui.termsOpen=ui.actChart=ui.trialPanel=false;ui.key=FKey();return;
+        }
         if(ui.journalOpen&&ui.page==Page::Roads&&key==EKeys::Escape){ui.key=key;return;}
         if(ui.page==Page::Play&&Current().act.active&&Current().reward&&!ui.lobby.help){
             if(key==EKeys::Escape&&ui.pickOpen){
@@ -425,6 +428,10 @@ struct FSky
         if(hold>0 && !Marathon){ hold-=dt;return; }
         acc+=dt;
         flight::Input in=Sample();
+        if(ui.lobby.tuneAction&&!ui.lobby.playing){
+            if(flight::adjustTrial(r,0,int(ui.lobby.tuneAction)))sail::LogTrial(r,FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai/Solo"):TEXT("Solo")));
+            ui.lobby.tuneAction=0;
+        }
         for(;acc>=flight::Dt;acc-=flight::Dt)
         {
             in.cast=cast;in.dash=dash;in.skill=skill;

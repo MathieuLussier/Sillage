@@ -98,7 +98,10 @@ void FWindStage::Wetlands(const flight::Run& r){
             earth*=.83f+.43f*FMath::SmoothStep(-.29f,.34f,stripe+.25f*swash);
         }
         const float shade=FMath::Clamp(.92f+.55f*swash+.56f*fold+.39f*cloud+draw(-.15f,.15f),.33f,1.66f);
-        C c=FMath::Lerp(water,earth,soft)*shade;
+        // A warm diffuse floor on traversable ground prevents black pits
+        // in overlapping shadows, without brightening the deep water.
+        const float daylight=wide?FMath::Max(shade,.68f*soft):shade;
+        C c=FMath::Lerp(water,earth,soft)*daylight;
         c*=1.23f;c.A=1;
         if(inVault(x,y,1.2f)||(field.shore<0&&inVault(x,y,14.f))){
             c=FMath::Lerp(ink(wide?0x141d19:0x182237),water*.68f,FMath::SmoothStep(1.f,7.f,-depth));height=-.36f;
@@ -167,6 +170,22 @@ void FWindStage::Wetlands(const flight::Run& r){
                 const bool burnt=biome==Peat||biome==Heart||rotField>(biome==Weald?-.05f:.11f);
                 const bool sick=burnt&&chance(.84f);
                 Show(sick?Snag:tall?MarshCedar:Willow,p,scale,ink(tones[biome]),ink(0x080d0a),rot);
+                if(d> -9.f){
+                    // Low buttress roots taper into the mud, wholly off the road.
+                    for(int j=0;j<(quality?4:2);++j){
+                        const float az=yaw*.0174533f+j*2.4f;
+                        const auto a=p+up*(.85*scale);
+                        const auto elbow=p+radial(az,.55f*scale)+up*(.24*scale);
+                        const auto toe=p+radial(az+.24f,1.16f*scale)-up*(.07*scale);
+                        auto buttress=[&](FVector start,FVector end,double width){
+                            const auto axis=end-start;
+                            Show(Bolt,(start+end)*.5,FVector(width,width*.83,axis.Size()*.69),
+                                sick?ink(0x634042):ink(0x765338),black,FRotationMatrix::MakeFromZ(axis).Rotator());
+                        };
+                        buttress(a,elbow,.266*scale);
+                        buttress(elbow,toe,.156*scale);
+                    }
+                }
                 if(sick&&d> -11.f){
                     Show(Briar,p+up*.27*scale,FVector(.77,.65,.71)*scale,ink(0x9a786c),ink(0x050f06),rot);
                     const auto wound=p+FVector(-.53,.04,1.22)*scale;
@@ -245,7 +264,8 @@ void FWindStage::Wetlands(const flight::Run& r){
     }
     // The gold route uses firelight instead of pavement. Side paths grow
     // blue mushroom clusters. No static chevrons or painted perimeter discs.
-    for(int i=0;i<30;++i){
+    for(int i=0;i<map.spanCount;++i){
+        if(i>=30&&i<34)continue;
         const auto& edge=map.spans[i];
         FVector a=pt(map.node[edge.a]),b=pt(map.node[edge.b]);
         const FVector axis=(b-a).GetSafeNormal(),left(-axis.Y,axis.X,0);

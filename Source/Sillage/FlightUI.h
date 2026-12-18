@@ -72,6 +72,7 @@ struct Avatar{
             ((r.pilot==6||r.perks[6])?2:0)|(r.perks[7]?4:0)};
     }
 };
+void LogTrial(const flight::Run& run,const FString& checkpoint);
 struct Cabin
 {
     FString nick,code,lastJoined;
@@ -84,7 +85,7 @@ struct Cabin
     int readyAgain=0,partyMask=0,checkpointWave=0;
     int ms=0,loss=0,pingOwner=-1;
     float pingTime=0;
-    uint32 pingId=0;
+    uint32 pingId=0,tuneSerial=0,tuneAction=0;
     flight::V marker{};
     flight::Loadout gear;
     flight::Training kits[flight::NPilots]{},savedKit{};
@@ -201,7 +202,9 @@ struct UI
     int actFind=0,actSeen=0;
     uint32 actSeed=0;
     float actFindUntil=0;
-    bool actChart=true;
+    int inspectChoice=-1;
+    bool actChart=false,trialPanel=false,termsOpen=false;
+    int fieldTerm=1;
     int hoverSkill=-1,boneCount=0,boneBefore=0;
     float eventUntil=0,hoverSince=0,boneTime=0;
     float silenceLifted=0; // transient feedback, never advances in menus

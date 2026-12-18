@@ -27,7 +27,7 @@ static V closestTrail(const Act& act,V point,float margin,bool& inside){
             const float t=lower(1.f,higher(0.f,dot(point-origin,delta)/len2(delta)));
             if(testBank(origin+delta*t,3.6f))return point;
         }
-        for(const auto& arc:map.spans){
+        for(const auto& arc:map.roads()){
             V a=map.node[arc.a];
             float t=lower(1.f,higher(0.f,dot(point-a,arc.axis)*arc.inverse));
             if(testBank(a+arc.axis*t,arc.radius))return point;
@@ -99,7 +99,7 @@ V marchWaypoint(const Act& act,V from,int site){
             score=cost;best=v;
         };
         if(len2(from-destination)<=sq(map.sites[site].radius)&&!crossesWall(act,from,destination,.4f))return destination;
-        for(const auto& arc:map.spans){
+        for(const auto& arc:map.roads()){
             V d=from-map.node[arc.a];
             float t=lower(1.f,higher(0.f,dot(d,arc.axis)*arc.inverse));
             if(len2(d-arc.axis*t)>sq(arc.radius-.39f))continue;
@@ -226,12 +226,14 @@ bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
 }
 int actSource(int site){return site==4?3:site==5||site==8?2:site==6||site==7?1:0;}
 void beginAct(Run& r,int seat){
-    r.act={};r.act.active=true;r.act.terrain=0x6feb;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
+    r.survey=Survey{};
+    r.act={};r.act.active=true;r.act.terrain=0x6fec;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
     r.act.quality[0]=1; // From alpha.8 on, allow the fourth amulet.
     r.act.patrol=1.8f;
     r.route={};r.route.active=1;
     r.rules.challenge=0;r.wave=1;r.biome=0;
     r.p=land(r.act).sites[0].p+V{0,(seat==0?0.f:seat==1?-1.6f:seat==2?1.6f:3.2f)};
+    r.survey.reveal(r.p);
     r.power.focus=r.p;
     r.need=(r.meta[7]?35.f:42.f)/(wideFen(r.act)?1.15f:1.f);
     r.rng=(r.seed^(uint32_t(seat)*0x9e3779b9U))|1u;

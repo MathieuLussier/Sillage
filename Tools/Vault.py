@@ -113,5 +113,7 @@ for i in range(64):
 for r in (2,3.1,7.6,9,9.45,13,18.8,19.8):
     path(0,0,-.014,r,r+.105,64,gold if r in (3.1,19.8) else bronze)
 dest=Path(__file__).resolve().parents[1]/"Art/Vault.txt"
+from Dynasty import build
+out.extend(build())
 dest.write_text("\n".join(out)+"\n",encoding="ascii")
 print("Vault",len(out),"lines")

@@ -162,7 +162,8 @@ for(int site=0;site<SiteCount;++site){
 }
 // Alternate the landmark side on long stretches of empty bank. Keep
 // repetitions sparse, especially with several roads crossing one wetland.
-for(int i=0;i<30;++i){
+for(int i=0;i<map.spanCount;++i){
+    if(i>=30&&i<34)continue;
     const auto& edge=map.spans[i];
     const auto start=pt(map.node[edge.a]),finish=pt(map.node[edge.b]);
     const auto axis=(finish-start).GetSafeNormal();
@@ -176,7 +177,8 @@ for(int i=0;i<30;++i){
 }
 // Tufts, stepping planks and washes of light remain visible even at minimum
 // quality. Short broken strokes keep these well apart from threat circles.
-for(int i=0;i<30;++i){
+for(int i=0;i<map.spanCount;++i){
+    if(i>=30&&i<34)continue;
     const auto& edge=map.spans[i];
     const auto start=pt(map.node[edge.a]),finish=pt(map.node[edge.b]);
     const auto axis=(finish-start).GetSafeNormal();

@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20094;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20100;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -38,8 +38,9 @@ struct Command
     flight::Training kit;
     int charm=0;
     uint32 rulesRevision=0;
+    uint32 tuneSerial=0,tuneAction=0;
 };
-static_assert(sizeof(Command)==136); // QA/Protocol.py
+static_assert(sizeof(Command)==144); // QA/Protocol.py
 struct Status
 {
     ANSICHAR name[16]{};
@@ -81,7 +82,7 @@ struct Member
     Endpoint endpoint;
     Command cmd;
     haven::Visitor visitor;
-    double last=0;
+    double last=0,lastTune=-1;
     uint32 seq=0,frames=0;
 };
 struct Assembly
@@ -138,6 +139,15 @@ bool validState(const State& data){
     }
     return true;
 }
+}
+void sail::LogTrial(const flight::Run& run,const FString& checkpoint){
+    const auto& t=run.survey;
+    const FString record=FString::Printf(TEXT("%s seed=%u tick=%d revision=%u seat=%d enabled=%d hp=%d boss=%d damage=%d frequency=%d patrol=%d kills=%d level=%d alive=%d\n"),
+        *FDateTime::UtcNow().ToIso8601(),run.seed,run.tick,t.revision,t.actor+1,int(t.enabled),
+        t.factor[0],t.factor[1],t.factor[2],t.factor[3],t.factor[4],run.kills,run.level,run.nEnemies);
+    const auto folder=FPaths::GetPath(checkpoint);
+    FFileHelper::SaveStringToFile(record,*(folder/TEXT("Playtest.log")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+        &IFileManager::Get(),FILEWRITE_Append);
 }
 using namespace company;
 #include "Timeline.inl"
@@ -270,7 +280,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.9.4";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.10";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -372,7 +382,7 @@ struct FWire
             const bool fenTest=udp&&FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
                 FParse::Param(FCommandLine::Get(),TEXT("FenTrial"));
             if(fenTest){
-                flight::Act map{};map.terrain=0x6feb;
+                flight::Act map{};map.terrain=0x6fec;
                 for(uint32 candidate=1;candidate<=4096;++candidate){
                     map.plan=flight::fenPlan(candidate);
                     if(flight::encounterKind(map,0)==flight::DrownedBell){stageSeed=candidate;break;}
@@ -452,6 +462,11 @@ struct FWire
         state.roster=mask;state.finished=state.again=0;state.pingTime=0;
         queued=previousFx=0;totalFx=0;acc=0;endTime=0;nextSave=0;retired=false;
         playing=true;nextSend=0;directory.hide();
+    }
+    void Tune(int seat,uint32 action,double now){
+        if(!playing||seat<0||seat>=4||!action||action>12||now-peers[seat].lastTune<.095)return;
+        peers[seat].lastTune=now;
+        if(flight::adjustTrial(team.world,seat,int(action)))sail::LogTrial(team.world,checkpoint);
     }
     #include "Session.inl"
 };

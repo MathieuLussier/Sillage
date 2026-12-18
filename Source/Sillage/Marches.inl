@@ -595,7 +595,8 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         const int site=act.origins[j];
         if(!watchLeader(site,foe.type))continue;
         const auto origin=pt(foe.p);
-        Show(Diadem,origin+up*(2.72+.13*FMath::Sin(4*time)),.89,silk,amber*.28f,spin(time*45));
+        if(foe.type==15)Show(Edge,origin+up*.036,1.29,amber*.73f);
+        else Show(Diadem,origin+up*(2.72+.13*FMath::Sin(4*time)),.89,silk,amber*.28f,spin(time*45));
         if(site==2){
             Show(Arc,origin+up*.034,1.46,amber*.65f,black,spin(-time*36));
             Show(Edge,origin+up*.035,1.19,amber*.55f);
@@ -622,7 +623,7 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         const auto center=pt(land(r.act).sites[i].p);
         if((center-eye).SizeSquared()>52*52)continue;
         const bool finished=(act.done&bit)!=0;
-        const bool opened=i==1||i>4||(act.done&(bit>>1));
+        const bool opened=objectiveOpen(act,i);
         const bool awake=(act.started&bit)!=0;
         const float reach=fenRadius(act,i);
         const float phase=time*1.81f+i;
@@ -633,7 +634,26 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
                 const C tint=raised?lit:hallStep(act,i)==hall?amber:unlit;
                 Show(Brazier,lamp,.85,silk,tint*.12f);
                 Show(Glimmer,lamp+up*1.12,2.43,tint*.68f);
-                if(!raised&&hallStep(act,i)==hall)Show(Reliquary,lamp+up*(2.3+.19*FMath::Sin(time*3)),.91,silk,tint*.56f,spin(67*time));
+                if(!raised&&hallStep(act,i)==hall){
+                    // Match the exact trigger in MarchCombat. Two nested pennants
+                    // remain legible over wall caps even without particles.
+                    const float breath=.5f+.5f*FMath::Sin(phase*2);
+                    const auto flame=ink(0xffdf82,1.84f);
+                    Show(Edge,lamp+up*.102,5.3,amber*.78f);
+                    Show(Arc,lamp+up*.12,1.34+.24*breath,flame,black,spin(time*32));
+                    Show(Glimmer,lamp+up*1.75,4.1+breath,amber*.49f);
+                    Show(Reliquary,lamp+up*(2.06+.12*breath),.77,silk,flame*.38f,spin(54*time));
+                    for(int tier=0;tier<2;++tier)for(int sign:{1,-1}){
+                        const auto a=lamp+up*(2.94+.32*tier+.23*breath);
+                        const auto shaft=FVector(0,.46*sign,.43);
+                        Show(Ray,a+shaft*.5,FVector(shaft.Size(),.125,.16),tier?amber:flame,black,shaft.Rotation());
+                    }
+                    if(quality)for(int spark=0;spark<7;++spark){
+                        const float t=FMath::Frac(time*.43f+spark*.143f);
+                        const auto at=lamp+radial(spark*2.4f+t,.97f-.53f*t)+up*(1.13+t*2);
+                        Show(Bolt,at,FVector(.05,.05,.115)*FMath::Sin(UE_PI*t),flame);
+                    }
+                }
             }
             if(hallStep(act,i)<2)continue;
         }
@@ -770,7 +790,7 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             Show(Glimmer,root+up*.34,3.7,hue*.6f);
             Show(Bolt,root+up*1.89,FVector(.072,.072,2.1),hue);
         }
-        Show(Coffer,root,.88,silk,hue*.082f);
+        Show(CacheWood+gradeIndex,root,.88,silk,hue*.029f);
         Show(Ring,root+up*.058,1.01,hue);
         Show(Edge,root+up*.036,2.5,hue*.64f);
         Show(Reliquary,root+up*(1.42+.11*FMath::Sin(phase)),1.14,hue,black,spin(phase*42));

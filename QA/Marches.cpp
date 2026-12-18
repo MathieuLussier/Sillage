@@ -65,6 +65,22 @@ static void rewardsAndChoices(){
     restored.tick(15);
     restored.view(3,view);
     assert(view.choice[1]==held&&view.reward);
+    if(view.dead){
+        // The split route can now down the unupgraded hero during the 46 s wait.
+        // Preserve the actual restriction, then let a living ally revive them.
+        assert(!restored.pick(3,2,1,true));
+        int helper=0;
+        while(helper<3&&restored.heroes[helper].dead)++helper;
+        assert(helper<3&&restored.rescues[3].time>2);
+        auto& ally=restored.heroes[helper];
+        ally.p=view.p;ally.dashTime=0;
+        for(auto& c:restored.controls)c={};
+        restored.controls[helper].revive=true;
+        for(int n=0;n<121;++n)restored.rescue(15);
+        restored.view(3,view);
+        assert(!view.dead&&view.reward&&view.choice[1]==held);
+        puts("PASS downed guest must be revived before confirming the preserved hand");
+    }
     assert(restored.pick(3,2,1,true)&&!restored.pick(3,2,1,true));
     restored.view(0,view);
     assert(view.act.taken&64);

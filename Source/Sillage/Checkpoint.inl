@@ -1,6 +1,6 @@
 // Private host checkpoint. No transport handles, addresses or invitations are stored.
 struct CompanySave {
-    static constexpr uint32 Format=2009;
+    static constexpr uint32 Format=2010;
     uint32 magic=0x53475631,version=Format;
     FGuid session,ids[4];
     uint32 users[4]{};
@@ -15,27 +15,28 @@ struct CompanySave {
     bool read(const FString& path){
         TArray<uint8> bytes;
         const auto size=IFileManager::Get().FileSize(*path);
-        constexpr int32 prefix=STRUCT_OFFSET(flight::Run,signature);
-        constexpr int32 delta=sizeof(flight::Run)-prefix;
-        constexpr int32 end=STRUCT_OFFSET(CompanySave,crc)-5*delta;
-        if((size!=sizeof(CompanySave)&&size!=end+4)||!FFileHelper::LoadFileToArray(bytes,*path)||bytes.Num()!=size)return false;
-        if(size==end+4){
+        constexpr int32 old5=STRUCT_OFFSET(flight::Run,signature);
+        constexpr int32 old9=STRUCT_OFFSET(flight::Run,survey);
+        constexpr int32 end=STRUCT_OFFSET(CompanySave,crc);
+        constexpr int32 start=STRUCT_OFFSET(CompanySave,team)+STRUCT_OFFSET(flight::Team,world);
+        const int32 prefix=size==end+4-5*(sizeof(flight::Run)-old5)?old5:old9;
+        const int32 prior=end-5*(int32(sizeof(flight::Run))-prefix);
+        if((size!=sizeof(CompanySave)&&size!=prior+4)||!FFileHelper::LoadFileToArray(bytes,*path)||bytes.Num()!=size)return false;
+        if(size==prior+4){
             const auto* src=bytes.GetData();
-            uint32 old=0;FMemory::Memcpy(&old,src+end,4);
-            if(FCrc::MemCrc32(src,end)!=old)return false;
+            uint32 old=0;FMemory::Memcpy(&old,src+prior,4);
+            if(FCrc::MemCrc32(src,prior)!=old)return false;
             auto* dest=reinterpret_cast<uint8*>(this);
-            constexpr int32 start=STRUCT_OFFSET(CompanySave,team)+STRUCT_OFFSET(flight::Team,world);
             FMemory::Memcpy(dest,src,start);
-            if(version!=2005)return false;
+            if(prefix==old5?version!=2005:(version<2007||version>2009))return false;
             for(int i=0;i<5;++i){
                 auto& run=i?team.heroes[i-1]:team.world;
+                run.signature={};run.survey={};
                 FMemory::Memcpy(static_cast<void*>(&run),src+start+prefix*i,prefix);
-                run.signature={};
             }
-            FMemory::Memcpy(dest+start+5*sizeof(flight::Run),src+start+5*prefix,end-start-5*prefix);
+            FMemory::Memcpy(dest+start+5*sizeof(flight::Run),src+start+5*prefix,prior-start-5*prefix);
             version=Format;crc=hash();
         }else FMemory::Memcpy(this,bytes.GetData(),sizeof(CompanySave));
-        if((version==2007||version==2008)&&crc==hash()){version=Format;crc=hash();}
         if(magic!=0x53475631||version!=Format||finished||crc!=hash()||!session.IsValid()||
            !(roster&1)||roster<3||roster>15||team.current!=0||team.world.nEnemies<0||team.world.nEnemies>flight::MaxEnemies||team.world.route.ending)return false;
         for(int i=0;i<4;++i){

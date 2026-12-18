@@ -51,9 +51,10 @@ struct FenInvitation {
 // detours. The eclipse is rare. A hunt and champion never share a quarry id.
 inline const FenInvitation& invitation(const Act& a,int slot){
     struct Deck {
-        FenInvitation entry[256][5]{};
+        FenInvitation entry[511][5]{};
         Deck(){
-            for(int k=1;k<=255;++k){
+            for(int row=1;row<=510;++row){
+                const int k=(row-1)%255+1;
                 uint32_t rng=uint32_t(k)*0x9e3779b9u;
                 auto draw=[&](int n){
                     rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
@@ -62,11 +63,11 @@ inline const FenInvitation& invitation(const Act& a,int slot){
                 int cards[]={DrownedBell,BloodAltar,WispTrail,LastSurvivors,LostCemetery,
                     ForbiddenRite,ElderHeart,draw(2)?GreatHunt:FallenChampion,CursedChest,SilentHome};
                 int lanes[]={4,5,6,7,8,9};
-                Act sample{};sample.active=true;sample.plan=uint8_t(k);sample.terrain=0x6feb;
+                Act sample{};sample.active=true;sample.plan=uint8_t(k);sample.terrain=row>255?0x6fec:0x6feb;
                 const auto& layout=land(sample);
                 const int night=draw(9)==0?draw(encounterCount(sample)):-1;
                 for(int j=0;j<encounterCount(sample);++j){
-                    auto& dest=entry[k][j];
+                    auto& dest=entry[row][j];
                     const int drawn=draw(10-j);
                     dest.kind=night==j?FalseNight:cards[drawn];
                     cards[drawn]=cards[9-j];
@@ -92,7 +93,7 @@ inline const FenInvitation& invitation(const Act& a,int slot){
                             return x*x+y*y<minDist*minDist;
                         };
                         bool free=true;
-                        for(int i=0;i<j;++i)if(close(entry[k][i].centre,12))free=false;
+                        for(int i=0;i<j;++i)if(close(entry[row][i].centre,12))free=false;
                         for(int i=0;i<supplyCount(sample);++i)if(close(supplyAt(sample,i),5))free=false;
                         if(free)break;
                     }
@@ -101,7 +102,7 @@ inline const FenInvitation& invitation(const Act& a,int slot){
         }
     };
     static const Deck deck;
-    return deck.entry[a.plan][slot];
+    return deck.entry[a.plan+(windingFen(a)?255:0)][slot];
 }
 inline int encounterKind(const Act& a,int slot){return invitation(a,slot).kind;}
 inline V encounterPoint(const Act& a,int slot){return invitation(a,slot).centre;}

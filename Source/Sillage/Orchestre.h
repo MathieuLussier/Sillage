@@ -10,7 +10,7 @@
 struct FOrchestre
 {
     static constexpr int SteamCue=50, PrisonCue=51, SoulCue=52;
-    static constexpr int FileCount=89;
+    static constexpr int FileCount=119;
     struct FVoice { int id; float cursor,pitch,gain,pan; };
     // Offline capture uses the same sample mixer and avoids device timing.
     bool capture=false;
@@ -55,7 +55,7 @@ struct FOrchestre
         Bus.Reset();
     }
     static bool Priority(int id){
-        return id==4||id==11||id==45||id==29||id==44||id==48||id==49||(id>=53&&id<=60)||id==75||id==77||id==86;
+        return id==4||id==11||id==45||id==29||id==44||id==48||id==49||(id>=53&&id<=60)||id==75||id==77||id==86||id==117;
     }
     void Fire(int id,float pitch=1,float gain=1,float pan=0)
     {
@@ -64,7 +64,8 @@ struct FOrchestre
             .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.78f,.41f,.11f,.082f,.88f,.83f,
             .33f,.33f,.295f,
             .44f,.43f,.42f,.48f,.41f,.43f,.47f,.45f, .24f,.25f,.19f,.28f,.23f,.24f,.23f,.22f,
-            .53f,.21f,.25f,.27f,.24f,.24f,.68f,.51f,.67f,.45f,0,0,0,.12f,.49f,.21f,.33f,.64f,.27f,.18f};
+            .53f,.21f,.25f,.27f,.24f,.24f,.68f,.51f,.67f,.45f,0,0,0,.12f,.49f,.21f,.33f,.64f,.27f,.18f,
+            0.18f,0.18f,0.18f,0.18f,0.18f,0.18f,0.18f,0.18f,0.18f,0.56f,0.56f,0.56f,0.56f,0.56f,0.56f,0.56f,0.56f,0.56f,0.59f,0.59f,0.59f,0.59f,0.59f,0.59f,0.59f,0.59f,0.59f,0.285f,0.72f,0.31f};
         static_assert(UE_ARRAY_COUNT(volume)==FileCount);
         const bool fusion=id>=SteamCue&&id<=SoulCue;
         if(Cool[id]>0){
@@ -76,14 +77,15 @@ struct FOrchestre
             return;
         }
         // Reserve headroom for danger signals, even in a group of four.
-        const bool bed=(id>=35&&id<=42)||id==46||(id>=61&&id<=74);
+        const bool bed=(id>=35&&id<=42)||id==46||(id>=61&&id<=74)||id==116||id==118;
         if(Voices.Num()>=(id==44||id==48||id==49?26:Priority(id)?24:bed?13:21))return;
         // The fastest runs sound every other landing. All cues still start on
         // actual contacts. Keep room for the warning and frost transients.
         constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,.041f,.53f,.224f,.12f,3.05f,.78f,
             .71f,.91f,.84f,
             .38f,.52f,.41f,.61f,.62f,.47f,.47f,.36f, .21f,.22f,.23f,.21f,.23f,.22f,.23f,.21f,
-            5.f,3.f,3.f,3.f,3.f,.36f,2.f,2.f,.72f,.72f,0,0,0,.094f,.56f,.12f,.24f,2.7f,.21f,.23f};
+            5.f,3.f,3.f,3.f,3.f,.36f,2.f,2.f,.72f,.72f,0,0,0,.094f,.56f,.12f,.24f,2.7f,.21f,.23f,
+            0.088f,0.088f,0.088f,0.088f,0.088f,0.088f,0.088f,0.088f,0.088f,0.117f,0.117f,0.117f,0.117f,0.117f,0.117f,0.117f,0.117f,0.117f,0.185f,0.185f,0.185f,0.185f,0.185f,0.185f,0.185f,0.185f,0.185f,0.118f,0.44f,0.186f};
         static_assert(UE_ARRAY_COUNT(delays)==FileCount-35);
         Cool[id]=id>=35?delays[id-35]:id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1||id==2?.065f:.042f;
         const float drift=id==44||id==48||id==49?1.f:
@@ -97,21 +99,19 @@ struct FOrchestre
         const float range=danger?28.f:17.f;
         const float gain=1.f-FMath::SmoothStep(3.f,range,FMath::Sqrt(dx*dx+dy*dy));
         int id=flight::cue(kind);
-        if(kind==flight::Fire)id=event.value==2?28:event.value==3?0:27;
+        if(kind==flight::Fire)id=89+FMath::Clamp(int(event.value),0,8);
         if(kind==flight::Kill&&event.c.x>=26&&event.c.x<=33)id=61+int(event.c.x)-26;
         if(kind==flight::FrostBreak)id=43;
         if(kind==flight::SteamBurst)id=SteamCue;
         if(kind==flight::StarPrison)id=PrisonCue;
         if(kind==flight::SoulFire)id=SoulCue;
-        if(kind==flight::PowerWave&&event.c.y<0){
-            // Cast and impact have separate cues. A miss never plays the fracture.
-            Fire(event.c.x==7?28:27,event.c.x==7?1.25f:.81f,gain*.84f,dy/16);
-        }
-        if(kind==flight::PowerCast)id=30+FMath::Clamp(int(event.c.x)-1,0,8)%5;
+        const int hero=FMath::Clamp(int(event.c.x)-1,0,8);
+        if(kind==flight::PowerWave&&event.c.y<0)id=107+hero;
+        if(kind==flight::PowerCast)id=98+hero;
         if(kind==flight::Critical)Fire(26,1,gain,dy/16);
-        if(kind==flight::PowerCast&&event.c.x==9)id=83;
         if(kind==flight::PetStrike)id=84;
         if(kind==flight::PetEnd||kind==flight::BoneBurst)id=85;
+        if(kind==flight::BoneBurst&&event.c.y>0)id=115;
         if(kind==flight::Alarm&&event.value==30)id=86;
         if(kind==flight::Major||(kind==flight::Pulse&&event.c.x>=15))id=87;
         if(kind==flight::ShardGain)id=88;

@@ -465,7 +465,7 @@ void hurt(Run& r,float n,int source){
     n*=1-resistance(r);
     if(r.route.sigils&8)n*=.85f;
     n*=.01f*r.challenge().damage+(r.route.tier==3?.2f:0.f);
-    if(wildFen(r.act))n*=FenDamage;
+    if(wildFen(r.act))n*=FenDamage*r.survey.scale(2);
     // Late Survival hits can pierce a fraction of stacked guard. A dodge still negates the full hit.
     const float absorbed=lower(r.shield,n*(1-.32f*stress));
     r.blocked+=absorbed;
@@ -1038,7 +1038,7 @@ void spawn(Run& r,int type,V p,int elite=-1){
         if(elite>=0)e.r*=1.33f;
     }
     if(group)e.hp*=groupHealth(group->count,r.act.active,type);
-    if(wildFen(r.act))e.hp*=FenLife;
+    if(wildFen(r.act))e.hp*=FenLife*r.survey.scale(type>=15);
     e.hp*=.01f*r.challenge().life+.15f*r.route.tier;
     if(r.route.active){
         if(r.route.flags&&r.route.trail[2]==2&&r.wave>=4)e.hp*=1.2f;
@@ -2036,6 +2036,7 @@ void dealCards(Run& r,const int* seen,int allies,const Run* scene){
     emit(r,Level,r.p);
 }
 } // namespace
+bool adjustTrial(Run& run,int actor,int action){return applyTrial(run,actor,action);}
 
 
 #include "Ranks.inl"
@@ -2258,7 +2259,7 @@ bool valid(const Profile& p){
 }
 bool valid(const Run& r){
     auto finite=[](V v){return len2(v)<=1000000;};
-    if(!r.resonance.valid())return false;
+    if(!r.resonance.valid()||!r.survey.sound())return false;
     if(r.act.active){
         const Act& a=r.act;
         if(!r.route.active||r.route.choosing||r.route.tier||r.rules.challenge||r.wave>5||

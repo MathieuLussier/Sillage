@@ -52,6 +52,7 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         const auto p=team.heroes[seat].p;
         in.aim={c.target.x-p.x,c.target.y-p.y};
         if((mask&(1<<seat))&&c.epoch==state.epoch&&m.cmd.epoch==c.epoch){
+            if(c.tuneSerial!=m.cmd.tuneSerial)Tune(seat,c.tuneAction,now);
             if(c.ping!=m.cmd.ping)mark(seat,c.marker,now);
             in.skill|=c.skill!=m.cmd.skill;
             in.cast|=c.cast!=m.cmd.cast;

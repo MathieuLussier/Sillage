@@ -203,6 +203,19 @@ bool tabFree()const{
 }
 // Always on the Play page. Hover has no network side effect and Enter is
 // deliberately separate from Space, the default dodge binding.
+FString namedAction(FString description){
+    const auto skill=fr(flight::Skills[r.pilot].name);
+    const auto power=fr(flight::Powers[r.pilot].name);
+    if(description.Contains(TEXT("Shift"))||description.Contains(TEXT("Maj"))){
+        description.ReplaceInline(TEXT("Press Shift"),*FString(FString(TEXT("Use "))+skill),ESearchCase::CaseSensitive);
+        description.ReplaceInline(TEXT("Appuyez sur Maj"),*FString(FString(TEXT("Utilisez "))+skill),ESearchCase::CaseSensitive);
+    }
+    description.ReplaceInline(TEXT("Shift"),*skill,ESearchCase::CaseSensitive);
+    description.ReplaceInline(TEXT("Maj"),*skill,ESearchCase::CaseSensitive);
+    for(const auto* term:{TEXT("Right click"),TEXT("right click"),TEXT("Clic droit"),TEXT("clic droit")})
+        description.ReplaceInline(term,*power,ESearchCase::CaseSensitive);
+    return description;
+}
 void pendingPick(){
     if(!r.act.active||!r.reward||r.dead||u.page!=Page::Play||flight::guardianShot(r)>=0)return;
     const int count=r.choice[0]==r.choice[1]?1:r.choice[0]==r.choice[2]?2:3;
@@ -297,7 +310,8 @@ void pendingPick(){
         disc(left-27,base+20,20,ink);
         label(FString(TEXT("+"))+num(levels-1),left-27,base+20,19,gilding,.5f,36);
     }
-    int detail=hover>=0?hover:valid?picked:-1;
+    if(hover>=0)u.inspectChoice=hover;
+    int detail=hover>=0?hover:valid?picked:over(left-265,cy-375,575,338)&&u.inspectChoice<count?u.inspectChoice:-1;
     if(u.compareHand&&(regular||passive||r.gift==flight::Calling||r.gift==flight::Evolution)){
         // Explicit comparison stays in the side column. The centre, dodge,
         // ability keys and the per-seat confirm button all remain available.
@@ -321,7 +335,7 @@ void pendingPick(){
                     picked==i?jade:rarityColor(tier),1,111);
                 box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
                 label(FString(kind)+TEXT("   /   ")+rarity(tier),tx+20,ty+64,18,rarityColor(tier),0,widthPanel-40);
-                paragraph(passive?passiveEffect(id):fr(card.desc),tx+20,ty+84,18,widthPanel-40,pearl,0,true);
+                paragraph(namedAction(passive?passiveEffect(id):fr(card.desc)),tx+20,ty+84,20,widthPanel-40,pearl,0,true);
                 continue;
             }
             label(picked==i?FString(lang(TEXT("Selected"),TEXT("Sélection"))):num(r.stack(id)+1)+TEXT(" / ")+num(flight::cardCap(id)),right-21,ty+28,21,picked==i?jade:pearl,1,111);
@@ -330,7 +344,7 @@ void pendingPick(){
                 TEXT("  /  ")+rarity(flight::powerRarity(r.gift,id));
             label(tag,tx+20,ty+63,17,rarityColor(flight::powerRarity(r.gift,id)),0,222);
             label(rankLine(id,r.stack(id),true),right-18,ty+63,17,fog,1,244);
-            paragraph(rankEffect(id,true),tx+20,ty+84,18,widthPanel-40,pearl,0,true);
+            paragraph(namedAction(rankEffect(id,true)),tx+20,ty+84,20,widthPanel-40,pearl,0,true);
         }
     }else if(detail>=0){
         const int id=r.choice[detail];
@@ -351,7 +365,7 @@ void pendingPick(){
         const int branch=id-flight::NPerks;
         FString family=art?(branch<4?lang(TEXT("Class art"),TEXT("Art de classe")):
             branch<6?lang(TEXT("Weapon"),TEXT("Arme")):branch<8?lang(TEXT("Dodge"),TEXT("Esquive")):
-            branch<10?lang(TEXT("Right click"),TEXT("Clic droit")):lang(TEXT("Shift"),TEXT("Maj"))):
+            branch<10?*fr(flight::Powers[r.pilot].name):*fr(flight::Skills[r.pilot].name)):
             regular?lang(TEXT("General upgrade"),TEXT("Amélioration générale")):
             lang(TEXT("This run only"),TEXT("Pour cette partie"));
         if(regular){
@@ -370,7 +384,8 @@ void pendingPick(){
             }
         }
         if(!regular||(flight::needs(id)&~flight::elements(r)))family+=FString(TEXT("  /  "))+rarity(flight::powerRarity(r.gift,id));
-        constexpr float textSize=24.f, panel=512.f, fit=panel-40.f;
+        info=namedAction(info);
+        constexpr float textSize=27.f, panel=568.f, fit=panel-40.f;
         TArray<FString> words;
         info.ParseIntoArrayWS(words);
         int rows=1;
@@ -381,7 +396,7 @@ void pendingPick(){
             else row=next;
         }
         const FString synergy=regular?cardLink(id):FString();
-        const float h=148+(rows-1)*textSize*1.22f+(synergy.IsEmpty()?0:38);
+        const float h=168+(rows-1)*textSize*1.22f+(synergy.IsEmpty()?0:38);
         const float tx=left+310-panel,ty=cy-57-h;
         tablet(tx,ty,panel,h,opacity(ink,.98f),accent);
         fade(tx+12,ty+9,panel-24,57,opacity(accent,.11f),opacity(accent,0),true);
@@ -389,10 +404,16 @@ void pendingPick(){
         label(family,tx+34,ty+23,19,accent,0,290);
         label(detail==picked?FString(lang(TEXT("Selected"),TEXT("Sélection"))):TEXT("[")+num(detail+1)+TEXT("]"),
             tx+panel-20,ty+23,19,detail==picked?jade:fog,1,97);
-        label(name,tx+20,ty+54,28,pearl,0,fit);
+        label(name,tx+20,ty+54,31,pearl,0,fit);
         box(tx+20,ty+75,fit,1,opacity(accent,.45f));
         label(sub,tx+20,ty+95,20,accent,0,fit);
-        paragraph(info,tx+20,ty+122,textSize,fit,pearl,0,true);
+        paragraph(info,tx+20,ty+130,textSize,fit,pearl,0,true);
+        if(over(tx,ty,panel,h)){
+            u.pickHover=true;
+            if(wordFocus){
+                tipBits=wordFocus;tipName=runeName(wordFocus);tipX=tx+panel*.5f;tipY=ty+h*.5f;tipRun=&r;
+            }
+        }
         if(!synergy.IsEmpty()){
             box(tx+19,ty+h-43,fit,1,opacity(jade,.52f));
             diamond(tx+25,ty+h-23,5,jade);

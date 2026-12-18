@@ -4,7 +4,7 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
     FLinearColor tint,FLinearColor bias,float draw,float strike,float effects)
 {
     const int type=foe.type;
-    const int first=type==11?Cast11_0:type==15?Cast15_0:type==16?Cast16_0:type==17?Cast17_0:Cast20_0;
+    const int first=type==11?Cast11_0:type==15?Cast15_0:type==16?Cast16_0:type==17?Cast17_0:Regent;
     // World-space articulation after body rotation. Coordinates come from
     // normalized Fleet vertices, so the same joint follows every scale.
     const FVector shoulder=type==11?FVector(0,.33153,1.81513):type==15?FVector(0,.26197,.94938):
@@ -30,6 +30,7 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
         }
         if(fury)Show(Glimmer,joint(.27,0,1.13),1.1*size,flare*.22f*effects);
     }
+    if(lich){bias*=.39f;tint*=ink(0xb9c1dc);}
     Show(first,origin,size,tint,bias,torso.Rotator());
     for(int side:{-1,1}){
         auto socket=shoulder,hand=grip;
@@ -68,14 +69,14 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
                 auto silkRot=FRotator(queen?52-11*j:-9+13*j-34*focus,
                     -side*(29+spread+7*sway),side*(14+38*sway));
                 Show(SoulRibbon,back,FVector(1.29+.12*j+.4*focus,.77,.73)*size,
-                    queen?ink(0x94b4ff):ink(0xffcfda),flare*(.037f+.029f*fury),(torso*silkRot.Quaternion()).Rotator());
+                    queen?ink(0x94b4ff):ink(0x811841),flare*(.037f+.029f*fury),(torso*silkRot.Quaternion()).Rotator());
             }
         }
     }
     if(lich&&foe.age>=flight::Entrance){
         const FVector crown=origin+torso.RotateVector(FVector(-.35,0,2.06))*size;
         const auto scale=(.62+.18*fury+.19*focus)*size;
-        Show(Arc,crown,scale,gold*.89f,black,FRotator(70,180,foe.age*52));
+        Show(Arc,crown,scale,flare*.36f,black,FRotator(70,180,foe.age*52));
         if(quality)Show(Glimmer,crown,scale*2.75,flare*.19f*effects);
     }
 }

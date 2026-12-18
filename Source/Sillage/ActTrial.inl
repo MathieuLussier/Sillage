@@ -81,13 +81,19 @@ void ActTour(){
             test->soloGranted==6&&test->records[1][2]==8&&!test->collection.rack.piece(drop)&&!test->collection.rack.worn[flight::gearSlotOf(drop)]&&
             test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
         raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
+        auto oldSurvey=[&](){
+            constexpr int extra=sizeof(flight::Survey);
+            raw.Reset();append(0,a-extra);append(a,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
+            uint32 oldCRC=FCrc::MemCrc32(raw.GetData(),raw.Num());
+            raw.Append(reinterpret_cast<uint8*>(&oldCRC),4);while(raw.Num()%8)raw.Add(0);
+        };
         sample->Version=21;
         sample->collection.rack.pages=3;
         sample->collection.rack.store(0,uint16(1|(3<<6)));
         sample->collection.rack.store(0,uint16(1|(3<<6)));
         sample->Checksum=sample->Hash();
-        raw.Reset();append(0,sizeof(FVoyage));
-        Check(test->ReadBytes(raw)&&test->Version==23&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
+        oldSurvey();
+        Check(test->ReadBytes(raw)&&test->Version==24&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
             test->collection.rack.pages==3&&test->collection.rack.reserve[0].piece&&
             test->collection.worn().pieces[flight::gearSlotOf(drop)]&&test->Active&&test->otherActive,
             TEXT("v21 preserves equipment, vault, preferences and both slots"));
@@ -95,8 +101,8 @@ void ActTour(){
         sample->Version=22;sample->Run.act.quality[0]=1;
         sample->Run.rules.reserved[1]=3;
         sample->collection.rack.reliquary=uint16(4|(11<<6)|(2<<4));
-        sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
-        Check(test->ReadBytes(raw)&&test->Version==23&&test->Run.shieldCap()==70&&
+        sample->Checksum=sample->Hash();oldSurvey();
+        Check(test->ReadBytes(raw)&&test->Version==24&&test->Run.shieldCap()==70&&
               test->collection.rack.reliquary&&test->Run.act.terrain==0x6fea&&!flight::wideFen(test->Run.act)&&
               test->Active&&test->otherActive,TEXT("v22 keeps both save slots, tools, fourth amulet and previous banks"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v22 rejects damaged record"));
@@ -107,12 +113,15 @@ void ActTour(){
         marsh.beat[5]=(6<<14)|(1<<17);
         flight::encounterClock(marsh,1)=.75f;
         sample->Run.p=flight::encounterPoint(marsh,1);
-        sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
+        sample->Checksum=sample->Hash();oldSurvey();
         Check(test->ReadBytes(raw)&&test->Run.act.beat[0]==marsh.beat[0]&&
               flight::encounterStage(test->Run.act,0)==6&&flight::encounterStage(test->Run.act,1)==1&&
               flight::encounterDelay(test->Run.act,1)==.75f&&!flight::wideFen(test->other.act),
               TEXT("v23 pending objective, own receipt and old second slot"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v23 rejects damaged record"));
+        sample->Version=24;sample->Run.survey.reveal({55,4});sample->Checksum=sample->Hash();
+        raw.Reset();append(0,sizeof(FVoyage));
+        Check(test->ReadBytes(raw)&&test->Run.survey.knows({55,4}),TEXT("v24 personal map survives a save"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }
@@ -148,7 +157,7 @@ void ActTour(){
         bool articulated=true;
         constexpr int captains[]={11,15,16,17,20};
         constexpr int bodies[]={FWindStage::Cast11_0,FWindStage::Cast15_0,FWindStage::Cast16_0,
-            FWindStage::Cast17_0,FWindStage::Cast20_0};
+            FWindStage::Cast17_0,FWindStage::Regent};
         for(int j=0;j<5;++j){
             flight::Enemy foe{};
             foe.type=captains[j];foe.hp=foe.maxHp=500;foe.age=4;
@@ -225,6 +234,12 @@ void ActTour(){
         Shot(TEXT("hover"));
     }
     if(frame==77)Key(EKeys::One);
+    if(frame>=79&&frame<=82){
+        // The localized word wraps to the second line in French.
+        ui.mouse=d.Options.french?FVector2D(ui.output.X*(853./1280.),ui.output.Y*(490./720.)):
+            FVector2D(ui.output.X*(1135./1280.),ui.output.Y*(464./720.));
+    }
+    if(frame==82)Shot(TEXT("shield-note"));
     if(frame==84){
         Check(ui.previewCard==0,TEXT("Select medallion without confirming"));
         Check(ui.page==Page::Play&&r.reward&&ui.pickOpen,TEXT("Act I upgrade"));
@@ -444,5 +459,73 @@ void ActTour(){
             Shot(shots[part]);
         }
     }
-    if(frame==892)StopQA();
+    if(frame>=892&&frame<932){
+        const int grade=(frame-892)/8;
+        if((frame-892)%8==0){
+            // Find a real drop of each tier on the same plan. This exercises
+            // the HUD preview, personal reward and mesh using one source.
+            uint32 seed=1;int slot=0;
+            for(;seed<300000;++seed)if(flight::fenPlan(seed)==flight::fenPlan(91321)&&
+                flight::grade(flight::actPiece(seed,7,0,slot,0,flight::actSource(7)))==grade)break;
+            flight::start(r,d.Profile,seed,6);flight::beginAct(r);
+            ui.page=Page::Play;ui.pickOpen=false;ui.compareHand=false;
+            r.p=flight::chamber(r.act,7,2);r.act.done=r.act.started=r.act.loot=128;
+            r.act.beat[5]=12;r.act.cache[7]=r.p;r.act.cache[7].y-=5.25f;
+            Check(seed<300000&&r.act.quality[7]==grade,TEXT("Coffer grade matches personal drop"));
+        }
+        const TCHAR* grades[]={TEXT("cedar"),TEXT("leaf"),TEXT("tide"),TEXT("night"),TEXT("sun")};
+        if((frame-892)%8==6)Shot(grades[grade]);
+    }
+    if(frame==932){
+        flight::start(r,d.Profile,91321,6);flight::beginAct(r);
+        ui.completionAt=-10;ui.completedSite=-1;ui.seenSites=-1;
+        Check(!r.survey.knows(flight::land(r.act).sites[2].p),TEXT("Opposite bank initially hidden"));
+        ui.mouse=FVector2D(ui.output.X*.92,ui.output.Y*.30);Key(EKeys::LeftMouseButton);
+    }
+    if(frame==938){Check(ui.actChart,TEXT("Map click"));Shot(TEXT("map-start"));}
+    if(frame==940)Key(EKeys::Escape);
+    if(frame==942){Check(!ui.actChart&&ui.page==Page::Play,TEXT("Map closes before pause"));Key(EKeys::F8);}
+    if(frame==943||frame==945){
+        const auto pos=frame==943?FVector2D(395,248):FVector2D(464,315);
+        ui.mouse=FVector2D(ui.output.X*pos.X/1600.,ui.output.Y*pos.Y/900.);
+        Key(EKeys::LeftMouseButton);
+    }
+    if(frame==947){
+        Check(ui.trialPanel,TEXT("Playtest shortcut"));
+        Check(r.survey.enabled&&r.survey.factor[0]==110&&r.survey.revision==2,TEXT("Host granted playtest and scaled life by click"));
+        Shot(TEXT("playtest"));
+    }
+    if(frame==949)Key(EKeys::F1);
+    if(frame==955){Check(ui.termsOpen&&!ui.trialPanel,TEXT("Combat glossary shortcut"));Shot(TEXT("glossary"));}
+    if(frame==957)Key(EKeys::Escape);
+    if(frame==959){
+        flight::start(r,d.Profile,91321,6);flight::beginAct(r);
+        const auto a=flight::chamber(r.act,7,0),b=flight::chamber(r.act,7,1);
+        const double len=FMath::Sqrt(FMath::Square(a.x-b.x)+FMath::Square(a.y-b.y));
+        r.p={a.x+float((a.x-b.x)*7.2/len),a.y+float((a.y-b.y)*7.2/len)};
+    }
+    if(frame==965)Shot(TEXT("brazier"));
+    if(frame==967){
+        flight::start(r,d.Profile,91321,6);flight::beginAct(r);
+        ui.completionAt=-10;ui.completedSite=0;ui.noticeUntil=ui.callTime=0;
+    }
+    if(frame==973)Shot(TEXT("fork"));
+    if(frame>=974&&frame<1064&&!(r.act.started&4)){
+        // Advance regular player inputs through the simulation. Never set the
+        // hero position or paint unexplored map cells for the survey capture.
+        for(int i=0;i<20&&!(r.act.started&4);++i){
+            const auto target=flight::marchWaypoint(r.act,r.p,2);
+            const float x=target.x-r.p.x,y=target.y-r.p.y;
+            const float dist=FMath::Max(.001f,FMath::Sqrt(x*x+y*y));
+            flight::Input move{};move.move={x/dist,y/dist};flight::step(r,move);
+        }
+    }
+    if(frame==1064){
+        const auto& map=flight::land(r.act);
+        Check((r.act.started&4)&&r.survey.knows(map.node[0])&&r.survey.knows(map.node[2])&&
+            !r.survey.knows(map.node[1])&&!r.survey.knows(map.node[4]),TEXT("Walked to Crossroads, Watch and boss still hidden"));
+        Key(EKeys::M);
+    }
+    if(frame==1069){Check(ui.actChart,TEXT("Map shortcut"));Shot(TEXT("map"));}
+    if(frame==1072)StopQA();
 }

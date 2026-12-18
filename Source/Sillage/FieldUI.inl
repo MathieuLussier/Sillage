@@ -154,29 +154,39 @@ const TCHAR* landmark(int site)const{
 float marchDistance(flight::V at)const{
     return FMath::Sqrt(FMath::Square(r.p.x-at.x)+FMath::Square(r.p.y-at.y));
 }
-void marchChart(float x,float y,int goal){
+void marchChart(float x,float y,int goal,bool large=false){
     const auto& a=r.act;
-    constexpr float w=198,h=272;
+    const float w=large?738:198,h=large?568:272;
     const bool hot=over(x,y,w,h);
-    tablet(x,y,w,h,opacity(ink,hot?.94f:.76f),opacity(brass,.84f));
+    tablet(x,y,w,h,hex(0x040910),opacity(brass,hot?.94f:.64f));
     const float cx=x+w*.5f,cy=y+h*.5f;
     const auto& chart=flight::land(a);
     const bool wild=flight::wildFen(a);
-    auto place=[cx,cy,wild,wide=flight::wideFen(a)](flight::V p){
+    auto place=[cx,cy,wild,large,wide=flight::wideFen(a),basin=flight::windingFen(a)](flight::V p){
+        if(basin)return large?XY(cx+1.68f*p.y,cy-1.68f*(p.x+54.f)):XY(cx+.438f*p.y,cy-.95f*(p.x+57.f));
+        if(large)return XY(cx+1.88f*p.y,cy-1.88f*(p.x+54.f));
         if(wide)return XY(cx+.531f*p.y,cy-.95f*(p.x+57.f));
         return wild?XY(cx+.723f*p.y,cy-.95f*(p.x+57.f)):XY(cx+1.99f*p.y,cy-1.76f*p.x);
     };
     const float pulse=.5f+.5f*FMath::Cos(3*u.time);
     if(wild){
-        for(int k=0;k<flight::FenSpans;++k){
+        for(int pass=0;pass<2;++pass)for(int k=0;k<chart.spanCount;++k){
             auto& e=chart.spans[k];
-            if(((k>=27&&k<32)||(k>=21&&k<24&&chart.paths[7].a==6))&&!flight::drownedVault(a)&&!((a.taken|a.started)&64))continue;
-            const auto from=place(chart.node[e.a]),to=place(chart.node[e.b]);
-            const bool main=k<12;
+            if(!flight::windingFen(a)&&((k>=27&&k<32)||(k>=21&&k<24&&chart.paths[7].a==6))&&!flight::drownedVault(a)&&!((a.taken|a.started)&64))continue;
+            const auto start=chart.node[e.a];
+            const bool main=k<12||(k>=34&&k<38);
             const Color hue=main?amber:jade;
-            line(from,to,opacity(hue,.12f),e.radius*1.65f);
-            if(main)line(from,to,opacity(amber,k/3<goal?.93f:.52f),2);
-            else for(int j=0;j<4;++j)line(from+(to-from)*(j/4.),from+(to-from)*((j+.54)/4.),opacity(jade,.87f),1.5f);
+            const int n=FMath::Max(2,FMath::CeilToInt(1.f/FMath::Sqrt(e.inverse)/3.f));
+            auto sample=[&](int j){return flight::V{start.x+e.axis.x*j/n,start.y+e.axis.y*j/n};};
+            for(int j=0;j<n;++j){
+                auto prev=sample(j),q=sample(j+1);
+                if(!r.survey.knows(prev)||!r.survey.knows(q))continue;
+                auto from=place(prev),to=place(q);
+                const auto mid=(from+to)*.5;
+                const float radius=FMath::Max(1.5f,e.radius*(large?1.82f:.68f));
+                if(!pass)disc(mid.X,mid.Y,radius,main?hex(0x403526):hex(0x143639));
+                else line(from,to,opacity(hue,.8f),large?2.7f:1.6f);
+            }
         }
     }else for(const auto& path:chart.paths){
         const auto from=place(flight::land(r.act).sites[path.a].p),to=place(flight::land(r.act).sites[path.b].p);
@@ -188,7 +198,11 @@ void marchChart(float x,float y,int goal){
     int hover=-1;
     for(int i=0;i<flight::SiteCount;++i){
         if(i==6&&!(wild&&flight::drownedVault(a))&&!((a.taken|a.started)&64))continue;
-        const auto point=place(flight::land(r.act).sites[i].p);
+        const auto gate=flight::dungeon(a,i)?flight::chamber(a,i,0):chart.sites[i].p;
+        const auto active=flight::dungeon(a,i)?flight::chamber(a,i,flight::hallStep(a,i)):gate;
+        const auto target=(a.loot&(1<<i))?a.cache[i]:r.survey.knows(active)?active:gate;
+        if(wild&&!r.survey.knows(target))continue;
+        const auto point=place(target);
         const float xx=point.X,yy=point.Y;
         const bool clear=i==0||(a.done&(1<<i));
         const bool loot=a.loot&(1<<i);
@@ -221,6 +235,7 @@ void marchChart(float x,float y,int goal){
     if(!(a.started&16))for(int slot=0;slot<flight::encounterCount(a);++slot){
         const int phase=flight::encounterStage(a,slot);
         if(!phase||phase==7||(a.beat[0]&flight::encounterFlag(slot)))continue;
+        if(!r.survey.knows(phase==6?flight::encounterPoint(a,slot):flight::encounterGoal(a,slot)))continue;
         const auto point=place(phase==6?flight::encounterPoint(a,slot):flight::encounterGoal(a,slot));
         diamond(point.X,point.Y,7,ink);
         if(phase==6)star(point.X,point.Y,6,gilding);
@@ -242,6 +257,7 @@ void marchChart(float x,float y,int goal){
     const auto player=place(r.p);
     diamond(player.X,player.Y,7,ink);diamond(player.X,player.Y,5,pearl);
     ring(player.X,player.Y,7,pearl,16,0,1.6f);
+    if(large){y-=19;x+=63;}
     if(taskHover>=0){
         const bool paid=flight::encounterStage(a,taskHover)==6;
         const auto at=paid?flight::encounterPoint(a,taskHover):flight::encounterGoal(a,taskHover);
@@ -270,8 +286,8 @@ void marchChart(float x,float y,int goal){
 }
 void actNavigation(float t,float y,float b){
     const auto& a=r.act;
-    int goal=1;
-    while(goal<4&&(a.done&(1<<goal)))++goal;
+    const int goal=flight::nearestObjective(a,r.p);
+    const bool fork=flight::windingFen(a)&&!(a.done&6);
     int site=goal;
     float nearest=17;
     for(int i=5;i<flight::SiteCount;++i){
@@ -318,10 +334,12 @@ void actNavigation(float t,float y,float b){
         if(!(a.done&(1<<j)))diamond(px,y+13,3,ink);
     }
     crest(x+226,y+13,10,goal==4?amber:brass);
-    label(landmark(site),x+19,y+47,25,pearl,0,287);
-    label(num(FMath::RoundToInt(dist))+TEXT(" m"),t-9,y+47,22,tone,1,67);
+    const bool atFork=fork&&site==goal&&!started&&marchDistance(flight::land(a).sites[0].p)<22.f;
+    label(atFork?lang(TEXT("Two crossings"),TEXT("Les deux rives")):landmark(site),x+19,y+47,25,pearl,0,287);
+    if(!atFork)label(num(FMath::RoundToInt(dist))+TEXT(" m"),t-9,y+47,22,tone,1,67);
     FString task;
-    if(relic)task=lang(TEXT("Open your treasure chest"),TEXT("Ouvrez votre coffre de butin"));
+    if(atFork)task=lang(TEXT("Watch or Crossroads   •   Either order"),TEXT("Guet et Carrefour   •   Ordre libre"));
+    else if(relic)task=lang(TEXT("Open your treasure chest"),TEXT("Ouvrez votre coffre de butin"));
     else if(hall<2)task=hall?lang(TEXT("Light the gallery brazier   2/2"),TEXT("Allumez le brasier de la galerie   2/2")):
         lang(TEXT("Light the entrance brazier   1/2"),TEXT("Allumez le brasier de l’entrée   1/2"));
     else if(flight::wideFen(a)&&!started&&flight::dungeon(a,site)&&a.live[site]>0){
@@ -354,7 +372,8 @@ void actNavigation(float t,float y,float b){
                 site==3&&leader?lang(TEXT("Slay the captain"),TEXT("Terrassez le capitaine")):
                 site==2?lang(TEXT("Clear the crossing"),TEXT("Libérez le Carrefour")):
                 lang(TEXT("Repel the siege"),TEXT("Repoussez le siège"));
-            task=FString(action)+TEXT("   •   ")+num(a.beat[site])+TEXT("/")+num(flight::marchPacks(site));
+            task=FString(action)+lang(TEXT("   •   Wave "),TEXT("   •   Vague "))+num(FMath::Clamp(1+(a.beat[site]-1)/6,1,3))+TEXT("/3");
+            for(int wave=0;wave<3;++wave)gauge(x+18+wave*121,y+100,114,5,FMath::Clamp(a.beat[site]-wave*6,0,6),6,wave==2?amber:jade);
         }
     }else if(site==4)task=started?lang(TEXT("Defeat the guardian"),TEXT("Terrassez le gardien")):
         lang(TEXT("Approach the crown"),TEXT("Rejoignez la couronne"));
@@ -365,19 +384,36 @@ void actNavigation(float t,float y,float b){
     label(task,x+19,y+81,21,tone,0,350);
     if(flight::dungeon(a,site)){
         for(int k=0;k<3;++k)gauge(x+19+k*120,y+101,113,5,k<2?float(hall>k):percent,1,k<2?amber:jade);
-    }else if(holding||site==6)gauge(x+20,y+101,355,4,percent,1,tone);
+    }else if(started&&site>=1&&site<=3&&percent<1.f&&!relic){}
+    else if(holding||site==6)gauge(x+20,y+101,355,4,percent,1,tone);
     else flourish(x+198,y+100,125,opacity(tone,.79f));
     const float mapX=t-186,mapY=y+162;
     bool mapKey=true;
     for(int i=0;i<BindCount;++i)if(s.key(i)==EKeys::M)mapKey=false;
-    if((mapKey&&u.key==EKeys::M)||hit(mapX,y+127,198,30)){u.actChart=!u.actChart;u.sound=1;}
+    if((mapKey&&u.key==EKeys::M)||(!u.pickOpen&&(hit(mapX,y+127,198,30)||(!u.actChart&&hit(mapX,mapY,198,272))))){
+        u.actChart=!u.actChart;u.termsOpen=u.trialPanel=false;u.sound=1;
+    }
     const Color mapTint=over(mapX,y+127,198,30)?jade:fog;
     tablet(mapX,y+127,198,30,opacity(ink,.83f),steel);
     label((mapKey?FString(TEXT("M    ")):FString())+lang(TEXT("Map"),TEXT("Carte")),mapX+16,y+142,19,mapTint,0,138);
     arrow(t-8,y+142,u.actChart?1:-1,mapTint,6);
-    if(u.actChart)marchChart(mapX,mapY,goal);
+    if(!u.actChart)marchChart(mapX,mapY,goal);
     // Use a ground-plane vector for distant targets that may be behind the camera.
-    if(dist>(relic?2.5f:hall<2?5.3f:started?flight::marchReach(a,site):flight::fenRadius(a,site))){
+    if(atFork){
+        for(int bankId:{1,2}){
+            const auto target=flight::marchWaypoint(a,r.p,bankId);
+            const auto dir=XY(target.y-r.p.y,r.p.x-target.x).GetSafeNormal();
+            const XY edge(-dir.Y,dir.X);
+            const auto tip=XY(800,450)+dir*(215+3*FMath::Sin(u.time*3));
+            const auto color=bankId==1?amber:jade;
+            ring(tip.X,tip.Y,17,ink,24,0,4);
+            ring(tip.X,tip.Y,17,color,24,0,1.7f);
+            tri(tip+dir*10,tip-dir*5+edge*7,tip-dir*5-edge*7,color);
+            const auto caption=tip+XY(0,36);
+            tablet(caption.X-78,caption.Y-14,156,28,opacity(ink,.91f),steel);
+            label(landmark(bankId),caption.X,caption.Y,19,color,.5f,141);
+        }
+    }else if(dist>(relic?8.f:hall<2?5.3f:started?flight::marchReach(a,site):flight::fenRadius(a,site))){
         const auto destination=relic||hall<2?focus:flight::marchWaypoint(a,r.p,site);
         const XY vector(destination.y-r.p.y,r.p.x-destination.x);
         const auto dir=vector.GetSafeNormal();
@@ -392,7 +428,7 @@ void actNavigation(float t,float y,float b){
     if(!optional&&s.hints&&r.seconds<8&&!a.started&&u.noticeUntil<=u.time&&u.callTime<=0){
         tablet(557,b-206,486,65,opacity(ink,.88f),brass);
         label(actTitle(),800,b-186,22,amber,.5f,456);
-        label(lang(TEXT("Follow the lanterns to the Watch"),TEXT("Suivez les lanternes jusqu’au Guet")),
+        label(fork?lang(TEXT("Choose a bank or split up"),TEXT("Choisissez une rive ou séparez-vous")):lang(TEXT("Follow the lanterns to the Watch"),TEXT("Suivez les lanternes jusqu’au Guet")),
             800,b-159,20,pearl,.5f,456);
     }
 }
@@ -480,7 +516,7 @@ void actPouch(float b){
         const float d=marchDistance(point);
         if(d<nearest){nearest=d;nearby=i;}
         if(d<19){
-            const auto mark=hud.Project(FVector(point.x*100,point.y*100,248));
+            const auto mark=hud.Project(FVector(point.x*100,point.y*100,308));
             const float left=float(mark.X/scale-x0)-78,topY=float(mark.Y/scale-y0)-14;
             if(left<25||left>1410||topY<121||topY>695)continue;
             const auto tone=rarityColor(a.quality[i]);
@@ -507,7 +543,7 @@ void actPouch(float b){
         slotBadge(x+37,y-47,20,flight::gearSlotOf(index),tone);
         label(pieceName(index),x+76,y-61,23,tone,0,242);
         label(rarity(flight::grade(piece)),x+471,y-61,20,tone,1,143);
-        const FString hint=nearby?FString(lang(TEXT("Walk to the chest   •   "),TEXT("Rejoignez le coffre   •   ")))+num(FMath::CeilToInt(nearest))+TEXT(" m"):
+        const FString hint=nearby?FString(lang(TEXT("Walk to the chest   •   "),TEXT("Rejoignez le coffre   •   ")))+num(FMath::RoundToInt(nearest))+TEXT(" m"):
             FString(lang(TEXT("Pending   •   Finish the act to keep it"),TEXT("En attente   •   Terminez l’acte pour la garder")));
         label(hint,x+76,y-31,20,pearl,0,395);
     }

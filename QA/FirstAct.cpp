@@ -64,7 +64,7 @@ static bool play(int count,int pilot,unsigned seed){
     }
     return w.act.won();
 }
-static bool solo(int pilot,bool explore){
+static bool solo(int pilot,bool explore,bool reverse=false){
     start(view,{},11367+pilot,pilot);beginAct(view);
     constexpr int stops[]={1,5,1,6,2,7,3,8,3,4};
     int index=0;
@@ -81,9 +81,14 @@ static bool solo(int pilot,bool explore){
                 in=detour(view,site,frame,0);
             }
         }
+        if(reverse&&!(view.act.done&4))in=detour(view,2,frame,0);
+        if(reverse&&!(view.act.done&6))assert(!(view.act.started&2));
         step(view,in);
+        if(reverse&&((view.act.done&6)==2))assert(false);
+        if(reverse&&(view.act.done&6)!=6)assert(!(view.act.started&8));
         if(frame%41==0)assert(valid(view));
     }
+    if(reverse)std::printf("Crossroads first: ");
     printf("solo pilot=%d detours=%d seconds=%d level=%d kills=%d done=%d bag=%d won=%d\n",pilot,int(explore),view.seconds,view.level,view.kills,view.act.done,view.act.taken,int(view.act.won()));
     assert(valid(view));
     Collection book;Profile profile;int receipt=0;
@@ -150,6 +155,10 @@ int main(){
     for(int i=0;i<NPilots;++i)direct+=solo(i,false);
     for(int i:{5,4,8,0})complete+=solo(i,true);
     printf("solo %d/9 direct and %d/4 with every detour\n",direct,complete);
+    int reverse=0;
+    for(int i:{5,4,8,0})reverse+=solo(i,false,true);
+    std::printf("PASS order Crossroads, Watch, Gate, guardian: %d/4 victories\n",reverse);
+    assert(reverse>0);
     int chests=0;
     for(unsigned seed:{141u,582u,619u,912u})for(int swap:{0,1})chests+=raid(seed,swap);
     printf("duo both heroes collected the dungeon chest in %d/8 trials\n",chests);

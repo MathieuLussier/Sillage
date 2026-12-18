@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=23;
+    static constexpr uint32 CurrentVersion=24;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -58,7 +58,7 @@ struct FVoyage
         FMemory::Memcpy(dest+a,src+a-RunDelta,b-a-RackDelta);
         FMemory::Memcpy(dest+b,src+b-RunDelta-RackDelta,c-b-RunDelta);
         FMemory::Memcpy(dest+c,src+c-2*RunDelta-RackDelta,STRUCT_OFFSET(FVoyage,Checksum)-c);
-        Run.signature={};other.signature={};
+        Run.signature={};other.signature={};Run.survey={};other.survey={};
         const auto buildings=collection.rack.buildings;
         const auto endings=collection.endings;
         collection=flight::Collection{};collection.rack.buildings=buildings;collection.endings=endings;
@@ -66,23 +66,27 @@ struct FVoyage
     }
     bool ReadBytes(const TArray<uint8>& bytes)
     {
-        if(bytes.Num()==sizeof(FVoyage))
-        {
+        if(bytes.Num()==sizeof(FVoyage)){
             FMemory::Memcpy(this,bytes.GetData(),sizeof(FVoyage));
-
-            // v21 through v23 have identical offsets. Authenticate the original bytes
-            // before upgrading. Never run the one-off v20 inventory reset here.
-            if(Version==22){
-                if(Hash()!=Checksum||flight::wideFen(Run.act)||flight::wideFen(other.act))return false;
-                Version=CurrentVersion;Checksum=Hash();
-            }
-            if(Version==21){
-                if(Hash()!=Checksum||collection.rack.reliquary||Run.rules.reserved[1]||other.rules.reserved[1])return false;
-                Version=CurrentVersion;Checksum=Hash();
-            }
-            return Version==CurrentVersion && Sound();
+            return Version==CurrentVersion&&Sound();
         }
-        return false;
+        constexpr int32 extra=sizeof(flight::Survey);
+        constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),c=STRUCT_OFFSET(FVoyage,otherActive);
+        constexpr int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*extra;
+        if(bytes.Num()!=sizeof(FVoyage)-2*extra)return false;
+        const auto* src=bytes.GetData();
+        uint32 crc=0;FMemory::Memcpy(&crc,src+end,4);
+        if(FCrc::MemCrc32(src,end)!=crc)return false;
+        auto* dest=reinterpret_cast<uint8*>(this);
+        FMemory::Memcpy(dest,src,a-extra);
+        if(Version<21||Version>23)return false;
+        FMemory::Memcpy(dest+a,src+a-extra,c-a-extra);
+        FMemory::Memcpy(dest+c,src+c-2*extra,STRUCT_OFFSET(FVoyage,Checksum)-c);
+        Run.survey={};other.survey={};
+        if(Version==22&&(flight::wideFen(Run.act)||flight::wideFen(other.act)))return false;
+        if(Version==21&&(collection.rack.reliquary||Run.rules.reserved[1]||other.rules.reserved[1]))return false;
+        Version=CurrentVersion;Checksum=Hash();
+        return Sound();
     }
     bool Decode()
     {
@@ -145,7 +149,7 @@ struct FLedger
     FString Path(int n) const { return Folder/(n ? TEXT("A.sav"):TEXT("B.sav")); }
     bool Open(bool QA)
     {
-        Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet5"));
+        Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet6"));
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
         int32 slot=0;
@@ -171,7 +175,7 @@ struct FLedger
         if(!QA&&!Data.Serial&&!BadCopies){
             FString prior=FPaths::ProjectSavedDir()/TEXT("Carnet2");
             bool recent=false;
-            for(const TCHAR* root:{TEXT("Carnet4"),TEXT("Carnet3")}){
+            for(const TCHAR* root:{TEXT("Carnet5"),TEXT("Carnet4"),TEXT("Carnet3")}){
                 const FString folder=FPaths::ProjectSavedDir()/root;
                 if(!IFileManager::Get().FileExists(*(folder/TEXT("A.sav")))&&
                    !IFileManager::Get().FileExists(*(folder/TEXT("B.sav"))))continue;

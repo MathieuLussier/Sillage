@@ -36,7 +36,38 @@ static int frontSeats(const Run& r,int site){
 }
 static float keeperLife(const Act& a,int type){
     if(!wideFen(a))return 1.f;
+    if(windingFen(a)){
+        if(type==20)return 1.13f;
+        if(type==11||type==15)return 1.32f;
+    }
     return type==16?1.15f:type==17?1.51f:type==18?1.10f:1.f;
+}
+// Changes are incremental, authoritative and bounded, never raw client values.
+// 1 host lock/unlock, 2 defaults, 3..12 +/- per slider.
+bool applyTrial(Run& r,int actor,int action){
+    auto& t=r.survey;
+    if(!r.act.active||r.act.won()||actor<0||actor>=4||action<1||action>12)return false;
+    if(action==1){
+        if(actor)return false;
+        t.enabled^=1;
+    }else if(!t.enabled)return false;
+    const auto prior=t;
+    if(action==2||(action==1&&!t.enabled)){for(auto& f:t.factor)f=100;}
+    if(action>=3){
+        auto& f=t.factor[(action-3)/2];
+        const int next=int(f)+((action&1)?-10:10);
+        if(next<50||next>250)return false;
+        f=uint16_t(next);
+    }
+    for(int j=0;j<r.nEnemies;++j){
+        auto& e=r.enemies[j];
+        const int key=e.type>=15;
+        if(t.factor[key]!=prior.factor[key]){
+            const float ratio=float(t.factor[key])/prior.factor[key];
+            e.maxHp*=ratio;e.hp*=ratio;
+        }
+    }
+    ++t.revision;t.actor=uint8_t(actor);return true;
 }
 static void resizeFronts(Run& r){
     if(!group)return;
@@ -46,7 +77,7 @@ static void resizeFronts(Run& r){
         if(!site)continue;
         if(!seats[site])seats[site]=frontSeats(r,site);
         auto& foe=r.enemies[j];
-        const float capacity=frontHealth(site,foe.type,foe.elite,seats[site])*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,foe.type)*packLife(foe);
+        const float capacity=frontHealth(site,foe.type,foe.elite,seats[site])*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,foe.type)*packLife(foe)*r.survey.scale(foe.type>=15);
         if(foe.maxHp==capacity||foe.maxHp<=0)continue;
         foe.hp=lower(capacity,foe.hp/foe.maxHp*capacity);
         foe.maxHp=capacity;
@@ -62,7 +93,7 @@ static bool enlist(Run& r,int site,int type,V p,int elite=-1){
     r.act.origins[at]=uint8_t(site);
     if(site){
         ++r.act.live[site];
-        foe.maxHp=foe.hp=frontHealth(site,type,elite,frontSeats(r,site))*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,type);
+        foe.maxHp=foe.hp=frontHealth(site,type,elite,frontSeats(r,site))*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,type)*r.survey.scale(type>=15);
     }else if(group){
         // Short-lived patrols and summons only sample their own party at spawn.
         const int seats=higher(1,marchParty(r,foe.p,18));
@@ -158,7 +189,7 @@ static void secureMarch(Run& r,int site,V point){
     if(site<=3){a.next[site]=GateLift;emit(r,Pulse,point,6.f);}
     earn(r,site==4?24:site==6?3:8);
     if(site<4){
-        r.wave=site+1;
+        r.wave=windingFen(a)?1+int(bool(a.done&2))+int(bool(a.done&4))+int(bool(a.done&8)):site+1;
         int old=group?group->current:0;
         for(int j=0;j<(group?4:1);++j){
             if(group)group->select(j);
@@ -296,6 +327,11 @@ static void ambushRoad(Run& r){
     }
 }
 static void marchStep(Run& r,bool interact=false){
+    if(!group)r.survey.reveal(r.p);
+    else for(int j=0;j<4;++j)if(group->connected&(1<<j)){
+        const auto& h=group->current==j?r:group->heroes[j];
+        if(!h.dead)r.survey.reveal(h.p);
+    }
     if(wideFen(r.act))encounterStep(r,interact);
     if(wildFen(r.act)){wakeHall(r,6);wakeHall(r,7);ambushRoad(r);}
     auto& a=r.act;
@@ -306,7 +342,7 @@ static void marchStep(Run& r,bool interact=false){
     // The road remains alive between objectives, with bounded traffic per group.
     const int players=group?group->count:1;
     if(decay(a.patrol)==0&&!(a.started&16)){
-        a.patrol=players>1?3.75f:5.5f;
+        a.patrol=(players>1?3.75f:5.5f)/r.survey.scale(3);
         for(int j=0;j<(group?4:1)&&r.nEnemies<12+players*3;++j){
             if(group&&!(group->connected&(1<<j)))continue;
             const auto& hero=group&&j!=group->current?group->heroes[j]:r;
@@ -324,12 +360,17 @@ static void marchStep(Run& r,bool interact=false){
             if(!strength)continue;
             const V ahead=normal(hero.velocity,randomPos(r,1));
             V p=walkRoom(r,hero.p,hero.p+rot(ahead,random01(r)*2.f-1.f)*12,.6f);
-            if(!nearMarch(r,p,5)){
+            if(!nearMarch(r,p,6.7f)){
                 const int roll=toss(r,6);
-                enlist(r,0,roll==5?4:roll%3,p);
-                if(strength>1&&(roll==5||roll==4||wideFen(a))){
-                    const V flank=walkRoom(r,p,p+side(ahead)*3.5f,.5f);
-                    if(!nearMarch(r,flank,4))enlist(r,0,roll==5?4:5,flank);
+                const int base=strength>1&&(roll>=4||wideFen(a))?2:1;
+                const float wanted=base*r.survey.scale(4);
+                int amount=int(wanted);
+                if(wanted>amount&&random01(r)<wanted-amount)++amount;
+                for(int f=0;f<amount&&r.nEnemies<MaxEnemies;++f){
+                    const float flank=(f%2?1.f:-1.f)*((f+1)/2)*2.6f;
+                    const auto where=f?walkRoom(r,p,p+side(ahead)*flank,.5f):p;
+                    if(!nearMarch(r,where,6.3f)&&(!f||len2(where-p)>1.f)&&
+                        enlist(r,0,roll==5?4:f?5:roll%3,where))emit(r,BoneBurst,where,1.1f);
                 }
             }
         }
@@ -339,7 +380,7 @@ static void marchStep(Run& r,bool interact=false){
         if(a.done&bit){if(i<4)decay(a.next[i]);continue;}
         if((i==4&&!gateOpen(a))||hallStep(a,i)<2)continue;
         if(galleryFight(a,i)&&a.live[i])continue;
-        if(i>=2&&i<=4&&!(a.done&(bit>>1)))continue;
+        if(!objectiveOpen(a,i))continue;
         V centre=land(r.act).sites[i].p;
         const int local=marchParty(r,centre,i==6?fenRadius(a,i):marchReach(a,i));
         const bool close=(a.started&bit)?local>0:nearMarch(r,centre,fenRadius(a,i));
@@ -370,7 +411,7 @@ static void marchStep(Run& r,bool interact=false){
                     a.started&=~bit;continue;
                 }
                 if(i==4){
-                    a.next[4]=Entrance+5.8f;
+                    a.next[4]=Entrance+(windingFen(a)?3.4f:5.8f);
                 }
                 emit(r,Pulse,origin,7);
                 continue;
@@ -481,7 +522,7 @@ static void marchStep(Run& r,bool interact=false){
             if(!crypt){
                 a.progress[i]=float(a.beat[i])/beats;
                 // Short supply windows between assaults, never after the last kill.
-                a.next[i]=(local==1?6.28f:5.85f)+(a.beat[i]%6==0?1.25f:0.f);
+                a.next[i]=((local==1?6.28f:5.85f)+(a.beat[i]%6==0?1.25f:0.f))/r.survey.scale(3);
                 // Only heroes holding this relay get its short reprieve.
                 // A lone adventurer cannot be revived. Keep the shield cap.
                 if(a.beat[i]%6==0){

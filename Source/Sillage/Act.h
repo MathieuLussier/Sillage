@@ -46,11 +46,12 @@ struct Act {
 // index the same immutable site and road tables using the host's plan.
 // Act I pressure is intrinsic, leaving the later Curse rules independent.
 inline constexpr float FenLife=1.32f,FenDamage=1.25f;
-inline bool wideFen(const Act& a){return a.terrain==0x6feb&&a.plan!=0;}
+inline bool windingFen(const Act& a){return a.terrain==0x6fec&&a.plan!=0;}
+inline bool wideFen(const Act& a){return windingFen(a)||(a.terrain==0x6feb&&a.plan!=0);}
 inline bool wildFen(const Act& a){return wideFen(a)||(a.terrain==0x6fea&&a.plan!=0);}
 inline bool secretHall(const Act& a,int site);
 struct Bend { int a,b; float radius; V axis; float inverse; };
-inline constexpr int FenNodes=33, FenSpans=34;
+inline constexpr int FenNodes=36, FenSpans=40;
 // Terrain generation owns the transforms, even on a headless host.
 // Local X points outwards from the clearing, local Y along the facade.
 struct FenFooting { V p,axis,half; };
@@ -65,7 +66,9 @@ struct FenLayout {
     V node[FenNodes]{};
     Bend spans[FenSpans]{};
     float costs[SiteCount][FenNodes]{};
-    void weave(int k,bool wide){
+    int spanCount=34;
+    auto roads()const{return std::span<const Bend>(spans,spanCount);}
+    void weave(int k,bool wide,bool winding=false){
         uint32_t state=0x5e4dd32bu+uint32_t(k)*334214467u;
         auto draw=[&](int n){
             state^=state<<13;state^=state>>17;state^=state<<5;
@@ -91,14 +94,34 @@ struct FenLayout {
             sites[6].p.x-=8;
             sites[2].radius+=2;
         }
+        if(winding){
+            // Two distinct banks form a basin. Both first encounters can
+            // be entered independently, with a central crossing between them.
+            sites[1].p={-108.f+draw(31), bank*(43.f+draw(22))};
+            sites[2].p={ -99.f+draw(32),-bank*(45.f+draw(19))};
+            sites[5].p={-151.f+draw(23), bank*(99.f+draw(29))};
+            sites[6].p={-124.f+draw(19),-bank*(123.f+draw(27))};
+            sites[7].p={ -58.f+draw(27), bank*(125.f+draw(24))};
+            sites[8].p={ -12.f+draw(29),-bank*(93.f+draw(38))};
+        }
         for(int i=0;i<SiteCount;++i)node[i]=sites[i].p;
         paths[4]={draw(2),5,5.5f};
         paths[5]={5,draw(2)?7:2,6.f};
         paths[6]={2,7,7.f};
         paths[7]=draw(2)?ActPath{7,3,6.f}:ActPath{6,8,6.f};
         paths[8]={draw(2)?3:2,8,7.f};
+        if(winding){
+            // Each optional destination is part of a loop. The lost crypt
+            // and the flooded vault are always entered through their porches.
+            paths[4]={draw(2)?0:1,5,5.5f};
+            const bool alongBank=draw(2)||paths[4].a==1;
+            paths[5]={5,alongBank?7:1,5.8f};
+            paths[6]={1,7,6.5f};
+            paths[7]={draw(2)?7:8,3,6.f};
+            paths[8]={2,8,6.5f};
+        }
         for(int i=0;i<10;++i){
-            const auto path=i==9?ActPath{1,6,4.5f}:paths[i];
+            const auto path=i==9?ActPath{winding?2:1,6,4.5f}:paths[i];
             auto p=node[path.a],q=node[path.b];
             const float dx=q.x-p.x,dy=q.y-p.y;
             const float length=std::sqrt(dx*dx+dy*dy);
@@ -111,8 +134,23 @@ struct FenLayout {
                 node[pivot]=Portcullis;
                 node[pivot+1]={45.f,Portcullis.y};
             }else{
-                node[pivot]=bend(.31f,sway);
-                node[pivot+1]=bend(.68f,sway*(draw(3)?.65f:-.38f));
+                if(winding){
+                    sway*=i>=4?1.23f:1.12f;
+                    if(i==0)sway=bank*(6.f+draw(9)); // open out from the jetty
+                    if(i==1)sway=(k&2?1.f:-1.f)*(13.f+draw(11));
+                }
+                node[pivot]=bend(winding?.23f+.025f*((k+i)%5):.31f,sway);
+                const bool arc=draw(3)!=0;
+                node[pivot+1]=bend(winding?.61f+.03f*((k+3*i)%6):.68f,sway*(arc?.65f:winding?-.74f:-.38f));
+                // Keep the last bend on the approach side of each dungeon arch.
+                if(winding){
+                    auto approach=[&](int site,int n){
+                        if(site!=7&&!(site==6&&(k&1)))return;
+                        const float sign=node[site].y<0?-1.f:1.f;
+                        if((node[n].y-node[site].y)*sign>-5.f)node[n].y=node[site].y-5.f*sign;
+                    };
+                    approach(path.a,pivot);approach(path.b,pivot+1);
+                }
                 for(int n:{pivot,pivot+1})if(node[n].x>25)node[n].x=25;
             }
             for(int j=0;j<3;++j){
@@ -152,6 +190,27 @@ struct FenLayout {
                 spans[entry+1+j]= {u,v,wide?(j?6.7f:7.6f):(j?5.4f:6.25f),axis,1.f/(axis.x*axis.x+axis.y*axis.y)};
             }
         }
+        if(winding){
+            // Opposite exits from the quay and independent approaches to the gate.
+            // The final path closes the outer bank, away from the central ford.
+            auto ford=[&](int u,int v,float side){
+                const int mid=33+(spanCount-34)/2;
+                V p=node[u],q=node[v];
+                float x=q.x-p.x,y=q.y-p.y,d=std::sqrt(x*x+y*y);
+                node[mid]={(q.x+p.x)*.5f-side*y/d,(q.y+p.y)*.5f+side*x/d};
+                if(node[mid].x>22)node[mid].x=22;
+                for(int j=0;j<2;++j){
+                    const int l=j?mid:u,h=j?v:mid;
+                    V axis={node[h].x-node[l].x,node[h].y-node[l].y};
+                    const float len=axis.x*axis.x+axis.y*axis.y;
+                    spans[spanCount++]={l,h,mid==35?5.8f:8.2f,axis,1.f/len};
+                }
+            };
+            ford(0,2,-bank*(15.f+draw(13)));
+            ford(1,3,bank*(12.f+draw(14)));
+            // The flooded hollow (29) is a portal. Keep incoming bends on its landward side.
+            ford(29,8,bank*(7.f+draw(10)));
+        }
         placeBuildings(k);
         // Solve costs once, never per frame or per network seat.
         for(int site=0;site<SiteCount;++site){
@@ -160,7 +219,7 @@ struct FenLayout {
             cost[site]=0;
             for(int pass=0;pass<FenNodes;++pass){
                 bool changed=false;
-                for(const auto& e:spans){
+                for(const auto& e:roads()){
                     const float length=std::sqrt(1.f/e.inverse);
                     if(cost[e.a]>cost[e.b]+length){cost[e.a]=cost[e.b]+length;changed=true;}
                     if(cost[e.b]>cost[e.a]+length){cost[e.b]=cost[e.a]+length;changed=true;}
@@ -172,15 +231,15 @@ struct FenLayout {
 };
 inline const FenLayout& land(const Act& a){
     struct Book {
-        FenLayout plans[766]{};
+        FenLayout plans[1021]{};
         Book(){
-            for(int k=0;k<=765;++k){
+            for(int k=0;k<=1020;++k){
                 auto& m=plans[k];
                 for(int i=0;i<SiteCount;++i)m.sites[i]=SitesAct[i];
                 int j=0;
                 for(auto road:PathsAct)m.paths[j++]=road;
                 if(!k)continue;
-                if(k>255){m.weave(1+(k-1)%255,k>510);continue;}
+                if(k>255){m.weave(1+(k-1)%255,k>510,k>765);continue;}
                 // Keep the ford, quay and gate aligned with physical collision.
                 m.sites[2].p={float(k%7-3),float(1+(k*13)%9)};
                 m.sites[5].p={float(-35+(k*5)%12),float(22+(k*7)%9)};
@@ -194,7 +253,7 @@ inline const FenLayout& land(const Act& a){
         }
     };
     static const Book book;
-    return book.plans[a.plan+(wideFen(a)?510:wildFen(a)?255:0)];
+    return book.plans[a.plan+(windingFen(a)?765:wideFen(a)?510:wildFen(a)?255:0)];
 }
 inline uint8_t fenPlan(uint32_t seed){
     seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;
@@ -248,6 +307,26 @@ inline V supplyAt(const Act& a,int i){
     const V p=map.sites[path.a].p,q=map.sites[path.b].p;
     const float k=.42f+.04f*((a.plan+i)%5);
     return {p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k};
+}
+inline bool objectiveOpen(const Act& a,int site){
+    if(site<2||site>4)return true;
+    if(windingFen(a)){
+        if(site==2)return true;
+        if(site==3)return (a.done&6)==6;
+    }
+    return (a.done&(1<<(site-1)))!=0;
+}
+inline int nearestObjective(const Act& a,V from){
+    if(windingFen(a)&&!(a.done&6)){
+        const auto& map=land(a);
+        auto distance=[&](int site){
+            const float dx=map.node[site].x-from.x,dy=map.node[site].y-from.y;
+            return dx*dx+dy*dy;
+        };
+        return distance(2)<distance(1)?2:1;
+    }
+    int goal=1;while(goal<4&&(a.done&(1<<goal)))++goal;
+    return goal;
 }
 inline bool gateOpen(const Act& a){return (a.done&8)&&a.next[3]<=0;}
 bool onTrail(const Act& act,V point,float margin=0);

@@ -16,7 +16,7 @@ static void mass(int players){
     personal(w,seats.heroes[0]);
     Enemy king{};king.type=20;king.p=centre;king.dir={1,0};
     wakeGuard(w,king);
-    const int cap=28+players*2;
+    const int cap=34+players*2;
     assert(w.nEnemies==cap&&!w.act.live[4]&&valid(w));
     for(int i=0;i<w.nEnemies;++i){
         auto& e=w.enemies[i];
@@ -25,7 +25,7 @@ static void mass(int players){
         for(int j=0;j<i;++j)assert(len2(w.enemies[j].p-e.p)>1);
     }
     assert(!nearest(w,w.p));
-    V at[36]{};
+    V at[MaxEnemies]{};
     for(int j=0;j<cap;++j)at[j]=w.enemies[j].p;
     for(int frame=0;frame<40;++frame)foes(w,Dt);
     for(int j=0;j<cap;++j)assert(!len2(at[j]-w.enemies[j].p));
@@ -37,9 +37,12 @@ static void mass(int players){
     assert(!w.nEnemies&&w.xp==xp&&w.rules.bank==bank&&!w.kills&&!w.coins);
     wakeGuard(w,king);assert(!w.nEnemies);
     king.phase=1;
-    wakeGuard(w,king);assert(w.nEnemies==8+2*players);
-    wakeGuard(w,king);assert(w.nEnemies==8+2*players);
-    std::printf("party %d: %d emerge, %d reserve, no reward loop\n",players,cap,w.nEnemies);
+    wakeGuard(w,king);assert(w.nEnemies==12+2*players);
+    wakeGuard(w,king);assert(w.nEnemies==12+2*players);
+    graveLegion(w,king,true);assert(w.nEnemies>12+2*players&&w.nEnemies<=cap);
+    for(int call=0;call<8;++call){w.nEnemies=0;graveLegion(w,king,true);}
+    assert(!w.nEnemies&&w.act.beat[4]==5&&w.xp==xp);
+    std::printf("party %d: %d emerge, %d reserve, no reward loop\n",players,cap,12+2*players);
     group=nullptr;
 }
 static void arms(){

@@ -8,13 +8,21 @@ static Run r{};
 static Profile profile{};
 static int area(const Act& a){
     int total=0;
-    for(int x=-210;x<=82;++x)for(int y=-190;y<=190;++y)
+    for(int x=-210;x<=82;++x)for(int y=-224;y<=224;++y)
         total+=onTrail(a,{x+.5f,y+.5f},.4f);
     return total;
 }
 int main(){
     start(r,profile,49,0);beginAct(r);
-    int oldTotal=0,newTotal=0,vaults=0;
+    int oldTotal=0,newTotal=0,vaults=0,priorTotal=0;
+    float oldWidth=0,newWidth=0;
+    auto width=[](const Act& act){
+        float lo=0,hi=0;
+        for(const auto& l:land(act).sites){
+            lo=std::min(lo,l.p.y-l.radius);hi=std::max(hi,l.p.y+l.radius);
+        }
+        return hi-lo;
+    };
     double low=10,high=0;
     for(int k=1;k<=255;++k){
         r.act.plan=uint8_t(k);
@@ -23,7 +31,13 @@ int main(){
         Act legacy=a;
         legacy.terrain=0x6fea;
         assert(wildFen(legacy)&&!wideFen(legacy)&&wideFen(a));
-        for(int i=0;i<4;++i)assert(land(a).costs[i+1][i]==land(legacy).costs[i+1][i]);
+        Act prior=a;prior.terrain=0x6feb;
+        for(int i=0;i<4;++i){
+            assert(land(prior).costs[i+1][i]==land(legacy).costs[i+1][i]);
+            assert(land(a).costs[i+1][i]>0&&land(a).costs[i+1][i]<180);
+        }
+        assert(windingFen(a)&&land(a).spanCount==40&&land(prior).spanCount==34);
+        for(auto e:land(a).roads())assert(e.inverse>0&&e.inverse<100);
         for(int site:{6,7})if(dungeon(a,site)){
             ++vaults;
             if(secretHall(a,site)){
@@ -38,14 +52,19 @@ int main(){
             }
         }
         const int oldArea=area(legacy),newArea=area(a);
+        priorTotal+=area(prior);
+        oldWidth+=width(prior);newWidth+=width(a);
+        assert(width(a)>width(prior));
         double ratio=double(newArea)/oldArea;
         assert(ratio>1.25);
         if(ratio<low)low=ratio;
         if(ratio>high)high=ratio;
         oldTotal+=oldArea;newTotal+=newArea;
     }
+    std::printf("PASS 9.4 to 10: playable %.1f -> %.1f m2, width %.1f -> %.1f m\n",
+        priorTotal/255.,newTotal/255.,oldWidth/255.,newWidth/255.);
     const double avg=double(newTotal)/oldTotal;
-    assert(vaults==383&&avg>=1.40&&avg<=1.60);
+    assert(vaults==383&&avg>=1.40&&avg<=2.00);
     std::printf("PASS 255 paired maps, %d dungeons. Terrain (1 m grid) %.1f -> %.1f m2, ratio %.3f (%.3f to %.3f)\n",
         vaults,oldTotal/255.,newTotal/255.,avg,low,high);
 }

@@ -55,7 +55,7 @@ inline MarshSample sampleMarsh(const FenLayout& map,float x,float y){
     const float slope=std::clamp((std::sqrt(next)-std::sqrt(nearest))/18.f,0.f,1.f);
     out.blend=.5f*(1-slope*slope*(3-2*slope));
     for(int h:{0,1})out.shore=std::max(out.shore,sideDepth(map,h,x,y));
-    for(int i=0;i<FenSpans;++i){
+    for(int i=0;i<map.spanCount;++i){
         const auto& e=map.spans[i];
         float dx=x-map.node[e.a].x,dy=y-map.node[e.a].y;
         const float t=std::clamp((dx*e.axis.x+dy*e.axis.y)*e.inverse,0.f,1.f);

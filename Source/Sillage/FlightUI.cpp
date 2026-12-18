@@ -1039,6 +1039,16 @@ struct Grimoire
         else if (silent) silenceBanner(centerY,lilac);
         else if(r.event>=0)eventPanel(centerY);
         if(!r.act.active)vaultHUD(centerY,b,silent);
+        const int mix=r.resonance.fusion;
+        if(mix&&r.resonance.lock>30&&!silent&&!r.reward&&s.hints&&u.page==Page::Play){
+            const float a=FMath::Clamp((r.resonance.lock-30)/18.f,0.f,1.f);
+            const auto tint=mix==1?jade:mix==2?lilac:amber;
+            const auto* name=mix==1?lang(TEXT("Steam burst"),TEXT("Choc thermique")):mix==2?
+                lang(TEXT("Star prison"),TEXT("Prison astrale")):lang(TEXT("Soul fire"),TEXT("Feu des âmes"));
+            tablet(t-298,b-112,312,44,opacity(ink,.82f*a),opacity(tint,.73f*a));
+            star(t-266,b-90,11,opacity(tint,a));
+            label(name,t-240,b-90,22,opacity(tint,a),0,238);
+        }
         for (int i=0;i<r.nZones;++i) if (r.zones[i].kind==flight::Shrine) bearing(r.zones[i].a,amber);
 
         bool ready=r.dashCD<=0;

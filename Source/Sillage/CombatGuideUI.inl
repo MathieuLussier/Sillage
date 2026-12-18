@@ -94,8 +94,8 @@ void guideDepths(){
         lang(TEXT("On a detour each hero must approach their own drop. Beacons and the guardian send gear to the entire party. Defeat the guardian to keep it."),
              TEXT("En détour, rejoignez chacun votre butin. Les relais et le gardien donnent une pièce à tout le groupe. Battez le gardien pour les garder.")),3,amber);
     guideEntry(3,lang(TEXT("Class combinations"),TEXT("Combinaisons de classes")),
-        lang(TEXT("Axes shatter chilled targets. A Paladin’s Shift empowers nearby skeletons for 8 s. Try mixing fire with frost or striking marked foes."),
-             TEXT("Les haches brisent le gel. Maj du paladin renforce les squelettes proches 8 s. Combinez feu et gel ou frappez une cible marquée.")),4,jade);
+        lang(TEXT("Combine Burn, Chill or Mark on one enemy. Both powers stay active. Fusions recover in 1.6 s per hero, 0.8 s per target for the same pair."),
+             TEXT("Mêlez feu, givre ou marque. Les pouvoirs restent actifs. Une fusion par héros toutes les 1,6 s. Même duo sur une cible toutes les 0,8 s.")),4,jade);
 }
 void guideModes(){
     guideEntry(0,lang(TEXT("Act I    /    The Gloamfen"),TEXT("Acte I    /    Les Marais du Crépuscule")),

@@ -67,8 +67,8 @@ static void waveTest(int id,uint32_t seed,int limit,bool all=false,bool god=fals
     std::cout<<id<<" "<<seed<<" "<<r.seconds<<" "<<r.wave<<" "<<r.level<<" "<<r.kills<<" "<<r.bosses<<" "<<int(r.incoming)<<" "<<int(r.dealt)<<" "<<r.lastHit<<" "<<r.bestPower<<" "<<r.coins<<" "<<choices<<" "<<maxCount<<" "<<maxBullets<<" "<<maxZones<<" "<<std::hex<<r.seen<<" "<<events<<" "<<oaths<<std::dec<<" "<<oathCount<<" "<<first<<" "<<std::setprecision(4)<<(guardian?guardianTime:0.f)<<" "<<elapsed<<std::endl;
 }
 static void checkSilence(){
-    constexpr int seeds[NPilots][2]={{14,2},{42,15},{10,10},{11,11},{8,37}};
-    for(int hero=0;hero<5;++hero)for(int manual=0;manual<2;++manual){
+    constexpr int seeds[NPilots][2]={{40,23},{35,2},{32,10},{11,11},{11,37},{2,8},{16,2},{6,7},{27,30}};
+    for(int hero=0;hero<NPilots;++hero)for(int manual=0;manual<2;++manual){
         start(r,p,seeds[hero][manual],hero);
         r.wave=2;r.invuln=80;r.need=100000;
         Input input{};input.manual=manual!=0;input.aim={1,0};
@@ -97,7 +97,7 @@ static void checkSilence(){
     Input use{};use.cast=true;use.hasTarget=true;use.target={8,0};
     step(r,use);step(t,use);
     assert(r.dealt>0 && t.casts==1 && std::abs(t.dealt-2*r.dealt)<.01f);
-    std::cout<<"Silence 10/10, auto and manual, 720 steps, immediate recovery, power damage x2"<<std::endl;
+    std::cout<<"Silence 18/18, auto and manual, 720 steps, immediate recovery, power damage x2"<<std::endl;
 }
 static void checkWaves(){
     for(int wave:{1,3,5,11,30,101,198,1000}){
@@ -350,7 +350,7 @@ static void checkLegends(){
             assert(!train(f,k,i+3)&&train(f,k,i)&&train(f,k,i+3)&&!train(f,k,i));
             start(r,f,422,k);
             assert(r.talent(i)&&r.talent(i+3)&&points(f,k)==2&&valid(r));
-            assert(train(f,k,6)&&points(f,k)==4);
+            assert(train(f,k,RefundTraits)&&points(f,k)==4);
         }
         start(r,f,372,k);
         const auto base=powerStats(r);

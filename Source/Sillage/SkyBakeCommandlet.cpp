@@ -3,6 +3,8 @@
 #include "Misc/CommandLine.h"
 #if WITH_EDITOR
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSample.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionAdd.h"
@@ -38,9 +40,9 @@ bool Store(UObject* Obj)
     if(!ok) UE_LOG(LogTemp,Error,TEXT("Save failed %s"),*Path);
     return ok;
 }
-UMaterial* Enamel(bool luminous=false)
+UMaterial* Enamel(bool luminous=false,UTexture2D* veil=nullptr,FString variant={})
 {
-    UMaterial* M=Asset<UMaterial>(luminous?TEXT("M_Glimmer"):TEXT("M_Enamel"));
+    UMaterial* M=Asset<UMaterial>(veil?variant:(luminous?TEXT("M_Glimmer"):TEXT("M_Enamel")));
     if(luminous)M->BlendMode=BLEND_Additive;
     M->SetShadingModel(MSM_Unlit);
     M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes,true);
@@ -69,7 +71,17 @@ UMaterial* Enamel(bool luminous=false)
     add->B.Connect(0,plus);
     auto* v=node.operator()<UMaterialExpressionVertexInterpolator>(-240,20);
     v->Input.Connect(0,add);
-    UMaterialEditingLibrary::ConnectMaterialProperty(v,TEXT(""),MP_EmissiveColor);
+    UMaterialExpression* colour=v;
+    if(veil){
+        auto* sample=node.operator()<UMaterialExpressionTextureSample>(-210,270);
+        sample->Texture=veil;
+        sample->SamplerType=SAMPLERTYPE_LinearColor;
+        auto* mix=node.operator()<UMaterialExpressionMultiply>(40,80);
+        mix->A.Connect(0,v);
+        mix->B.Connect(0,sample);
+        colour=mix;
+    }
+    UMaterialEditingLibrary::ConnectMaterialProperty(colour,TEXT(""),MP_EmissiveColor);
     M->PostEditChange();
     return Store(M)? M:nullptr;
 }
@@ -79,6 +91,16 @@ struct Face
     FColor srgb;
     float glow;
 };
+bool ReadFacet(const FString& line,TArray<Face>& faces)
+{
+    TArray<FString> cols;
+    if(line.ParseIntoArrayWS(cols)!=13)return false;
+    auto& f=faces.AddDefaulted_GetRef();
+    for(int i=0;i<9;++i)f.p[i/3][i%3]=FCString::Atof(*cols[i]);
+    f.srgb=FColor(FCString::Atoi(*cols[9]),FCString::Atoi(*cols[10]),FCString::Atoi(*cols[11]));
+    f.glow=FCString::Atof(*cols[12]);
+    return true;
+}
 bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
 {
     UStaticMesh* mesh=Asset<UStaticMesh>(name);
@@ -124,7 +146,7 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
             }
             tangent[vi]=a;
             sign[vi]=1;
-            uv.Set(vi,0,FVector2f(j==1,j==2));
+            uv.Set(vi,0,name.StartsWith(TEXT("fxVeil"))?FVector2f(.5f+.5f*f.p[j].X,.5f+.5f*f.p[j].Y):FVector2f(j==1,j==2));
         }
         data->CreateTriangle(group,MakeArrayView(ids));
     }
@@ -133,6 +155,7 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
     UE_LOG(LogTemp,Display,TEXT("Silk %s : %d faces"),*name,faces.Num());
     return Store(mesh);
 }
+#include "SpellInk.inl"
 }
 #endif
 
@@ -146,28 +169,53 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("SpellsOnly")))return spellInk()?0:7;
+    const bool reliefsOnly=FParse::Param(FCommandLine::Get(),TEXT("ReliefsOnly"));
     const bool fenOnly=FParse::Param(FCommandLine::Get(),TEXT("FenOnly"));
     const bool watchOnly=FParse::Param(FCommandLine::Get(),TEXT("WatchOnly"));
     const bool rigOnly=FParse::Param(FCommandLine::Get(),TEXT("MarchRigOnly"));
     const bool campOnly=FParse::Param(FCommandLine::Get(),TEXT("HavenOnly"));
     const bool vaultOnly=FParse::Param(FCommandLine::Get(),TEXT("VaultOnly"));
-    auto* M=(fenOnly||campOnly||vaultOnly||rigOnly||watchOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
+    auto* M=(reliefsOnly||fenOnly||campOnly||vaultOnly||rigOnly||watchOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
     if(!M) return 1;
-    const bool fen=fenOnly||!(watchOnly||rigOnly||vaultOnly||campOnly);
+    const bool fen=!reliefsOnly&&(fenOnly||!(watchOnly||rigOnly||vaultOnly||campOnly));
     UMaterial* mist=fen?Enamel(true):nullptr;
     if(fen&&!mist)return 1;
+    if(fen&&!fenOnly&&!spellInk())return 7;
+    // Sculpt accents directly into the old parts. They share transforms,
+    // material slots and instancing, even on the low-quality profile.
+    TMap<FString,TArray<Face>> reliefs;
+    if(!(watchOnly||campOnly||vaultOnly)){
+        TArray<FString> lines;
+        if(!FFileHelper::LoadFileToStringArray(lines,*(FPaths::ProjectDir()/TEXT("Art/Reliefs.txt"))))return 2;
+        FString target;
+        for(const auto& line:lines){
+            if(line.StartsWith(TEXT("mesh ")))target=line.Mid(5).TrimStartAndEnd();
+            else if(!line.IsEmpty()&&(target.IsEmpty()||!ReadFacet(line,reliefs.FindOrAdd(target))))return 4;
+        }
+        if(!rigOnly&&!fenOnly){
+            for(const auto& kv:reliefs)if(kv.Key.StartsWith(TEXT("Fen"))&&!Bake(kv.Key,kv.Value,M))return 3;
+        }
+    }
     TArray<Face> faces;
     FString name;
     int rigCount=0;
     auto storePart=[&](){
+        const bool torso=name.StartsWith(TEXT("Reach"))&&name.EndsWith(TEXT("_0"));
+        const FString source=torso?FString(TEXT("foe"))+name.Mid(5,name.Len()-7):name;
+        const auto* accent=reliefs.Find(source);
+        if(reliefsOnly&&!accent)return true;
+        const int baseCount=faces.Num();
+        if(accent)faces.Append(*accent);
         if(!rigOnly&&!Bake(name,faces,name==TEXT("fxGlimmer")?mist:M))return false;
         if(!name.StartsWith(TEXT("foe")))return true;
         const int rig=MarchRig::index(FCString::Atoi(*name.Mid(3)));
         if(rig<0)return true;
         const auto& spec=MarchRig::rigs[rig];
-        if(faces.Num()!=spec.faces)return false;
+        if(baseCount!=spec.faces)return false;
         TArray<Face> parts[3];
-        for(int j=0;j<faces.Num();++j)parts[spec.limb(j)].Add(faces[j]);
+        for(int j=0;j<baseCount;++j)parts[spec.limb(j)].Add(faces[j]);
+        if(accent)parts[0].Append(*accent);
         for(int j=0;j<3;++j){
             float floor=100.f;
             for(const auto& face:parts[j])for(auto vertex:face.p)floor=FMath::Min(floor,vertex.Z);
@@ -179,6 +227,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
     };
     for(auto file:{TEXT("Art/Fleet.txt"),TEXT("Art/Effects.txt"),TEXT("Art/Realm.txt"),TEXT("Art/Haven.txt"),TEXT("Art/Vault.txt"),TEXT("Art/Watch.txt"),TEXT("Art/Fen.txt")})
     {
+        if(reliefsOnly&&FString(file)!=TEXT("Art/Fen.txt")&&FString(file)!=TEXT("Art/Fleet.txt"))continue;
         if(fenOnly&&FString(file)!=TEXT("Art/Fen.txt"))continue;
         if(watchOnly&&FString(file)!=TEXT("Art/Watch.txt"))continue;
         if(rigOnly&&FString(file)!=TEXT("Art/Fleet.txt"))continue;
@@ -194,19 +243,11 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
                 name=line.Mid(5).TrimStartAndEnd();
                 faces.Reset();
             }
-            else if(!line.IsEmpty())
-            {
-                TArray<FString> cols;
-                if(line.ParseIntoArrayWS(cols)!=13) return 4;
-                auto& f=faces.AddDefaulted_GetRef();
-                for(int i=0;i<9;++i) f.p[i/3][i%3]=FCString::Atof(*cols[i]);
-                f.srgb=FColor(FCString::Atoi(*cols[9]),FCString::Atoi(*cols[10]),FCString::Atoi(*cols[11]));
-                f.glow=FCString::Atof(*cols[12]);
-            }
+            else if(!line.IsEmpty()&&!ReadFacet(line,faces))return 4;
         }
     }
     if(!faces.Num()||!storePart())return 5;
-    return fenOnly||campOnly||vaultOnly||watchOnly||rigCount==MarchRig::Count?0:6;
+    return reliefsOnly||fenOnly||campOnly||vaultOnly||watchOnly||rigCount==MarchRig::Count?0:6;
 #else
     return 1;
 #endif

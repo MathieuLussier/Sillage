@@ -41,7 +41,7 @@ static void compare(int k,int a,int rank){
     case 10:dashArts(r);advance(38);assert(e.chill>0&&r.dealt>=n);break;
     case 11:e.mark=2;e.hp=0;defeat(r);assert(r.nShots==int(n));break;
     case 13:beginPower(r,in);assert(traces()==1);advance(50);assert(r.dealt==n*2);break;
-    case 15:lightning(r,r.p,1,1);assert(e.chill==n&&e.mark>0);break;
+    case 15:lightning(r,r.p,1,1);assert(e.chill>=n&&e.mark>0&&r.resonance.fusion==2);break;
     case 16:heal(r,10);assert(std::abs(r.shield-.1f*n)<.01f);break;
     case 18:shiftArts(r,in);assert(e.mark==4&&e.burn==4);break;
     case 19:beginPower(r,in);r.p={12,0};e.p=r.p;advancePower(r);assert(r.dealt>=n);break;
@@ -74,7 +74,11 @@ int main(){
     }
     std::cout<<"PASS 36 class cards at 3 ranks, triggers, retirement from both pools\n";
     setup(6,0);r.line.ranks[3]=1;traceAt(r,{0,0},1);traceAt(r,{0,0},.6f,true);
-    advance(38);assert(r.dealt==34);advance(24);assert(r.dealt==72);
+    advance(38);
+    // Hail marks its one chilled victim. Star Prison deals 26 to both,
+    // with a 50% bonus on the marked one. The prism follows during lockout.
+    assert(r.resonance.fusion==2&&r.dealt==34+39+26);
+    advance(24);assert(r.dealt==34+39+26+57);
     setup(8,0);r.line.ranks[1]=1;
     traceAt(r,{2,0},8);traceAt(r,r.p,8);advance(2);
     assert(traces()==1&&r.shield==4);shiftArts(r,{});assert(!traces()&&r.dealt==136);

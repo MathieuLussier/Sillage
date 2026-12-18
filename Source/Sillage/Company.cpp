@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20054;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20055;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -128,7 +128,13 @@ bool validState(const State& data){
     if(!flight::valid(r)||r.rules.challenge!=data.challenge||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
     for(int i=0;i<r.nFx;++i){
         const auto& f=r.fx[i];
-        if(f.kind<0||f.kind>flight::FrostBreak||!point(f.p)||!point(f.b)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
+        if(f.kind<0||f.kind>flight::SoulFire||!point(f.p)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
+        if(f.kind==flight::Impact||f.kind==flight::Critical){
+            // Hit payload is (attacker seat, enemy uid), not a position.
+            // Bound both values before conversion; floats represent all integers up to 2^24.
+            if(!(f.b.x>=0&&f.b.x<=3&&f.b.y>=0&&f.b.y<=16777216.f&&
+                 f.b.x==float(int(f.b.x))&&f.b.y==float(int(f.b.y))))return false;
+        }else if(!point(f.b))return false;
     }
     return true;
 }
@@ -264,7 +270,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.5.4";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.5.5";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);

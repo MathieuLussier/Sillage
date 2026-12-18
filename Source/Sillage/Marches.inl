@@ -59,7 +59,8 @@ void FWindStage::Marches(const flight::Run& r)
             Show(living?Willow:Snag,p,tall,ink(0xb5e3de),ink(0x0b1627),spin(range(0,360)));
             Show(Disc,p+up*.066,FVector(1.92,1.57,1)*tall,ink(0x122633));
         }else if(!wet(p,4.f)){
-            Show(Lily,p+up*.064,tall,ink(0xb1e8d8),black,spin(range(0,360)));
+            const bool pads=tall>1.f&&quality;
+            Show(pads?FenReef:Lily,p+up*.064,tall,pads?silk:ink(0xb1e8d8),black,spin(range(0,360)));
             if(quality&&range(0,1)<.7f)Show(Sedge,p+FVector(.56,.6,.14),1.4,silk);
         }
     }
@@ -120,9 +121,14 @@ void FWindStage::Marches(const flight::Run& r)
         const float facing=float(out.Rotation().Yaw);
         const float h=range(.36f,.83f);
         Show(Grave,p+out*.24-up*.43,FVector(.69,1.06,h),ink(0x69878a),ink(0x0b1325),spin(facing+23));
-        Show(Sedge,p-out*.16-up*.16,range(.68f,1.33f),ink(0xbdcebc),black,spin(facing+29));
+        const bool rush=region!=4&&(step+region)%(quality?3:7)==1;
+        Show(rush?FenStalk:Sedge,p-out*.16-up*.16,range(.68f,1.33f),
+             rush?ink(0xc5e3bf):ink(0xbdcebc),black,spin(facing+29));
         if(quality||step%3==0)Show(Mire,p-out*1.01-up*.142,.72,ink(0xaeceb7),black,spin(facing));
-        if(step%3==0&&wet(p+out*1.7,.84f))Show(Lily,p+out*1.76-up*.55,.74,silk,black,spin(facing+31));
+        if(step%3==0&&wet(p+out*1.7,.84f)){
+            const bool lotus=step%(quality?9:21)==0;
+            Show(lotus?FenReef:Lily,p+out*1.76-up*.55,.74,silk,black,spin(facing+31));
+        }
         if(step%4||region==4)return;
         auto foot=p+out*1.22;
         if(!wet(foot,.72f))return;
@@ -762,6 +768,44 @@ void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
         sounds.Add({48,1.f,1.f,0.f});heralded=true;
     }
     if(!(r.act.started&16))heralded=false;
+    // Pilots' lanterns. Their feet and the projected light stay over water.
+    // A bend of the inlet can hide a light, never move it into the road.
+    if(entrance<0||entrance>=1.f)for(int site:{0,1,3,5,6,7,8}){
+        const auto& island=land(r.act).sites[site];
+        const auto shore=pt(island.p);
+        if((shore-listener).SizeSquared()>38*38)continue;
+        for(int side:{-1,1}){
+            const auto axis=radial(side*(site%2?1.34f:1.73f),1.f);
+            const auto foot=shore+axis*(island.radius+1.28)-up*.61;
+            const double sq=(foot-listener).SizeSquared();
+            if(sq>22*22||onTrail(r.act,{float(foot.X),float(foot.Y)},-.65f)
+                ||onTrail(r.act,{float(foot.X+1.5),float(foot.Y)},-.6f))continue;
+            const float phi=2.71f*site+1.71f*side;
+            const float yaw=side*90.f;
+            const float sway=FMath::Sin(time*3+phi);
+            Show(FenBell,foot,1.18,silk,black,spin(yaw));
+            const auto light=foot+FVector(0,.439*side,1.655);
+            Show(Glimmer,light,1.18,ink(0xff9629,.43f+.05f*sway));
+            Show(Glimmer,foot+up*.086,FVector(1.76,1.14,1),ink(0xf47828,.24f));
+            if(!quality||sq>18*18)continue;
+            // The light breaks up on the ripples. The rushes share the orchard wind.
+            Show(FenStalk,foot+FVector(.64,-.24*side,.02),1.3,silk,black,FRotator(7*wind,yaw,9*sway+5*gust));
+            for(int j=0;j<5;++j){
+                const auto bead=foot+FVector(-.29*j-.17,.439*side+.13*FMath::Sin(time*3+j),.089);
+                Show(Needle,bead,FVector(.042,.31+.17*FMath::Sin(time*4+phi+2*j),1),
+                    ink(0xffaa59,(.75f-.14f*j)*(.86f+.11f*sway)));
+            }
+            if(effects<.1f)continue;
+            for(int m=0;m<(quality>1?3:1);++m){
+                const float orbit=time*(1.2f+.31f*m)+phi+2.2f*m;
+                const float flutter=FMath::Sin(31*time+phi+7*m);
+                const auto bug=light+radial(orbit,.55f+.26f*m)+up*(.36*FMath::Sin(2*orbit)+.054*flutter-.17*m);
+                const float size=.43f+.093f*m;
+                for(int hand:{-1,1})Show(FenMoth,bug,FVector(size,size*hand,size),
+                    m?ink(0xffe4c1):silk,black,FRotator(8,90+57.296f*orbit,hand*(49*flutter-14)));
+            }
+        }
+    }
     if(region==0||region==5){
         const bool quay=region==0;
         for(int sign:{-1,1}){

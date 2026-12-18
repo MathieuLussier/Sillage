@@ -17,9 +17,11 @@ void beginPower(Run& r,const Input& input){
     count(r.casts);
     p.cooldown=(r.perks[56]&&r.casts%r.rankValue(56)==0)?0:powerDelay(r);
     emit(r,PowerCast,r.p,powerRadius(r),target);
+    castDiscipline(r,target);
     castArts(r,r.p,target);
     if(r.pilot==8){
         const int countPets=legion(r).size;
+        if(r.talent(10))heal(r,2.f*countPets);
         for(int i=0;i<countPets;++i){
             auto& pet=r.skill.minions[i];
             pet={constrainRoom(r,r.p+angle(i*Tau/countPets)*1.6f,.3f),facing,r.path==1?16.f:12.f,0};
@@ -92,7 +94,10 @@ void advancePower(Run& r){
             if(len2(r.p-center)<=sq(radius)){
                 heal(r,stats.heal);
                 protect(r,stats.shield);
-            }else if(r.art(3))pulse(r,r.p,5,float(r.art(3)));
+            }else if(r.art(3)){
+                pulse(r,r.p,5,float(r.art(3)));
+                markRing(r,r.p,5,2,false,true);
+            }
         }
         break;
     }
@@ -121,7 +126,7 @@ void advancePower(Run& r){
                 if(p.hits==12)secret(r,2);
             }
             const float before=e.hp;
-            hit(r,e,damage*(u[33]&&e.hp<e.maxHp*.5f?float(r.rankValue(33)):1.f),true);
+            hit(r,e,(damage+powerBonus(r,e,t))*(u[33]&&e.hp<e.maxHp*.5f?float(r.rankValue(33)):1.f),true);
             r.powerDamage+=lower(before,before-e.hp);
             if((k==1&&r.spec==2)||(k==5&&r.spec==1))ignite(r,e,higher(e.burn,4.f));
             if(k==0&&r.path==3&&e.type<15)e.vel=normal(center-e.p)*16;
@@ -142,7 +147,8 @@ void advancePower(Run& r){
             }
             if(k==3||k==6)e.chill=higher(e.chill,2.6f);
             if(k==4)ignite(r,e,higher(e.burn,u[5]?6.f:3.f));
-            if(u[31]){e.chill=higher(e.chill,3.f);e.mark=float(r.rankValue(31));}
+            if(u[31]){e.chill=higher(e.chill,3.f);e.mark=higher(e.mark,float(r.rankValue(31)));}
+            afterPower(r,e,center,t);
         }
     }
     int erased=0;

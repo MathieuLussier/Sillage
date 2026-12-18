@@ -87,7 +87,9 @@ struct Enemy {
     float r=0.5f, hp=0, maxHp=0, flash=0, chill=0, burn=0, warn=0, clock=0, age=0, rush=0, mark=0;
     int type=0, elite=-1;
     int16_t phase=0;
-    uint16_t powerHit=0;
+    // Low four bits are the original per-seat hit flags. The upper
+    // bits bound overlapping reactions on this enemy across all seats.
+    uint16_t powerHit:4=0,reactionTime:8=0,reactionType:4=0;
     int uid=0, action=0; // elite -1 or 0..7
 };
 struct Shot {
@@ -103,7 +105,7 @@ struct Zone {
     float r=0, time=0, total=0;
     int kind=0, source=0;
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
-enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak };
+enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire };
 struct Fx { int kind=0; V p{}, b{}, c{}; float value=0; }; // PowerCast origin->focus; PowerWave center and radius; Dash/Chain p->b; Pulse radius value; Impact/Critical damage; Kill/Major radius
 enum Gift { Normal, Evolution, Legendary, Calling, Caravan, Attunement };
 enum Relic { None, Fang, Comet, Hourglass, Emberbrand, Stormbow, Aegis, Frostmail, Wings, Briars, Chalice, Mend };
@@ -261,9 +263,19 @@ struct PowerStats {
     int beats, ticks;
     float delay, radius, damage, finish, heal, shield;
 };
-extern const Text Paths[NPilots][3], Gear[Mend+1], Roots[3], Crowns[NPilots][3], Creatures[NTypes], Sites[5];
+extern const Text Paths[NPilots][3], Gear[Mend+1], Disciplines[NPilots][12], Creatures[NTypes], Sites[5];
 inline constexpr int Ranks[]={80,400,1200,3000};
 int points(const Profile& p,int pilot);
+inline constexpr int TraitCount=12, RefundTraits=12;
+// Three roots, one second rank per root and two mutually exclusive vows.
+// The first six IDs retain their meaning and the profile/packet sizes stay fixed.
+inline constexpr int prerequisite(int n){return n<3?-1:n<6?n-3:3+n%3;}
+inline constexpr int rival(int n){return n<6?-1:n<9?n+3:n-3;}
+inline constexpr bool legalTree(int tree){
+    if(tree<0||tree>=(1<<TraitCount))return false;
+    const int roots=tree&7, middle=(tree>>3)&7, first=(tree>>6)&7, second=(tree>>9)&7;
+    return !(middle&~roots)&&!((first|second)&~middle)&&!(first&second);
+}
 bool train(Profile& p,int pilot,int node);
 const Field* fields(int biome);
 bool nearSite(const Run& r);
@@ -284,6 +296,8 @@ const Text& stance(const Run& run); // pending = active stance (0 none)
 int cost(int index);
 bool buy(Profile& profile,int index);
 void start(Run& run,const Profile& profile,uint32_t seed,int pilot);
+struct Practice {int damage=0,shield=0,heal=0,marks=0,chill=0,fire=0;};
+Practice study(Run& run,int hero,int last);
 void spar(Run& run,V origin,V dummy,Input input);
 void step(Run& run,Input input); // 60Hz, no-op when reward or dead
 void choose(Run& run,int slot); // 0..2

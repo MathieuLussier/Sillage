@@ -89,7 +89,7 @@ static void expeditionCheck(){
         assert(better==(roll(item)>old)&&valid(bank.worn()));
         assert(!bank.collect(item));
     }
-    assert(tiers==15&&designs==255);
+    assert(tiers==31&&designs==255);
     Arsenal forge;
     int coins=3000,items=0;
     for(int drop=1;drop<=500;++drop){
@@ -99,7 +99,16 @@ static void expeditionCheck(){
     assert(items==(1<<18)-1);
     for(int i=0;i<18;++i){
         if(forge.worn[i/3]==1+i%3){assert(!forge.change(i,Salvage,coins));assert(forge.change(i,Wear,coins));}
-        assert(forge.change(i,Salvage,coins)&&forge.change(i,Trade,coins));
+        const auto drop=forge.vault[i];
+        assert(forge.change(i,Salvage,coins));
+        if(i<Houses){
+            // Weapons have to drop. The merchant cannot supply them.
+            int funds=coins;
+            assert(!forge.change(i,Trade,coins)&&coins==funds);
+            assert(forge.receive(i,drop)&&forge.sound());
+            continue;
+        }
+        assert(forge.change(i,Trade,coins));
         assert(forge.change(i,Temper,coins)&&roll(forge.vault[i])==5&&forge.sound());
     }
     bank.rack=forge;
@@ -248,5 +257,5 @@ static void expeditionCheck(){
         std::cout<<"full campaign party="<<size<<" chapters="<<decisions<<" time="<<g.world.seconds
                  <<" kills="<<g.world.kills<<" gear="<<g.world.drops<<std::endl;
     }
-    std::cout<<"expedition 3 endings, 9 powers and techniques, summons, rescue, ritual, 8 designs / 4 tiers"<<std::endl;
+    std::cout<<"expedition 3 endings, 9 powers and techniques, summons, rescue, ritual, 8 designs / 5 tiers"<<std::endl;
 }

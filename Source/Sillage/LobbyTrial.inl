@@ -80,7 +80,7 @@ void LobbyTrial(double now){
         Key(EKeys::R);advance();break;
     case 4:
         Check(!d.Profile.talents[id],TEXT("lobby talent refund"));
-        click(300+482*node,400);advance();break;
+        click(238+330*node,394);advance();break;
     case 5:
         Check(d.Profile.talents[id]==(1<<node),TEXT("lobby talent learned"));
         Shot(TEXT("lobby-talents"));Key(EKeys::Escape);advance();break;

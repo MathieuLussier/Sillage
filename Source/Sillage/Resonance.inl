@@ -11,13 +11,16 @@ inline constexpr int pieceMagnitude(int index,bool awakened){
 }
 struct Resonance {
     uint8_t passives[2]{}, strikes=0, fallen=0, rampart=0;
+    // Occupies two former padding bytes. One cooldown per caster, at 60 Hz.
+    uint8_t fusion=0,lock=0;
     float weapon=0, helm=0, ring=0;
     bool has(int id)const{return id!=0&&(passives[0]==id||passives[1]==id);}
     bool valid()const{
         if(passives[0]>RedWake||passives[1]>RedWake||(passives[1]&&(!passives[0]||passives[0]==passives[1]))||
-           strikes>=7||fallen>=6||rampart>=4)return false;
+           fusion>3||lock>96||(lock&&!fusion)||strikes>=7||fallen>=6||rampart>=4)return false;
         auto ready=[](float t){return t>=0&&t<=8;};
         return ready(weapon)&&ready(helm)&&ready(ring);
     }
 };
+static_assert(sizeof(Resonance)==20);
 const Text& passiveInfo(int id,bool english=false);

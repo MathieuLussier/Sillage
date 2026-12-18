@@ -27,7 +27,7 @@ Training training(const Run& r){
     return {forgeFlags(r.meta),uint16_t(r.talents),uint16_t(bits(r.talents))};
 }
 bool validTraining(Training kit){
-    return kit.forge<(1u<<NMeta)&&kit.talents<64&&!(kit.talents>>3&~kit.talents)&&
+    return kit.forge<(1u<<NMeta)&&legalTree(kit.talents)&&
            kit.rank<=4&&kit.learned()<=kit.rank;
 }
 void startTrained(Run& run,Training kit,uint32_t seed,int id){
@@ -41,10 +41,11 @@ void startTrained(Run& run,Training kit,uint32_t seed,int id){
 bool train(Profile& p,int id,int node){
     if(!canTrain(p,id))return false;
     int& tree=p.talents[id];
-    if(node==6){tree=0;return true;}
-    if(node<0||node>5||points(p,id)<1||(tree&(1<<node)))return false;
-    if(node>=3 && !(tree&(1<<(node-3))))return false;
-    tree|=1<<node;
+    if(node==RefundTraits){tree=0;return true;}
+    if(node<0||node>=TraitCount||points(p,id)<1||(tree&(1<<node)))return false;
+    const int wanted=tree|(1<<node);
+    if(!legalTree(wanted))return false;
+    tree=wanted;
     return true;
 }
 float enemyLife(int type,int wave){

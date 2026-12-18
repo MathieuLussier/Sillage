@@ -145,7 +145,7 @@ Lesson baseLesson(const flight::Run& run,const flight::PowerStats& v) const {
     }
 }
 
-Lesson explain(const flight::Run& run,const flight::PowerStats& stats)const{
+Lesson specializedLesson(const flight::Run& run,const flight::PowerStats& stats)const{
     auto lesson=baseLesson(run,stats);
     if(run.spec<1||run.spec>2||run.pilot==8)return lesson;
     auto& move=lesson.shift;
@@ -195,6 +195,22 @@ Lesson explain(const flight::Run& run,const flight::PowerStats& stats)const{
         break;
     }
     return lesson;
+}
+Lesson explain(const flight::Run& run,const flight::PowerStats& stats)const{
+    auto out=specializedLesson(run,stats);
+    if(run.pilot==8&&run.talent(5)){
+        out.primary.effect.ReplaceInline(TEXT("0.75"),TEXT("0.65"));
+        out.primary.effect.ReplaceInline(TEXT("0,75"),TEXT("0,65"));
+    }
+    if(run.pilot==6&&run.talent(4)){
+        out.shift.effect.ReplaceInline(TEXT("4 shield"),TEXT("6 shield"));
+        out.shift.effect.ReplaceInline(TEXT("4 de bouclier"),TEXT("6 de bouclier"));
+        out.shift.effect.ReplaceInline(TEXT("12"),TEXT("18"));
+    }
+    if(run.pilot==3&&run.talent(8)){
+        out.shift.fact.ReplaceInline(run.spec==1?TEXT("12"):TEXT("7"),run.spec==1?TEXT("15"):TEXT("10"));
+    }
+    return out;
 }
 void minionCount(const flight::Run& run){
     brief(666,472,388,lang(TEXT("Skeletons"),TEXT("Squelettes")),num(flight::legion(run).size));

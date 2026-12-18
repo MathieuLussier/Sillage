@@ -21,6 +21,9 @@ static int waves(const Run& w,int hero,float reach){
 }
 static void edge(int k,int spec,float body,bool report){
     start(r,{},236,k);r.spec=spec;
+    // Characterise only the base footprint, independent of collateral
+    // damage from a frost + mark reaction on the dwarf's first path.
+    r.resonance.fusion=2;r.resonance.lock=1;
     const float radius=k==1?8.f:k==6||spec==2?10.f:7.f;
     auto& inner=dummy(r,radius-.1f,body);
     auto& rim=dummy(r,radius+body-.01f,body);

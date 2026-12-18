@@ -79,7 +79,11 @@ static void vaultChecks(){
     for(int k:{0,1,2,3,5,6,7}){
         start(r,bare,44,k);r.waveTime=1;r.fire=4;r.nEnemies=1;r.nShots=1;
         auto& e=r.enemies[0];e.p={3,0};e.hp=e.maxHp=500;e.uid=2;
-        e.chill=e.burn=e.mark=3;
+        // Isolate each legacy reaction. A target with all three elements
+        // now triggers SteamBurst before any single-element bonus.
+        if(k==1||k==5)e.chill=3;
+        else if(k==2||k==3)e.mark=3;
+        else e.burn=3;
         auto& missile=r.shots[0];missile.p=e.p;missile.dmg=20;missile.life=1;
         step(r,{});
         assert(r.vault.flare>0&&r.vault.combo==(k==1||k==5?1:k==2||k==3?2:k==6?5:3));

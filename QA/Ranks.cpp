@@ -97,8 +97,8 @@ static void difficultyTest(){
             int slot=0;auto v=spoils(111,k,0,slot,0,c);
             Loadout gear;gear.pieces[slot/Houses]=v;
             assert(valid(gear));
-            rare+=grade(v)>=1;legend+=grade(v)==3;
-            if(roll(v)>18){++exclusive;assert(roll(v)==18+c&&grade(v)==3);}
+            rare+=grade(v)>=1;legend+=grade(v)>=3;
+            if(roll(v)>18){++exclusive;assert(roll(v)==18+c&&grade(v)==4);}
         }
         assert(rare>rare0&&legend>legend0&&(c?exclusive>0:exclusive==0));
         rare0=rare;legend0=legend;

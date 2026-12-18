@@ -9,12 +9,14 @@ void traceAt(Run& r,V p,float delay,bool hail=false){
     l.cursor=uint8_t((at+1)%4);
     emit(r,Spark,l.nodes[at].p,1);
 }
-void markRing(Run& r,V p,float radius,float duration,bool pull=false){
+void markRing(Run& r,V p,float radius,float duration,bool pull=false,bool footprint=false){
     emit(r,PowerWave,p,radius);
     for(int i=0;i<r.nEnemies;++i){
         auto& e=r.enemies[i];
-        if(e.hp<=0||len2(e.p-p)>sq(radius)||(pull&&e.type>=15))continue;
+        if(e.hp<=0||!touchesDisc(p,radius,e.p,footprint?e.r:0.f)||(pull&&e.type>=15))continue;
+        if(r.act.active&&e.type==20&&e.age<Entrance)continue;
         e.mark=higher(e.mark,duration);
+        if(duration>0)fuse(r,e);
         if(pull){e.rush=e.warn=0;e.vel=normal(p-e.p)*lower(40.f,8.f*std::sqrt(len2(p-e.p)));}
     }
 }
@@ -22,7 +24,21 @@ void blaze(Run& r,V p,float radius,float duration){
     emit(r,EmberPulse,p,radius,{},{1,0});
     for(int i=0;i<r.nEnemies;++i){
         auto& e=r.enemies[i];
-        if(e.hp>0&&len2(e.p-p)<=sq(radius+e.r))ignite(r,e,duration);
+        if(e.hp<=0||!touchesDisc(p,radius,e.p,e.r))continue;
+        if(r.act.active&&e.type==20&&e.age<Entrance)continue;
+        ignite(r,e,duration);
+        fuse(r,e);
+    }
+}
+// Apply only the status. A zero-damage hit would still claim kill credit.
+void chillRing(Run& r,V p,float radius){
+    emit(r,PowerWave,p,radius,{},{1,0});
+    for(int i=0;i<r.nEnemies;++i){
+        auto& e=r.enemies[i];
+        if(e.hp<=0||!touchesDisc(p,radius,e.p,e.r))continue;
+        if(r.act.active&&e.type==20&&e.age<Entrance)continue;
+        e.chill=higher(e.chill,2.f);
+        fuse(r,e);
     }
 }
 #include "ResonantCombat.inl"
@@ -47,16 +63,18 @@ void advanceArts(Run& r){
         if(decay(n.life)>0)continue;
         switch(r.pilot){
         case 0:pulse(r,n.p,2.5f,float(r.art(1)));break;
-        case 1:pulse(r,n.p,6,float(r.art(3)),false,true);break;
+        case 1:blaze(r,n.p,6,2);pulse(r,n.p,6,float(r.art(3)),false,true);break;
         case 2:pulse(r,n.p,4,float(r.art(2)),true);break;
         case 3:pulse(r,n.p,5,float(r.art(1)));break;
         case 4:pulse(r,n.p,2.5f,float(r.art(1)));blaze(r,n.p,2.5f,3);break;
         case 6:{
             // Hail follows the dash, prisms grow where a projectile vanished.
             const bool hail=(l.target&(1<<int(&n-l.nodes)))!=0;
-            pulse(r,n.p,3,float(hail?r.art(3):r.art(0)),true);break;
+            pulse(r,n.p,3,float(hail?r.art(3):r.art(0)),true);
+            if(hail)markRing(r,n.p,3,2,false,true);
+            break;
         }
-        case 7:pulse(r,n.p,4,float(r.art(3)));break;
+        case 7:pulse(r,n.p,4,float(r.art(3)),true);break;
         }
     }
 }
@@ -68,7 +86,10 @@ void dashArts(Run& r){
     if(r.pilot==1&&r.art(2))markRing(r,r.p,float(r.art(2)),2,true);
     if(r.pilot==2&&r.art(2))traceAt(r,r.p,.6f);
     if(r.pilot==3&&r.art(2))lightning(r,r.p,r.art(2),29);
-    if(r.pilot==5&&r.art(3))pulse(r,r.p,4,r.art(3)*(r.hp<.35f*r.maxHp?2.f:1.f));
+    if(r.pilot==5&&r.art(3)){
+        blaze(r,r.p,4,2);
+        pulse(r,r.p,4,r.art(3)*(r.hp<.35f*r.maxHp?2.f:1.f));
+    }
     if(r.pilot==7&&r.art(3)){markRing(r,r.p,6,2);traceAt(r,r.p,.6f);}
 }
 void castArts(Run& r,V startPoint,V target){
@@ -135,7 +156,10 @@ void shiftArts(Run& r,const Input& input){
             n.life=0;pulse(r,n.p,4,float(r.art(1)),false,false,BoneBurst,2);
             if(r.charm==8)blaze(r,n.p,4,5);
         }
-        if(r.art(3))spread(r,r.p,r.art(3),25,35,-1,0,1);
+        if(r.art(3)){
+            spread(r,r.p,r.art(3),25,35,-1,0,1);
+            chillRing(r,r.p,5);
+        }
         break;
     }
 }

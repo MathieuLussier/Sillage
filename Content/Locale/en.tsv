@@ -549,11 +549,6 @@ Calice écarlate	Crimson Chalice
 Toutes les 12 éliminations, récupérez 4 PV.	Every 12 kills restore 4 HP.
 Feu de camp	Campfire
 Gardez vos deux objets et récupérez 25 PV.	Keep both items and restore 25 HP.
-Précision	Precision
-+5 points de chance de critique de l’arme.	+5 percentage points to weapon critical chance.
-+12 PV maximum au départ.	Start with 12 more maximum HP.
-Concentration	Focus
-Recharge du pouvoir réduite de 8 %.	Power cooldown reduced by 8%.
 Taille croisée	Crosscut
 Les coups de lame infligent 25 % de dégâts en plus.	Blade swings deal 25% more damage.
 Chaque tir paré par la lame rend 1 de bouclier.	Each shot parried by your blade grants 1 shield.
@@ -744,12 +739,6 @@ Entraves	Fetters
 Les victimes sont marquées pendant 4 s.	Targets are marked for 4 s.
 Tribut	Tribute
 La faille rend 3 PV par cible unique, jusqu’à six cibles.	Restore 3 HP per unique target, up to six targets.
-Arme des anciens	Ancestral weapon
-Dégâts de l’arme augmentés de 15 %.	Weapon damage increases by 15%.
-Souffle neuf	Second breath
-Chaque esquive rend 2 PV.	Each dodge restores 2 HP.
-Sang royal	Royal blood
-Dégâts du pouvoir augmentés de 20 %.	Power damage increases by 20%.
 Nécromancien	Necromancer
 Un sceptre d’os. Ses projectiles poursuivent les ennemis. Levez une armée puis sacrifiez-la avec Maj.	A bone sceptre. Its bolts seek enemies. Raise your army and sacrifice it with Shift.
 Légion funèbre	Grave Legion
@@ -821,7 +810,7 @@ Esquivez pour laisser trois lames. Chacune frappe après 0,6 s pour {n} dégâts
 Bastion mobile	Walking Fortress
 Votre pouvoir marque sur 6 m et gagne {n} de bouclier par ennemi, jusqu’à cinq.	Your power marks within 6 m and grants {n} shield per enemy, up to five.
 Serment du tonnerre	Thunder Oath
-Maj lance {n} éclairs de 45 dégâts. Les ennemis touchés déclenchent Conducteur.	Shift chains {n} lightning strikes for 45 damage each. Can trigger Conductor.
+Maj lance {n} éclairs de 45 dégâts. Vos éclairs marquent 2 s et peuvent activer Conducteur.	Shift chains {n} bolts for 45 damage each. Your lightning marks for 2 s and can trigger Conductor.
 Contrecoup	Aftershock
 Les coups de hache projettent une onde de {n} dégâts sur 3 m derrière la cible. Délai 0,6 s.	Axe hits send a 3 m blast behind the target for {n} damage. Cooldown 0.6 s.
 Soufflet de forge	Forge Bellows
@@ -829,7 +818,7 @@ Fendeterre consomme jusqu’à 12 de bouclier. Dernier impact +{n} dégâts, plu
 Magnétite	Lodestone
 L’esquive attire les ennemis ordinaires sur {n} m et les marque 2 s.	Dodge pulls ordinary foes within {n} m toward your starting point and marks them for 2 s.
 Faille jumelle	Twin Fault
-Maj provoque une seconde secousse de {n} dégâts sur 6 m après 0,8 s.	Shift causes a second quake after 0.8 s for {n} damage within 6 m.
+Après 0,8 s, Maj frappe à nouveau sur 6 m. {n} dégâts et Brûlure pendant 2 s.	After 0.8 s, Shift strikes again within 6 m for {n} damage and 2 s of Burn.
 Œil du guet	Lookout
 Au-delà de 7 m, vos projectiles infligent +{n} % de dégâts.	Your projectiles deal {n}% more damage beyond 7 m.
 Battue	Roundup
@@ -837,7 +826,7 @@ Le pouvoir attire la horde depuis {n} m vers le centre de la première volée.	Y
 Piège givrant	Frost Snare
 Esquivez pour geler sur 4 m après 0,6 s et infliger {n} dégâts.	Dodge leaves a trap that inflicts Chill and {n} damage within 4 m after 0.6 s.
 Curée	Wild Hunt
-Achever une cible marquée libère {n} flèches de 24 dégâts. Délai 0,5 s.	Killing a marked foe releases {n} arrows for 24 damage each. Cooldown 0.5 s.
+Tuer une cible marquée givre sur 3 m pendant 2 s et libère {n} flèches de 24 dégâts. Délai 0,5 s.	A marked kill chills within 3 m for 2 s and fires {n} arrows for 24 damage each. Cooldown 0.5 s.
 Relais astral	Astral Relay
 À l’arrivée du saut, la foudre frappe jusqu’à {n} fois pour 34 dégâts.	Blink chains up to {n} lightning strikes on arrival for 34 damage each.
 Reflet astral	Astral Echo
@@ -853,7 +842,7 @@ L’esquive laisse trois foyers. Après 0,6 s, chacun inflige {n} dégâts et Br
 Consécration solaire	Sun Rite
 Maj embrase et marque les ennemis sur {n} m pendant 4 s.	Shift applies Burn and Mark for 4 s to foes within {n} m.
 Pèlerin du jour	Day Pilgrim
-En dehors de l’aube, une onde vous suit à chaque battement. {n} dégâts sur 5 m.	Outside your dawn circle, each beat releases a 5 m pulse around you for {n} damage.
+Hors de l’aube, chaque battement inflige {n} dégâts sur 5 m autour de vous et marque 2 s.	Outside your dawn circle, each beat deals {n} damage within 5 m of you and marks for 2 s.
 Fureur tenace	Defiance
 Sous 50 % de PV, une frappe de mêlée rend {n} de bouclier. Délai 1 s.	Below half HP, a melee hit grants {n} shield. Cooldown 1 s.
 Duel sanglant	Blood Duel
@@ -861,7 +850,7 @@ Frappes de mêlée sur la même cible en 2 s. +{n} % par répétition, trois cum
 Soif du loup	Wolf Hunger
 Maj rend {n} PV et déclenche une onde de 85 dégâts sur 5 m.	Shift restores {n} HP and releases a 5 m shockwave for 85 damage.
 Charge cramoisie	Crimson Rush
-Esquivez pour infliger {n} dégâts sur 4 m au départ. Dégâts doublés sous 35 % de PV.	Dodge deals {n} damage within 4 m at your starting point. Double damage below 35% HP.
+Au départ de l’esquive, {n} dégâts sur 4 m et Brûlure de 2 s. Dégâts doublés sous 35 % de PV.	Dodge deals {n} damage and burns for 2 s within 4 m of your start. Double damage below 35% HP.
 Prisme vivant	Living Prism
 Votre pouvoir laisse un cristal et un autre par tir dissipé, quatre au plus. {n} dégâts par cristal.	Your power leaves a crystal plus one per shot erased, up to four at once. {n} damage each.
 Avalanche	Avalanche
@@ -869,7 +858,7 @@ Maj brise une ligne de glace de 15 m dans la direction visée. {n} dégâts et G
 Cœur de glacier	Glacier Heart
 Maj transforme chaque cible givrée en {n} de bouclier, jusqu’à six cibles.	Shift grants {n} shield for each chilled target, up to six targets.
 Sillage de grêle	Hail Trail
-L’esquive laisse trois cristaux. Chacun inflige {n} dégâts et Givre après 0,6 s.	Dodge leaves three crystals. Each deals {n} damage and Chill after 0.6 s.
+L’esquive laisse 3 cristaux. Après 0,6 s, chacun inflige {n} dégâts, Givre et Marque sur 3 m pendant 2 s.	Dodge leaves 3 crystals. After 0.6 s, each deals {n} damage, then chills and marks within 3 m for 2 s.
 Fil des âmes	Soul Thread
 Vos coups de faux transmettent {n} dégâts à une autre cible sur 8 m. Délai 0,35 s.	Scythe hits relay {n} damage to a second foe within 8 m. Cooldown 0.35 s.
 Passeuse	Ferryman
@@ -877,7 +866,7 @@ Achever un ennemi transfère Marque à la cible la plus proche sur 10 m pour {n}
 Moisson pâle	Pale Harvest
 Maj rend {n} PV par cible marquée sur 8 m, jusqu’à cinq cibles.	Shift restores {n} HP per marked foe within 8 m, up to five targets.
 Porte du voile	Veil Gate
-L’esquive marque sur 6 m. Après 0,6 s le portail inflige {n} dégâts sur 4 m.	Dodge marks within 6 m. After 0.6 s the gate deals {n} damage within 4 m.
+L’esquive marque sur 6 m pendant 2 s. Après 0,6 s, le portail inflige {n} dégâts et givre 2 s sur 4 m.	Dodge marks within 6 m for 2 s. After 0.6 s, the gate deals {n} damage and chills for 2 s within 4 m.
 Gardien du charnier	Boneyard Keeper
 Vos victimes et vos invocations laissent des os pendant 8 s. Ramassez-les pour {n} de bouclier.	Kills and summons leave bones for 8 s. Collect each for {n} shield.
 Guet funèbre	Grave Watch
@@ -885,4 +874,187 @@ Vos victimes et invocations laissent des os. Maj les fait exploser sur 4 m pour 
 Bannière des morts	Dead Banner
 Invoquer marque les ennemis sur 9 m et donne {n} de bouclier par squelette.	Summoning marks foes within 9 m and grants {n} shield per skeleton.
 Dette des morts	Death Debt
-Maj lance {n} esprits de 35 dégâts autour de vous, même sans squelette.	Shift releases {n} spirits for 35 damage each, even without skeletons.
+Même sans squelette, Maj givre 2 s sur 5 m et lance {n} esprits de 35 dégâts autour de vous.	Even without skeletons, Shift chills within 5 m for 2 s and releases {n} spirits for 35 damage each.
+Garde du fil	Swordplay
+Votre lame gagne 0,35 m de portée.	Your blade reaches 0.35 m farther.
+Pas du rempart	Shield Step
+Esquiver avec du bouclier réduit la recharge de Maj de 0,6 s.	Dodge while shielded to cut 0.6s off Shift.
+Ronde de fer	Iron Circle
+Chaque danse commence avec 5 de bouclier.	Gain 5 shield as your dance starts.
+Fente royale	Royal Lunge
+La lame marque 2 s les ennemis frappés en pleine esquive.	Blade hits during a dodge mark enemies for 2s.
+Serment du guet	Watchkeeper
+Maj donne 10 de bouclier aux alliés à 5 m, vous inclus.	Shift grants 10 shield to allies within 5 m, including you.
+Cercle orageux	Storm Ring
+Lancer la danse envoie un éclair sur 3 cibles, 32 dégâts par saut.	Casting your dance chains lightning to 3 targets for 32 damage per jump.
+Lame ardente	Burnished Edge
+Les critiques de la lame embrasent pendant 4 s.	Critical blade strikes ignite for 4s.
+Pas de reprise	Renewal
+Esquiver avec le bouclier vide rend 5 PV.	Dodge with no shield to restore 5 HP.
+Orbite d’acier	Steel Orbit
+Chaque coup de danse contre une cible marquée inflige 24 dégâts de base supplémentaires.	Each dance hit against a marked target adds 24 base damage.
+Poids mort	Dead Weight
+La hache frappe 15 % plus fort les ennemis déjà marqués.	Axe swings hit already marked enemies 15% harder.
+Fer froid	Cold Iron
+Touchez deux ennemis ou plus avec la hache pour gagner 1 de bouclier.	Swing your axe through at least two enemies to gain 1 shield.
+Faille vive	Live Fault
+Chaque éruption marque ses cibles pendant 1,2 s.	Each eruption marks targets for 1.2s.
+Coupe-jarret	Hamstring
+La hache givre ses cibles pendant 1,4 s.	Axe swings chill for 1.4s.
+Ancrage	Anchor
+Maj vous donne 3 de bouclier par ennemi touché, 12 max.	Shift grants 3 shield per enemy hit, up to 12.
+Appel du roc	Stone Call
+Les cinq premières éruptions attirent les ennemis ordinaires vers leur centre.	The first five eruptions pull ordinary enemies inward.
+Brise-siège	Siegebreaker
+La hache inflige 35 % de plus aux élites et aux boss.	Axe swings deal 35% more damage to elites and bosses.
+Contrepoids	Counterweight
+Esquiver avec au moins 10 de bouclier accélère la prochaine esquive de 0,5 s.	Dodge with at least 10 shield to cut this dodge cooldown by 0.5s.
+Fournaise	Kiln
+La dernière éruption embrase les cibles 5 s et inflige 40 dégâts de base supplémentaires.	The final eruption ignites for 5s and adds 40 base damage.
+Tir haut	High Shot
+Vos flèches infligent 15 % de plus au-delà de 6 m.	Your arrows deal 15% more damage beyond 6 m.
+Élan des bois	Forest Stride
+Esquiver renforce votre cadence pendant 0,6 s.	Dodging grants haste for 0.6s.
+Chasse ouverte	Open Season
+Chaque lancement de volées réduit la recharge de Maj de 1,2 s.	Casting your volleys cuts 1.2s off Shift.
+Aiguille	Needlepoint
+Après avoir traversé une cible, la flèche inflige 30 % de plus aux suivantes.	After piercing one enemy, arrows deal 30% more damage to subsequent targets.
+Repli	Withdrawal
+L’esquive givre les poursuivants à 4 m pendant 2 s.	Dodging chills pursuers within 4 m for 2s.
+Volée polaire	Polar Volley
+Les volées givrent les cibles pendant 2 s.	Volleys chill enemies for 2s.
+Œil du lynx	Lynx Eye
+Vos coups critiques de flèche marquent leur cible pendant 3 s.	Critical arrow hits mark for 3s.
+Tir de fuite	Parting Shot
+L’esquive décoche 3 flèches de 32 dégâts dans votre dos.	Dodging fires 3 arrows behind you for 32 damage each.
+Pluie d’acier	Steel Rain
+Les volées infligent 20 dégâts de base en plus aux cibles marquées.	Volleys add 20 base damage against marked targets.
+Étincelle	First Spark
+Vos projectiles critiques marquent leur cible 1,5 s.	Your critical projectiles mark for 1.5s.
+Pas voilé	Veiled Step
+Après une esquive, la traversée se recharge 0,4 s plus vite.	Dodge to cut 0.4s off your blink cooldown.
+Conduit	Conduit
+La traversée réduit la recharge de Maj de 1 s.	Blinking cuts 1s off Shift.
+Orbes gelés	Frozen Orbs
+Vos projectiles givrent pendant 1,5 s.	Your projectiles chill for 1.5s.
+Sillage pâle	Pale Trail
+À votre départ, les ennemis à 4 m sont marqués 3 s.	When you blink, mark enemies within 4 m of your starting point for 3s.
+Arc instable	Wild Arc
+La foudre de Maj saute sur 3 cibles de plus.	Shift lightning chains to 3 more targets.
+Éther profond	Deep Aether
+Vos projectiles infligent 30 % de plus à une cible marquée.	Your projectiles deal 30% more damage to marked targets.
+Retraite astrale	Astral Retreat
+La traversée rend votre esquive immédiatement disponible.	Blinking resets dodge.
+Résonance	Resonance
+À l’arrivée, la traversée envoie un éclair de 50 dégâts sur 4 cibles.	On arrival, your blink chains lightning to 4 targets for 50 damage each.
+Marteau du jour	Daybreak
+Le marteau gagne 0,4 m de portée.	Gain 0.4 m of hammer reach.
+Asile	Asylum
+L’esquive donne 4 de bouclier pendant le sanctuaire.	Dodge while your sanctuary is active to gain 4 shield.
+Prière	Prayer
+Lancer le sanctuaire réduit la recharge de Maj de 1 s.	Casting a sanctuary cuts 1s off Shift.
+Le marteau frappe 30 % plus fort les ennemis déjà en feu.	Your hammer hits burning enemies 30% harder.
+Vœu commun	Shared Vow
+Maj donne aussi 9 de bouclier à chaque héros soigné, même à pleine vie.	Shift also grants 9 shield to each hero in healing range, even at full health.
+Soleil levant	Sunrise
+Le premier battement du sanctuaire marque ses cibles pendant 4 s.	The first sanctuary pulse marks enemies for 4s.
+Cendres sacrées	Holy Ash
+Les critiques au marteau prolongent la brûlure à 7 s minimum.	Critical hammer hits ignite for at least 7s.
+Témoin	Witness
+Pendant le sanctuaire, l’esquive soigne les alliés à 5 m de 4 PV, vous inclus.	During your sanctuary, dodge to heal allies within 5 m for 4 HP, including you.
+Crépuscule	Eventide
+La dernière onde du sanctuaire ajoute 85 dégâts de base.	The last sanctuary pulse adds 85 base damage.
+Entaille	Rend
+Sous la moitié de vos PV, vos haches de mêlée infligent 15 % de plus.	Below half HP, melee axe hits deal 15% more damage.
+Sursaut	Last Gasp
+Sous la moitié de vos PV, l’esquive donne 3 de bouclier.	Below half HP, dodging grants 3 shield.
+Soif de gloire	Glory
+Lancer le festin donne 1 s de hâte.	Casting your feast grants 1s of haste.
+Haches jumelles	Twin Axes
+Arme +15 % de dégâts. Les haches de mêlée gagnent 0,3 m de portée.	Weapon damage +15%. Melee axe reach increases by 0.3 m.
+Second sang	Second Blood
+L’esquive rend 2 PV, ou 4 pendant Maj.	Dodging heals 2 HP, or 4 while Shift is active.
+Banquet	Banquet
+Festin +20 % de dégâts. Son lancement accélère la recharge de Maj de 1 s.	Feast deals 20% more damage. Casting it cuts 1s off Shift.
+Sauvagerie	Savagery
+En mêlée, les critiques de hache embrasent pendant 4 s.	Critical melee axe hits ignite for 4s.
+Peau de loup	Wolf Hide
+Maj donne 12 de bouclier si vous avez moins de 60 % de PV.	Shift grants 12 shield below 60% HP.
+Crocs de braise	Ember Fangs
+Chaque frappe du festin ajoute 18 dégâts de base aux ennemis en feu.	Each feast hit adds 18 base damage against burning enemies.
+Furie blanche	White Fury
+En mêlée, les haches frappent 25 % plus fort les ennemis givrés.	Melee axes deal 25% more damage against chilled enemies.
+Cœur sauvage	Wild Heart
+Maj rend immédiatement 8 PV et réinitialise l’esquive.	Shift restores 8 HP and resets dodge.
+Chasse au clair de lune	Moon Hunt
+Maj marque les ennemis à 6 m pendant 3 s.	Shift marks enemies within 6 m for 3s.
+Gel persistant	Deep Cold
+Le givre des éclats du trident dure au moins 2 s.	Trident shards chill for at least 2s.
+Pas de neige	Snowstep
+L’esquive givre les ennemis à 3 m pendant 1,5 s.	Dodging chills enemies within 3 m for 1.5s.
+Solstice	Solstice
+Lancer le blizzard réduit la recharge de Fracture de 1 s.	Casting a blizzard cuts 1s off Shatter.
+Dent de glace	Ice Fang
+Trident +15 % de dégâts. Son éclat central traverse une cible de plus.	Trident damage +15%. Its middle shard pierces one extra target.
+Givre protecteur	Icebound
+Les esquives rendent 2 PV. Fracture donne 6 de bouclier par cible glacée, 3 cibles max.	Dodge heals 2 HP. Shatter grants 6 shield per chilled foe, up to 3 foes.
+Œil de l’hiver	Winter’s Eye
+Blizzard +20 % de dégâts. La première rafale marque 1,6 s.	Blizzard damage +20%. Its first gust marks for 1.6s.
+Prisme	Prism
+Les projectiles critiques marquent les ennemis déjà givrés pendant 2 s.	Critical projectiles mark already chilled enemies for 2s.
+Hiver tranquille	Still Winter
+Fracture rend 3 PV par cible givrée, jusqu’à 9 PV.	Shatter heals 3 HP per chilled enemy, up to 9 HP.
+Éclats tardifs	Aftershocks
+Fracture marque les ennemis givrés pendant 3 s après le coup.	Shatter marks chilled foes for 3s after the hit.
+Érosion	Erosion
+Les projectiles infligent 25 % de plus aux ennemis déjà givrés.	Projectiles deal 25% more damage against chilled enemies.
+Aube pâle	Pale Dawn
+Lancer le blizzard donne 10 de bouclier et rend l’esquive disponible.	Casting a blizzard grants 10 shield and resets dodge.
+Brume coupante	Razor Mist
+Chaque rafale du blizzard ajoute 25 dégâts de base aux cibles marquées.	Each blizzard gust adds 25 base damage against marked enemies.
+Longue moisson	Long Harvest
+La faux gagne 0,4 m de portée.	Your scythe reaches 0.4 m farther.
+Pas funèbre	Grave Step
+L’esquive marque les ennemis à 3 m pendant 2 s.	Dodging marks enemies within 3 m for 2s.
+Heure sombre	Dark Hour
+Le lancement du vortex accélère la recharge de Maj de 1 s.	Casting your vortex cuts 1s off Shift.
+Faux d’argent	Silver Scythe
+Arme +15 % de dégâts. Les coups de faux marquent pendant au moins 3,5 s.	Weapon damage +15%. Scythe hits mark enemies for at least 3.5s.
+Brume vitale	Soul Mist
+L’esquive rend 2 PV et donne 2 de bouclier pendant le vortex.	Dodging heals 2 HP and grants 2 shield during your vortex.
+Vortex +20 % de dégâts. La première onde givre pendant 2 s.	Vortex damage +20%. The first pulse chills for 2s.
+Tête-à-tête	Duel
+La faux inflige 25 % de plus aux élites et aux boss.	Scythe hits deal 25% more damage to elites and bosses.
+Rançon	Ransom
+Maj donne 3 de bouclier par cible marquée frappée, 12 max.	Shift grants 3 shield per marked enemy hit, up to 12.
+Chaque onde du vortex ajoute 14 dégâts de base contre les cibles marquées.	Each vortex pulse adds 14 base damage against marked enemies.
+Moisson givrée	Cold Harvest
+La faux givre pendant 2 s les cibles déjà marquées.	Scythe hits chill already marked targets for 2s.
+Passage secret	Secret Passage
+Maj réinitialise l’esquive et donne 1,5 s de hâte.	Shift resets dodge and grants 1.5s of haste.
+Jugement dernier	Final Verdict
+Maj prolonge la marque des cibles déjà marquées à 5 s minimum.	Shift refreshes marks on already marked enemies to at least 5s.
+Encre noire	Black Ink
+Les coups critiques du sceptre marquent pendant 2 s.	Critical sceptre hits mark for 2s.
+Garde d’os	Bone Ward
+À chaque esquive, gagnez 1 de bouclier par squelette actif.	Gain 1 shield per active skeleton when dodging.
+Appel des tombes	Grave Call
+Lever la légion réduit la recharge de Maj de 1,2 s.	Raising your legion cuts 1.2s off Shift.
+Sceptre ancien	Ancient Rod
+Sceptre +15 % de dégâts. Ses projectiles traversent une cible de plus.	Sceptre damage +15%. Projectiles pierce one extra enemy.
+Marche noire	Night March
+Chaque esquive rend 2 PV et accélère de 0,25 s le prochain coup des squelettes.	Dodging heals 2 HP and brings skeleton attacks forward by 0.25s.
+Ost blême	Pale Host
+Les squelettes frappent 20 % plus fort et attendent 0,65 s entre deux coups au lieu de 0,75 s.	Skeletons hit 20% harder and attack every 0.65s instead of 0.75s.
+Épitaphe	Epitaph
+Les projectiles du sceptre infligent 30 % de plus aux cibles marquées.	Sceptre projectiles deal 30% more damage to marked enemies.
+Pacte de chair	Flesh Pact
+Maj donne 4 de bouclier par squelette actif, jusqu’à 20.	Shift grants 4 shield per active skeleton, up to 20.
+Fosse commune	Mass Grave
+Maj laisse un squelette de 4 s après les explosions, dans la limite de 5 serviteurs.	After the blasts, Shift summons a skeleton for 4s, up to 5 minions.
+Marque du maître	Master’s Mark
+Les squelettes marquent leurs cibles 2 s après chaque coup.	Skeleton strikes mark their targets for 2s after the hit.
+Rappel	Recall
+Lever la légion soigne 2 PV par squelette invoqué.	Raising your legion heals 2 HP per skeleton summoned.
+Os calcinés	Charred Bones
+Chaque explosion de squelette de Maj embrase ses cibles pendant 5 s.	Each skeleton blast from Shift ignites its targets for 5s.

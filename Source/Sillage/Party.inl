@@ -203,6 +203,10 @@ void PartyTick(float dt){
         auto& fx=Net.view.fx[i];
         ui.contact(fx);Stage.Burst(fx);
         if(effectsTrial){
+            if(fx.kind==flight::StarPrison){
+                Check(fx.value==3&&FMath::Abs(fx.p.x-4.f)<.25f,TEXT("one stellar fusion at the host impact"));
+                ++prisonsSeen;
+            }
             if(fx.kind==flight::BoneBurst){
                 Check(fx.p.x==4&&FMath::Abs(fx.p.y)<=1&&fx.value==4,TEXT("burst at skeleton"));
                 ++blastsSeen;

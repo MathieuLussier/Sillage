@@ -9,9 +9,10 @@ void technique(Run& r,const Input& input){
         if(r.pilot!=8)emit(r,PowerWave,r.p,reach,r.p,{0,-1});
         if(legendary(r.gear,5))heal(r,6);
         shiftArts(r,input);
-        int drains=0;
+        int drains=0,warded=0;
         switch(r.pilot){
         case 0:
+            if(r.talent(7))wardCircle(r,10,0);
             protect(r,r.spec==1?32.f:18.f);
             if(r.spec==2)lightning(r,r.p,5,55);
             break;
@@ -19,11 +20,13 @@ void technique(Run& r,const Input& input){
         case 6:
         case 7:{
             if(r.pilot==1&&r.spec==1)protect(r,18);
+            if(r.pilot==7&&r.talent(10)){r.dashCD=0;r.frenzy=higher(r.frenzy,1.5f);}
             for(int i=0;i<r.nEnemies;++i){
                 auto& e=r.enemies[i];
                 if(e.hp<=0||!touchesDisc(r.p,reach,e.p,e.r))continue;
                 if(r.pilot==1){
-                    hit(r,e,r.spec==2?160.f:60.f);e.mark=3;
+                    if(r.talent(7)&&warded++<4)protect(r,3);
+                    hit(r,e,r.spec==2?160.f:60.f);e.mark=higher(e.mark,3.f);
                     if(r.spec==1)e.chill=3;
                     if(e.type<15)e.vel=normal(r.p-e.p)*32;
                 }else if(r.pilot==6){
@@ -31,14 +34,21 @@ void technique(Run& r,const Input& input){
                     const bool frozen=e.chill>0;
                     hit(r,e,frozen?(r.spec==2?290.f:135.f):45.f);
                     if(e.hp<before){
-                        if(frozen&&drains++<3)protect(r,4);
+                        if(frozen&&drains++<3){
+                            protect(r,r.talent(4)?6.f:4.f);
+                            if(r.talent(7))heal(r,3);
+                        }
+                        if(frozen&&r.talent(8))e.mark=higher(e.mark,3.f);
                         emit(r,FrostBreak,e.p,frozen?1.f:.5f,normal(e.p-r.p),{0,-1});
                     }
                     if(r.spec==1)e.chill=higher(e.chill,4.f);
                 }else{
                     if(r.spec==1&&e.mark>0&&e.hp>0&&drains++<5)heal(r,4);
+                    if(e.mark>0&&r.talent(7)&&warded++<4)protect(r,3);
                     hit(r,e,e.mark>0?(r.spec==2?320.f:198.f):66.f);
+                    if(r.talent(11)&&e.mark>0)e.mark=higher(e.mark,5.f);
                 }
+                fuse(r,e);
             }
             break;
         }
@@ -50,7 +60,7 @@ void technique(Run& r,const Input& input){
             break;
         }
         case 3:
-            lightning(r,r.p,r.spec==1?12:7,r.spec==1?72.f:52.f);
+            lightning(r,r.p,(r.spec==1?12:7)+(r.talent(8)?3:0),r.spec==1?72.f:52.f);
             if(r.spec==2){r.dashCD=0;pulse(r,r.p,8,48,true);}
             break;
         case 4:{
@@ -60,6 +70,7 @@ void technique(Run& r,const Input& input){
                 if(group&&!(group->connected&(1<<i)))continue;
                 Run& h=group&&i!=group->current?group->heroes[i]:r;
                 if(h.dead||len2(h.p-r.p)>sq(range))continue;
+                if(r.talent(7))protect(h,9);
                 // The blessing follows all skeletons, including gear echoes.
                 for(const auto& pet:h.skill.minions)if(pet.life>0){h.blessed=8;combo(r,4,h.p);break;}
                 if(&h==&r)heal(r,cure);
@@ -72,6 +83,9 @@ void technique(Run& r,const Input& input){
             break;
         }
         case 5:
+            if(r.talent(7)&&r.hp<r.maxHp*.6f)protect(r,12);
+            if(r.talent(10)){heal(r,8);r.dashCD=0;}
+            if(r.talent(11))markRing(r,r.p,6,3);
             r.frenzy=higher(4.f,r.frenzy);
             if(r.spec==2)pulse(r,r.p,8,180,true,true);
             break;
@@ -80,10 +94,11 @@ void technique(Run& r,const Input& input){
             int active=0;
             for(auto& pet:s.minions)if(pet.life>0){
                 ++active;
+                if(r.talent(7))protect(r,4);
                 if(!rule.keep)pet.life=0;
                 pulse(r,pet.p,rule.radius,rule.blast,false,false,BoneBurst,rule.keep?1.f:2.f);
                 if(!rule.keep)funeral(r,pet.p);
-                if(r.charm==8)blaze(r,pet.p,rule.radius,5);
+                if(r.charm==8||r.talent(11))blaze(r,pet.p,rule.radius,5);
                 if(rule.hp>0)heal(r,rule.hp);
             }
             if(!active){pulse(r,r.p,rule.radius,rule.empty,false,false,BoneBurst);if(r.charm==8)blaze(r,r.p,rule.radius,5);}
@@ -91,7 +106,7 @@ void technique(Run& r,const Input& input){
         }
         }
         // Resolve sacrifice first so brand-new echoes survive this keypress.
-        if(r.resonance.has(TwinSouls))raiseEchoes(r,r.p,1);
+        if(r.resonance.has(TwinSouls)||(r.pilot==8&&r.talent(8)))raiseEchoes(r,r.p,1);
     }
     if(r.pilot==0&&s.active>0)
         for(int i=r.nShots-1;i>=0;--i)if(r.shots[i].hostile&&len2(r.shots[i].p-r.p)<=sq(shiftRadius(r))){
@@ -114,7 +129,7 @@ void technique(Run& r,const Input& input){
         float reach=target?target->r+1.1f*(1+.01f*r.rankValue(25)):.1f;
         if(len2(delta)>sq(reach))pet.p=walkRoom(r,pet.p,pet.p+pet.dir*lower(12*Dt,std::sqrt(len2(delta))-.04f),.3f);
         else if(target&&pet.wait<=.0001f){
-            pet.wait=.75f;
+            pet.wait=r.pilot==8&&r.talent(5)?.65f:.75f;
             if(r.pilot!=8){
                 // Gear echoes share a modest attack. A class power's damage,
                 // hit count and healing budget remain specific to its caster.
@@ -131,6 +146,8 @@ void technique(Run& r,const Input& input){
             float previous=target->hp;
             hit(r,*target,powerStats(r).damage*(r.blessed>0?1.6f:1.f)*(r.perks[33]&&previous<target->maxHp*.5f?float(r.rankValue(33)):1.f));
             if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=float(r.rankValue(31));}
+            if(r.talent(9))target->mark=higher(target->mark,2.f);
+            fuse(r,*target);
             r.powerDamage+=lower(previous,previous-target->hp);
             emit(r,PetStrike,pet.p,1,target->p);
             if(r.charm==6)pulse(r,target->p,3.5f,60,false,true);

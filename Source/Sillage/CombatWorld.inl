@@ -88,6 +88,86 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     }
 }
 
+// The simulation has already removed this enemy. Its last facing and the
+// force of the hit belong to this short-lived effect, never to a new actor.
+void FWindStage::Fall(const FWavelet& wave,float effects)
+{
+    const auto& f=wave.fx;
+    const int type=int(f.c.x)-1;
+    const bool frozen=f.c.y==1,burning=f.c.y==2;
+    const bool beast=type==4||type==6||type==18;
+    const bool spirit=type==8||type==11||type==13||type==14||type==17||type==19;
+    const bool heavy=type==5||type==12||type==15||type==16;
+    const bool bone=type<=2;
+    const int rig=MarchRig::index(type);
+    const float size=foeScale(type,FMath::Clamp(f.value,.22f,2.5f));
+    const float hip=rig<0?.66f:MarchRig::rigs[rig].hip;
+    const float x=wave.t/wave.life,y=1-x;
+    const float slide=x*(2-x),arc=4*x*y;
+    // Use the event itself, not the receiver's effect-queue position, so
+    // both clients roll the body to the same side under packet loss.
+    const int seed=FMath::FloorToInt(f.p.x*7+f.p.y*13)+type;
+    const float side=seed%2?-1.f:1.f;
+    const float vanish=frozen?.36f:spirit?.67f:.89f;
+    const float fade=1-FMath::SmoothStep(vanish*.34f,vanish,x);
+    const auto at=pt(f.p,.04f);
+    const auto up=FVector::UpVector;
+    const auto force=pt(f.b).IsNearlyZero()?spin(wave.facing+180).Vector():pt(f.b).GetSafeNormal();
+    const auto across=FVector::CrossProduct(up,force);
+    const auto push=force*size*slide*(frozen?.16:heavy?.27:beast?1.47:.77);
+    const auto tone=frozen?ink(0x74dfff):burning?ink(0xff7121):spirit?ink(0x67edbe):
+        bone?ink(0xffe4b3):heavy?ink(0xffb155):ink(0xda7547);
+    if(fade>.001f){
+        // Pivot near the pelvis. Heavy bodies tip late, animals skid and roll,
+        // and the shroud of a caster unwinds upwards.
+        const float topple=FMath::SmoothStep(0.f,heavy?.63f:.54f,x);
+        const auto q=FQuat(across,spirit?-.36f*slide:(heavy?1.47f:beast?.64f:1.93f)*topple)
+            *FQuat(force,side*(beast?2.42f:.43f)*slide)
+            *spin(wave.facing+(spirit?158:heavy?12:38)*side*slide).Quaternion();
+        const double rise=spirit?1.14*slide:(.26-hip)*topple+(heavy?.04:beast?.23:.34)*arc;
+        const auto center=at+push+up*((hip+rise)*size);
+        const auto origin=center-q.RotateVector(up*(hip*size*fade));
+        const auto tint=(frozen?tone:silk)*(.44f+.55f*fade);
+        const auto glow=tone*((frozen?.82f:burning?.65f:.31f)*effects*y);
+        const int parts=armSocket(type);
+        if(parts<0){
+            Show(Foe+type,origin,size*fade,tint,glow,q.Rotator());
+        }else{
+            Show(parts,origin,size*fade,tint,glow,q.Rotator());
+            for(int j=0;j<2;++j){
+                const double sign=j?1.:-1.;
+                const auto shoulder=FVector(0,type==9?0.:sign*.286,1.592)*(hip*size*fade);
+                const auto arm=FQuat(FVector::ForwardVector,(type==9?1.:sign)*(bone?2.1:.69)*slide);
+                const auto offset=bone?(across*sign*.49+up*.26)*(size*arc):FVector::ZeroVector;
+                Show(parts+1+j,origin+offset+q.RotateVector(shoulder-arm.RotateVector(shoulder)),
+                    size*fade,tint,glow,(q*arm).Rotator());
+                const auto leg=q*FQuat(FVector::RightVector,sign*(bone?1.42:.34)*slide);
+                const auto knee=center-offset*.61-leg.RotateVector(up*(hip*size*fade));
+                Show(Runner+3*rig+1+j,knee,size*fade,tint,glow,leg.Rotator());
+            }
+        }
+    }
+    if(effects<=.01f)return;
+    if(spirit&&!frozen){
+        const auto soul=at+up*(size*(1.11+1.64*slide));
+        Show(WardenMask,soul,.51*size*y,tone,tone*(effects*.4f),spin(wave.facing+side*97*slide));
+        Show(Glimmer,soul,2.3*size*y,tone*(y*.82f*effects));
+    }
+    // Small fragments use a gravity arc. Frozen pieces burst outwards,
+    // sparks rise through burning enemies and spirits spiral inwards.
+    const int n=FMath::Min(12,FMath::CeilToInt(effects*(type>=15?12:frozen?10:7)));
+    for(int i=0;i<n;++i){
+        const float a=i*2.4f+float(seed%67);
+        const auto outward=radial(a,1);
+        const auto orbit=spirit&&!frozen?radial(a+side*5*slide,.81f*y):outward*(slide*(.56+.21*(i%5)));
+        const double height=burning||(!frozen&&spirit)?.32+slide*(1.21+.43*(i%5)):
+            hip*y+(heavy?.34:.65)*arc*(.55+.29*(i%4));
+        const auto pos=at+push*.62+(orbit+up*height)*size;
+        const double k=size*y*(frozen?.14:heavy?.115:.082);
+        const auto rot=FRotator(37*i+side*235*x,FMath::RadiansToDegrees(a),53*i+174*x);
+        Show(Bolt,pos,FVector(k,k,k*(frozen?3.:bone?2.4:1.4)),i%3?tone:silk,tone*(effects*y),rot);
+    }
+}
 bool FWindStage::Signature(const FWavelet& piece,float effects)
 {
     using namespace flight;
@@ -96,8 +176,80 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
     const float glow=.58f+.53f*effects;
     const FVector p=pt(f.p,.135f);
     const auto up=FVector::UpVector;
+    if(f.kind==SteamBurst||f.kind==StarPrison||f.kind==SoulFire){
+        // All three are instantaneous. Trace the host's actual footprint
+        // immediately, then let only the fragments and vapour travel.
+        const float outer=FMath::Clamp(f.value,.1f,6.f);
+        const float heading=FMath::Atan2(f.c.y,f.c.x);
+        const float spinDeg=FMath::RadiansToDegrees(heading);
+        const float front=1-y*y*y,rise=FMath::Min(1.f,.42f+6*x)*FMath::Min(1.f,2.5f*y);
+        const int detail=quality==0||effects<.19f?0:quality==2&&effects>.57f?2:1;
+        const auto frost=ink(0x70fff1,1.88f)*glow;
+        const auto violet=ink(0xc063ff,2.12f)*glow;
+        const auto amber=ink(0xffa739,2.15f)*glow;
+        const auto rim=f.kind==SteamBurst?frost:f.kind==StarPrison?violet:amber;
+        Show(Edge,p,outer,rim*(y*y*.87f));
+        const int field=f.kind==SteamBurst?Vapour:f.kind==StarPrison?Rime:Cinder;
+        Show(field,p+up*.06,outer*(.76f+.24f*front),rim*(rise*y*.92f),black,spin(spinDeg+x*(field==Rime?3.f:47.f)));
+        if(f.kind==SteamBurst){
+            // Fracture the cold outer shell while hot embers rise through it.
+            Show(Arc,p+up*.055,outer*.89*front,amber*y,black,spin(spinDeg+82*x));
+            const int count=3+detail*2;
+            for(int j=0;j<count;++j){
+                const float a=heading+UE_TWO_PI*j/count;
+                const auto ray=radial(a,outer);
+                const auto splinter=p+ray*(front*(.69+.11*(j%3)))+up*(.15+x*y*(3+j%3));
+                Show(Bolt,splinter,FVector(.115,.14,.53)*y,frost,black,FRotator(-36-172*x,a*57.296,11*j));
+                if(effects>.08f){
+                    const auto spark=p+ray*(.31*front)+up*(.22+front*(1.3+.38*(j%4)));
+                    Show(Bolt,spark,FVector(.077,.077,.21)*y,amber,black,FRotator(-14,a*57.296,0));
+                }
+                if(detail&&!(j%2)){
+                    const auto vapour=p+ray*(.21+.34*x)+up*(.32+1.64*x+.18*(j%3));
+                    Show(Vapour,vapour,outer*(.2+.46*x),ink(0xc4f8ff,.84f*y*effects),black,FRotator(28,180+59*x,0));
+                }
+            }
+        }else if(f.kind==StarPrison){
+            // Two offset squares close into an eight-pointed ice lattice.
+            // The ice tips lean inward, clear of the player at the centre.
+            for(int j=0;j<8;++j){
+                const float a=heading+j*UE_PI*.25f;
+                const auto foot=p+radial(a,outer*.92f);
+                const auto next=p+radial(a+UE_PI*.5f,outer*.92f);
+                const auto chord=next-foot;
+                Show(Ray,(foot+next)*.5,FVector(chord.Size(),.052*y,1),j%2?frost*y:violet*y,black,chord.Rotation());
+                if(!detail&&j%2)continue;
+                const float height=rise*(j%2?.72f:1.07f);
+                const auto tip=foot+up*(height*.76);
+                Show(Bolt,tip,FVector(.19*rise,.19*rise,height),frost,black,FRotator(18,a*57.296,0));
+                if(detail==2){
+                    Show(Bolt,foot+up*(height*.48),FVector(.24*rise,.22*rise,height*.64),violet,black,FRotator(-15,a*57.296,0));
+                    Show(Needle,foot,FVector(outer*.23,.102,1)*rise,silk*y,black,spin(a*57.296f));
+                }
+            }
+        }else{
+            // Opposite-coloured flames coil around a rising spectral heart.
+            const auto heart=p+up*(.41+1.63*front);
+            Show(Bolt,heart,FVector(.31,.32,.66)*rise,amber,black,FRotator(13,spinDeg+226*x,0));
+            if(detail)Show(Glimmer,heart,1.81*rise,violet*(effects*y*.68f));
+            for(int branch=0;branch<2;++branch){
+                const auto tone=branch?amber:violet;
+                const float a=heading+branch*UE_PI+5.6f*x;
+                Show(Arc,p+up*(.1+branch*.08),outer*(.47+.43*y),tone*y,black,spin(a*57.296f));
+                for(int j=0;j<2+detail*2;++j){
+                    const float tail=j*.13f;
+                    const auto pos=p+radial(a-tail*1.74f,outer*(.18f+.46f*y+.26f*tail))
+                        +up*(.16+front*(1.89-1.6*tail));
+                    const double k=rise*(1-tail);
+                    Show(Bolt,pos,FVector(.175,.14,.49)*k,tone,black,FRotator(13,a*57.296,32));
+                }
+            }
+        }
+        return true;
+    }
     if(f.kind==FrostBreak){
         // Scatter along the recorded incoming heading. No persistent hazard ring.
+        if(quality&&f.c.y<0)Show(Rime,p+up*.08,1.2f*(1-y*y),ice*(y*.54f));
         if(f.c.y<0)Show(Bolt,p+up*.7,FVector(.25,.25,f.value)*y,ice*glow,black,spin(x*130));
         const float heading=FMath::Atan2(f.b.y,f.b.x);
         for(int j=0;j<(effects>.22f?8:3);++j){
@@ -153,6 +305,7 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
         const float outer=crumble?.48f:f.value;
         float d=outer*(1-y*y*y*y);
         if(!crumble){
+            if(quality)Show(bones?Oath:Cinder,p+up*.06,outer,tint*(y*.68f),black,spin(x*33));
             Show(Edge,p,outer,tint*y);
             Show(Arc,p,d,tint*y*.48f);
             Show(Arc,p+up*.11,d*.86,tint*y,black,spin(x*(bones?160:-90)));
@@ -183,6 +336,10 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
     float radius=f.value;
     const auto accent=(source==0?ice:source==4?gold:source==5?red:source==7?ink(0xba6eff,2.2f):ink(0x6bffbb,2))*glow;
     // The full-size outline is the simulation footprint. Only interior accents move.
+    if(radius>0&&source>=0&&quality){
+        const int sigil=source==6||source==3?Rime:source==5||source==1?Cinder:Oath;
+        Show(sigil,p+up*.062,radius,accent*(y*(radius>6?.12f:.30f)*effects),black,spin(sigil==Rime?0.f:x*24));
+    }
     if(radius>0)Show(Edge,p,radius,accent*(.22f+.78f*y));
     if(f.c.y<0){
         // Shift, never the sustained right-click blizzard. Shards at actual

@@ -71,6 +71,9 @@ int main(){
         assert((elements(r)&5)==5);
         targets(r,4);
         for(int j=0;j<4;++j)r.enemies[j].p={float(j*3+2),0};
+        // Exercise an isolated Chain during fusion recovery. With no
+        // lock this test also hits two enemies with a SoulFire pulse.
+        r.resonance.fusion=3;r.resonance.lock=1;
         lightning(r,{0,0},3,42);
         int hop=0;
         for(int j=0;j<r.nFx;++j)if(r.fx[j].kind==Chain){

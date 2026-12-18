@@ -195,5 +195,54 @@ void ActTour(){
         Check(r.skill.uses==1&&r.shield>=12&&ui.dps>0&&ui.nextHit>0,TEXT("Oracle shield, visible hits and personal DPS"));
         Shot(TEXT("combat"));
     }
-    if(frame==604)StopQA();
+    if(frame==604||frame==640||frame==676){
+        int which=(frame-604)/36;
+        flight::start(r,d.Profile,603711,6);flight::beginAct(r);
+        r.p=flight::land(r.act).sites[1].p;
+        r.act.patrol=60;r.act.done=r.act.started=2;
+        r.fire=5;r.invuln=4;
+        auto& foe=r.enemies[r.nEnemies++];
+        foe={};foe.uid=++r.serial;foe.p={r.p.x+2,r.p.y+3};
+        foe.hp=foe.maxHp=2000;foe.clock=3;foe.age=1;
+        foe.chill=which!=2?3.f:0;
+        foe.mark=which?3.f:0;
+        foe.burn=which==1?0:3.f;
+    }
+    if(frame==611||frame==647||frame==683){
+        const int which=(frame-611)/36;
+        Check(r.resonance.lock&&r.resonance.fusion==which+1,TEXT("Elemental reaction in combat"));
+        Shot(which==0?TEXT("steam"):which==1?TEXT("prison"):TEXT("souls"));
+    }
+    if(frame==691){
+        r.nEnemies=0;
+        r.zones[0]={{r.p.x,r.p.y}, {}, 2.2f,2,3,flight::Drain,3};
+        r.zones[1]={{r.p.x+3,r.p.y-5}, {}, 2.5f,.72f,1.45f,flight::Blast,3};
+        r.zones[2]={{r.p.x-5,r.p.y+2},{r.p.x+3,r.p.y+8},.66f,.56f,1.13f,flight::Beam,3};
+        r.nZones=3;
+    }
+    if(frame==699)Shot(TEXT("hazards"));
+    if(frame==701)ui.quality=0;
+    if(frame==705)Shot(TEXT("hazards-low"));
+    if(frame==708)ui.quality=2;
+    if(frame==710){
+        InFlight=false;ui.page=Page::Tree;ui.treeHero=6;ui.back=Page::Home;
+        d.Profile.mastery[6]=3000;d.Profile.talents[6]=0;
+    }
+    if(frame==715||frame==719||frame==723)Key(EKeys::Enter);
+    if(frame==717||frame==721)Key(EKeys::Down);
+    if(frame==726){
+        Check(d.Profile.talents[6]==73,TEXT("Three ranks from the menu"));
+        Shot(TEXT("tree"));
+    }
+    if(frame==730)Key(EKeys::F);
+    if(frame==733){
+        Check(ui.comparing==18&&ui.testPaths[0].damage>0&&ui.testPaths[1].damage>0&&d.Profile.talents[6]==73,TEXT("Compare paths without spending"));
+        Shot(TEXT("study"));
+    }
+    if(frame==738)Key(EKeys::F);
+    if(frame==741)Key(EKeys::R);
+    if(frame==745){
+        Check(!d.Profile.talents[6]&&flight::points(d.Profile,6)==4,TEXT("Free refund"));
+        StopQA();
+    }
 }

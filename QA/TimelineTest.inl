@@ -12,11 +12,8 @@ float Sqrt(float x){return std::sqrt(x);}
 int RoundToInt(float x){return int(std::round(x));}
 float Lerp(float a,float b,float f){return a+(b-a)*f;}
 }
-namespace FMemory {
-void Memmove(void* dst,const void* src,size_t n){std::memmove(dst,src,n);}
-}
 struct Member {
-    struct Pose{V p,dir,velocity;float hp=1,dash=0;int casts=0,ticks=0;Technique skill;} pose;
+    struct Pose{V p,dir,velocity;float hp=1,dash=0,reload=0,flash=0;int casts=0,ticks=0,shots=0;Technique skill;} pose;
 };
 namespace sail {struct Cabin{int seat=1;Member party[4];};}
 struct State {

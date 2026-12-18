@@ -16,10 +16,12 @@ struct FWavelet
     flight::Fx fx;
     float t=0, life=0;
     int number=0;
+    // Capture the final rendered orientation before an enemy is swapped out.
+    float facing=0;
 };
 struct FWindStage
 {
-    enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, WatchTower, CurfewBell, IronGate, Briar, RookWing, Willow, Snag, Sedge, Lily, FenGrave, FenWater, Mire, Glimmer, WardenMask, Cairn, Reach0_0, Reach0_1, Reach0_2, Reach1_0, Reach1_1, Reach1_2, Reach2_0, Reach2_1, Reach2_2, Reach5_0, Reach5_1, Reach5_2, Reach7_0, Reach7_1, Reach7_2, Reach9_0, Reach9_1, Reach9_2, Reach10_0, Reach10_1, Reach10_2, Runner, Count=Runner+MarchRig::Count*3 };
+    enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, WatchTower, CurfewBell, IronGate, Briar, RookWing, Willow, Snag, Sedge, Lily, FenGrave, FenWater, Mire, Glimmer, WardenMask, Cairn, Reach0_0, Reach0_1, Reach0_2, Reach1_0, Reach1_1, Reach1_2, Reach2_0, Reach2_1, Reach2_2, Reach5_0, Reach5_1, Reach5_2, Reach7_0, Reach7_1, Reach7_2, Reach9_0, Reach9_1, Reach9_2, Reach10_0, Reach10_1, Reach10_2, FenStalk, FenMoth, FenBell, FenReef, Vapour, Rime, Cinder, Oath, Warning, Runner, Count=Runner+MarchRig::Count*3 };
     int quality=2,LastBiome=-2;
     uint32 LastSeed=0;
     bool BuildDecor=true;
@@ -49,6 +51,9 @@ struct FWindStage
         float phase=1,yaw=0,weight=0,toe[2]{},startYaw=0;
         int moving=0,action=-1;
         float release=0;
+        int species=-1;
+        FVector impact=FVector::ZeroVector;
+        float recoil=0;
         bool planted=false,seen=false,landed=false,warning=false;
         void advance(FVector pos,float facing,float dt,float hip,float width,bool slide);
         FQuat joint(FVector pos,int leg,float height,float lateral)const;
@@ -59,15 +64,23 @@ struct FWindStage
     int region=-1;
     bool heralded=false,buzzed=false;
     void MarchLife(const flight::Run& r,float dt,float effects);
+    struct Balance {
+        FVector dashDir=FVector::ZeroVector;
+        float drive=0,land=0,lean=0,breath=0;
+        bool dashing=false;
+        int hero=-1;
+    };
     struct Motion{
         float yaw=0,gait=0,stride=0,swing=0,gesture=0,turn=0;
         uint32 shots=0,casts=0,shifts=0;
         Walker walkers[5];
         StepPair steps;
         float windup=0,stagger=0,shift=0;
+        Balance balance;
     };
     Motion solo,party[4];
     void Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float dt);
+    void Fall(const FWavelet& wave,float effects);
     bool Signature(const FWavelet& wave,float effects);
     void Animate(const sail::Avatar& hero,Motion& pose,float dt,float effects,bool remote);
     void Hero(const Motion& pose,int id,FVector pos,float scale,FLinearColor light,bool dodge,int weapon=0,int armour=0,flight::Loadout gear={});

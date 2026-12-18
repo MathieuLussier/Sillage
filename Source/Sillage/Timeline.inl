@@ -35,6 +35,39 @@ struct Playback {
     static V add(V a,V b,float k){return {a.x+k*b.x,a.y+k*b.y};}
     static V mix(V a,V b,float t){return add(a,sub(b,a),t);}
     static V limit(V a,float r){return length2(a)>r*r?add({},a,r/FMath::Sqrt(length2(a))):a;}
+    static V facing(V a,V b,float t){
+        // A direction is not a velocity. Antiparallel unit vectors cancel
+        // at half time. Keep the facing stable until the turn is committed.
+        const V v=mix(a,b,t);
+        const float n=length2(v);
+        return n<.0001f?(t<.5f?a:b):add({},v,1/FMath::Sqrt(n));
+    }
+    // Fixed storage, no per-frame allocations. Build the index only when an
+    // object has actually moved slots. Track numbers can wrap at 16384.
+    template<int Capacity,int Buckets>
+    struct Slots {
+        static_assert((Buckets&(Buckets-1))==0&&Capacity<65535);
+        uint16_t heads[Buckets],links[Capacity];
+        bool built=false;
+        template<class Id,class Match>
+        int find(int index,int count,Id id,uint32 key,Match matches){
+            if(index<count&&matches(index))return index;
+            if(!built){
+                for(auto& bucket:heads)bucket=0;
+                for(int i=count;i-->0;){
+                    auto& bucket=heads[uint32(id(i))&(Buckets-1)];
+                    links[i]=bucket;bucket=uint16_t(i+1);
+                }
+                built=true;
+            }
+            for(int j=heads[key&(Buckets-1)];j;j=links[j-1])if(matches(j-1))return j-1;
+            return count;
+        }
+    };
+    static V travel(V a,V b,float t,float span){
+        const float reach=span*46+.4f;
+        return length2(sub(b,a))<=reach*reach?mix(a,b,t):a;
+    }
     static V curve(V a,V b,V v,V w,float t,float span){
         // Hermite tangents are clamped during abrupt stops. Never sweep teleports.
         float dist=FMath::Sqrt(length2(sub(a,b)));
@@ -47,7 +80,9 @@ struct Playback {
     void predict(const State& s,flight::Run& out,uint32 seq,V axis,float dt,bool fresh,double now){
         const auto& r=s.run;
         if(r.dead||(r.reward&&!r.act.active)||now-arrival>.23||r.dashTime>0){
-            out.p=r.p;reset=true;return;
+            out.p=r.p;
+            out.velocity=r.dashTime>0?add({},r.dashDir,42.f):r.velocity;
+            reset=true;return;
         }
         if(reset){last=0;correction={};previous=r.p;}
         if(dt>0)moves[last++%48]={seq,axis,dt};
@@ -83,6 +118,7 @@ struct Playback {
         if(!size)return;
         const double target=stamp(latest)-FMath::Clamp(.065+2*jitter,.065,.145);
         playAt=FMath::Min(stamp(latest),playAt+dt*FMath::Clamp(1+5*(target-playAt),.84,1.12));
+        const int oldest=head;
         while(size>1&&stamp(at(1))<=playAt){head=(head+1)%10;--size;}
         const auto& a=at(0);
         const auto& b=at(size>1?1:0);
@@ -108,19 +144,23 @@ struct Playback {
             if(i==c.seat){p=latest.members[i].pose;continue;}
             if(t<=0||p.hp<=0)continue;
             const auto& next=b.members[i].pose;
-            const V halfway=curve(p.p,next.p,p.velocity,next.velocity,t,span);
+            const bool dash=p.dash>0||next.dash>0;
+            // A dash starts and stops abruptly. Never bend a walking path
+            // backwards with a 42 m/s endpoint tangent.
+            const V halfway=dash?travel(p.p,next.p,t,span):curve(p.p,next.p,p.velocity,next.velocity,t,span);
             p.p=out.act.active&&length2(sub(p.p,next.p))<9?
                 flight::walkRoom(out,p.p,halfway,.4f):halfway;
             for(int k=0;k<5;++k){
                 auto& m=p.skill.minions[k];const auto& n=next.skill.minions[k];
                 if(m.life>0&&n.life>0&&n.life<=m.life){
-                    m.p=mix(m.p,n.p,t);m.dir=mix(m.dir,n.dir,t);
+                    m.p=mix(m.p,n.p,t);m.dir=facing(m.dir,n.dir,t);
                     if(n.wait<=m.wait)m.wait=FMath::Lerp(m.wait,n.wait,t);
                 }
             }
             if(p.shots==next.shots)p.reload=FMath::Lerp(p.reload,next.reload,t);
-            p.velocity=mix(p.velocity,next.velocity,t);
-            p.dir=mix(p.dir,next.dir,t);
+            if(!dash)p.velocity=mix(p.velocity,next.velocity,t);
+            if(next.flash<p.flash)p.flash=FMath::Lerp(p.flash,next.flash,t);
+            p.dir=facing(p.dir,next.dir,t);
             if(next.casts==p.casts&&next.ticks<p.ticks)
                 p.ticks=FMath::RoundToInt(FMath::Lerp(float(p.ticks),float(next.ticks),t));
             if(next.dash<p.dash)p.dash=FMath::Lerp(p.dash,next.dash,t);
@@ -128,19 +168,27 @@ struct Playback {
         // The simulation swaps removed entries with the last in the array.
         // Match stable IDs, never interpolate a dead monster into its replacement.
         if(t>0){
+            Slots<flight::MaxEnemies,256> foes;
+            Slots<flight::MaxShots,1024> shots;
             for(int i=0;i<out.nEnemies;++i){
                 auto& e=out.enemies[i];
-                int j=i;
-                if(j>=b.run.nEnemies||b.run.enemies[j].uid!=e.uid)
-                    for(j=0;j<b.run.nEnemies&&b.run.enemies[j].uid!=e.uid;++j){}
+                const int j=foes.find(i,b.run.nEnemies,[&](int k){return b.run.enemies[k].uid;},uint32(e.uid),
+                    [&](int k){return b.run.enemies[k].uid==e.uid&&b.run.enemies[k].type==e.type;});
                 if(j==b.run.nEnemies)continue;
                 ++monsterBlends;
                 const auto& n=b.run.enemies[j];
-                const V halfway=curve(e.p,n.p,e.vel,n.vel,t,span);
+                // Enemy.vel holds knockback, not locomotion. Interpolating
+                // with it as a tangent made every ordinary step stop at 20 Hz.
+                const V halfway=travel(e.p,n.p,t,span);
                 e.p=out.act.active?flight::walkRoom(out,e.p,halfway,.35f):halfway;
-                e.dir=mix(e.dir,n.dir,t);
+                e.dir=facing(e.dir,n.dir,t);
                 e.age=FMath::Lerp(e.age,n.age,t);
+                // Decay clocks only within the same action. New attacks and
+                // hits must wait for the host frame carrying their effects.
+                if(n.action==e.action&&n.clock<=e.clock)e.clock=FMath::Lerp(e.clock,n.clock,t);
                 if(n.warn<=e.warn)e.warn=FMath::Lerp(e.warn,n.warn,t);
+                if(n.rush<=e.rush)e.rush=FMath::Lerp(e.rush,n.rush,t);
+                if(n.flash<=e.flash)e.flash=FMath::Lerp(e.flash,n.flash,t);
             }
             for(int i=0;i<out.nShots;++i){
                 auto& shot=out.shots[i];
@@ -149,8 +197,7 @@ struct Playback {
                     return n.track==shot.track&&n.owner==shot.owner&&n.source==shot.source&&n.hostile==shot.hostile&&
                         n.life<=shot.life&&shot.life-n.life<=span+.01f&&length2(sub(n.p,shot.p))<60;
                 };
-                int j=i;
-                if(j>=b.run.nShots||!matches(j))for(j=0;j<b.run.nShots&&!matches(j);++j){}
+                const int j=shots.find(i,b.run.nShots,[&](int k){return uint32(b.run.shots[k].track);},shot.track,matches);
                 if(j<b.run.nShots)shot.p=mix(shot.p,b.run.shots[j].p,t);
                 else shot.p=add(shot.p,shot.vel,t*span*(shot.hostile&&out.event==7?.43f:1.f));
             }
@@ -158,19 +205,27 @@ struct Playback {
                 auto& z=out.zones[i];
                 for(int j=0;j<b.run.nZones;++j){
                     const auto& n=b.run.zones[j];
-                    if(z.kind==n.kind&&z.time>=n.time&&z.total==n.total&&length2(sub(z.a,n.a))<.0001f){
+                    if(z.kind==n.kind&&z.source==n.source&&z.r==n.r&&z.time>=n.time&&z.total==n.total&&
+                       length2(sub(z.a,n.a))<.0001f&&length2(sub(z.b,n.b))<.0001f){
                         z.time=FMath::Lerp(z.time,n.time,t);break;
                     }
                 }
             }
         }
-        // A rolling effect window repairs missed frames. Play each sequence once.
-        const uint32 start=a.effectEnd-uint32(a.run.nFx);
-        int skip=int(FMath::Min(uint32(a.run.nFx),played>start?played-start:0u));
-        out.nFx-=skip;
-        if(skip&&out.nFx)FMemory::Memmove(out.fx,out.fx+skip,out.nFx*sizeof(out.fx[0]));
-        played=FMath::Max(played,a.effectEnd);
+        // A slow display frame can cross several received snapshots. Consume
+        // their overlapping effect windows in order, with the same bounded
+        // priority policy as the host. Do not show future events from b.
+        out.nFx=0;
+        for(int cursor=oldest;;cursor=(cursor+1)%10){
+            const auto& frame=history[cursor];
+            const uint32 start=frame.effectEnd-uint32(frame.run.nFx);
+            for(uint32 seqFx=FMath::Max(played,start);seqFx<frame.effectEnd;++seqFx)
+                flight::queueFx(out.fx,out.nFx,frame.run.fx[seqFx-start]);
+            played=FMath::Max(played,frame.effectEnd);
+            if(cursor==head)break;
+        }
         predict(latest,out,seq,axis,dt,fresh,now);
+        c.party[c.seat].pose.p=out.p;
         c.party[c.seat].pose.velocity=out.velocity;
     }
 };

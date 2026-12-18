@@ -20,8 +20,17 @@ inline int elements(const Run& r){
     bool flame=(r.pilot==1&&r.spec==2)||(r.pilot==5&&r.spec==1)||(r.pilot==2&&r.path==1)||r.pilot==4||r.weapon==Emberbrand||u[5]||u[17]||u[45]||charged;
     bool cold=r.biome==3||r.pilot==3||(r.pilot==1&&r.path==1)||(r.pilot==5&&r.spec==2)||r.pilot==6||r.armour==Frostmail||(r.pilot==1&&r.spec==1)||u[6]||u[18]||u[31];
     bool mark=r.pilot==2||r.pilot==1||r.pilot==7||u[9]||u[31]||charged||(cold&&r.pilot==5);
-    flame|=r.charm==8;
+    const int k=r.pilot;
+    flame|=r.charm==8||(k==0&&r.talent(9))||(k==1&&r.talent(11))||(k==5&&r.talent(6))||(k==8&&r.talent(11));
+    cold|=(k==1&&r.talent(6))||(k==2&&(r.talent(7)||r.talent(8)))||(k==7&&(r.talent(5)||r.talent(9)));
+    mark|=(k==0&&r.talent(6))||(k==3&&(r.talent(0)||r.talent(7)))||(k==4&&r.talent(8))||
+        (k==5&&r.talent(11))||(k==6&&(r.talent(5)||r.talent(6)||r.talent(8)))||(k==8&&(r.talent(0)||r.talent(9)));
     cold|=(r.pilot==2&&r.art(2));
+    if(r.art(3)){
+        flame|=k==1||k==5;
+        cold|=k==2||k==7||k==8;
+        mark|=k==0||k==4||k==6;
+    }
     mark|=(r.pilot==0&&r.art(2))||(r.pilot==3&&r.art(3))||(r.pilot==4&&r.art(2))||(r.pilot==8&&r.art(2));
     const auto& gear=r.gear.pieces;
     flame|=r.resonance.has(Firefly)||design(gear[0])==1||design(gear[2])==1||design(gear[3])==1;
@@ -33,7 +42,7 @@ inline int needs(int i){return i==35?1:i==36?2:i==37?3:i==39?5:0;}
 // Shared by the fixed-step simulation, transport, world and HUD. No save layout changes.
 constexpr int fxRank(int k){
     return k==BoneBurst?5:k==PowerCast||k==Major?4:
-        k==PowerWave||k==Dash||k==Hurt||k==PetEnd||k==EmberPulse?3:
+        k==PowerWave||k==Dash||k==Hurt||k==PetEnd||k==EmberPulse||k>=SteamBurst?3:
         k==Chain||k==PetStrike||k==Detonate?2:k==Impact||k==Critical||k==Spark?0:1;
 }
 inline void queueFx(Fx* list,int& used,const Fx& f){
@@ -58,5 +67,8 @@ inline Legion legion(const Run& r){
         r.spec==2?160.f:80.f,4.f*(1+.01f*r.rankValue(25)),r.spec==1};
 }
 inline float auraRadius(const Run& r){return r.pilot==4?4.f:r.perks[45]?3.5f:0.f;}
+inline bool timedDamage(const Zone& z){return z.kind==Blast||z.kind==Mine||z.kind==Beam;}
+inline float dangerRadius(const Zone& z){return z.r+(timedDamage(z)?.24f:0.f);}
+inline float drainDelay(const Zone& z){return .75f-(z.total-z.time);}
 inline float burnRate(const Run& r,bool marked){return 10.5f*(r.perks[39]&&marked?r.rankValue(39):1)*(r.perks[5]?.01f*r.rankValue(5):1.f);}
 inline float burnTime(const Run& r){return r.pilot==4&&r.perks[5]?6.f:3.f;}

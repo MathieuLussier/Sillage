@@ -55,18 +55,35 @@ void threatCue(XY pos){
     float soon=1.61f;
     for(int i=0;i<r.nZones;++i){
         const auto& z=r.zones[i];
-        if(z.kind!=flight::Mine&&z.kind!=flight::Blast&&z.kind!=flight::Beam)continue;
-        if(z.time>=soon)continue;
+        if(!flight::timedDamage(z)&&z.kind!=flight::Drain)continue;
+        const float remaining=z.kind==flight::Drain?FMath::Max(0.f,flight::drainDelay(z)):z.time;
+        if(remaining>=soon)continue;
         XY a(z.a.x,z.a.y),seg(z.b.x-z.a.x,z.b.y-z.a.y),at(r.p.x,r.p.y);
         if(z.kind==flight::Beam&&seg.SizeSquared()>.000001)
             a+=seg*FMath::Clamp(XY::DotProduct(at-a,seg)/seg.SizeSquared(),0.,1.);
-        if((at-a).SizeSquared()<=FMath::Square(z.r+.24f))soon=z.time;
+        if((at-a).SizeSquared()<=FMath::Square(flight::dangerRadius(z)))soon=remaining;
     }
+    // Only flag a charge intersecting this player. At most one offscreen cue.
+    float nearest=1.e9f;
+    const flight::Enemy* threat=nullptr;
+    for(int i=0;i<r.nEnemies;++i){
+        const auto& e=r.enemies[i];
+        if(e.warn<=0||e.hp<=0||e.rush<=0)continue;
+        XY delta(r.p.x-e.p.x,r.p.y-e.p.y),axis(e.dir.x,e.dir.y);
+        double distance=XY::DotProduct(delta,axis);
+        if(distance<=0||distance>=nearest||distance>e.rush*(e.type>=15?25:21)+e.r+.34f)continue;
+        if((delta-axis*distance).SizeSquared()>FMath::Square(e.r+.34f))continue;
+        const FVector point=hud.Project(FVector(100*e.p.x,100*e.p.y,0));
+        const XY here(point.X/scale-x0,point.Y/scale-y0);
+        if(here.X>=-x0&&here.X<=1600+x0&&here.Y>=-y0&&here.Y<=900+y0)continue;
+        nearest=float(distance);threat=&e;
+    }
+    if(threat)bearing(threat->p,ember);
     if(soon>1.6f)return;
     const float tx=FMath::Clamp(float(pos.X),110.f,1490.f);
     const float ty=FMath::Clamp(float(pos.Y)+45.f,185.f,742.f);
     tablet(tx-88,ty-16,176,33,hex(0x381525),ember);
-    label(FString(lang(TEXT("Move   "),TEXT("Bougez   ")))+decimal(FMath::Max(.1f,soon))+TEXT(" s"),tx,ty,21,pearl,.5f,151);
+    label(soon<=0?FString(lang(TEXT("Move now"),TEXT("Sortez vite"))):FString(lang(TEXT("Move   "),TEXT("Bougez   ")))+decimal(FMath::Max(.1f,soon))+TEXT(" s"),tx,ty,21,pearl,.5f,151);
 }
 void skillHints(float x,float b){
     const auto& a=r;

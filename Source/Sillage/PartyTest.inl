@@ -6,21 +6,21 @@ double startedAt=0,combatAt=0,droppedAt=0;
 bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
 bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
 bool effectsTrial=false,burstShot=false,iceShot=false;
-int blastsSeen=0,arcsSeen=0,iceSeen=0;
+int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
 FString LobbyFile()const{return FPaths::ProjectSavedDir()/(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("SimLag"))?TEXT("BancEssai/DelayRoom.txt"):TEXT("BancEssai/Room.txt"));}
 int directoryPhase=0,firstChoice=-1,firstSlot=-1,savedPick=-1;
 double retrySearch=0,voteStarted=0;
 uint32 lastDraft=0;
 bool verifiedPick=false,timedOut=false,moved=false,attacked=false,castSeen=false;
-// Give each isolated profile a distinct pair of talents and purchases.
+// Give each isolated profile a distinct path, including high talent bits, and purchases.
 // The original run must ignore any profile edits during an absence.
 flight::Training trialKit(bool changed=false)const{
     if(changed)return {1u<<3,1,2};
     switch(peerTest){
-    case 1:return {(1u<<0)|(1u<<12),18,2};
-    case 2:return {(1u<<1)|(1u<<5)|(1u<<19),36,2};
-    case 3:return {1u<<4,9,2};
+    case 1:return {(1u<<0)|(1u<<12),1042,3};
+    case 2:return {(1u<<1)|(1u<<5)|(1u<<19),2084,3};
+    case 3:return {1u<<4,73,3};
     default:return {(1u<<8)|(1u<<10),3,2};
     }
 }
@@ -28,7 +28,7 @@ void setTrialKit(bool changed=false){
     const auto kit=trialKit(changed);
     auto& profile=d.Profile;
     const int id=ui.lobby.pilot;
-    profile.mastery[id]=FMath::Max(400,profile.mastery[id]);
+    profile.mastery[id]=FMath::Max(1200,profile.mastery[id]);
     profile.talents[id]=kit.talents;
     for(int i=0;i<flight::NMeta;++i)profile.meta[i]=(kit.forge>>i)&1u;
 }
@@ -54,7 +54,7 @@ void TestEnd(){
     Log(TEXT("NETWORK ")+Net.error);
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
     else if(guardianTrial)Check(entranceSeen&&lanesSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
-    else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
+    else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==1&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
     else if(lobbyProbe)Check(combatAt>0&&Net.error.Contains(TEXT("L’hôte est parti")),TEXT("lobby trial host exit"));
     else if(vaultProbe)Check(cashed&&Net.error.Contains(TEXT("Host left")),TEXT("guest banked loot and returned"));
@@ -375,7 +375,7 @@ void PartyTest(){
         }
         if(!iceShot&&iceSeen){iceShot=true;Shot(TEXT("frost"));}
         if(c.host&&world.seconds>=6){
-            Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0,TEXT("host exact effects"));
+            Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==1,TEXT("host exact effects"));
             LeaveParty();done=true;
         }
         return;

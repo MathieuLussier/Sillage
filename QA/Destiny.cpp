@@ -138,7 +138,7 @@ static void verifyConsequences(){
     std::cout<<"PASS fort damage scaling, shield, hostile volley, death warning, healing curses, offline merchant timeout"<<std::endl;
 }
 int main(){
-    static_assert(sizeof(Run)==56796&&offsetof(Run,rules)==56692&&offsetof(Journey,trail)==16);
+    static_assert(offsetof(Run,act)==56796&&offsetof(Run,rules)==56692&&offsetof(Journey,trail)==16);
     assert(!unlocked(book));
     for(int i=1;i<=3;++i){
         start(testRun,record,379,0);embark(testRun);testRun.route.flags=0;
@@ -162,6 +162,7 @@ int main(){
     }
     assert(!count[1]&&count[2]>3800&&count[2]<4200);
     std::cout<<"PASS ballot distribution "<<count[0]<<" / "<<count[1]<<" / "<<count[2]<<std::endl;
+    int previous=0;
     for(int tier=0;tier<=3;++tier){
         int best=0;
         for(int i=1;i<=10000;++i){
@@ -169,9 +170,13 @@ int main(){
             auto item=spoils(i,i,2,slot,tier),orig=spoils(i,i,2,base);
             auto blade=treasure(i,i,2,tier);
             assert(slot==base&&validPiece(item)&&roll(item)>=roll(orig)&&roll(blade)>=roll(treasure(i,i,2)));
-            if(tier)assert(grade(item)>=(tier>1?2:1)&&grade(blade)>=(tier>1?2:1));
-            best+=grade(item)==3;
+            if(tier)assert(grade(item)>=(tier>1?2:1));
+            // The Act I blade draw improves each tail with Curse. There
+            // is no minimum rarity. Bit 15 is the fifth grade.
+            assert(grade(blade)==(roll(blade)-3)/4);
+            best+=grade(blade)==4;
         }
+        assert(best>previous);previous=best;
         std::cout<<"PASS equipment samples 10000 tier="<<tier<<" legendary="<<best<<std::endl;
     }
     start(w,record,42,0);embark(w,2);w.wave=3;w.route.trail[0]=1;takeRoad(w,0);

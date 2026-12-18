@@ -1,7 +1,7 @@
 // Two real rendered peers. Exercise the same clicks, keys and ready acknowledgements
 // as the lobby, including a launch attempt while the guest is still preparing.
 bool lobbyProbe=false;
-int prepPhase=-10;
+int prepPhase=-11;
 bool prepTab=false;
 double prepNext=0;
 FGuid prepRoom;
@@ -36,6 +36,8 @@ void LobbyTrial(double now){
     if(c.mask!=3||now<prepNext)return;
     auto advance=[&](double delay=.16){++prepPhase;prepNext=now+delay;};
     switch(prepPhase){
+    case -11:
+        Check(ui.page==Page::Lobby&&!ui.inCamp(),TEXT("arrived in lobby"));Key(EKeys::B);advance();break;
     case -10:
         Check(ui.inCamp(),TEXT("joined the shared camp"));advance(.6);break;
     case -9:

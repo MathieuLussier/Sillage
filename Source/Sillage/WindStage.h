@@ -1,5 +1,6 @@
 #pragma once
 #include "FlightUI.h"
+#include "MarchRig.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Camera/CameraTypes.h"
 
@@ -18,19 +19,50 @@ struct FWavelet
 };
 struct FWindStage
 {
-    enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, Count };
+    enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, WatchTower, CurfewBell, IronGate, Briar, RookWing, Runner, Count=Runner+MarchRig::Count*3 };
     int quality=2,LastBiome=-2;
     uint32 LastSeed=0;
     bool BuildDecor=true;
     struct Walker {
-        FVector last{}, feet[2]{},takeoff{},toes[2]{},startToe{},travel{};
+        FVector last{}, contact[2]{}, feet[2]{},takeoff{},toes[2]{},startToe{},travel{};
         float phase=1,life=0,yaw=0,speed=0,stepSize=0;
         int leg=0;
     };
+    struct Sound { int id;float pitch,gain,pan; };
+    TArray<Sound,TInlineAllocator<16>> sounds;
+    FVector listener{};
+    float mix=1;
+    bool audible=false;
+    void cueAt(int id,FVector at,float radius,float pitch=1,float loudness=1);
+    // Compare the rendered shoe tip with its previous world position, excluding
+    // a step in flight, a new actor or a discontinuous network correction.
+    struct Contacts {
+        int samples=0;
+        double peak=0;
+        void sample(FVector before,FVector now,float dt){
+            if(dt>0){++samples;peak=FMath::Max(peak,(before-now).Size()/dt);}
+        }
+    } hostile,allied;
+    bool measure=false,closeup=false;
+    struct StepPair {
+        FVector previous{},contact[2]{},ground[2]{},from{},travel{};
+        float phase=1,yaw=0,weight=0,toe[2]{},startYaw=0;
+        int moving=0;
+        bool planted=false,seen=false,landed=false,warning=false;
+        void advance(FVector pos,float facing,float dt,float hip,float width,bool slide);
+        FQuat joint(FVector pos,int leg,float height,float lateral)const;
+    };
+    TMap<int,StepPair> tracks;
+    float gust=0,insect=0,ambience=0;
+    int region=-1;
+    bool bellRang=false,buzzed=false;
+    void MarchLife(const flight::Run& r,float dt,float effects);
     struct Motion{
         float yaw=0,gait=0,stride=0,swing=0,gesture=0,turn=0;
         uint32 shots=0,casts=0;
         Walker walkers[5];
+        StepPair steps;
+        float windup=0,stagger=0;
     };
     Motion solo,party[4];
     void Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float dt);

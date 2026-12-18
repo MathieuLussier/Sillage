@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=2005;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20051;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -115,7 +115,7 @@ bool validState(const State& data){
        !(data.pingTime>=0&&data.pingTime<=4)||data.roster<0||data.roster>15)return false;
     for(int i=0;i<4;++i){
         const auto& a=data.members[i].pose;
-        if(!(a.aura>=0&&a.aura<=4)||a.elements<0||a.elements>7||a.burning<0||a.burning>1)return false;
+        if(!(a.reload>=-.02f&&a.reload<=120)||!(a.aura>=0&&a.aura<=4)||a.elements<0||a.elements>7||a.burning<0||a.burning>1)return false;
         if(!(a.blessed>=0&&a.blessed<=8)||data.members[i].charm<0||data.members[i].charm>flight::TrophyCount||!flight::valid(a.gear)||!flight::validTraining(data.members[i].savedKit))return false;
         for(auto& pet:a.skill.minions)if(!point(pet.p)||!point(pet.dir)||!(pet.life>=0&&pet.life<=16&&pet.wait>=0&&pet.wait<=1))return false;
         auto& score=data.scores[i];
@@ -128,7 +128,7 @@ bool validState(const State& data){
     if(!flight::valid(r)||r.rules.challenge!=data.challenge||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
     for(int i=0;i<r.nFx;++i){
         const auto& f=r.fx[i];
-        if(f.kind<0||f.kind>flight::Detonate||!point(f.p)||!point(f.b)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
+        if(f.kind<0||f.kind>flight::FrostBreak||!point(f.p)||!point(f.b)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
     }
     return true;
 }
@@ -264,7 +264,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.5";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.5.1";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -401,6 +401,16 @@ struct FWire
                 team.enterAct();
                 if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("MarchPeers")))
                     team.world.need=3.f;
+                if(udp&&FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
+                   FParse::Param(FCommandLine::Get(),TEXT("MarchGuardian"))){
+                    auto& act=team.world.act;
+                    act.done=act.started=14;
+                    for(int j=0;j<4;++j){
+                        team.heroes[j].act.taken=14;
+                        team.heroes[j].p={42.75f,j?2.f:-2.f};
+                    }
+                    team.world.p=team.heroes[0].p;
+                }
             }else if(state.mode==1){
                 if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("VaultTrial")))
                     team.world.wave=2;

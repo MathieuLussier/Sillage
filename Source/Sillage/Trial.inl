@@ -9,8 +9,15 @@ void Check(bool ok,const TCHAR* label)
     if(!ok) ++Ensures;
     Log(FString(ok?TEXT("PASS "):TEXT("FAIL "))+label);
 }
+TArray<float> ActMs;
 void StopQA()
 {
+    if(Stage.measure&&ActMs.Num()){
+        ActMs.Sort();
+        Log(FString::Printf(TEXT("MARCH samples=%d p50=%.2fms p95=%.2fms hostile=%d peak=%.6fm/s allied=%d peak=%.6fm/s"),
+            ActMs.Num(),ActMs[ActMs.Num()/2],ActMs[ActMs.Num()*95/100],
+            Stage.hostile.samples,Stage.hostile.peak,Stage.allied.samples,Stage.allied.peak));
+    }
     Log(FString::Printf(TEXT("DONE audio=%d frames=%llu active=%d failed=%d"),Music.Files,Music.Sent,int(Music.Device.IsValid()),Ensures));
     FPlatformMisc::RequestExit(false);
 }
@@ -702,7 +709,7 @@ void Display()
 }
 void Test()
 {
-    if(frame==1) Check(Stage.loaded==int(FWindStage::Count) && Music.Files==35,TEXT("all assets"));
+    if(frame==1) Check(Stage.loaded==int(FWindStage::Count) && Music.Files==FOrchestre::FileCount,TEXT("all assets"));
     if(DisplayTest){Display();return;}
     if(PendingSave || PendingLoad){Pending();return;}
     if(Marathon)

@@ -103,7 +103,7 @@ struct Zone {
     float r=0, time=0, total=0;
     int kind=0, source=0;
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
-enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate };
+enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak };
 struct Fx { int kind=0; V p{}, b{}, c{}; float value=0; }; // PowerCast origin->focus; PowerWave center and radius; Dash/Chain p->b; Pulse radius value; Impact/Critical damage; Kill/Major radius
 enum Gift { Normal, Evolution, Legendary, Calling, Caravan, Attunement };
 enum Relic { None, Fang, Comet, Hourglass, Emberbrand, Stormbow, Aegis, Frostmail, Wings, Briars, Chalice, Mend };

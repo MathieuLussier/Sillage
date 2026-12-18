@@ -94,6 +94,8 @@ struct Playback {
         if(latest.run.act.active){
             const auto& hand=latest.run;
             out.act=hand.act;out.reward=hand.reward;out.gift=hand.gift;
+            // origins is indexed by the enemy array, which still comes from a.
+            for(int i=0;i<out.nEnemies;++i)out.act.origins[i]=a.run.act.origins[i];
             out.heat=hand.heat;out.premium=hand.premium;out.level=hand.level;
             out.line=hand.line;out.resonance=hand.resonance;
             for(int i=0;i<3;++i)out.choice[i]=hand.choice[i];
@@ -114,6 +116,7 @@ struct Playback {
                     if(n.wait<=m.wait)m.wait=FMath::Lerp(m.wait,n.wait,t);
                 }
             }
+            if(p.shots==next.shots)p.reload=FMath::Lerp(p.reload,next.reload,t);
             p.velocity=mix(p.velocity,next.velocity,t);
             p.dir=mix(p.dir,next.dir,t);
             if(next.casts==p.casts&&next.ticks<p.ticks)

@@ -24,7 +24,7 @@ void FWindStage::Village(const sail::UI& ui,float dt,float aspect){
         Show(Ring,heart,.92,gold*.8f);
         for(int i=0;i<5;++i)if(ui.collection.endings&(2u<<i)){
             auto hue=ink(hues[i],1.72f);
-            auto gem=heart+radial(i*1.25663706f+time*.45f,.92);
+            auto gem=heart+radial(i*1.25663706f+time*.45f,.92f);
             gem.Z+=.09*FMath::Sin(time*2+i);
             Show(Bolt,gem,FVector(.118,.118,.244),hue,black,spin(time*90));
         }

@@ -175,8 +175,7 @@ void FWindStage::Marches(const flight::Run& r)
         }
     }
 
-    // Spoked stone inlays below each relay. The ring is sized to the actual
-    // hold radius. Upright elements in play space stay below shoulder level.
+    // Inlays mark the first approach. Only the crypt requires holding ground.
     auto mosaic=[&](int index,float radius,int rays,C body,C trim){
         const FVector center=pt(SitesAct[index].p);
         Show(Disc,center-up*.081,radius+.42,basalt);
@@ -207,7 +206,7 @@ void FWindStage::Marches(const flight::Run& r)
     for(int i=1;i<=3;++i){
         const FVector center=pt(SitesAct[i].p);
         const C surface[]={black,ink(0x6b5945),ink(0x456059),ink(0x515465)};
-        mosaic(i,actRadius(i),8+4*i,surface[i],ink(0xdaa860));
+        mosaic(i,i==1?4.7f:i==2?3.85f:5.45f,8+4*i,surface[i],ink(0xdaa860));
         for(int j=0;j<6;++j){
             const auto p=center+radial((j+.5f)*UE_PI/3,actRadius(i)+.37f);
             Show(Disc,p-up*.029,FVector(.54,.47,1),basalt);
@@ -240,6 +239,31 @@ void FWindStage::Marches(const flight::Run& r)
             }
         }
     }
+    // Ruined cloister and an avenue of red maples mark the Watch from the quay.
+    for(int sign:{-1,1}){
+        // Leave the orchard spur clear in projection, including the arch crown.
+        const auto wood=watch+FVector(sign>0?10.4:4,sign*10.9,-.17);
+        for(int j=0;j<4;++j){
+            const auto base=wood+FVector(2.75*j-5.6,sign*(.88*j),-.11*j);
+            Show(Ruin,base,FVector(.72,.86,.42+j*.16),ink(0xbaa193),black,spin(sign*13*j));
+            if(j==1||j==3)Show(Elder,base+FVector(.45,sign*1.4,-.32),.57+.094*j,
+                ink(j==1?0xff842b:0xfc4c22,3.1f),ink(0x48211c),spin(73*j));
+            if(j==0||j==2)Show(Archway,base+FVector(.7,sign*1.16,-.68),.91,ink(0xffce95),black,spin(92));
+        }
+        for(int k=0;k<(quality?27:9);++k){
+            const auto base=watch+FVector(range(-8.f,8.f),sign*range(5.42f,10.3f),-.089);
+            Show(Moss,base,range(.53f,1.23f),ink(k%3?0xfe9d37:0xe75722,1.77f),black,spin(43*k));
+            if(k%5==0)Show(Grave,base-up*.26,FVector(.44,.32,.39),ink(0xbba78e),black,spin(k*72));
+        }
+        for(int j=0;j<4;++j){
+            const auto bankPos=crossing+FVector(j*3.66-5,sign*(10.1+.21*j),-.42);
+            Show(Elder,bankPos,.79,ink(0x6fbca9,1.26f),ink(0x122638),spin(j*87));
+            Show(Crystal,bankPos+FVector(-.25,-sign*2,.26),FVector(.68,.52,.52),ink(0x78ffd4),ink(0x165349));
+            const auto crenel=ramp+FVector(5.6,sign*(4.5+j*2.14),-.27);
+            Show(Rampart,crenel,FVector(.77,.73,.48),ink(0xbc9c95),black,spin(sign*3));
+            if(j%2==1)Show(Standard,crenel+up*1.15,.76,silk);
+        }
+    }
     // A circle of amber lanterns frames the first fork and a series of
     // receding towers draws the eye from the quay to the cliff-top gate.
     const FVector quay=pt(SitesAct[0].p);
@@ -258,6 +282,19 @@ void FWindStage::Marches(const flight::Run& r)
     // distinct ground language so a room is identifiable without a HUD.
     const auto orchard=pt(SitesAct[5].p);
     Show(Rift,orchard-up*.061,FVector(.51,.51,1),ink(0xedac5a));
+    // A trail of windblown leaves climbs the broken stairs beyond the red wall.
+    const auto pathIn=orchard-watch;
+    for(int i=0;i<53;++i){
+        const float k=(i+.5f)/53.f;
+        const auto spot=watch+pathIn*k+FVector(1.4*FMath::Sin(k*11)+range(-.7f,.7f),0,.021);
+        Show(Needle,spot,FVector(.154,.066,1),ink(i%2?0xd6631c:0xef9b38),black,spin(i*71.f));
+    }
+    for(int i=0;i<8;++i){
+        const auto top=orchard+FVector(7.4+i*.69,-1.35,-.14+i*.14);
+        Show(Ray,top+up*.19,FVector(.74,3.16,1),ink(0xa78c78));
+        for(int sign:{-1,1})Show(Grave,top+FVector(0,sign*2,-.31),FVector(.61,.49,.56),slate,black,spin(i*65.f));
+    }
+    Show(Briar,orchard+FVector(11.5,-1.35,.74),.73,silk);
     Show(Elder,orchard+FVector(10.59,8.1,-1.5),1.54,ink(0xff671b,4.2f),ink(0x441422),spin(27));
     Show(Elder,orchard+FVector(6.4,11.3,-1.12),1.09,ink(0xffac31,3.2f),ink(0x391f16));
     const auto vault=pt(SitesAct[6].p);
@@ -340,8 +377,57 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
     const auto up=FVector::UpVector;
     const auto eye=pt(r.p);
     const C lit=ink(0x66ebc6,1.34f),unlit=ink(0x918172),amber=ink(0xffc963,1.54f);
-    // This is the host's defence clock. It does not advance by rendering,
-    // and a remote party member sees the same dial on arriving mid-fight.
+    // Follow the replicated site flags. Effects do not decide when a road opens.
+    const auto watch=pt(SitesAct[1].p);
+    const auto tower=watch+FVector(2.25,-5.24,0);
+    const bool rung=act.done&2;
+    const float toll=rung?FMath::Clamp(act.next[1]/1.35f,0.f,1.f):0.f;
+    const auto nearTower=eye-tower;
+    const float height=.18f+.82f*FMath::SmoothStep(1.45f,3.3f,float(FMath::Max(FMath::Abs(nearTower.Y),FMath::Abs(nearTower.X-1.7))));
+    Show(WatchTower,tower,FVector(.98,.98,height),silk,rung?lit*.08f:black);
+    Show(CurfewBell,tower+up*(3.94*height),FVector(1,1,height),silk,rung?lit*.29f:black,
+        FRotator(0,0,38*toll*FMath::Sin(toll*12)+3*FMath::Sin(time*2)));
+    if(toll>0)Show(Ring,tower+up*.13,.5+9*(1-toll),lit*toll);
+    const auto door=pt(SitesAct[3].p)+FVector(5.6,.65,0);
+    const float openGate=act.done&8?1.f-FMath::SmoothStep(0.f,1.35f,act.next[3]):0.f;
+    for(int sign:{-1,1})Show(Obelisk,door+FVector(0,sign*3.36,0),1.26,silk,openGate*lit*.08f);
+    if(openGate<1)Show(IronGate,door-up*(openGate*3.8),1,silk);
+    const auto grove=pt(SitesAct[2].p);
+    const float roots=act.done&4?FMath::SmoothStep(0.f,1.35f,act.next[2]):1.f;
+    for(int j=0;j<3;++j){
+        const float a=(j-1)*.61f-.26f;
+        const auto root=grove+radial(a,7.92f);
+        if(roots>0)Show(Briar,root,FVector(roots,roots,roots),silk,black,spin(a*57.29578f));
+        else Show(Gem,root+up*(.69+.12*FMath::Sin(j+time*3)),1.27,lit);
+    }
+    for(int j=0;j<r.nEnemies;++j){
+        const auto& foe=r.enemies[j];
+        const int site=act.origins[j];
+        if(!watchLeader(site,foe.type))continue;
+        const auto origin=pt(foe.p);
+        Show(Diadem,origin+up*(2.72+.13*FMath::Sin(4*time)),.89,silk,amber*.28f,spin(time*45));
+        if(site==2){
+            const auto branch=origin-grove;
+            for(int k=0;k<4;++k)
+                Show(Briar,grove+branch*((k+.5)*.25),FVector(.43,.38,.48),silk,black,spin(branch.Rotation().Yaw+90));
+        }
+    }
+    for(int j=0;j<r.nEnemies;++j)if(r.enemies[j].type==20&&r.enemies[j].age<2.6f){
+        const float age=r.enemies[j].age;
+        const auto boss=pt(r.enemies[j].p);
+        const float wave=FMath::SmoothStep(0.f,1.26f,age);
+        Show(Seal,boss+up*.14,1.43+wave*4.8,amber*(1-.35f*wave),black,spin(86*age));
+        for(int k=0;k<9;++k){
+            const float a=k*UE_TWO_PI/9;
+            const auto start=boss+radial(a,2.8f+wave*5.42f);
+            if(age<1.5f)Show(GreatBlade,start+up*(1+3*wave),2.1*(1-wave)+.18,amber,black,FRotator(150,a*57,0));
+            if(quality&&effects>.1f){
+                const auto bird=boss+radial(a,3+age*(3+k%4))+up*(1.2+age*(2.1+.28*k));
+                for(int side:{-1,1})Show(RookWing,bird,FVector(1,side,1),silk,black,
+                    FRotator(7,a*57.29578f,side*51*FMath::Sin(17*age+k)));
+            }
+        }
+    }
     for(int i=1;i<SiteCount;++i){
         const int bit=1<<i;
         const auto center=pt(SitesAct[i].p);
@@ -353,9 +439,19 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         const float phase=time*1.81f+i;
         if(i<=3||i==7){
             const auto hue=finished?lit:opened?(i==7?ink(0x90cfff):amber):unlit;
-            Show(Edge,center+up*.016,reach,hue);
+            if(i==7)Show(Edge,center+up*.016,reach,hue);
+            if(i<4&&finished){
+                const auto road=pt(SitesAct[i+1].p)-center;
+                for(int k=1;k<8;++k){
+                    const auto mark=center+road*(k*.115);
+                    const auto tint=lit*(.59f+.22f*FMath::Cos(time*3-k));
+                    for(int sign:{-1,1})
+                        Show(Needle,mark+spin(road.Rotation().Yaw).RotateVector(FVector(0,sign*.24,.06)),
+                            FVector(.41,.07,1),tint,black,spin(road.Rotation().Yaw-sign*44));
+                }
+            }
             const float progress=FMath::Clamp(act.progress[i],0.f,1.f);
-            if(!finished&&opened){
+            if(i==7&&!finished&&opened){
                 Show(Seal,center+up*.008,reach+.22,hue*.57f,black,spin(time*5));
                 for(int k=0;k<36;++k){
                     const float a=k*(UE_TWO_PI/36);
@@ -452,5 +548,89 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         Show(Needle,leaf,FVector(.14*k,.07*k,1),ink(0xffb13b),black,FRotator(u*220,u*480,21));
         if(quality>1)
             Show(Gem,p+FVector(.4,.3*FMath::Sin(11*u),.19+1.68*u),.38*v,amber*k);
+    }
+}
+
+// Keep the most audible source per family each frame, independent of array order.
+void FWindStage::cueAt(int id,FVector at,float radius,float pitch,float loudness){
+    if(!audible)return;
+    const auto d=at-listener;
+    const float gain=loudness*(1-FMath::SmoothStep(1.f,radius,float(d.Size())));
+    if(gain<.035f)return;
+    Sound next{id,pitch,gain,FMath::Clamp(float(d.Y/radius),-.68f,.68f)};
+    for(auto& sound:sounds)if(sound.id==id){if(gain>sound.gain)sound=next;return;}
+    sounds.Add(next);
+}
+
+void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
+    using namespace flight;
+    const auto up=FVector::UpVector;
+    int nearest=0;double distance=1.e9;
+    for(int i=0;i<SiteCount;++i){
+        double sqr=(listener-pt(SitesAct[i].p)).SizeSquared();
+        if(sqr<distance){nearest=i;distance=sqr;}
+    }
+    if(region!=nearest){
+        region=nearest;ambience=.1f;
+        if(region!=5){insect=0;buzzed=false;}
+    }
+    const auto center=pt(SitesAct[region].p);
+    const float wind=FMath::Sin(time*1.76f+region)*.54f+FMath::Sin(time*3.67f)*.22f+.24f;
+    if(audible&&(ambience-=dt)<=0){
+        ambience=(region==7?5.1f:3.72f)+1.19f*FMath::Sin(2.4f*time);
+        gust=1;
+        cueAt(region==0?39:region==7?42:40,center,25,region==5?1.08f:.95f,mix);
+    }
+    gust=FMath::Max(0.f,gust-dt*.69f);
+    if(!bellRang&&(r.act.done&2)){
+        cueAt(44,pt(SitesAct[1].p),38);bellRang=true;
+    }
+    if(region==0||region==5){
+        const bool quay=region==0;
+        for(int sign:{-1,1}){
+            for(int j=0;j<(quality?24:8);++j){
+                const float a=sign*(.69f+1.49f*j/(quality?24:8));
+                const float sway=wind+gust+.3f*FMath::Sin(4*time+7*j);
+                const auto root=center+radial(a,SitesAct[region].radius-.72f);
+                for(int k=0;k<3;++k){
+                    const double h=.24+.065*((j+k)%4);
+                    Show(Bolt,root+FVector(.11*k,.072*h*sway,h*.42),FVector(.026,.047,h),
+                        ink(quay?0x91aa61:0xcb9232),black,FRotator(14*k,0,-13*sway+8*k));
+                }
+                if(quay){
+                    const auto water=center+radial(a,13.87f+gust*1.24f);
+                    if(!onTrail({float(water.X),float(water.Y)},-1.f))
+                        Show(Needle,water+FVector(0,.42*wind,-2.22),FVector(.27+gust*.65,.054,1),
+                            ink(0x9edad8,.89f),black,spin(90+a*57.3f));
+                }
+            }
+        }
+    }
+    if(region==5){
+        for(int s:{-1,1}){
+            const auto bole=center+FVector(5.22,s*8.6,.35);
+            const float flex=wind+.65f*gust;
+            for(int k=0;k<4;++k){
+                const auto branch=bole+FVector(.43*k,s*(.31*k-flex*.33),1.25+.56*k);
+                Show(Bolt,branch,FVector(.19,.19,1.32),ink(0x562f33),black,FRotator(19,0,17*s-flex*6));
+                Show(Bolt,branch+up*.91,FVector(1.26,1.58,.89),ink(k%2?0xce491f:0xff982a),black,spin(53*k));
+                const float fall=FMath::Frac(time*.48f+.26f*k);
+                if(effects>.05f)Show(Needle,branch+FVector(-fall*3,s*wind*fall*2,-fall*(1.14+.56*k)),
+                    FVector(.19,.078,1),ink(0xff9a44),black,FRotator(180*fall,360*fall,17));
+            }
+        }
+        const auto tuft=center+FVector(-1.45,-7.55,.32);
+        if(!buzzed&&(tuft-listener).SizeSquared()<30){buzzed=true;insect=1;cueAt(41,tuft,9);}
+        insect=FMath::Max(0.f,insect-dt*.73f);
+        if(insect>0&&effects>.05f){
+            const auto bug=tuft+FVector(FMath::Sin(12*insect),3.6*(1-insect),1.96*(1-insect));
+            Show(Bolt,bug,FVector(.07,.109,.056),ink(0xe9c984));
+            for(int s:{-1,1})Show(Needle,bug+FVector(.089*s,0,.051),FVector(.073,.036,1),silk,black,spin(s*FMath::Sin(41*time)*45));
+        }
+    }
+    if(region==7&&quality&&effects>.1f)for(int i=0;i<11;++i){
+        const float x=FMath::Frac(.36f*time+i*.193f);
+        const auto stone=center+FVector(9.4-.18*i,-10+16*x,.18+.32*FMath::Sin(x*UE_PI));
+        Show(Needle,stone,FVector(.65,.026,1),ink(0x87b6cd,FMath::Sin(UE_PI*x)*.66f),black,spin(83));
     }
 }

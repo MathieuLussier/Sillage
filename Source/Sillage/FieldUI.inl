@@ -213,7 +213,7 @@ void actNavigation(float t,float y,float b){
     float nearest=17;
     for(int i=5;i<flight::SiteCount;++i){
         float d=marchDistance(flight::SitesAct[i].p);
-        if((a.done&(1<<i))||d>=nearest)continue;
+        if((a.done&(1<<i))||d>=nearest||d>flight::actRadius(i)+3.f)continue;
         site=i;nearest=d;
     }
     const float x=t-386;
@@ -221,7 +221,6 @@ void actNavigation(float t,float y,float b){
     const bool optional=site>4;
     const bool started=a.started&(1<<site);
     const bool holding=site<4||site==7;
-    const float holdRadius=flight::actRadius(site);
     const Color tone=optional?jade:amber;
     const float percent=FMath::Clamp(a.progress[site],0.f,1.f);
     tablet(x,y-10,398,129,opacity(ink,.89f),opacity(tone,.85f));
@@ -238,17 +237,34 @@ void actNavigation(float t,float y,float b){
     title(landmark(site),x+19,y+47,25,pearl,0,287);
     label(num(FMath::RoundToInt(dist))+TEXT(" m"),t-9,y+47,22,tone,1,67);
     FString task;
-    if(site==6)task=lang(TEXT("Approach the chest"),TEXT("Approchez du coffre"));
+    if(site==6)task=lang(TEXT("Open the chest   •   +22 shield"),TEXT("Ouvrez le coffre   •   +22 bouclier"));
     else if(holding){
-        if((!started||dist>holdRadius)&&percent<1.f)task=site==7?
-            lang(TEXT("Enter the crypt"),TEXT("Entrez dans la crypte")):
-            lang(TEXT("Reach the golden circle"),TEXT("Rejoignez le cercle doré"));
-        else if(percent<1.f&&a.live[site]<18)task=lang(TEXT("Hold the circle"),TEXT("Tenez le cercle"));
-        else task=lang(TEXT("Defeat the defenders"),TEXT("Éliminez les défenseurs"));
-        if(started&&a.live[site]>0)task+=TEXT("   •   ")+num(a.live[site])+lang(TEXT(" left"),TEXT(" restants"));
+        if(!started||dist>flight::marchReach(site)){
+            task=site==7?lang(TEXT("Enter the crypt   •   +24 HP"),TEXT("Entrez dans la crypte   •   +24 PV")):
+                site==1?lang(TEXT("Reach the watch bell"),TEXT("Rejoignez le beffroi")):
+                site==2?lang(TEXT("Follow the blighted roots"),TEXT("Suivez les racines corrompues")):
+                lang(TEXT("Reach the barred gate"),TEXT("Rejoignez la herse"));
+        }else if(site==7&&percent<1.f){
+            task=FString(lang(TEXT("Hold the seal   •   "),TEXT("Tenez le sceau   •   ")))+
+                num(FMath::CeilToInt((1-percent)*12))+lang(TEXT(" s to unlock"),TEXT(" s avant ouverture"));
+        }else if(percent>=1.f){
+            task=FString(lang(TEXT("Clear the area   •   "),TEXT("Nettoyez la zone   •   ")))+num(a.live[site]);
+            for(int j=0;j<r.nEnemies;++j)if(a.origins[j]==site)bearing(r.enemies[j].p,amber);
+        }else{
+            bool leader=false;
+            for(int j=0;j<r.nEnemies;++j)if(a.origins[j]==site&&flight::watchLeader(site,r.enemies[j].type)){
+                leader=true;bearing(r.enemies[j].p,jade);
+            }
+            const auto* action=site==1?lang(TEXT("Defend the bell"),TEXT("Défendez le beffroi")):
+                site==2&&leader?lang(TEXT("Slay the rootbinder"),TEXT("Tuez la lieuse de ronces")):
+                site==3&&leader?lang(TEXT("Slay the captain"),TEXT("Terrassez le capitaine")):
+                site==2?lang(TEXT("Cleanse the grove"),TEXT("Purifiez le bosquet")):
+                lang(TEXT("Repel the siege"),TEXT("Repoussez le siège"));
+            task=FString(action)+TEXT("   •   ")+num(a.beat[site])+TEXT("/")+num(flight::marchPacks(site));
+        }
     }else if(site==4)task=started?lang(TEXT("Defeat the guardian"),TEXT("Terrassez le gardien")):
         lang(TEXT("Approach the crown"),TEXT("Rejoignez la couronne"));
-    else task=lang(TEXT("Hunt the mini-boss"),TEXT("Traquez le mini-boss"));
+    else task=lang(TEXT("Mini-boss   •   14 s haste"),TEXT("Mini-boss   •   14 s de hâte"));
     label(task,x+19,y+81,21,tone,0,350);
     if(holding)gauge(x+20,y+101,355,4,percent,1,tone);
     else flourish(x+198,y+100,125,opacity(tone,.79f));
@@ -275,7 +291,7 @@ void actNavigation(float t,float y,float b){
     if(!optional&&s.hints&&r.seconds<8&&!a.started&&u.noticeUntil<=u.time&&u.callTime<=0){
         tablet(557,b-206,486,65,opacity(ink,.88f),brass);
         label(actTitle(),800,b-186,22,amber,.5f,456);
-        label(lang(TEXT("Light three beacons to reach the guardian"),TEXT("Allumez trois relais pour atteindre le gardien")),
+        label(lang(TEXT("Follow the gold road to the watch bell"),TEXT("Suivez la voie dorée jusqu’au beffroi")),
             800,b-159,20,pearl,.5f,456);
     }
 }

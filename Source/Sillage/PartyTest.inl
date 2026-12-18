@@ -4,6 +4,7 @@
 int peerTest=0,partySize=2,initialKills=0,prevMask=-1;
 double startedAt=0,combatAt=0,droppedAt=0;
 bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
+bool guardianTrial=false,entranceSeen=false,shatterSeen=false;
 bool effectsTrial=false,burstShot=false,iceShot=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
@@ -52,6 +53,7 @@ void TestEnd(){
     if(done)return;
     Log(TEXT("NETWORK ")+Net.error);
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
+    else if(guardianTrial)Check(entranceSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
     else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
     else if(lobbyProbe)Check(combatAt>0&&Net.error.Contains(TEXT("L’hôte est parti")),TEXT("lobby trial host exit"));
@@ -96,15 +98,17 @@ void DirectoryPairTrial(){
         Log(FString::Printf(TEXT("DIRECTORY stage=%d scans=%d filtered=%d error=%s"),directoryPhase,c.scans,c.ignored,*c.listingError));
         Check(false,TEXT("pair timeout or error"));if(Net.wire)LeaveParty();StopQA();return;
     }
-    if(frame==10){d.Options.french=host;Key(EKeys::C);}
+    if(frame==10){d.Options.french=host;Key(host?EKeys::C:EKeys::J);}
     if(frame==18){
-        c.campaign=true;c.resume=c.wantPublic=false;ui.collection.endings=0;
-        ui.focus=host?0:2;Key(EKeys::Enter);
+        if(host){
+            c.campaign=true;c.resume=c.wantPublic=false;ui.collection.endings=0;
+            ui.focus=0;Key(EKeys::Enter);
+        }else Check(ui.page==Page::Browser,TEXT("join shortcut opened browser"));
     }
     if(frame<20)return;
     if(host){
-        if(!directoryPhase&&ui.inCamp()&&seen(TEXT(".empty"))){
-            Check(!c.open&&!c.local&&c.host,TEXT("explicit private online camp"));
+        if(!directoryPhase&&ui.page==Page::Lobby&&!c.pending&&seen(TEXT(".empty"))){
+            Check(!c.open&&!c.local&&c.host,TEXT("explicit private online lobby"));
             Key(EKeys::V);directoryPhase=1;
         }else if(directoryPhase==1&&c.open&&c.indexVerified){
             Check(true,TEXT("public ticket verified against Epic index"));
@@ -162,10 +166,10 @@ void PartyTest(){
         if(frame==45){Check(ui.page==Page::Company,TEXT("open co-op from home"));Shot(TEXT("coop-menu"));}
         if(frame==46)Key(EKeys::P);
         if(frame==49){Check(ui.inspectPowers&&ui.preview&&ui.preview->pilot==ui.lobby.pilot&&matchesKit(flight::training(*ui.preview)),TEXT("power details in party setup"));Key(EKeys::Escape);}
-        if(frame==52)Key(EKeys::M);
+        if(frame==52)ui.lobby.resume=false;
         if(frame==55){Check(ui.lobby.campaign,TEXT("host selected campaign"));Handle(Action::Local);}
         if(frame==72){Check(ui.page==Page::Lobby&&!ui.lobby.pending&&ui.lobby.campaign,TEXT("LAN lobby"));Shot(TEXT("coop-room"));}
-        if(frame==73)Key(EKeys::B);
+        if(frame==73)Check(!ui.inCamp(),TEXT("direct lobby"));
         if(frame==74)Key(EKeys::Right);
         if(frame==77)Key(EKeys::P);
         if(frame==80){
@@ -176,10 +180,9 @@ void PartyTest(){
         }
         if(frame==86)Key(EKeys::Enter);
         if(frame==87)Check(ui.lobby.ready,TEXT("ready"));
-        if(frame==88)Key(EKeys::H);
-        if(frame==90){Check(ui.showDifficulty,TEXT("lobby difficulty panel"));Shot(TEXT("room-levels"));}
-        if(frame==91)Key(EKeys::Three);
-        if(frame==94){Check(!ui.lobby.ready&&ui.lobby.challenge==2,TEXT("Nightmare clears Ready"));Shot(TEXT("room-changed"));}
+        if(frame==88)Key(EKeys::B);
+        if(frame==91){Check(ui.inCamp(),TEXT("visit camp"));Shot(TEXT("room-camp"));Key(EKeys::B);}
+        if(frame==94)Check(ui.page==Page::Lobby&&!ui.inCamp(),TEXT("back in lobby"));
         if(frame==95)Key(EKeys::Escape);
         if(frame==97){
             Check(ui.page==Page::Home&&!Net.wire,TEXT("lobby exit"));
@@ -241,6 +244,9 @@ void PartyTest(){
                 c.resume=true;
             }
         }
+        if(peerTest==1&&FParse::Param(FCommandLine::Get(),TEXT("MarchPeers")))c.pilot=8;
+        guardianTrial=FParse::Param(FCommandLine::Get(),TEXT("MarchGuardian"));
+        if(guardianTrial){c.campaign=true;c.pilot=peerTest==1?6:5;}
         if(!epicProbe)setTrialKit(restoreProbe&&
             !(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("LegacyCheckpoint"))));
         lobbyProbe=FParse::Param(FCommandLine::Get(),TEXT("LobbyPrep"));
@@ -387,6 +393,22 @@ void PartyTest(){
         }
         Log(FString::Printf(TEXT("BATTLE party=%d class=%d"),c.mask,Net.view.pilot));
     }
+    if(guardianTrial){
+        const auto& w=Net.view;
+        int beams=0;
+        for(int i=0;i<w.nZones;++i)if(w.zones[i].kind==flight::Beam)++beams;
+        for(int i=0;i<w.nEnemies;++i){
+            const auto& foe=w.enemies[i];
+            if(foe.type==20&&foe.age>.32f&&foe.age<1.35f&&beams>=2&&!entranceSeen){
+                entranceSeen=true;Shot(TEXT("march-guardian"));
+            }
+        }
+        if(c.host&&now-combatAt>6){
+            Check(entranceSeen&&shatterSeen,TEXT("host guardian entrance and frost contact"));
+            LeaveParty();done=true;
+        }
+        return;
+    }
     if(vaultProbe){VaultPeerTest(now);return;}
     if(storyProbe){JourneyPeerTest(now);return;}
     for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i))){
@@ -396,6 +418,9 @@ void PartyTest(){
     }
     if(Net.view.act.active){
         const auto& currentRun=Net.view;
+        if(!pictured&&currentRun.nEnemies>=4&&now-combatAt>6&&ui.page==Page::Play&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))){
+            pictured=true;Shot(TEXT("march-combat"));
+        }
         if(currentRun.reward&&c.round==2){
             if(!lastDraft){
                 lastDraft=c.round;voteStarted=now;

@@ -7,23 +7,28 @@
 // One stereo stream with bounded polyphony and per-cue cooldowns.
 struct FOrchestre
 {
-    struct FVoice { int id; float cursor,pitch,gain; };
+    static constexpr int FileCount=48;
+    struct FVoice { int id; float cursor,pitch,gain,pan; };
+    // Offline capture uses the same sample mixer and avoids device timing.
+    bool capture=false;
+    TArray<uint8> recording;
+    int recordTick=0;
     TStrongObjectPtr<USoundWaveProcedural> Bus;
     TWeakObjectPtr<UAudioComponent> Device;
-    TArray<uint8> Samples[35];
+    TArray<uint8> Samples[FileCount];
     TArray<FVoice> Voices;
-    float Cool[35]={}, Weights[4]={1,0,0,0}, Lowpass=0;
+    float Cool[FileCount]={}, Weights[4]={1,0,0,0}, Lowpass=0;
     int Beat=0, Files=0, Biome=0;
     uint64 Sent=0;
     FRandomStream Tape{71326};
     void Init(UWorld* world)
     {
-        for(int i=0;i<35;++i)
+        for(int i=0;i<FileCount;++i)
         {
             FString name=i>=25?FString::Printf(TEXT("s%d"),i-5):i<20?FString::Printf(TEXT("s%d"),i):(i==24?TEXT("wind"):FString::Printf(TEXT("m%d"),i-20));
             if(FFileHelper::LoadFileToArray(Samples[i],*(FPaths::ProjectContentDir()/TEXT("Score")/(name+TEXT(".pcm")))) && Samples[i].Num()>=4) ++Files;
         }
-        if(Files!=35) return;
+        if(Files!=FileCount||capture) return;
         Bus.Reset(NewObject<USoundWaveProcedural>());
         Bus->NumChannels=2;
         Bus->SetSampleRate(32000);
@@ -37,13 +42,34 @@ struct FOrchestre
         if(Device.IsValid()) Device->Stop();
         Bus.Reset();
     }
-    void Fire(int id,float pitch=1)
+    void Fire(int id,float pitch=1,float gain=1,float pan=0)
     {
-        if(!Bus || id<0 || id>=35 || Cool[id]>0 || Voices.Num()>=25) return;
-        constexpr float volume[]={.12f,.21f,.23f,.22f,.7f,.57f,.8f,.3f,.42f,.56f,.8f,.19f,.49f,.57f,.21f,.35f,.22f,.35f,.42f,.72f,0,0,0,0,0,.225f,.32f,.29f,.39f,.69f,.62f,.72f,.57f,.57f,.60f};
-        static_assert(UE_ARRAY_COUNT(volume)==35);
-        Cool[id]=id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1 || id==2?.065f:.042f;
-        Voices.Add({id,0,float(pitch*Tape.FRandRange(.932f,1.074f)),volume[id]});
+        if((!Bus&&!capture)||id<0||id>=FileCount||Cool[id]>0||gain<=0||Files!=FileCount)return;
+        // Reserve headroom for danger signals, even in a group of four.
+        const bool alert=id==4||id==11||id==45||id==29;
+        const bool bed=(id>=35&&id<=42)||id==46;
+        if(Voices.Num()>=(alert?25:bed?13:21))return;
+        constexpr float volume[]={.12f,.21f,.23f,.22f,.7f,.57f,.8f,.3f,.42f,.56f,.8f,.19f,.49f,.57f,.21f,.35f,.22f,.35f,.42f,.72f,0,0,0,0,0,.225f,.32f,.29f,.39f,.69f,.62f,.72f,.57f,.57f,.60f,
+            .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.40f,.41f,.11f,.082f};
+        static_assert(UE_ARRAY_COUNT(volume)==FileCount);
+        // The fastest runs sound every other landing. All cues still start on
+        // actual contacts. Keep room for the warning and frost transients.
+        constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,2.85f,.53f,.224f,.12f};
+        Cool[id]=id>=35?delays[id-35]:id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1||id==2?.065f:.042f;
+        Voices.Add({id,0,float(pitch*Tape.FRandRange(.932f,1.074f)),volume[id]*gain,FMath::Clamp(pan,-.7f,.7f)});
+    }
+    void Effect(const flight::Fx& event,const flight::Run& listener){
+        const float dx=event.p.x-listener.p.x,dy=event.p.y-listener.p.y;
+        const int kind=event.kind;
+        const bool danger=kind==flight::Alarm||kind==flight::Major;
+        const float range=danger?28.f:17.f;
+        const float gain=1.f-FMath::SmoothStep(3.f,range,FMath::Sqrt(dx*dx+dy*dy));
+        int id=flight::cue(kind);
+        if(kind==flight::Fire)id=event.value==2?28:event.value==3?0:27;
+        if(kind==flight::FrostBreak)id=43;
+        if(kind==flight::PowerCast)id=30+FMath::Clamp(int(event.c.x)-1,0,8)%5;
+        if(kind==flight::Critical)Fire(26,1,gain,dy/16);
+        if(id>=0)Fire(id,kind==flight::Fire?1-event.value*.027f:1,gain,dy/16);
     }
     // Apply one gain to the complete stereo mix, including ambience and menu sounds.
     static int16 OutputSample(float sample, float gain)
@@ -53,7 +79,7 @@ struct FOrchestre
     float MasterGain=-1;
     void Step(const flight::Run& r,const sail::Settings& o,bool flying,bool paused,float dt)
     {
-        if(!Bus) return;
+        if((!Bus&&!capture)||Files!=FileCount)return;
         for(auto& t:Cool) t-=dt;
         int key=flying?1:0;
         if(flying && r.rest<=0)
@@ -66,16 +92,16 @@ struct FOrchestre
         float fx=.01f*o.effects, music=.0085f*o.music*Lowpass;
         const float pitches[]={1,.75f,1.5f,1.25f,.62f};
         const float speed=pitches[flying?r.biome:0];
-        if(flying && !paused && r.velocity.x*r.velocity.x+r.velocity.y*r.velocity.y>12 && r.dashTime<=0) Fire(25,1.f-r.pilot*.029f);
+        if(flying && !r.act.active && !paused && r.velocity.x*r.velocity.x+r.velocity.y*r.velocity.y>12 && r.dashTime<=0) Fire(25,1.f-r.pilot*.029f);
         if(Biome!=r.biome && flying){Biome=r.biome;Fire(13,speed);}
-        int need=FMath::Clamp((10240-Bus->GetAvailableAudioByteCount())/4,0,2560);
+        int need=capture?(recordTick++%3==2?534:533):FMath::Clamp((10240-Bus->GetAvailableAudioByteCount())/4,0,2560);
         if(need<192) return;
         const float target=.01f*o.master;
         if(MasterGain<0) MasterGain=target;
         int16 block[5120];
-        const int16* pcm[35];
-        int lengths[35];
-        for(int i=0;i<35;++i)
+        const int16* pcm[FileCount];
+        int lengths[FileCount];
+        for(int i=0;i<FileCount;++i)
         {
             pcm[i]=reinterpret_cast<const int16*>(Samples[i].GetData());
             lengths[i]=Samples[i].Num()/4;
@@ -96,8 +122,8 @@ struct FOrchestre
             {
                 auto& v=Voices[j];
                 int phase=int(v.cursor)*2;
-                l+=pcm[v.id][phase]*v.gain*fx;
-                rr+=pcm[v.id][phase+1]*v.gain*fx;
+                l+=pcm[v.id][phase]*v.gain*fx*(1-v.pan);
+                rr+=pcm[v.id][phase+1]*v.gain*fx*(1+v.pan);
                 v.cursor+=v.pitch;
                 if(v.cursor>=lengths[v.id]) Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
             }
@@ -107,7 +133,8 @@ struct FOrchestre
             block[i*2+1]=OutputSample(rr,MasterGain);
             Beat=(Beat+1)%lengths[20];
         }
-        Bus->QueueAudio(reinterpret_cast<const uint8*>(block),need*4);
+        if(capture)recording.Append(reinterpret_cast<const uint8*>(block),need*4);
+        else Bus->QueueAudio(reinterpret_cast<const uint8*>(block),need*4);
         Sent+=need;
     }
 };

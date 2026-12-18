@@ -37,6 +37,7 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     // Only move the swing foot. Distance sets cadence. Settle the last step on stopping.
     if(pose.phase<1){
         pose.phase=FMath::Min(1.f,pose.phase+FMath::Max(dt*7.3f,dist/.49f));
+        if(pose.phase>=1&&!reset&&pose.speed>.15f)cueAt(35,p,9,1.19f,mix*.91f);
         float t=pose.phase;
         auto goal=p+right*(pose.leg?.16:-.16)+up*.12+pose.travel*(.26*pose.speed);
         float smooth=t*t*(3-2*t);
@@ -61,7 +62,12 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
         auto foot=pose.feet[i],hip=hips+right*(sign*.13);
         auto knee=(hip+foot)*.5+face*FMath::Sqrt(FMath::Max(.004,.14-.25*(hip-foot).SizeSquared()));
         joint(hip,knee,.087,ivory);joint(knee,foot,.079,ivory);
-        joint(foot-pose.toes[i]*.1,foot+pose.toes[i]*.21,.105,ink(0x74968c));
+        auto tip=foot+pose.toes[i]*.21;
+        joint(foot-pose.toes[i]*.1,tip,.105,ink(0x74968c));
+        if(measure){
+            if(!reset&&i!=pose.leg&&pose.phase<1)allied.sample(pose.contact[i],tip,dt);
+            pose.contact[i]=tip;
+        }
         auto shoulder=neck+right*(sign*.27);
         auto hand=shoulder+right*(sign*.14)+face*(.17+sign*.21*pose.speed*FMath::Sin(pose.phase*UE_PI)*(pose.leg?1:-1)+(i?.48*recoil:0))
             +up*(-.36+(i?.64*wind+.20*recoil:0));
@@ -90,6 +96,20 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
     const float glow=.58f+.53f*effects;
     const FVector p=pt(f.p,.135f);
     const auto up=FVector::UpVector;
+    if(f.kind==FrostBreak){
+        // Scatter along the recorded incoming heading. No persistent hazard ring.
+        const float heading=FMath::Atan2(f.b.y,f.b.x);
+        for(int j=0;j<(effects>.22f?8:3);++j){
+            const float a=heading+((j*5)%9-4)*.34f;
+            const float reach=(1-y*y)*(.49f+.26f*(j%4));
+            const float high=FMath::Max(0.f,.57f+x*(1.49f+.39f*(j%3))-x*x*4.4f);
+            if(high>0)Show(Bolt,p+radial(a,reach)+up*high,FVector(.048,.06,.22)*y,
+                j%2?ink(0x8feaff,1.7f):silk*2,black,FRotator(167*x+j*53,a*57.3,18));
+            if(j<4&&effects>.1f)Show(Needle,p+radial(a,reach*1.27f),FVector(.39,.115,1)*y,
+                ink(0xaad9f1,.77f)*y,black,spin(a*57.3f));
+        }
+        return true;
+    }
     if(f.kind==Chain&&f.value>0){
         // Preserve the actual ordered hit list. A new head leaves the last
         // impact as the previous ribbon fades. Never find a new visual target.

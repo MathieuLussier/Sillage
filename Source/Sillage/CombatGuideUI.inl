@@ -29,7 +29,7 @@ void guideControls(const flight::Run& hero){
     };
     static_assert(UE_ARRAY_COUNT(powers)==flight::NPilots);
     guideControl(0,movement(),lang(TEXT("Move and auto-attack"),TEXT("Déplacement et attaque automatique")),
-        lang(TEXT("Keep moving. Your weapon attacks the nearest enemy on its own."),TEXT("Restez en mouvement. Votre arme cible automatiquement l’ennemi le plus proche.")));
+        lang(TEXT("Auto-aim leads the nearest moving enemy."),TEXT("La visée anticipe le mouvement de l’ennemi le plus proche.")));
     guideControl(1,bind(Aim),lang(TEXT("Manual aim"),TEXT("Visée manuelle")),
         lang(TEXT("Hold to attack toward the cursor. Release to resume automatic targeting."),TEXT("Maintenez pour attaquer vers le curseur. Relâchez pour revenir à la visée automatique.")));
     guideControl(2,bind(Dash),lang(TEXT("Dodge"),TEXT("Esquive")),
@@ -56,12 +56,12 @@ void guideEntry(int index,const FString& name,const FString& help,int symbol,Col
     u.guideWrap=FMath::Max(rows,u.guideWrap);
 }
 void guideArena(){
-    guideEntry(0,lang(TEXT("Three beacons, one guardian"),TEXT("Trois relais, un gardien")),
-        lang(TEXT("Follow the golden arrow. Light three beacons in order, then approach the crown at the end of the road to fight the guardian."),
-             TEXT("Suivez la flèche dorée. Allumez les trois relais dans l’ordre puis approchez de la couronne en bout de route pour affronter le gardien.")),0,amber);
-    guideEntry(1,lang(TEXT("Hold the circle"),TEXT("Tenir le cercle")),
-        lang(TEXT("Keep one hero in the circle to fill the bar. Leave if you need to recover. Progress is saved. Clear the defenders to finish."),
-             TEXT("Gardez un héros dans le cercle pour remplir la jauge. Vous pouvez sortir sans perdre votre avancée. Éliminez les défenseurs pour finir.")),8,jade);
+    guideEntry(0,lang(TEXT("Open the road"),TEXT("Ouvrir la voie")),
+        lang(TEXT("Follow the gold road. Defend the bell, kill the rootbinders at the Crossroads and defeat the captains to open the gate."),
+             TEXT("Suivez la voie dorée. Défendez le beffroi, éliminez les lieuses au Carrefour puis les capitaines pour ouvrir la herse.")),0,amber);
+    guideEntry(1,lang(TEXT("Break the siege"),TEXT("Briser le siège")),
+        lang(TEXT("Fight anywhere on the island. The counter tracks incoming packs. Clear the last defenders to advance. The crypt alone needs a hero inside the seal."),
+             TEXT("Combattez sur toute l’île. Le compteur suit les assauts. Battez les derniers défenseurs pour avancer. Seule la crypte exige de rester dans le sceau.")),8,jade);
     guideEntry(2,lang(TEXT("Signals on the ground"),TEXT("Signaux au sol")),
         lang(TEXT("Step out of red circles before they burst. The nearest threat appears above your hero. Save a dodge for a way through the crowd."),
              TEXT("Quittez les cercles rouges avant l’explosion. Un avertissement apparaît sur votre héros. Gardez une esquive pour traverser la foule.")),9,ember);
@@ -88,8 +88,8 @@ void guideDepths(){
         lang(TEXT("Dotted paths lead to optional encounters. Crossed blades indicate a mini-boss. Walk close to the chest symbol to claim its loot."),
              TEXT("Les pointillés mènent à des rencontres facultatives. Les lames croisées indiquent un mini-boss. Rejoignez le symbole de coffre pour récupérer le butin.")),1,jade);
     guideEntry(1,lang(TEXT("The sunken crypt"),TEXT("La crypte engloutie")),
-        lang(TEXT("The hexagon marks the crypt. Hold its circle while dodging traps. Finish the fight and walk to the chest to collect your piece."),
-             TEXT("L’hexagone indique la crypte. Tenez le cercle en évitant les pièges. Terminez le combat puis rejoignez le coffre pour obtenir votre pièce.")),8,amber);
+        lang(TEXT("Hold the crypt seal for 12 s and clear the room. Its chest restores 24 HP. The reliquary grants 22 shield. Mini-bosses grant 14 s of haste."),
+             TEXT("Tenez le sceau de la crypte 12 s et videz la salle. Son coffre rend 24 PV. Le reliquaire donne 22 de bouclier, les mini-boss 14 s de hâte.")),8,amber);
     guideEntry(2,lang(TEXT("Personal finds"),TEXT("Trouvailles personnelles")),
         lang(TEXT("On a detour each hero must approach their own drop. Beacons and the guardian send gear to the entire party. Defeat the guardian to keep it."),
              TEXT("En détour, rejoignez chacun votre butin. Les relais et le gardien donnent une pièce à tout le groupe. Battez le gardien pour les garder.")),3,amber);
@@ -99,8 +99,8 @@ void guideDepths(){
 }
 void guideModes(){
     guideEntry(0,lang(TEXT("Act I    /    The Amber Marches"),TEXT("Acte I    /    Les Marches d’Ambre")),
-        lang(TEXT("Start a solo run or choose Co-op for 2–4 players. Explore side roads for extra XP and gear or head straight to the beacons."),
-             TEXT("Lancez une partie solo ou choisissez la coop à 2–4 joueurs. Explorez les détours pour gagner XP et butin ou filez vers les relais.")),0,amber);
+        lang(TEXT("Start a solo run or use Multiplayer for 2–4 players. Explore side roads for extra XP and gear or head straight to the beacons."),
+             TEXT("Lancez une partie solo ou choisissez Multijoueur à 2–4 joueurs. Explorez les détours pour gagner XP et butin ou filez vers les relais.")),0,amber);
     guideEntry(1,lang(TEXT("M    /    Field map"),TEXT("M    /    Carte du terrain")),
         lang(TEXT("Your marker is white. Follow the solid gold road or try a dotted path. Hover over a landmark to see its name and distance."),
              TEXT("Votre marqueur est blanc. Suivez la route dorée ou les pointillés d’un détour. Survolez un lieu pour voir son nom et sa distance.")),1,jade);

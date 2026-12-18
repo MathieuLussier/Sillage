@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.5** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.5.1** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5).
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.1).
 
 ## Suivre une partie dans le code
 
@@ -17,7 +17,7 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
-Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau et la reprise de groupe utilisent la version 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
+Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20051. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
 
 ## Tester la simulation sans Unreal Engine
 
@@ -27,12 +27,14 @@ Depuis la racine sous Windows, utiliser PowerShell 7, Visual Studio 2022 avec le
 ./QA/CombatCheck.ps1 -Suite Marches
 ./QA/CombatCheck.ps1 -Suite Resonance
 ./QA/CombatCheck.ps1 -Suite FirstAct
+./QA/CombatCheck.ps1 -Suite Pressure
 python QA/Locale.py
 ~~~
 
 - [Marches](QA/Marches.cpp) vérifie les chemins, les choix individuels, la reprise et le ramassage.
 - [Resonance](QA/Resonance.cpp) teste les effets, les raretés et les associations entre héros et passifs.
 - [FirstAct](QA/FirstAct.cpp) simule des parcours solo et des groupes de deux à quatre joueurs. Ces parcours ne mesurent pas la latence Internet.
+- [Pressure](QA/Pressure.cpp) vérifie les tirs latéraux, les effectifs et les PV à la reconnexion. Les mesures de densité et de temps sans ennemis portent sur les trois rencontres principales.
 - [Locale](QA/Locale.py) contrôle les traductions et la cohérence des versions du salon, du client Epic et du lanceur.
 
 ## Périmètre de la copie publique

@@ -6,9 +6,14 @@ root = Path(__file__).resolve().parents[1]
 def source(name):
     return (root / 'Source/Sillage' / name).read_text(encoding='utf-8-sig')
 
-version = re.search(r'(?m)^ProjectVersion=(\d+\.\d+\.\d+(?:-alpha\.\d+)?)$',
+version = re.search(r'(?m)^ProjectVersion=(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+(?:\.\d{1,2})?)?)$',
                     (root / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig'))[1]
-resource_version = version.replace('-alpha.', '.') if '-alpha.' in version else version + '.0'
+base, _, stage = version.partition('-')
+parts = stage.split('.')
+revision = int(parts[1]) if len(parts)>1 else 0
+if len(parts)==3:
+    revision = revision*100 + int(parts[2])
+resource_version = f'{base}.{revision}'
 if f'"{version}"' not in source('ExpeditionUI.inl') or 'actVersion()' not in source('CompanyUI.inl'):
     raise ValueError('Wrong lobby version')
 launcher = (root / 'Tools/PortableLauncher.rc').read_text(encoding='utf-8-sig')

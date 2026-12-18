@@ -114,6 +114,7 @@ struct FLedger
     {
         Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet2"));
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
+        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
         int32 slot=0;
         if(QA&&FParse::Value(FCommandLine::Get(),TEXT("CoopTest="),slot))Folder/=FString::Printf(TEXT("Peer%d"),slot);
         IFileManager::Get().MakeDirectory(*Folder,true);

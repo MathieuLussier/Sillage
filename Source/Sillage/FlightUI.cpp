@@ -955,7 +955,7 @@ struct Grimoire
         {
             const auto& e=r.enemies[i];
             if(e.type<15||e.hp<=0)continue;
-            if(r.act.active&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
+            if(r.act.active&&!(e.type==20&&e.age<2.4f)&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
             if(!boss||e.type>boss->type)boss=&e;
         }
         if (boss&&r.vault.entrance<=0)

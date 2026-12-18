@@ -220,8 +220,9 @@ void Team::tick(int mask){
         int n=0;
         for(int i=0;i<4;++i)n+=(mask>>i)&1;
         if(!n)return;
-        const float ratio=groupHealth(n)/groupHealth(count);
         for(int i=0;i<r.nEnemies;++i){
+            const int type=r.enemies[i].type;
+            const float ratio=groupHealth(n,r.act.active,type)/groupHealth(count,r.act.active,type);
             r.enemies[i].hp*=ratio;
             r.enemies[i].maxHp*=ratio;
         }

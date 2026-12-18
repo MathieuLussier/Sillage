@@ -1,0 +1,36 @@
+param(
+    [string]$Root='Livraison\ActI-Alpha5-1\Windows',
+    [ValidateSet('Watch','Steps','Places','Performance')][string]$Mode='Watch',
+    [ValidateSet('en','fr')][string]$Lang='fr'
+)
+# Developer tool only. No audio device, editor or capture software in the game.
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$true
+Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+$windows=(Resolve-Path -LiteralPath $Root).Path
+$folder="$env:LOCALAPPDATA\Sillage\Saved\BancEssai\ActReel"
+$dest="Local/Reel-$Mode.mp4"
+[void](New-Item -Type Directory -Force Local)
+$log="$folder\run.log"
+$count=if(Test-Path -LiteralPath $log){@(Get-Content -LiteralPath $log).Count}else{0}
+$flags="-SkyTest -ActReel -SkyLang=$Lang -windowed -ForceRes -ResX=1280 -ResY=720 -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
+if($Mode -eq 'Performance'){$flags+=' -MeasureRun'}
+if($Mode -eq 'Steps'){$flags+=' -FeetStudy -NoPanels'}
+if($Mode -eq 'Places'){$flags+=' -VistaStudy -NoPanels'}
+$start=[DateTime]::UtcNow
+$game=Start-Process -FilePath "$windows\Sillage.exe" -ArgumentList $flags -WorkingDirectory $windows -PassThru -WindowStyle Hidden
+if(!$game.WaitForExit(150000)){throw "Timeout PID $($game.Id)"}
+$rows=Get-Content -LiteralPath $log | Select-Object -Skip $count
+$rows | Where-Object {$_ -notmatch '^CAPTURE'}
+if($game.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0') -or
+   !($rows -match '^PASS Reel audio') -or !($rows -match '^PASS Act I reel')){throw 'ActReel failed'}
+if($Mode -eq 'Performance'){return}
+if($Mode -eq 'Steps' -and !($rows -match '^PASS Foot contact')){throw 'Missing steps'}
+foreach($i in 0..239){
+    $shot=Get-Item -LiteralPath ('{0}\shot{1:D4}.png' -f $folder,$i)
+    if($shot.LastWriteTimeUtc -lt $start -or !$shot.Length){throw "Stale frame $i"}
+}
+$pcm=Get-Item -LiteralPath "$folder\scene.pcm"
+if($pcm.LastWriteTimeUtc -lt $start -or $pcm.Length -ne 1024000){throw 'Missing audio'}
+ffmpeg -loglevel error -y -framerate 30 -i "$folder\shot%04d.png" -f s16le -ar 32000 -ac 2 -i $pcm.FullName -t 8 -c:v libx264 -threads 3 -preset fast -crf 17 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart $dest
+Get-Item -LiteralPath $dest | Select-Object Name,Length

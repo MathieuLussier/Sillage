@@ -63,9 +63,10 @@ struct Avatar{
     flight::Technique skill;
     float blessed=0,aura=0;
     int elements=0,burning=0;
+    float reload=0;
     static Avatar read(const flight::Run& r,uint32 fired=0,uint32 powers=0){
         return {r.p,r.dir,r.velocity,r.power.focus,r.pilot,r.weapon,r.armour,int(r.power.ticks),
-            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),int(r.perks[45]!=0)};
+            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),int(r.perks[45]!=0),r.fire};
     }
 };
 struct Cabin

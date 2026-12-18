@@ -437,6 +437,9 @@ void hurt(Run& r,float n,int source){
         }
     }
 }
+static float missileSpeed(const Run& r){
+    return 1.f+r.rankValue(10)*.01f+r.meta[16]*.15f;
+}
 void shoot(Run& r,V p,V v,float dmg,float life,int src=-1,int style=0,bool manual=false){
     if(r.nShots>=MaxShots)return;
     Shot& s=r.shots[r.nShots++];
@@ -448,7 +451,7 @@ void shoot(Run& r,V p,V v,float dmg,float life,int src=-1,int style=0,bool manua
     auto u=r.perks;
     s.crit=random01(r)<critChance(r,manual);
     s.dmg=(dmg+r.meta[4])*(s.crit&&r.weapon==Fang?1.35f:1.f)*(s.crit?2.1f:1.f)*(1+.01f*r.rankValue(13));
-    s.vel=v*(1.f+r.rankValue(10)*.01f+r.meta[16]*.15f);
+    s.vel=v*missileSpeed(r);
     s.life*=1+.01f*r.rankValue(10);
     if(r.pending==2)s.life*=.7f;
     if(r.pending==3)s.dmg*=.75f;
@@ -526,6 +529,62 @@ void swing(Run& r,V aim,V arc,bool manual){
         emit(r,Spark,r.p);
     }
 }
+// Velocity is a combination of AI steering and a short knockback impulse.
+// Predict only at release. The projectile still flies and collides normally.
+static float movementRate(const Run& r){return (1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);}
+static V enemyDrift(const Enemy& e,V d,float d2,V heading){
+    int type=e.type;
+    V flank=side(d)*((e.uid%2)?1.f:-1.f);
+    auto orbit=[&](float distance,float angular){return d*(d2>sq(distance)?2.2f:d2<sq(distance-2)?-1.6f:0.f)+flank*angular;};
+    V drift=d*2.6f;
+    switch(type){
+        case 1:drift=d*2.2f;break;
+        case 2:drift=orbit(10,.65f);break;
+        case 3:drift=d*1.95f;break;
+        case 4:drift=d*3.6f+flank*(3.8f*std::sin(5*e.age));break;
+        case 5:drift=d*2.1f;break;
+        case 6:drift=d*4.5f;break;
+        case 7:drift=orbit(13,.25f);break;
+        case 8:drift=orbit(15,.6f);break;
+        case 9:drift=orbit(8,3.8f);break;
+        case 10:drift=d*1.4f+flank*1.8f;break;
+        case 11:drift=e.age<3?d*2.5f:V{};break;
+        case 12:drift=heading*3.7f;break;
+        case 13:drift=orbit(5,2.6f);break;
+        case 14:drift=d*1.5f;break;
+        default:if(type>=15)drift=orbit(type%2?8.f:5.f,1.3f)*(e.phase?1.3f:1.f);break;
+    }
+    return drift;
+}
+static V intercept(const Run& r,const Enemy& e,float speed,float life){
+    const Run* prey=&r;
+    int seat=group?group->current:0;
+    if(group){
+        float closest=len2(e.p-r.p);
+        for(int i=0;i<4;++i)if(group->connected&(1<<i)){
+            const auto& h=group->heroes[i];
+            if(i==group->current||h.dead)continue;
+            const float dst=len2(h.p-e.p);
+            if(dst<closest){closest=dst;prey=&h;seat=i;}
+        }
+    }
+    const V relative=e.p-r.p;
+    const V toward=prey->p-e.p,d=normal(toward);
+    const V heading=e.type==12?normal(toward+prey->velocity*.42f):d;
+    const V drift=enemyDrift(e,d,len2(toward),heading)*movementRate(r);
+    const float rate=(e.chill>0?(e.type<15?.34f:.68f):1.f)*(r.slow>0?.1f:1.f);
+    const float horizon=lower(.8f,life*(1+.01f*r.rankValue(10))*(r.pending==2?.7f:1.f));
+    V delta=relative;
+    // Fixed-point flight time includes the limited charge and the decaying kick.
+    for(int j=0;j<3;++j){
+        const float t=lower(horizon,std::sqrt(len2(delta))/speed);
+        const float move=higher(0.f,t*rate-e.warn);
+        if(e.rush>0)delta=relative+e.dir*(lower(e.rush,move)*(e.type>=15?25.f:21.f));
+        else if((e.type>=20&&e.phase&&!e.action)||(prey->pilot==2&&prey->power.ticks&&(e.powerHit&(1<<seat))&&e.type<15))return normal(relative);
+        else delta=relative+drift*move+e.vel*(rate*Dt*10.f*(1-std::pow(.90f,t/Dt)));
+    }
+    return normal(delta,normal(relative));
+}
 void fire(Run& r,Input input){
     if(r.event==SilenceEvent)return;
     Enemy* e=nearest(r,r.p,-1,r.act.active?19.f:100.f);
@@ -540,6 +599,8 @@ void fire(Run& r,Input input){
     V aim=manual?normal(input.aim):normal(e->p-r.p);
     r.dir=aim;
     if(r.fire>0)return;
+    const V lead=manual?aim:intercept(r,*e,speed[k]*missileSpeed(r),life[k]);
+    if(!manual&&(!arcs[k].x||len2(e->p-r.p)>sq(arcs[k].x+e->r)))r.dir=aim=lead;
     auto u=r.perks;
     float rate=attackRate(r);
     V arcSize=arcs[k];
@@ -550,9 +611,11 @@ void fire(Run& r,Input input){
     int n=amount[k]+r.rankValue(0)+(k==3&&r.talent(3)?1:0);
     for(int j=0;j<n;++j){
         float arc=(j-(n-1)*.5f)*(k==1?.18f:k==3?.55f:.23f);
+        // An even fan used to put the target in the gap between the inner shots.
+        if(!manual&&n%2==0&&j==n/2)arc=0;
         if(k==4)arc+=random01(r)*.2f-.1f;
         float strengthScale=u[0]&&(j<u[0]||j>=n-u[0])?.65f:1.f;
-        shoot(r,r.p,rot(aim,arc)*speed[k],strength[k]*strengthScale,life[k],-1,k==0&&j==n/2?4:0,manual);
+        shoot(r,r.p,rot(lead,arc)*speed[k],strength[k]*strengthScale,life[k],-1,k==0&&j==n/2?4:0,manual);
     }
     for(int j=0;j<r.rankValue(1);++j)shoot(r,r.p,rot(aim,.32f*(j-(r.rankValue(1)-1)*.5f))*(-speed[k]),strength[k],life[k],-1,0,manual);
     if(u[55]){
@@ -561,7 +624,14 @@ void fire(Run& r,Input input){
     r.fire+=1.f/rate;
 }
 int heroBit(){return group?1<<group->current:1;}
-float groupHealth(int n){return 1.f+.70f*(n-1);}
+float groupHealth(int n,bool act,int type){
+    const int allies=n-1;
+    const float base=1.f+.70f*allies;
+    if(!act)return base;
+    if(type>=20)return base*(1+.24f*allies);
+    if(type==16||type==18)return base*(1+.16f*allies);
+    return base;
+}
 void targetHero(Run& r,V pos,V end,bool line){
     if(!group)return;
     float best=1.e10f;int index=group->current;
@@ -627,6 +697,8 @@ void projectiles(Run& r,float dt){
                 if(s.crit)count(r.criticals);
                 if(r.pilot==2&&r.art(0)&&len2(e.p-r.p)>49)n*=1+.01f*r.art(0);
                 hit(r,e,n,s.crit,true);
+                if((r.pilot==6||u[6])&&s.style!=3)
+                    emit(r,FrostBreak,e.p,s.r,normal(s.vel));
                 if(u[12]&&e.type<15&&e.hp<e.maxHp*(.01f*r.rankValue(12)))e.hp=0;
                 if(r.pilot==6)e.chill=higher(e.chill,1.25f);
                 if(u[5]||r.pilot==4)ignite(r,e,r.pilot==4&&u[5]?6.f:3.f);
@@ -786,7 +858,7 @@ void spawn(Run& r,int type,V p,int elite=-1){
         e.r=type==6||type==4?.36f:type==5||type==7||type==11?.72f:.52f;
         if(elite>=0)e.r*=1.33f;
     }
-    if(group)e.hp*=groupHealth(group->count);
+    if(group)e.hp*=groupHealth(group->count,r.act.active,type);
     e.hp*=.01f*r.challenge().life+.15f*r.route.tier;
     if(r.route.active){
         if(r.route.flags&&r.route.trail[2]==2&&r.wave>=4)e.hp*=1.2f;
@@ -878,7 +950,7 @@ void defeat(Run& r){
         if(r.event==11)spread(r,p,4,19,13);
         if(r.act.active){
             const int site=r.act.origins[i];
-            if(site&&--r.act.live[site]==0&&(site==4||site==5||site==8))
+            if(site&&--r.act.live[site]==0&&(site==4||site==5||site==8||r.act.progress[site]>=1))
                 secureMarch(r,site,e.p);
             r.act.origins[i]=r.act.origins[r.nEnemies-1];
         }
@@ -993,7 +1065,7 @@ void ruler(Run& r,Enemy& e){
 
 #include "Ritual.inl"
 void foes(Run& r,float dt){
-    float difficultySpeed=(1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);
+    float difficultySpeed=movementRate(r);
     int total=r.nEnemies;
     for(int i=0;i<total;++i){
         Enemy& e=r.enemies[i];
@@ -1048,7 +1120,9 @@ void foes(Run& r,float dt){
         }
         float d2=len2(r.p-e.p);
         V d=normal(r.p-e.p);
-        if(type>=20&&e.phase&&e.action==0){
+        if(r.act.active&&type==20&&e.age<1.05f&&!e.phase){
+            e.dir=d;e.vel={};e.clock=.02f;
+        }else if(type>=20&&e.phase&&e.action==0){
             e.dir=d;
             if(decay(e.clock,delta)==0){count(e.action);ruler(r,e);}
         }else if(r.pilot==2 && r.power.ticks && (e.powerHit&heroBit()) && type<15){
@@ -1060,27 +1134,9 @@ void foes(Run& r,float dt){
         }else{
             e.dir=d;
             if(type==12)e.dir=normal(r.p+r.velocity*.42f-e.p);
-            V flank=side(d)*((e.uid%2)?1.f:-1.f);
-            auto orbit=[&](float distance,float angular){return d*(d2>sq(distance)?2.2f:d2<sq(distance-2)?-1.6f:0.f)+flank*angular;};
-            V drift=d*2.6f;
-            switch(type){
-                case 1:drift=d*2.2f;break;
-                case 2:drift=orbit(10,.65f);break;
-                case 3:drift=d*1.95f;break;
-                case 4:drift=d*3.6f+flank*(3.8f*std::sin(5*e.age));break;
-                case 5:drift=d*2.1f;break;
-                case 6:drift=d*4.5f;break;
-                case 7:drift=orbit(13,.25f);break;
-                case 8:drift=orbit(15,.6f);break;
-                case 9:drift=orbit(8,3.8f);break;
-                case 10:drift=d*1.4f+flank*1.8f;break;
-                case 11:drift=e.age<3?d*2.5f:V{};break;
-                case 12:drift=e.dir*3.7f;break;
-                case 13:drift=orbit(5,2.6f);break;
-                case 14:drift=d*1.5f;break;
-                default:if(type>=15)drift=orbit(type%2?8.f:5.f,1.3f)*(e.phase?1.3f:1.f);break;
-            }
-            e.p=e.p+(drift*difficultySpeed+e.vel)*delta;
+            const V drift=enemyDrift(e,d,d2,e.dir);
+            if(!(r.act.active&&type==11&&r.act.origins[i]==2))
+                e.p=e.p+(drift*difficultySpeed+e.vel)*delta;
             e.vel=e.vel*.90f;
             if(decay(e.clock,delta)==0){
                 count(e.action);
@@ -1801,7 +1857,12 @@ Input autopilot(const Run& r,int seat){
                 closest=len2(diff);input.target=r.enemies[i].p;input.hasTarget=true;
             }
         }
-        if(site!=4&&r.act.progress[site]>=1&&input.hasTarget)goal=input.target;
+        if(site!=4&&r.act.progress[site]>=1&&input.hasTarget){
+            float nearestGuard=1.e6f;
+            for(int i=0;i<r.nEnemies;++i)if(r.act.origins[i]==site&&len2(r.enemies[i].p-r.p)<nearestGuard){
+                nearestGuard=len2(r.enemies[i].p-r.p);goal=r.enemies[i].p;
+            }
+        }
         if(site==4&&closest<20&&closest>1)goal=r.p+side(normal(input.target-r.p))*4.f;
         input.move=normal(goal-r.p);
         input.revive=true;

@@ -147,7 +147,7 @@ void companyMenu()
         label(actTitle(),1505,146,29,jade,1,597);
         label(lang(TEXT("2–4 players   •   Shared XP"),TEXT("2 à 4 joueurs   •   XP partagée")),333,647,24,jade,.5f,438);
         label(lang(TEXT("Choose your upgrades at your own pace"),TEXT("Choisis tes améliorations à ton rythme")),333,687,21,pearl,.5f,442);
-        label(lang(TEXT("Enemy health scales with party size."),TEXT("Les PV adverses suivent la taille du groupe.")),333,726,21,fog,.5f,438);
+        label(lang(TEXT("Larger groups draw more enemies."),TEXT("La horde grandit avec le groupe.")),333,726,21,fog,.5f,438);
         const bool ok=!c.nick.IsEmpty();
         const bool saved=c.canResume&&(u.networkPrefs&4);
         const bool previous=c.resume;
@@ -176,14 +176,15 @@ void companyMenu()
             label(lang(TEXT("Private   •   Original party required"),TEXT("Privée   •   Groupe d’origine requis")),1065,462,24,jade,.5f);
         }else if(link(645,437,839,c.wantPublic?lang(TEXT("V   Public   •   Listed for everyone   /   Change"),TEXT("V   Publique   •   Visible par tous   /   Modifier")):
             lang(TEXT("V   Private   •   Invitation code only   /   Change"),TEXT("V   Privée   •   Par code uniquement   /   Modifier")))||(!c.editing&&u.key==EKeys::V))request(Action::Visibility);
-        nav(3);
+        nav(4);
         const auto* host=c.resume?lang(TEXT("Resume online"),TEXT("Reprendre en ligne")):lang(TEXT("Host online"),TEXT("Héberger en ligne"));
         if(button(0,host,644,513,415,63,ok)&&ok)request(Action::Host);
         if(button(1,lang(TEXT("Host on LAN"),TEXT("Héberger en local")),1073,513,412,63,ok)&&ok)request(Action::Local);
         tablet(620,624,890,138,opacity(deep,.85f),brass);
         label(lang(TEXT("JOIN A GAME"),TEXT("REJOINDRE UNE PARTIE")),650,667,24,amber);
-        label(lang(TEXT("Browse public rooms or paste a code."),TEXT("Salons publics ou invitation par code.")),650,714,23,fog,0,458);
-        if(button(2,lang(TEXT("Join"),TEXT("Rejoindre")),1134,660,350,65,ok,jade)&&ok)request(Action::Browse);
+        label(lang(TEXT("Browse public rooms or paste a code."),TEXT("Salons publics ou invitation par code.")),650,714,23,fog,0,423);
+        if(button(2,lang(TEXT("Browse"),TEXT("Salons")),1093,656,177,65,ok,jade)&&ok)request(Action::Browse);
+        if(button(3,lang(TEXT("Paste code"),TEXT("Coller code")),1281,656,204,65,ok,jade)&&ok)request(Action::Join);
         label(ok?lang(TEXT("Your solo run is saved separately."),TEXT("Votre partie solo reste sauvegardée séparément.")):
                  lang(TEXT("Enter your name to continue."),TEXT("Entrez votre pseudo pour continuer.")),1504,836,22,ok?fog:amber,1,1136);
         return;

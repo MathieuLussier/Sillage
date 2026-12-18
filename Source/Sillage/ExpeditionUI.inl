@@ -1,7 +1,7 @@
 // One adventure. Solo and co-op use the same act.
 const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
 const TCHAR* actTitle()const{return lang(TEXT("The Amber Marches"),TEXT("Les Marches d’Ambre"));}
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.5");}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.5.1");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }
@@ -40,40 +40,44 @@ void modeIcon(float x,float y,int i,Color col){
 }
 void homeModes(const TCHAR* const* secondary){
     if(dy){
-        int i=u.focus;
+        int i=u.focus==10?1:u.focus;
         if(i<4)focus(i==0&&dy<0?7:i+dy);
         else if(dy<0)focus(i<7?3:i-3);
         else focus(i<7?i+3:0);
     }
-    if(dx)focus(u.focus<4?4:4+((u.focus-4+dx+6)%6));
+    if(dx)focus(u.focus==1?10:u.focus==10?1:u.focus<4?4:4+((u.focus-4+dx+6)%6));
     u.back=Page::Home;
     int chosen=-1;
     for(int i=0;i<4;++i){
         const float y=i?397+94.f*i:303.f;
-        const float h=i?84.f:178.f;
+        const float h=i?84.f:132.f;
+        if(i==1){
+            tablet(89,447,542,128,opacity(azure,.94f),jade);
+            modeIcon(124,475,2,jade);
+            title(lang(TEXT("Multiplayer"),TEXT("Multijoueur")),164,475,28,pearl,0,266);
+            label(lang(TEXT("Co-op   •   2–4"),TEXT("Coop   •   2–4")),604,475,21,jade,1,164);
+            if(button(1,lang(TEXT("C    Create"),TEXT("C    Créer")),102,504,252,56,true,jade)||u.key==EKeys::C)chosen=1;
+            if(button(10,lang(TEXT("J    Join"),TEXT("J    Rejoindre")),366,504,252,56,true,jade)||u.key==EKeys::J)chosen=10;
+            continue;
+        }
         const bool on=selected(i,89,y,542,h);
         const Color accent=on?ink:i==1?jade:amber;
         tablet(89,y,542,h,on?gilding:opacity(deep,.94f),on||!i?amber:opacity(brass,.78f));
         if(on)fade(98,y+6,524,h-12,opacity(amber,.76f),opacity(gilding,.6f));
         if(!i){
             trim(96,y+7,528,h-14,opacity(accent,.62f),21);
-            crest(150,y+75,34,accent);
-            label(FString(modeName(true))+TEXT("    /    ")+actTitle(),208,y+39,22,accent,0,389);
-            title(runAction(),206,y+84,40,on?ink:pearl,0,392);
-            line({120,y+116},{600,y+116},opacity(accent,.45f));
-            FString detail=u.savedWave[1]?FString(TEXT("Solo    •    "))+fr(flight::Pilots[u.savedHero[1]].name):
-                FString(lang(TEXT("Solo    •    Choose your hero"),TEXT("Solo    •    Choisir son héros")));
-            label(detail,123,y+141,22,on?ink:fog,0,355);
-            arrow(591,y+141,1,accent,9);
-            label(lang(TEXT("Enter"),TEXT("Entrée")),565,y+141,21,accent,1);
+            crest(146,y+65,32,accent);
+            title(u.savedWave[1]?lang(TEXT("Resume solo"),TEXT("Reprendre en solo")):
+                lang(TEXT("Play solo"),TEXT("Jouer en solo")),204,y+46,37,on?ink:pearl,0,379);
+            FString detail=u.savedWave[1]?fr(flight::Pilots[u.savedHero[1]].name):FString(actTitle());
+            label(detail,206,y+89,22,on?ink:fog,0,357);
+            arrow(592,y+65,1,accent,9);
         }else{
             modeIcon(139,y+42,i+1,accent);
-            const auto* name=i==1?lang(TEXT("Co-op"),TEXT("Coopération")):
-                i==2?lang(TEXT("Armory"),TEXT("Armurerie")):TEXT("Talents");
-            const auto* tag=i==1?TEXT("C"):i==2?TEXT("I"):TEXT("T");
+            const auto* name=i==2?lang(TEXT("Armory"),TEXT("Armurerie")):TEXT("Talents");
+            const auto* tag=i==2?TEXT("I"):TEXT("T");
             FString detail;
-            if(i==1)detail=lang(TEXT("Host or join a party   •   2–4 players"),TEXT("Héberger ou rejoindre   •   2 à 4 joueurs"));
-            else if(i==2)detail=lang(TEXT("Compare, equip and upgrade your gear"),TEXT("Comparer, équiper et renforcer les objets"));
+            if(i==2)detail=lang(TEXT("Compare, equip and upgrade your gear"),TEXT("Comparer, équiper et renforcer les objets"));
             else{
                 int ready=0;
                 for(int j=0;j<flight::NPilots;++j)if(flight::canTrain(p,j)&&flight::points(p,j)>0)++ready;
@@ -85,7 +89,7 @@ void homeModes(const TCHAR* const* secondary){
             label(tag,600,y+27,20,accent,1,50);
             label(detail,188,y+59,21,on?ink:fog,0,409);
         }
-        if((on&&accept)||hit(89,y,542,h)||(i==1&&u.key==EKeys::C)||(i==2&&u.key==EKeys::I)||(i==3&&u.key==EKeys::T))chosen=i;
+        if((on&&accept)||hit(89,y,542,h)||(i==2&&u.key==EKeys::I)||(i==3&&u.key==EKeys::T))chosen=i;
     }
     const Page dest[]={Page::Workshop,Page::Log,Page::Guide,Page::Options,Page::Credits,Page::Exit};
     for(int j=0;j<6;++j){
@@ -96,7 +100,12 @@ void homeModes(const TCHAR* const* secondary){
         if((on&&accept)||hit(x,y,253,55)||(j==2&&u.key==EKeys::G))chosen=4+j;
     }
     if(chosen<0)return;
-    if(chosen==0)request(Action::PlaySolo,1);
+    if(chosen==10){
+        set(Page::Company);u.lobby.campaign=true;
+        if(!u.lobby.nick.IsEmpty())request(Action::Browse);
+        else u.lobby.editing=true;
+    }
+    else if(chosen==0)request(Action::PlaySolo,1);
     else if(chosen<3)set(chosen==1?Page::Company:Page::Armory);
     else if(chosen==3)openTalents(Page::Home);
     else set(dest[chosen-4]);

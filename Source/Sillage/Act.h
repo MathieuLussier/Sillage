@@ -11,6 +11,11 @@ inline constexpr ActPath PathsAct[]={
 };
 inline constexpr int SiteCount=9;
 inline constexpr float actRadius(int i){return i<=3?7.f:i==4?12.f:i==6?2.5f:i==7?8.f:10.f;}
+inline constexpr int marchPacks(int site){return site==7?5:18;}
+inline constexpr float marchReach(int site){return site<=3?SitesAct[site].radius+1:actRadius(site);}
+inline constexpr bool watchLeader(int site,int type){
+    return (site==2&&type==11)||(site==3&&type==15);
+}
 struct Act {
     bool active=false;
     int started=0,done=0,loot=0,taken=0;

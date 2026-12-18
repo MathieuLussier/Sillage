@@ -1,4 +1,5 @@
 #include "SkyBakeCommandlet.h"
+#include "MarchRig.h"
 #include "Misc/CommandLine.h"
 #if WITH_EDITOR
 #include "Materials/Material.h"
@@ -140,14 +141,37 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    const bool watchOnly=FParse::Param(FCommandLine::Get(),TEXT("WatchOnly"));
+    const bool rigOnly=FParse::Param(FCommandLine::Get(),TEXT("MarchRigOnly"));
     const bool campOnly=FParse::Param(FCommandLine::Get(),TEXT("HavenOnly"));
     const bool vaultOnly=FParse::Param(FCommandLine::Get(),TEXT("VaultOnly"));
-    auto* M=(campOnly||vaultOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
+    auto* M=(campOnly||vaultOnly||rigOnly||watchOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
     if(!M) return 1;
     TArray<Face> faces;
     FString name;
-    for(auto file:{TEXT("Art/Fleet.txt"),TEXT("Art/Effects.txt"),TEXT("Art/Realm.txt"),TEXT("Art/Haven.txt"),TEXT("Art/Vault.txt")})
+    int rigCount=0;
+    auto storePart=[&](){
+        if(!rigOnly&&!Bake(name,faces,M))return false;
+        if(!name.StartsWith(TEXT("foe")))return true;
+        const int rig=MarchRig::index(FCString::Atoi(*name.Mid(3)));
+        if(rig<0)return true;
+        const auto& spec=MarchRig::rigs[rig];
+        if(faces.Num()!=spec.faces)return false;
+        TArray<Face> parts[3];
+        for(int j=0;j<faces.Num();++j)parts[spec.limb(j)].Add(faces[j]);
+        for(int j=0;j<3;++j){
+            float floor=100.f;
+            for(const auto& face:parts[j])for(auto vertex:face.p)floor=FMath::Min(floor,vertex.Z);
+            if((j==0)==(floor<.001f))return false;
+            if(!Bake(FString::Printf(TEXT("Stride%d_%d"),spec.foe,j),parts[j],M))return false;
+        }
+        ++rigCount;
+        return true;
+    };
+    for(auto file:{TEXT("Art/Fleet.txt"),TEXT("Art/Effects.txt"),TEXT("Art/Realm.txt"),TEXT("Art/Haven.txt"),TEXT("Art/Vault.txt"),TEXT("Art/Watch.txt")})
     {
+        if(watchOnly&&FString(file)!=TEXT("Art/Watch.txt"))continue;
+        if(rigOnly&&FString(file)!=TEXT("Art/Fleet.txt"))continue;
         if(vaultOnly&&FString(file)!=TEXT("Art/Vault.txt"))continue;
         if(campOnly&&FString(file)!=TEXT("Art/Haven.txt"))continue;
         TArray<FString> lines;
@@ -156,7 +180,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
         {
             if (line.StartsWith(TEXT("mesh ")))
             {
-                if(faces.Num() && !Bake(name,faces,M)) return 3;
+                if(faces.Num() && !storePart()) return 3;
                 name=line.Mid(5).TrimStartAndEnd();
                 faces.Reset();
             }
@@ -171,7 +195,8 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
             }
         }
     }
-    return faces.Num() && Bake(name,faces,M)?0:5;
+    if(!faces.Num()||!storePart())return 5;
+    return campOnly||vaultOnly||watchOnly||rigCount==MarchRig::Count?0:6;
 #else
     return 1;
 #endif

@@ -43,7 +43,7 @@ struct FSky
     FOrchestre Music;
     TStrongObjectPtr<UFont> Title,Body;
     bool QA=false, InFlight=false, dash=false, cast=false;
-    bool skill=false;
+    bool skill=false,actReel=false;
     int frame=0;
     float acc=0, hold=0, checkpoint=0;
     // DrawHUD is still using the swap chain when a button is clicked. Resize
@@ -120,6 +120,7 @@ struct FSky
     {
         Controller=c;
         QA=FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
+        actReel=QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel"));
         DisplayTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyDisplay"));
         Benchmark=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyBench"));
         Gallery=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyTour"));
@@ -162,6 +163,9 @@ struct FSky
         Title.Reset(Typeface(TEXT("Cinzel.ttf"),106));
         Body.Reset(Typeface(TEXT("Outfit.ttf"),32));
         Stage.Init(c->GetWorld());
+        Music.capture=actReel;
+        Stage.measure=QA;
+        Stage.closeup=actReel&&FParse::Param(FCommandLine::Get(),TEXT("FeetStudy"));
         Music.Init(c->GetWorld());
         Log(FString::Printf(TEXT("OPEN meshes=%d/%d file=%d serial=%llu bad=%d active=%d seed=%u tick=%d runs=%d music=%d"),Stage.loaded,int(FWindStage::Count),int(ok),d.Serial,Book.BadCopies,d.Active,r.seed,r.tick,d.Profile.runs,d.Options.music));
     }
@@ -414,6 +418,22 @@ struct FSky
             in.cast=cast;in.dash=dash;in.skill=skill;
             cast=dash=skill=false;
             if(QA && !peerTest && !Gallery && !Benchmark && !KeyTest && !PowerTest && !WaveTest && !SilenceTest && !CursorTest && !LegendTest) in=flight::autopilot(r);
+            if(actReel){
+                const int step=frame-25;
+                in={};
+                if(Stage.closeup){StudyFeet(step);acc=0;return;}
+                if(views){
+                    if(step<85)in.move={0,.62f};
+                    else if(step>=120&&step<188)in.move={0,1};
+                    else if(step>=240&&step<327)in.move={.6f,0};
+                    else if(step>=360&&step<412)in.move={0,-.6f};
+                }
+                else if(step<163)in.move={1,0};
+                else if(step<255)in.move={0,1};
+                else if(step<347)in.move={-1,0};
+                else if(step<443)in.move={0,-1};
+                else in.move={1,0};
+            }
             bool arrival=r.waveTime==0 || r.rest>0;
             if(Marathon) r.hp=r.maxHp;
             const bool wasSilent=r.event==flight::SilenceEvent;
@@ -445,10 +465,7 @@ struct FSky
                     ui.call=fx.kind==flight::Secret?TEXT("Secret découvert   •   + 15"):fx.kind==flight::Major?TEXT("Gardien vaincu"):TEXT("Autel activé");
                     ui.callTime=1.32f;
                 }
-                if(fx.kind==flight::Fire)
-                    Music.Fire(r.pilot==2?28:r.pilot==3?0:27,.98f-.033f*r.pilot);
-                else if(flight::cue(fx.kind)>=0)Music.Fire(flight::cue(fx.kind));
-                if(fx.kind==flight::Critical) Music.Fire(26);
+                Music.Effect(fx,r);
                 if(fx.kind==flight::Major) hold=.065f;
             }
             if(r.dead){ Handle(Action::Abandon);break; }
@@ -494,7 +511,8 @@ struct FSky
         }
         const bool hadPointer=ui.combatCursor();
         if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
-        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))ActTour();
+        if(actReel)ActReel();
+        else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))ActTour();
         else if(peerTest)PartyTest();
         else if(QA) Test();
         if(!Net.wire && !QA && ui.page==Page::Play && !FSlateApplication::Get().IsActive()) ui.page=Page::Pause;
@@ -517,10 +535,13 @@ struct FSky
             Sim(Marathon?6.f*flight::Dt:dt);
         }
         else {dash=cast=skill=false;}
-        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play&&!(ui.lobby.playing&&ui.pickOpen),dt);
+
         int x=0,y=0;
         Controller->GetViewportSize(x,y);
+        if(QA&&InFlight&&Current().act.active&&frame>40&&delta>0)ActMs.Add(1000*delta);
         Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight);
+        for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
+        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play&&!(ui.lobby.playing&&ui.pickOpen),dt);
     }
 };
 ASkyMode::ASkyMode()
@@ -576,6 +597,7 @@ void ASkyHud::DrawHUD()
     auto* c=Cast<ASkyHelm>(PlayerOwner);
     if(!c || !c->Sky || !Canvas) return;
     auto& sky=*c->Sky;
+    if(sky.actReel&&FParse::Param(FCommandLine::Get(),TEXT("NoPanels")))return;
     sail::draw(*this,Canvas,sky.ui,sky.Current(),sky.d.Profile,sky.d.Options,sky.Title.Get(),sky.Body.Get());
     if(sky.ui.sound) sky.Music.Fire(15+sky.ui.sound);
     sky.Handle(sky.ui.action);

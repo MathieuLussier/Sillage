@@ -61,7 +61,7 @@ bool PartyAction(Action a){
         if(a==Action::Host||a==Action::Local)c.tier=c.campaign?FMath::Min(ui.tier,flight::unlocked(d.collection)):0;
         Net.Open(c,Book.Folder,a==Action::Host||a==Action::Local,a==Action::Local,d.Options.french!=0,peerTest!=0,a==Action::Browse);
         ui.page=a==Action::Browse?Page::Browser:Page::Lobby;
-        c.camp=ui.page==Page::Lobby;c.table=false;c.destination=-1;c.campInput={};
+        c.camp=false;c.table=false;c.destination=-1;c.campInput={};
         for(auto& visitor:c.walkers)visitor={};
         return true;
     }
@@ -204,7 +204,7 @@ void PartyTick(float dt){
                 Check(fx.c.x==arcsSeen,TEXT("ordered lightning"));++arcsSeen;
             }
         }
-        if(fx.kind==flight::PowerCast)Music.Fire(30+FMath::Clamp(int(fx.c.x)-1,0,8)%5);
-        else if(flight::cue(fx.kind)>=0)Music.Fire(flight::cue(fx.kind));
+        if(guardianTrial&&fx.kind==flight::FrostBreak&&fx.b.x*fx.b.x+fx.b.y*fx.b.y>.98f)shatterSeen=true;
+        Music.Effect(fx,Net.view);
     }
 }

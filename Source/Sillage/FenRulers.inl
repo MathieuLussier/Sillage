@@ -17,12 +17,32 @@ static void wardenHex(Run& r,Enemy& witch){
     }
     witch.clock=2.62f;
 }
+// Raised skeletons never belong to the objective. Keep the safe lane
+// between two crescents and the original roster of the encounter intact.
+static void wakeGuard(Run& r,const Enemy& king){
+    const int seats=frontSeats(r,4);
+    int live=0;
+    for(int i=0;i<r.nEnemies;++i)if(!r.enemies[i].type&&r.enemies[i].phase)++live;
+    const int n=5+seats*2+(king.phase?3:0);
+    const V centre=land(r.act).sites[4].p;
+    for(int j=0;j<n&&live<10+seats*3&&r.nEnemies<MaxEnemies-6;++j){
+        const V axis=rot(king.dir,(j%2?-1.f:1.f)*(.82f+.29f*(j/2)));
+        const V point=centre+axis*(j%3?8.3f:11.8f);
+        if(nearMarch(r,point,3.f)||!onTrail(r.act,point,.75f)||crossesWall(r.act,centre,point,.5f))continue;
+        if(!enlist(r,0,0,point))break;
+        auto& bone=r.enemies[r.nEnemies-1];
+        bone.phase=1;bone.clock=.95f;bone.age=0;
+        bone.hp=bone.maxHp*=.81f;
+        ++live;
+    }
+}
 static void funeralMarch(Run& r,Enemy& king){
     const V target=r.p,dir=king.dir,across=side(dir);
     const bool raised=king.phase!=0;
     const bool fallen=king.hp<.24f*king.maxHp;
     const int beat=(king.action-1)%4;
     king.clock=raised?2.06f:2.34f;
+    if(beat==2)wakeGuard(r,king);
     switch(beat){
     case 0:
         // The first five seals follow the frozen direction of travel. The
@@ -108,8 +128,9 @@ static void fenRuler(Run& r,Enemy& e){
     switch(e.type){
     case 15:
         if(beat==0){
-            for(int sign:{-1,1})corridor(r,p+side(d)*(2.4f*sign),d,13,.87f,1.09f,15);
-            e.clock=1.45f;
+            // A crossed axe combo. The second cut is locked in at cast time.
+            for(int hand:{-1,1})corridor(r,t,rot(d,hand*.70f),6.7f,.91f,hand<0?1.06f:1.69f,15);
+            e.clock=1.91f;
         }else if(beat==1){
             zone(r,Blast,t,2.58f,1.14f,15);
             if(hard)zone(r,Blast,p,3.58f,1.75f,15);

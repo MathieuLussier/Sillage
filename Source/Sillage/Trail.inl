@@ -204,7 +204,7 @@ bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
     for(int i=1;i<SiteCount;++i)if(fresh&(1<<i)){
         int slot=0;
         const auto item=actPiece(r.seed,i,r.act.seat,slot,r.route.tier,actSource(i));
-        if(!book.rack.receive(slot,item))count(profile.coins,5);
+        if(book.rack.store(slot,item))count(profile.coins,5);
         // One enchantment or cloak from the final guardian.
         if(i==4){
             auto bonus=treasure(r.seed,i,r.act.seat,r.route.tier,3);

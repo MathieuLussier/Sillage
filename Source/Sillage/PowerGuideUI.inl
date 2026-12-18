@@ -265,12 +265,14 @@ void powerOverview(const flight::Run& run,const flight::PowerStats& v,const Less
 }
 void artBook(const flight::Run& run){
     u.guideLines=0;
-    for(int i=0;i<flight::ClassCards;++i){
+    if(link(1190,812,310,lang(TEXT("N    Next page    "),TEXT("N    Page suivante    "))+num(u.artPage+1)+TEXT(" / 3"))||u.key==EKeys::N){u.artPage=(u.artPage+1)%3;u.sound=1;}
+    for(int jCard=0;jCard<4;++jCard){
+        const int i=4*u.artPage+jCard;
         const auto& art=flight::Arts[run.pilot][i];
-        const int rank=run.line.ranks[i];
+        const int rank=run.artRank(i);
         const bool rare=flight::rareCard(flight::NPerks+i);
         const auto tone=rare?gilding:jade;
-        const float x=88+727*(i%2),y=240+279*(i/2);
+        const float x=88+727*(i%2),y=240+279*(jCard/2);
         tablet(x,y,697,260,opacity(ink,.96f),opacity(tone,.68f));
         fade(x+12,y+10,673,77,opacity(tone,.14f),deep);
         ring(x+60,y+49,31,tone,4+i,0,1.5f);weapon(x+60,y+49,17,run.pilot,tone);
@@ -292,7 +294,7 @@ void artBook(const flight::Run& run){
         u.guideLines=FMath::Max(rows,u.guideLines);
         inspectArea(x+18,y+89,661,96,fr(art.card.name),terms(info),FString(),&run);
     }
-    label(lang(TEXT("Hover over a rank to preview it. Diamonds show ranks you own."),TEXT("Survolez un rang pour le voir. Les losanges indiquent les rangs acquis.")),807,837,23,fog,.5f,1120);
+    label(lang(TEXT("Hover over a rank to preview it. Diamonds show ranks you own."),TEXT("Survolez un rang pour le voir. Les losanges indiquent les rangs acquis.")),735,837,22,fog,.5f,861);
 }
 void powerPage(const flight::Run& run){
     if(link(655,123,303,u.showArts?lang(TEXT("C    Powers"),TEXT("C    Pouvoirs")):

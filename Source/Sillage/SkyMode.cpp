@@ -256,6 +256,13 @@ struct FSky
                 c.charm=ui.charm=d.charm;ui.preview.Reset();return;
             }
             if(a==Action::Smith){
+                if(ui.index>=72&&ui.index<144&&ui.vaultTab==4){
+                    auto oldRack=d.collection.rack;
+                    int funds=d.Profile.coins;
+                    if(!d.collection.rack.manage((ui.index-72)%24,(ui.index-72)/24,d.Profile.coins))return;
+                    if(!Save()){d.collection.rack=oldRack;d.Profile.coins=funds;return;}
+                    ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();return;
+                }
                 if(ui.index<0||ui.index>=72||(ui.index/18==flight::Trade&&ui.vaultTab!=2))return;
                 auto before=d.collection;int coins=d.Profile.coins;
                 if(d.collection.rack.change(ui.index%18,ui.index/18,d.Profile.coins)){
@@ -546,7 +553,7 @@ struct FSky
 
         if(!Net.wire&&ui.page==Page::Play&&r.act.active&&r.reward&&!r.dead&&
             flight::guardianShot(r)<0&&r.act.offered>ui.announcedOffer){
-            ui.announcedOffer=r.act.offered;ui.offerAt=ui.time;ui.pickOpen=true;
+            ui.announcedOffer=r.act.offered;ui.offerAt=ui.time;ui.pickOpen=true;ui.compareHand=false;
             ui.previewCard=-1;Music.Fire(44);
         }
         if(InFlight&&Current().act.active){

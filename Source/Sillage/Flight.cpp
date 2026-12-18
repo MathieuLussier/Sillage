@@ -539,7 +539,14 @@ void swing(Run& r,V aim,V arc,bool manual){
         if(k==4&&r.talent(6)&&e.burn>0)force*=1.30f;
         if(k==5&&r.talent(0)&&r.hp<r.maxHp*.5f)force*=1.15f;
         if(k==5&&r.talent(9)&&e.chill>0)force*=1.25f;
+        if(wildFen(r.act)&&!group&&marked&&r.signature.lock<=0){
+            // A second scythe pass reaps a mark. It remains available to
+            // Sentence, including when several targets share the same swing.
+            if(k==7){heal(r,3);r.signature.lock=1.65f;}
+        }
         if(k==7&&r.talent(6)&&champion)force*=1.25f;
+        signatureHit(r,e,force);
+        if(force>=5&&e.hp>0)relicHit(r,e,force,crit,true);
         hit(r,e,(force+2*r.meta[4])*(crit?2.f:1.f),crit);
         if(k==0&&r.talent(6)&&r.dashTime>0)e.mark=higher(e.mark,2.f);
         if(crit&&((k==0&&r.talent(9))||(k==5&&r.talent(6))))ignite(r,e,4);
@@ -672,8 +679,16 @@ void fire(Run& r,Input input){
         if(k==4)arc+=random01(r)*.2f-.1f;
         float strengthScale=u[0]&&(j<u[0]||j>=n-u[0])?.65f:1.f;
         if(wildFen(r.act)&&k==2&&j==n/2)strengthScale*=1.23f;
+        if(wildFen(r.act)&&!group&&j==n/2){
+            // Solo ranged heroes cannot split a crowd with a partner.
+            if(k==2)strengthScale*=1.16f;
+            if(k==3||k==6)strengthScale*=1.15f;
+        }
         const int before=r.nShots;
         shoot(r,r.p,rot(lead,arc)*speed[k],strength[k]*strengthScale,life[k],-1,k==0&&j==n/2?4:0,manual);
+        if(wildFen(r.act)&&!group&&j==n/2&&r.nShots>before&&(k==3||k==8||k==7)){
+            ++r.shots[before].pierce;
+        }
         if(k==6&&j==n/2&&r.nShots>before){
             auto& ice=r.shots[before];ice.pierce+=r.talent(3)?2:1;ice.r+=.06f;
         }
@@ -764,9 +779,13 @@ void projectiles(Run& r,float dt){
                 const int k=r.pilot;
                 const bool frozen=e.chill>0;
                 if(k==2&&r.talent(0)&&len2(e.p-r.p)>36)n*=1.15f;
+                if(wildFen(r.act)&&!group&&k==2&&s.last>=0&&r.signature.lock<=0){
+                    protect(r,3);r.signature.lock=1.35f;
+                }
                 if(k==2&&r.talent(6)&&s.last>=0)n*=1.3f;
                 if(e.mark>0&&((k==3&&r.talent(9))||(k==8&&r.talent(6))))n*=1.3f;
                 if(k==6&&r.talent(9)&&frozen)n*=1.25f;
+                signatureHit(r,e,n);
                 hit(r,e,n,s.crit,true);
                 if(s.crit){
                     if(k==2&&r.talent(9))e.mark=higher(e.mark,3.f);
@@ -1175,11 +1194,15 @@ void foes(Run& r,float dt){
         if(e.hp<=0)continue;
         const V before=e.p;
         targetHero(r,e.p,{},false);
+        if(r.act.active&&!e.type&&e.phase&&e.age<.88f){
+            e.age+=Dt;e.dir=normal(r.p-e.p);e.vel={};continue;
+        }
         if(r.act.active&&e.type==20&&e.age<Entrance){
             e.age+=Dt;e.dir=normal(r.p-e.p);e.vel={};
             e.burn=e.chill=e.mark=0;
             if(e.age>=Entrance){
                 const V centre=land(r.act).sites[4].p;
+                if(wildFen(r.act))wakeGuard(r,e);
                 for(int j:{-1,1}){
                     const V d=angle(.29f*j);
                     zone(r,Beam,centre-d*15,.88f,1.85f,20,centre+d*15);
@@ -1246,6 +1269,7 @@ void foes(Run& r,float dt){
                 e.action=0;e.clock=1.7f;e.warn=e.rush=0;e.vel={};
                 r.vault.awakened=1;r.vault.fury=1.85f;
                 e.r=2.28f;
+                if(wildFen(r.act)&&type==20)wakeGuard(r,e);
                 emit(r,Pulse,e.p,8.f);
             }
             emit(r,Alarm,e.p,e.r);
@@ -1386,7 +1410,9 @@ void areas(Run& r,float dt){
         default:
             if(z.time<=0){
                 if(!group||seat==0){
-                    if(z.kind==Beam)emit(r,Chain,z.a,0,z.b);
+                    if(wildFen(r.act)&&(z.source==15||z.source==16||z.source==20))
+                        emit(r,Pulse,z.a,dangerRadius(z),z.b,{float(z.source),float(z.kind)});
+                    else if(z.kind==Beam)emit(r,Chain,z.a,0,z.b);
                     else emit(r,Pulse,z.a,z.r);
                 }
                 if(d2<=sq(dangerRadius(z))){
@@ -1718,6 +1744,7 @@ void draft(Run& r){
 // Evaluate only at deal time. A player may store this hand, lose their
 // ally or leave the area and still return to exactly the same choices.
 static bool readyForHand(const Run& h,const Run& scene,int id,int own,int allies){
+    if(id>=NPerks+4&&!wildFen(h.act))return false;
     if(h.stack(id)>=MaxRank||(id==29&&h.pilot==8))return false;
     if(!h.act.active||id>=NPerks)return true;
     if(!hasCardSource(h,id,own,allies))return false;
@@ -1754,6 +1781,29 @@ void dealCards(Run& r,const int* seen,int allies,const Run* scene){
         }
         emit(r,Level,r.p);
         return;
+    }
+    if(wildFen(r.act)&&!r.heat){
+        // Limit repeats before offering up to one rank-up. Both histories
+        // matter when a feast hand alternates with a regular hand.
+        int left=0;
+        for(int i=NPerks;i<CardCount;++i)left+=ready[i];
+        if(left>=3){
+            for(int j=0;j<3;++j){
+                int best=-100, pool[ClassCards]{},n=0;
+                for(int id=NPerks;id<CardCount;++id){
+                    if(!ready[id])continue;
+                    int weight=((j==1)==bool(r.stack(id)))?4:0;
+                    if(j==0&&r.premium&&rareCard(id))weight+=6;
+                    for(int k=0;k<6;++k)if(r.rules.recent[k]==id+1||r.line.rare[k]==id+1)weight-=k<3?8:2;
+                    for(int k=0;k<j;++k)if((r.choice[k]-NPerks)/2==(id-NPerks)/2)weight-=3;
+                    if(seen&&seen[id])--weight;
+                    if(weight>best){best=weight;n=0;}
+                    if(weight==best)pool[n++]=id;
+                }
+                r.choice[j]=pool[toss(r,n)];ready[r.choice[j]]=false;
+            }
+            emit(r,Level,r.p);return;
+        }
     }
     // Every regular act hand reserves one slot for the hero's own tier.
     // Remember even a selected Art, so learning it doesn't immediately
@@ -1865,6 +1915,7 @@ void start(Run& r,const Profile& profile,uint32_t seed,int pilotIndex){
     for(int i=0;i<NMeta;++i)r.meta[i]=profile.meta[i];
     static constexpr float life[]={100,130,94,78,106,115,90,98,90};
     r.talents=profile.talents[r.pilot];
+    for(int n=12;n<TraitCount;++n)if(r.talent(n))r.artRank(seedArt(n))=1;
     r.hp=r.maxHp=life[r.pilot]+10.f*r.meta[0]+(r.talent(1)?12.f:0.f);
     r.shield=12.f*r.meta[1];
     r.need=r.meta[7]?78.f:91.f;
@@ -1884,9 +1935,9 @@ void spar(Run& r,V origin,V dummy,Input input){
     r.p=origin;
 }
 Practice study(Run& r,int hero,int last){
-    if(hero<0||hero>=NPilots||last<6||last>=TraitCount||group)return {};
-    const int root=last%3,tree=(1<<root)|(1<<(root+3))|(1<<last);
-    startTrained(r,{0,uint16_t(tree),3},301,hero);
+    if(hero<0||hero>=NPilots||!finalTrait(last)||last>=TraitCount||group)return {};
+    const int root=last%3,tree=(1<<root)|(1<<prerequisite(last))|(1<<last);
+    startTrained(r,{0,uint32_t(tree),4},301,hero);
     r.hp=r.maxHp*.4f;
     Practice result{};
     for(int frame=0;frame<360;++frame){
@@ -1941,7 +1992,7 @@ void choose(Run& r,int slot){
     }
     auto grant=[&](int power){
         if(r.stack(power)>=MaxRank)return;
-        if(power>=NPerks){++r.line.ranks[power-NPerks];return;}
+        if(power>=NPerks){++r.artRank(power-NPerks);return;}
         ++r.perks[power];
         if(power==47){r.maxHp+=r.rankValue(47)-rankValue(47,r.perks[47]-1);heal(r,r.maxHp);}
     };
@@ -2051,7 +2102,7 @@ bool valid(const Run& r){
         !(r.power.yaw>=-3.142f&&r.power.yaw<=3.142f)||r.nEnemies<0||r.nEnemies>MaxEnemies||r.nZones<0||r.nZones>MaxZones||
         r.nShots<0||r.nShots>MaxShots||r.nFx<0||r.nFx>MaxFx||r.lastHit< -1||r.lastHit>=NTypes||
         r.event< -1||r.event>=NEvents||r.tick<0||r.tick>=60||r.secrets>=8||r.seen>=(1u<<NTypes)||r.regions>=32)return false;
-    if(!legalTree(r.talents)||bits(r.talents)>4||r.path<0||r.path>3||
+    if(!legalTree(r.talents)||traitSpent(r.talents)>MaxTraining||r.path<0||r.path>3||
         r.weapon<0||r.weapon>Aegis-1||(r.armour&&(r.armour<Aegis||r.armour>=Mend))||
         r.gift<Normal||r.gift>Attunement||r.spec<0||r.spec>2||r.criticals<0||r.criticals>MaxCounter)return false;
     for(int n:r.slain)if(n<0||n>MaxCounter)return false;
@@ -2061,6 +2112,11 @@ bool valid(const Run& r){
     for(auto id:r.rules.recent)if(id>CardCount)return false;
     if(r.pilot==6&&r.line.target>15)return false;
     for(auto id:r.line.rare)if(id>CardCount)return false;
+    const auto& sig=r.signature;
+    for(auto rank:sig.ranks)if(rank>MaxRank)return false;
+    if(sig.strikes<0||sig.strikes>11||!(sig.lock>=0&&sig.lock<=10&&sig.surge>=0&&sig.surge<=10&&sig.echo>=0&&sig.echo<=10)
+        ||!std::isfinite(sig.anchor.x)||!std::isfinite(sig.anchor.y)||!std::isfinite(sig.origin.x)||!std::isfinite(sig.origin.y))return false;
+    for(auto w:sig.wounds)if(w.stacks>5||w.time>180||w.uid<0)return false;
     for(auto rank:r.line.ranks)if(rank>MaxRank)return false;
     if(r.line.cursor>=4||r.line.known>15||r.line.streak<0||r.line.streak>3||r.line.target<0)return false;
     for(float t:{r.line.guard,r.line.tempo,r.line.ember})if(!(t>=0&&t<=20))return false;

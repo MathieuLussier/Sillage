@@ -14,6 +14,9 @@ inline bool conductor(const Run& r){
     return r.pilot==3||(r.pilot==0&&(r.spec==2||r.art(3)||r.talent(8)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
         design(r.gear.pieces[5])==3||design(r.gear.pieces[1])==1;
 }
+inline bool burningShots(const Run& r){
+    return r.perks[5]||r.weapon==Emberbrand||r.pilot==4||(r.pilot==3&&r.art(5));
+}
 inline int elements(const Run& r){
     auto u=r.perks;
     bool charged=u[38]&&conductor(r);
@@ -36,6 +39,11 @@ inline int elements(const Run& r){
     flame|=r.resonance.has(Firefly)||design(gear[0])==1||design(gear[2])==1||design(gear[3])==1;
     cold|=r.resonance.has(BlackIce)||design(gear[0])==2||design(gear[3])==2||design(gear[4])==2;
     mark|=r.resonance.has(BlackIce)||design(gear[1])==3||design(gear[2])==3||design(gear[3])==3||(flame&&design(gear[5])==1);
+    flame|=(k==0&&r.art(8))||(k==1&&(r.art(5)||r.art(11)))||(k==2&&r.art(8))||
+           (k==3&&r.art(5))||(k==5&&r.art(7))||(k==6&&(r.art(6)||r.art(9)))||(k==8&&r.art(9));
+    cold|=(k==0&&r.art(11))||((k==1||k==2||k==5)&&r.art(6))||(k==4&&r.art(8))||(k==8&&r.art(7));
+    mark|=(k==0&&(r.art(5)||r.art(11)))||(k==3&&(r.art(6)||r.art(8)))||(k==4&&r.art(6))||
+          (k==5&&(r.art(5)||r.art(11)))||(k==6&&(r.art(5)||r.art(8)))||(k==8&&(r.art(5)||r.art(6)));
     mark|=cold&&k==5;
     return flame+2*cold+4*mark;
 }

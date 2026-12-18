@@ -1,5 +1,10 @@
 // These values describe the highlighted card before committing the pick.
 FString classTip(int a)const{
+    if(a>=4){
+        if(r.pilot==7&&a==4)return lang(TEXT("Gravecall can steal life from bleeding foes twice per second."),TEXT("Appel des tombes peut voler de la vie deux fois par seconde avec les plaies."));
+        const auto& partner=flight::Arts[r.pilot][a^1];
+        return FString(lang(TEXT("Also in this branch    /    "),TEXT("Dans cette branche    /    ")))+fr(partner.card.name);
+    }
     if(r.pilot==8&&a<2)return lang(TEXT("Four bones at most. With both arts, collect for shield or leave them for Shift."),TEXT("Quatre os au plus. Avec les deux arts, ramassez-les pour le bouclier ou gardez-les pour Maj."));
     if((r.pilot==0&&a==2)||(r.pilot==4&&!a)||(r.pilot==5&&!a)||(r.pilot==6&&a==2)||(r.pilot==8&&a==2)){
         if(r.pending==9)return lang(TEXT("Your oath blocks shield gain. Change oaths first."),TEXT("Le serment actuel bloque les gains de bouclier. Changez de serment."));

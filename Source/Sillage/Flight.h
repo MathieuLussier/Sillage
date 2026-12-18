@@ -32,6 +32,13 @@ struct Arsenal {
     uint16_t vault[Slots*Houses]{};
     uint8_t worn[Slots]{};
     uint8_t buildings=0, last=0;
+    struct Copy {uint16_t piece=0; uint8_t index=0;};
+    Copy reserve[24]{};
+    int pages=1;
+    int capacity()const{return pages*8;}
+    int pagePrice()const{return pages>=3?0:40*pages;}
+    int store(int index,uint16_t piece);
+    bool manage(int cell,int operation,int& coins);
     int salvage(int index)const;
     int price(int index)const;
     bool usable(int index)const;
@@ -136,13 +143,13 @@ struct RunRules {
 static_assert(sizeof(RunRules)==24);
 int rankValue(int perk,int rank);
 #define SILLAGE_PATHS 1
-constexpr int ClassCards=4, CardCount=NPerks+ClassCards, TrophyCount=8;
-inline bool rareCard(int id){return (id>=55&&id<NPerks)||id>=NPerks+2;}
+constexpr int ClassCards=12, CardCount=NPerks+ClassCards, TrophyCount=8;
+inline bool rareCard(int id){return (id>=55&&id<NPerks)||(id>=NPerks+2&&id<NPerks+4)||id>=NPerks+10;}
 struct ArtDef {Text card;int amount[MaxRank];};
 extern const ArtDef Arts[NPilots][ClassCards];
 struct TracePoint {V p{};float life=0;};
 struct Lineage {
-    uint8_t ranks[ClassCards]{},rare[6]{},known=0,cursor=0;
+    uint8_t ranks[4]{},rare[6]{},known=0,cursor=0;
     int target=0;
     float guard=0,tempo=0;
     TracePoint nodes[4]{};
@@ -189,8 +196,19 @@ struct Run {
     Lineage line;
     Act act;
     Resonance resonance;
-    int stack(int id)const{return id<NPerks?perks[id]:line.ranks[id-NPerks];}
-    int art(int i)const{return line.ranks[i]?Arts[pilot][i].amount[line.ranks[i]-1]:0;}
+    // Appended so an alpha.6 run can be imported as a byte-exact prefix.
+    struct Wound { int uid=0; uint16_t time=0, stacks=0; };
+    struct Signature {
+        uint8_t ranks[8]{};
+        int strikes=0;
+        float lock=0, surge=0, echo=0;
+        V anchor{},origin{};
+        Wound wounds[16]{};
+    } signature;
+    uint8_t& artRank(int i){return i<4?line.ranks[i]:signature.ranks[i-4];}
+    int artRank(int i)const{return i<4?line.ranks[i]:signature.ranks[i-4];}
+    int stack(int id)const{return id<NPerks?perks[id]:artRank(id-NPerks);}
+    int art(int i)const{return artRank(i)?Arts[pilot][i].amount[artRank(i)-1]:0;}
     int rankValue(int id)const{return flight::rankValue(id,perks[id]);}
     const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}
     bool talent(int id) const { return (talents & (1<<id))!=0; }
@@ -228,7 +246,7 @@ void takeRoad(Run& r,int slot);
 // Only the selected hero's approved nodes and the 20 purchases travel over the wire.
 struct Training {
     uint32_t forge=0;
-    uint16_t talents=0,rank=0;
+    uint32_t talents:24=0,rank:8=0;
     int forgeCount()const;
     int learned()const;
 };
@@ -266,17 +284,26 @@ struct PowerStats {
     float delay, radius, damage, finish, heal, shield;
 };
 extern const Text Paths[NPilots][3], Gear[Mend+1], Disciplines[NPilots][12], Creatures[NTypes], Sites[5];
-inline constexpr int Ranks[]={80,400,1200,3000};
+inline constexpr int Ranks[]={80,200,400,700,1200,1800,2400,3000,4200,6000};
 int points(const Profile& p,int pilot);
-inline constexpr int TraitCount=12, RefundTraits=12;
-// Three roots, one second rank per root and two mutually exclusive vows.
-// The first six IDs retain their meaning and the profile/packet sizes stay fixed.
-inline constexpr int prerequisite(int n){return n<3?-1:n<6?n-3:3+n%3;}
-inline constexpr int rival(int n){return n<6?-1:n<9?n+3:n-3;}
+inline constexpr int TraitCount=21, RefundTraits=TraitCount, MaxTraining=10;
+inline constexpr bool finalTrait(int n){return (n>=6&&n<12)||n>=15;}
+inline constexpr int traitCost(int n){return finalTrait(n)?2:1;}
+inline constexpr int seedArt(int n){return (n-12+4)%ClassCards;}
+inline constexpr int prerequisite(int n){return n<3?-1:n<6|| (n>=12&&n<15)?n%3:(n>=15?12:3)+n%3;}
+inline constexpr int rival(int n){return n<3?-1:n<6?n+9:n<9?n+3:n<12?n-3:n<15?n-9:n<18?n+3:n-3;}
+inline constexpr int traitSpent(int tree){
+    int sum=0;
+    for(int i=0;i<TraitCount;++i)if(tree&(1<<i))sum+=traitCost(i);
+    return sum;
+}
 inline constexpr bool legalTree(int tree){
     if(tree<0||tree>=(1<<TraitCount))return false;
-    const int roots=tree&7, middle=(tree>>3)&7, first=(tree>>6)&7, second=(tree>>9)&7;
-    return !(middle&~roots)&&!((first|second)&~middle)&&!(first&second);
+    for(int i=3;i<TraitCount;++i)if((tree&(1<<i))&&(!(tree&(1<<prerequisite(i)))||(tree&(1<<rival(i)))))return false;
+    return true;
+}
+inline const Text& traitText(int hero,int node){
+    return node<12?Disciplines[hero][node]:Arts[hero][seedArt(node)].card;
 }
 bool train(Profile& p,int pilot,int node);
 const Field* fields(int biome);

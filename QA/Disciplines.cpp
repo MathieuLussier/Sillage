@@ -11,12 +11,12 @@ static int events(const Run& run,int k){
 }
 static void paths(){
     for(int hero=0;hero<9;++hero){
-        book.mastery[hero]=3000;
-        for(int lane=0;lane<3;++lane)for(int ending:{6,9}){
+        book.mastery[hero]=1200;
+        for(int lane=0;lane<3;++lane)for(int ending:{6,9,15,18}){
             int last=ending+lane;
             assert(!train(book,hero,last)&&!train(book,hero,3+lane));
-            for(int id:{lane,lane+3,last}){
-                assert(Disciplines[hero][id].name[0]&&Disciplines[hero][id].desc[0]);
+            for(int id:{lane,prerequisite(last),last}){
+                assert(traitText(hero,id).name[0]&&traitText(hero,id).desc[0]);
                 assert(train(book,hero,id)&&!train(book,hero,id));
             }
             assert(!train(book,hero,rival(last)));
@@ -26,18 +26,18 @@ static void paths(){
             assert(r.talents==book.talents[hero]&&r.casts>0&&r.skill.uses>0);
             assert(points(book,hero)==1&&train(book,hero,(lane+1)%3));
             assert(!train(book,hero,(lane+2)%3)&&validTraining(training(book,hero)));
-            assert(train(book,hero,RefundTraits)&&points(book,hero)==4);
+            assert(train(book,hero,RefundTraits)&&points(book,hero)==5);
         }
     }
-    for(int i=0;i<4096;++i){
-        int n=bits(i);bool ok=n<=4;
-        for(int j=3;j<12;++j)if(i&(1<<j)){
+    for(int i=0;i<(1<<TraitCount);++i){
+        int n=traitSpent(i);bool ok=n<=MaxTraining;
+        for(int j=3;j<TraitCount;++j)if(i&(1<<j)){
             if(!(i&(1<<prerequisite(j))))ok=false;
-            if(j>=6&&(i&(1<<rival(j))))ok=false;
+            if(i&(1<<rival(j)))ok=false;
         }
-        assert(validTraining({0,uint16_t(i),4})==ok);
+        assert(validTraining({0,uint32_t(i),MaxTraining})==ok);
     }
-    std::puts("PASS all 4096 masks, 9 heroes, 54 capstones, repeatable dummy, free refund, original actions");
+    std::puts("PASS all 2097152 masks, 9 heroes, 108 capstones, repeatable dummy, free refund, original actions");
 }
 static Enemy& target(Run& w){
     auto& e=w.enemies[w.nEnemies++];e={};
@@ -70,7 +70,7 @@ static void pairs(){
 static void cross(){
     int ids[]={4,6,3,8};
     for(int seats:{2,4}){
-        Training kits[4]={{0,73,3},{0,292,3},{0,1042,3},{0,2084,3}};
+        Training kits[4]={{0,73,4},{0,292,4},{0,1042,4},{0,2084,4}};
         for(const auto& t:kits)assert(validTraining(t));
         party.begin(111,ids,kits);party.enterAct();
         party.count=seats;party.connected=(1<<seats)-1;
@@ -93,7 +93,7 @@ static void cross(){
         assert(party.heroes[1].resonance.lock&&!party.heroes[0].resonance.lock);
         checkpoint=party;
         checkpoint.view(1,v);
-        assert(v.talents==kits[1].talents&&v.resonance.fusion==1);
+        assert(v.talents==int(kits[1].talents)&&v.resonance.fusion==1);
         checkpoint.select(1);
         float hp=checkpoint.world.enemies[0].hp;
         fuse(checkpoint.world,checkpoint.world.enemies[0]);

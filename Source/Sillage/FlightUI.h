@@ -68,7 +68,7 @@ struct Avatar{
     static Avatar read(const flight::Run& r,uint32 fired=0,uint32 powers=0){
         return {r.p,r.dir,r.dashTime>0?flight::V{42.f*r.dashDir.x,42.f*r.dashDir.y}:r.velocity,r.power.focus,r.pilot,r.weapon,r.armour,int(r.power.ticks),
             flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),int(r.perks[45]!=0),r.fire,
-            ((r.perks[5]||r.weapon==flight::Emberbrand||r.pilot==4)?1:0)|
+            ((flight::burningShots(r))?1:0)|
             ((r.pilot==6||r.perks[6])?2:0)|(r.perks[7]?4:0)};
     }
 };
@@ -127,7 +127,7 @@ struct UI
     HitText hits[20]{};
     int nextHit=0;
     float victoryAt=-10;
-    bool finale()const{return page==Page::Results&&time-victoryAt<2.25f;}
+    bool finale()const{return page==Page::Results&&time-victoryAt<3.f;}
     struct Reading{int tick=-1;float amount=0;};
     Reading readings[17]{};
     int lastSample=-1;
@@ -159,7 +159,7 @@ struct UI
     uint32 networkPrefs=0;
     flight::Collection collection;
     int tier=0,challenge=0,previewCard=-1,records[2][4]{};
-    bool showDifficulty=false, pickOpen=false;
+    bool showDifficulty=false, pickOpen=false,compareHand=false;
     int announcedOffer=0;
     int seenSites=-1,completedSite=-1;
     float completionAt=-10;
@@ -221,6 +221,7 @@ struct UI
     flight::Practice testPaths[2]{};
     int comparing=-1;
     int treeHero=0,guideHero=0,guideSection=0,guideWrap=0;
+    int artPage=0,vaultPage=0,vaultCell=0;
     int guideLines=0; // Longest wrapped description in the current guide.
     Page returnTo=Page::Pause;
     FVector2D previous = FVector2D(-1000,-1000);

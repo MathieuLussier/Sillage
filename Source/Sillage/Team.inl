@@ -4,7 +4,7 @@ static void personal(Run& to,const Run& from){
     for(int k=0;k<NPerks;++k)to.perks[k]=from.perks[k];
     for(int i=0;i<NMeta;++i)to.meta[i]=from.meta[i];
     to.talents=from.talents;
-    to.resonance=from.resonance;
+    to.resonance=from.resonance;to.signature=from.signature;
     to.rules.spent=from.rules.spent;
     to.line=from.line;to.rules.reserved[0]=from.rules.reserved[0];
     for(int k=0;k<6;++k)to.rules.recent[k]=from.rules.recent[k];

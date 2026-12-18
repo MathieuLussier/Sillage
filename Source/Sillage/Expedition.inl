@@ -104,7 +104,7 @@ void takeRoad(Run& r,int slot){
 }
 static bool routeValid(const Run& r){
     if(!(r.skill.cooldown>=0&&r.skill.cooldown<=15&&r.skill.active>=0&&r.skill.active<=4))return false;
-    for(auto& pet:r.skill.minions)if(!(pet.life>=0&&pet.life<=16&&pet.wait>=0&&pet.wait<=1&&len2(pet.p)<=(r.act.active?57600:441)&&len2(pet.dir)<=4))return false;
+    for(auto& pet:r.skill.minions)if(!(pet.life>=0&&pet.life<=(r.act.active?18:16)&&pet.wait>=0&&pet.wait<=1&&len2(pet.p)<=(r.act.active?57600:441)&&len2(pet.dir)<=4))return false;
     if(!vaultValid(r))return false;
     const Journey& j=r.route;
     if(!valid(r.gear)||r.drops<0||r.drops>100000||j.active>1||!fatesValid(r)||

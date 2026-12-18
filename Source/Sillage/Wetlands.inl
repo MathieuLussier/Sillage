@@ -75,8 +75,12 @@ void FWindStage::Wetlands(const flight::Run& r){
         float height=FMath::Lerp(-.63f,-.124f,soft);
         height+=.035f*fold+.016f*swash;
         const float shallows=FMath::SmoothStep(-10.f,-.5f,depth+2.f*cloud);
-        C water=FMath::Lerp(ink(0x0b192c),ink(0x176165),shallows);
-        water+=ink(0x278686)*FMath::Max(0.f,.27f+cloud+.27f*fold);
+        C water=FMath::Lerp(ink(0x23516d),ink(0x278989),shallows);
+        // Long broken sky reflections at ground height. The shore distance
+        // is the collision field, so no new surface can conceal a path.
+        const float ripple=FMath::Sin(.51f*x+2.72f*y+2.3f*cloud+fold);
+        water+=ink(0x449498)*FMath::Max(0.f,.21f+.68f*cloud+.24f*fold+.21f*ripple);
+        water+=ink(0xffd9a8)*(.085f*FMath::SmoothStep(.56f,1.f,ripple));
         if(depth>-.97f)water+=ink(0x4ebfa1)*.32f;
         const float tread=field.road+2.8f*cloud+1.8f*swash+.51f*fold;
         const bool cellar=(field.site==6||field.site==7)&&FMath::Abs(y)>FMath::Abs(map.sites[field.site].p.y)-33;
@@ -89,7 +93,7 @@ void FWindStage::Wetlands(const flight::Run& r){
         C c=FMath::Lerp(water,earth,soft)*shade;
         c*=1.23f;c.A=1;
         if(inVault(x,y,1.2f)||(field.shore<0&&inVault(x,y,14.f))){
-            c=ink(0x0d0e1b);height=-.36f;
+            c=FMath::Lerp(ink(0x182237),water*.68f,FMath::SmoothStep(1.f,7.f,-depth));height=-.36f;
         }
         uv.Emplace(x*.137f+swash*.07f,y*.137f+cloud*.08f);
         pigments.Add(c.ToFColor(false));
@@ -125,7 +129,11 @@ void FWindStage::Wetlands(const flight::Run& r){
             const C hue=orchard?ink(0xe3ab8e):chance(.36f)?ink(0xb4e6ff):ink(0x9ac2cd);
             Show(tall?MarshCedar:chance(.63f)?Willow:Snag,p,scale,hue,ink(0x06111e),rot);
             Show(Disc,p+up*.044,FVector(2.37,1.52,1)*scale,pool,black,rot);
-            if(quality&&d> -8.f)Show(MarshRoot,p,scale,ink(0xcba580),black,rot);
+            if(quality&&d> -8.f){
+                Show(MarshRoot,p,scale,ink(0xd7b380),black,rot);
+                Show(MarshRoot,p+up*.26,FVector(.74,.74,1.28)*scale,ink(0xc39069),black,spin(yaw+133));
+                Show(Arc,p+up*.104,1.31*scale,ink(0x69c9bf,.82f),black,rot);
+            }
         }else if(d<-.65f){
             if(d< -9.f)continue;
             if(chance(.44f))Show(chance(.5f)?Lily:FenReef,p+up*.053,scale,silk,black,rot);
@@ -138,7 +146,12 @@ void FWindStage::Wetlands(const flight::Run& r){
             const auto stone=foot-up*.33;
             Show(Grave,stone,FVector(.85,.67,.53)*scale,ink(0x79817c),ink(0x0d1523),rot);
             Show(chance(.48f)?MarshRush:FenStalk,foot-up*.2,scale*1.19,silk,black,rot);
-            if(chance(.42f))Show(MarshRoot,stone,scale*.81,silk,black,rot);
+            if(chance(.42f)){
+                // Keep roots attached to actual trees. A half-buried root on
+                // its own used to look like a row of broken fence stakes.
+                Show(MarshRush,stone+up*.16,scale*.94,ink(0xc4d6a9),black,rot);
+                if(quality)Show(Lily,p+up*.07,scale*.79,silk,black,rot);
+            }
         }else if(sample.road>2.62f){
             const bool fringe=d<4.6f;
             if(fringe||chance(.38f)){
@@ -218,7 +231,7 @@ void FWindStage::Wetlands(const flight::Run& r){
             const auto foot=center+FVector(9.2-j*3.25,sign*(map.sites[site].radius+2.25+.23*j),-.46);
             if(!still(foot,1.6f)|| (site==1&&(foot-pt(map.solids[1].p)).Size()<5))continue;
             if(site==1)Show(j%2?Snag:Willow,foot,.82,silk,black,spin(j*31));
-            if(site==2)Show(j%3?Ruin:Archway,foot,.64+j*.096,ink(0xdbd39f),black,spin(sign*84));
+            if(site==2)Show(Ruin,foot,.64+j*.096,ink(0xdbd39f),black,spin(sign*84));
             if(site==3)Show(j%2?FenGrave:MarshRoot,foot,.98,silk,black,spin(sign*56));
         }
     }
@@ -244,7 +257,7 @@ void FWindStage::Wetlands(const flight::Run& r){
         const auto stone=pt(map.sites[8].p)+side-up*.2;
         if(!still(stone,1.18f))continue;
         Show(FenGrave,stone,1.44,silk,black,spin(83*j));
-        Show(GreatBlade,stone+up*1.94,2.35,silk,black,FRotator(161,j*31,9));
+        Show(MarshRush,stone+up*.11,1.12,silk,black,spin(j*31));
     }
     for(int sign:{-1,1}){
         for(int j=0;j<3;++j){

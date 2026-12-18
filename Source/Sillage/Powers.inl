@@ -38,6 +38,7 @@ void beginPower(Run& r,const Input& input){
         if(r.spec==1)lightning(r,target,5,60);
         if(r.spec==2)protect(r,16);
     }else if(r.pilot==0)r.invuln=higher(r.invuln,.42f);
+    signatureCast(r,target);
     if(r.pending==2)spread(r,r.p,8,25,72,-1,0,1);
     if(r.perks[30])lightning(r,target,r.rankValue(30),42);
     if(r.perks[32])protect(r,float(r.rankValue(32)));

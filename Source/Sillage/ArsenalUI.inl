@@ -37,9 +37,9 @@ FString pieceName(int id)const{
 }
 FString pieceEffect(int id,bool leg=false)const{
     const TCHAR* lines[]={
-        lang(TEXT("Every 4th projectile hit ignites foes within {n} m for 3s."),TEXT("Chaque 4e impact de tir embrase sur {n} m pendant 3 s.")),
-        lang(TEXT("Every 4th projectile hit chills foes within {n} m for 2s."),TEXT("Chaque 4e impact de tir givre sur {n} m pendant 2 s.")),
-        lang(TEXT("Every 7th projectile hit raises {n} for 4s. Cooldown 2s. Limit 5."),TEXT("Chaque 7e impact de tir invoque {n} pour 4 s. Délai 2 s. Limite 5.")),
+        lang(TEXT("Every 4th weapon hit ignites foes within {n} m for 3s."),TEXT("Chaque 4e coup embrase sur {n} m pendant 3 s.")),
+        lang(TEXT("Every 4th weapon hit chills foes within {n} m for 2s."),TEXT("Chaque 4e coup givre sur {n} m pendant 2 s.")),
+        lang(TEXT("7 hits call {n} for 4s (2s CD). Bleed heals 1 HP per beat, 2 at legendary."),TEXT("7 coups appellent {n} pour 4 s (délai 2 s). Plaies : +1 PV par pulsation, 2 au rang légendaire.")),
         lang(TEXT("Critical shots call {n} for 23 damage each. Cooldown 1.5s."),TEXT("Un tir critique lance {n} de 23 dégâts. Délai 1,5 s.")),
         lang(TEXT("Critical shots grant {n} shield. Cooldown 2s."),TEXT("Un tir critique donne {n} de bouclier. Délai 2 s.")),
         lang(TEXT("Beyond 7 m, your projectiles mark foes for {n}s."),TEXT("Au-delà de 7 m, vos tirs marquent les ennemis pendant {n} s.")),
@@ -106,6 +106,68 @@ void slotBadge(float x,float y,float size,int kind,Color tone){
         diamond(x,y+.27f*size,size*.149f,ink);break;
     }
 }
+void vaultShelf(const flight::Arsenal& bag){
+    using namespace flight;
+    int used=0;
+    for(auto& item:bag.reserve)used+=item.piece!=0;
+    label(lang(TEXT("Permanent vault"),TEXT("Coffre permanent")),94,245,36,gilding);
+    label(num(used)+TEXT(" / ")+num(bag.capacity())+lang(TEXT(" slots occupied"),TEXT(" places occupées")),95,293,23,pearl);
+    label(lang(TEXT("Your strongest items stay in Equipment. Extra copies are kept here after a victory."),TEXT("Vos meilleures pièces restent dans Équipement. Les exemplaires en plus arrivent ici après une victoire.")),94,340,22,fog,0,1400);
+    u.vaultPage=FMath::Clamp(u.vaultPage,0,bag.pages-1);
+    const int old=u.vaultPage*8+u.vaultCell;
+    if(dx)u.vaultCell=(u.vaultCell+dx+8)%8;
+    if(dy)u.vaultCell=(u.vaultCell+4)%8;
+    for(int k=0;k<3;++k){
+        const float x=459+144*k;
+        const bool open=k<bag.pages;
+        if(open&&(hit(x,269,132,48)||(u.key==EKeys::N&&k==(old/8+1)%bag.pages)))u.vaultPage=k;
+        tablet(x,269,132,48,u.vaultPage==k?azure:deep,open?jade:brass);
+        label(FString(open?TEXT("PAGE  "):TEXT("—   "))+num(k+1),x+66,293,21,open?pearl:fog,.5f);
+    }
+    for(int i=0;i<8;++i){
+        const auto& cell=bag.reserve[8*u.vaultPage+i];
+        const float x=94+(i%4)*214,y=385+(i/4)*163;
+        if(hit(x,y,201,148))u.vaultCell=i;
+        const bool chosen=i==u.vaultCell;
+        const auto hue=cell.piece?rarityColor(grade(cell.piece)):steel;
+        tablet(x,y,201,148,chosen?azure:deep,chosen?gilding:over(x,y,201,148)?jade:hue);
+        if(cell.piece){
+            fade(x+9,y+9,183,123,opacity(hue,.18f),opacity(hue,0),true);
+            slotBadge(x+101,y+55,32,cell.index/Houses,hue);
+            label(pieceName(cell.index),x+101,y+107,22,pearl,.5f,185);
+            label(rarity(grade(cell.piece)),x+101,y+132,18,hue,.5f,184);
+        }else{diamond(x+101,y+63,7,steel);label(num(1+i+8*u.vaultPage),x+101,y+104,20,fog,.5f);}
+    }
+    const int at=u.vaultPage*8+u.vaultCell;
+    if(at!=old||u.time>u.confirmUntil)u.salvage=-1;
+    const auto& cell=bag.reserve[at];
+    tablet(968,385,540,311,deep,brass);
+    if(cell.piece){
+        const int id=cell.index;
+        title(pieceName(id),1238,436,32,rarityColor(grade(cell.piece)),.5f,475);
+        label(gearBonus(id/Houses,roll(cell.piece)),1238,483,24,pearl,.5f,490);
+        paragraph(pieceEffect(id,grade(cell.piece)==4),1238,528,22,472,pearl,.5f,true);
+        if(!bag.usable(id)){
+            if(link(995,615,488,lang(TEXT("Equip from vault"),TEXT("Équiper depuis le coffre"))))request(Action::Smith,96+at);
+        }else label(lang(TEXT("A matching item is in Equipment"),TEXT("Déjà disponible dans Équipement")),1238,645,22,jade,.5f,485);
+        if(link(974,718,532,u.salvage==at?FString(lang(TEXT("X   Confirm destruction"),TEXT("X   Confirmer la destruction"))):
+            FString(lang(TEXT("X   Dismantle   +"),TEXT("X   Démanteler   +")))+num(4+6*grade(cell.piece)))||u.key==EKeys::X){
+            if(u.salvage==at){u.salvage=-1;request(Action::Smith,120+at);}else{u.salvage=at;u.confirmUntil=u.time+4;}
+        }
+    }else{
+        slotBadge(1238,464,39,2,brass);
+        label(lang(TEXT("Empty slot"),TEXT("Emplacement libre")),1238,551,28,pearl,.5f);
+        paragraph(lang(TEXT("Win the act to secure your bag. When the vault fills, extra copies yield 5 shards."),TEXT("Gagnez l’acte pour sécuriser votre sac. Une fois le coffre plein, chaque doublon rapporte 5 éclats.")),1238,601,22,453,fog,.5f,true);
+    }
+    if(bag.pagePrice()){
+        const bool afford=p.coins>=bag.pagePrice();
+        const FString price=FString(lang(TEXT("Unlock 8 slots    •    "),TEXT("Ouvrir 8 places    •    ")))+num(bag.pagePrice())+lang(TEXT(" shards"),TEXT(" éclats"));
+        if(afford){if(link(92,718,600,price))request(Action::Smith,72+bag.pages);}
+        else label(price,96,746,23,fog);
+    }
+    label(lang(TEXT("N   Next page      Tab   Change section      I   Close"),TEXT("N   Page suivante      Tab   Changer de section      I   Fermer")),1500,837,23,fog,1);
+    if(back()||u.key==EKeys::I)set(u.back);
+}
 void arsenal(){
     using namespace flight;
     const auto& bag=u.collection.rack;
@@ -115,11 +177,12 @@ void arsenal(){
         u.selectedItem=bag.last?bag.last-1:0;
     }
     int page=u.vaultTab;
-    if(u.key==EKeys::Tab)page=(page+1)%4;
-    if(hit(480,104,245,49))page=0;
-    if(hit(736,104,300,49))page=1;
-    if(hit(1048,104,226,49))page=2;
-    if(hit(1286,104,222,49))page=3;
+    if(u.key==EKeys::Tab)page=(page+1)%5;
+    if(hit(417,104,155,49))page=0;
+    if(hit(746,104,165,49))page=4;
+    if(hit(582,104,154,49))page=1;
+    if(hit(921,104,267,49))page=2;
+    if(hit(1198,104,310,49))page=3;
     if(page!=u.vaultTab){u.vaultTab=page;u.focus=page==3?FMath::Max(0,u.charm-1):FMath::Max(0,u.collection.latest);u.salvage=-1;}
     if(page==1)armory();
     else{backdrop();top(lang(TEXT("Armory"),TEXT("Armurerie")));}
@@ -128,10 +191,12 @@ void arsenal(){
         tablet(x,104,w,49,sel?azure:deep,sel||over(x,104,w,49)?jade:brass);
         label(name,x+w/2,129,23,sel?jade:pearl,.5f,w-20);
     };
-    tab(480,245,0,lang(TEXT("Equipment"),TEXT("Équipement")));
-    tab(736,300,1,lang(TEXT("Enchant & cloak"),TEXT("Enchant. et cape")));
-    tab(1048,226,2,stationLabel(haven::Vendor));
-    tab(1286,222,3,lang(TEXT("Trophies"),TEXT("Trophées")));
+    tab(417,155,0,lang(TEXT("Equipment"),TEXT("Équipement")));
+    tab(582,154,1,lang(TEXT("Enchant"),TEXT("Enchant.")));
+    tab(921,267,2,stationLabel(haven::Vendor));
+    tab(1198,310,3,lang(TEXT("Trophies"),TEXT("Trophées")));
+    tab(746,165,4,lang(TEXT("Vault"),TEXT("Coffre")));
+    if(page==4){vaultShelf(bag);return;}
     if(page==1)return;
     if(page==3){trophyPage();return;}
     label(lang(TEXT("Tab   Change section    •    New solo and co-op runs only"),TEXT("Tab   Changer de section    •    Nouvelles parties solo et coop")),1503,183,20,fog,1,912);
@@ -155,7 +220,7 @@ void arsenal(){
         if(hit(468,y,432,119))house=j;
         tablet(468,y,432,119,j==house?azure:deep,j==house?amber:over(468,y,432,119)?jade:brass);
         slotBadge(519,y+59,29,slot,banners[j]);
-        title(pieceName(i),573,y+27,24,banners[j],0,bag.worn[slot]==j+1?192:301);
+        label(pieceName(i),573,y+27,26,banners[j],0,bag.worn[slot]==j+1?192:301);
         if(bag.worn[slot]==j+1)label(lang(TEXT("Equipped"),TEXT("Équipé")),882,y+26,19,jade,1,104);
         label(FString(houseName(j))+TEXT("   •   ")+(piece?rarity(grade(piece)):lang(TEXT("Not owned"),TEXT("Non acquis"))),573,y+59,20,piece?rarityColor(grade(piece)):fog,0,301);
         if(piece)label(gearBonus(slot,roll(piece)),573,y+90,21,pearl,0,301);
@@ -178,7 +243,7 @@ void arsenal(){
     const bool leg=item&&grade(item)==4;
     const auto hue=item?rarityColor(grade(item)):banners[house];
     fade(931,255,568,102,opacity(hue,.13f),opacity(hue,0),true);
-    title(pieceName(id),1215,282,33,hue,.5f,514);
+    label(pieceName(id),1215,282,34,hue,.5f,514);
     label(FString(gearSlot(slot))+TEXT("   •   ")+houseName(house)+TEXT("   •   ")+(item?rarity(grade(item)):
         slot?lang(TEXT("Merchant stock"),TEXT("Stock du marchand")):lang(TEXT("Loot only"),TEXT("Butin uniquement"))),1215,318,21,fog,.5f,526);
     label(!slot&&!item?lang(TEXT("Bonus damage varies by rarity"),TEXT("Dégâts variables selon la rareté")):gearBonus(slot,strength),1215,353,25,pearl,.5f,523);
@@ -192,7 +257,7 @@ void arsenal(){
         lang(TEXT("Dodge cooldown −25%"),TEXT("Recharge de l’esquive −25 %")),lang(TEXT("+25% attack speed at half HP or less"),TEXT("+25 % de cadence à mi-vie ou moins")),
         lang(TEXT("Shift restores 6 HP"),TEXT("Maj rend 6 PV"))};
     const FString special=pieceEffect(id,leg);
-    paragraph(special,1215,422,21,531,pearl,.5f,true);
+    paragraph(special,1215,420,22,531,pearl,.5f,true);
     const auto note=FString(leg?lang(TEXT("Legendary   •   "),TEXT("Légendaire   •   ")):lang(TEXT("At legendary rank   •   "),TEXT("Au rang légendaire   •   ")))+effects[slot];
     label(note,1215,496,20,leg?amber:fog,.5f,531);
     const bool replacing=current&&current!=item;

@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=20;
+    static constexpr uint32 CurrentVersion=21;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -41,6 +41,29 @@ struct FVoyage
     // V1 stored two tail padding bytes after the last key. Check the original CRC
     // before interpreting one as master volume. Never write during a read.
     static constexpr int LegacySize=56624;
+    // v20 ends each run before Signature and each rack before reserve.
+    // Copy only verified contiguous spans. Old files remain in Carnet2.
+    static constexpr int32 RunDelta=sizeof(flight::Run)-STRUCT_OFFSET(flight::Run,signature);
+    static constexpr int32 RackDelta=sizeof(flight::Arsenal)-STRUCT_OFFSET(flight::Arsenal,reserve);
+    bool Import20(const TArray<uint8>& bytes){
+        constexpr int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*RunDelta-RackDelta;
+        if(bytes.Num()!=((end+11)&~7))return false;
+        const auto* src=bytes.GetData();
+        uint32 checksum=0;FMemory::Memcpy(&checksum,src+end,4);
+        if(FCrc::MemCrc32(src,end)!=checksum)return false;
+        auto* dest=reinterpret_cast<uint8*>(this);
+        constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),b=STRUCT_OFFSET(FVoyage,granted),c=STRUCT_OFFSET(FVoyage,otherActive);
+        FMemory::Memcpy(dest,src,a-RunDelta);
+        if(Magic!=0x454C4953||Version!=20)return false;
+        FMemory::Memcpy(dest+a,src+a-RunDelta,b-a-RackDelta);
+        FMemory::Memcpy(dest+b,src+b-RunDelta-RackDelta,c-b-RunDelta);
+        FMemory::Memcpy(dest+c,src+c-2*RunDelta-RackDelta,STRUCT_OFFSET(FVoyage,Checksum)-c);
+        Run.signature={};other.signature={};
+        const auto buildings=collection.rack.buildings;
+        const auto endings=collection.endings;
+        collection=flight::Collection{};collection.rack.buildings=buildings;collection.endings=endings;
+        Version=CurrentVersion;Checksum=Hash();return Sound();
+    }
     bool ReadBytes(const TArray<uint8>& bytes)
     {
         if(bytes.Num()==sizeof(FVoyage))
@@ -112,7 +135,7 @@ struct FLedger
     FString Path(int n) const { return Folder/(n ? TEXT("A.sav"):TEXT("B.sav")); }
     bool Open(bool QA)
     {
-        Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet2"));
+        Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet3"));
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
         int32 slot=0;
@@ -134,6 +157,20 @@ struct FLedger
                 }
             }
             ++BadCopies;
+        }
+        if(!QA&&!Data.Serial&&!BadCopies){
+            const FString prior=FPaths::ProjectSavedDir()/TEXT("Carnet2");
+            for(const TCHAR* name:{TEXT("A.sav"),TEXT("B.sav")}){
+                TArray<uint8> raw;
+                if(!IFileManager::Get().FileExists(*(prior/name)))continue;
+                auto old=MakeUnique<FVoyage>();
+                if(IFileManager::Get().FileSize(*(prior/name))>sizeof(FVoyage)||
+                   !FFileHelper::LoadFileToArray(raw,*(prior/name))||!old->Import20(raw)){++BadCopies;continue;}
+                if(old->Serial>Data.Serial)Data=*old;
+            }
+            for(const TCHAR* name:{TEXT("Graphics.txt"),TEXT("Name.txt"),TEXT("Company.sav")})
+                if(!IFileManager::Get().FileExists(*(Folder/name))&&IFileManager::Get().FileExists(*(prior/name)))
+                    IFileManager::Get().Copy(*(Folder/name),*(prior/name),false);
         }
         // Only import settings from a sound 1.11 record, never load a 1.x run.
         if(!QA&&!Data.Serial){

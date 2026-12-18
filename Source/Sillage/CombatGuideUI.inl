@@ -29,6 +29,8 @@ void guideControls(const flight::Run& hero){
     };
     static_assert(UE_ARRAY_COUNT(powers)==flight::NPilots);
     guideControl(0,movement(),lang(TEXT("Move and auto-attack"),TEXT("Déplacement et attaque automatique")),
+        k==7?lang(TEXT("Solo in the marsh. Scythe hits on marked foes heal 3 HP every 1.65s."),TEXT("Marais en solo. Une frappe de faux sur cible marquée rend 3 PV toutes les 1,65 s.")):
+        k==2?lang(TEXT("Solo in the marsh. Hitting a second target grants 3 shield every 1.35s."),TEXT("Marais en solo. Toucher une deuxième cible donne 3 de bouclier toutes les 1,35 s.")):
         lang(TEXT("Auto-aim leads the nearest moving enemy."),TEXT("La visée anticipe le mouvement de l’ennemi le plus proche.")));
     guideControl(1,bind(Aim),lang(TEXT("Manual aim"),TEXT("Visée manuelle")),
         lang(TEXT("Hold to attack toward the cursor. Release to resume automatic targeting."),TEXT("Maintenez pour attaquer vers le curseur. Relâchez pour revenir à la visée automatique.")));
@@ -75,8 +77,8 @@ void guideArena(){
 }
 void guideGrowth(){
     guideEntry(0,lang(TEXT("Level up    /    Choose your card"),TEXT("Gain de niveau    /    Choisir une carte")),
-        lang(TEXT("Your weapon marks a class art. Diamonds show the offered rank. Click or press 1–3 to select or clear. Enter confirms. Max rank III."),
-             TEXT("Votre arme signale un art de classe. Les losanges indiquent le rang. Clic ou 1–3 pour choisir ou retirer. Entrée confirme. Rang max III.")),7,jade);
+        lang(TEXT("12 arts per hero. Diamonds show rank I–III. Click or use 1–3 to select or clear. Enter confirms. Hide and reopen with Tab to compare."),
+             TEXT("12 arts par héros. Losanges de rang I à III. Clic ou 1–3 pour choisir ou retirer. Entrée confirme. Masquez puis rouvrez avec Tab pour comparer.")),7,jade);
     guideEntry(1,lang(TEXT("Levels 3 and 7    /    Resonance"),TEXT("Niveaux 3 et 7    /    Résonance")),
         lang(TEXT("Choose one passive for each of the two hexagons. Effects combine automatically. Hover over a hexagon to review your choice."),
              TEXT("Choisissez un passif pour chaque hexagone. Les effets compatibles se combinent automatiquement. Survolez un hexagone pour relire son effet.")),8,amber);
@@ -148,8 +150,8 @@ void guideLoadout(){
         lang(TEXT("Fill six slots. Tab opens cloaks, enchantments and the merchant. U improves an item. X twice dismantles it. Saved runs keep their gear."),
              TEXT("Équipez six pièces. Tab ouvre capes, enchantements et marchand. U renforce, deux fois X démantèle. Une reprise garde le matériel initial.")),3,amber);
     guideEntry(1,lang(TEXT("Keep your finds"),TEXT("Conserver ses trouvailles")),
-        lang(TEXT("Hover over your satchel to inspect pending gear. Finish the act to keep it. Each weaker duplicate yields 5 shards. A defeat or abandonment loses pending gear."),
-             TEXT("Survolez la besace pour examiner le butin. Finissez l’acte pour le garder. Un doublon moins fort donne 5 éclats. Défaite ou abandon font perdre le butin en attente.")),6,jade);
+        lang(TEXT("Hover over your satchel to inspect pending gear. Finish the act to keep it. Duplicates go to the vault, then yield 5 shards if full. A defeat or abandonment loses pending gear."),
+             TEXT("Survolez la besace pour examiner le butin. Finissez l’acte pour le garder. Les doublons vont au coffre ou donnent 5 éclats si plein. Défaite ou abandon perd le sac.")),6,jade);
     guideEntry(2,lang(TEXT("T    /    Hero talents"),TEXT("T    /    Talents des héros")),
         lang(TEXT("Open Talents at home or in the lobby. Kills earn points. Learn a top talent before the one below it. Press R to refund that hero’s points for free."),
              TEXT("Chaque héros gagne des points par ses éliminations. Apprenez le talent du haut avant celui du bas. Appuyez sur R pour récupérer ses points.")),4,amber);

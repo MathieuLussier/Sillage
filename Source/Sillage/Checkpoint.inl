@@ -1,6 +1,6 @@
 // Private host checkpoint. No transport handles, addresses or invitations are stored.
 struct CompanySave {
-    static constexpr uint32 Format=2005;
+    static constexpr uint32 Format=2007;
     uint32 magic=0x53475631,version=Format;
     FGuid session,ids[4];
     uint32 users[4]{};
@@ -14,9 +14,27 @@ struct CompanySave {
     }
     bool read(const FString& path){
         TArray<uint8> bytes;
-        if(IFileManager::Get().FileSize(*path)!=sizeof(CompanySave)||
-           !FFileHelper::LoadFileToArray(bytes,*path)||bytes.Num()!=sizeof(CompanySave))return false;
-        FMemory::Memcpy(this,bytes.GetData(),sizeof(CompanySave));
+        const auto size=IFileManager::Get().FileSize(*path);
+        constexpr int32 prefix=STRUCT_OFFSET(flight::Run,signature);
+        constexpr int32 delta=sizeof(flight::Run)-prefix;
+        constexpr int32 end=STRUCT_OFFSET(CompanySave,crc)-5*delta;
+        if((size!=sizeof(CompanySave)&&size!=end+4)||!FFileHelper::LoadFileToArray(bytes,*path)||bytes.Num()!=size)return false;
+        if(size==end+4){
+            const auto* src=bytes.GetData();
+            uint32 old=0;FMemory::Memcpy(&old,src+end,4);
+            if(FCrc::MemCrc32(src,end)!=old)return false;
+            auto* dest=reinterpret_cast<uint8*>(this);
+            constexpr int32 start=STRUCT_OFFSET(CompanySave,team)+STRUCT_OFFSET(flight::Team,world);
+            FMemory::Memcpy(dest,src,start);
+            if(version!=2005)return false;
+            for(int i=0;i<5;++i){
+                auto& run=i?team.heroes[i-1]:team.world;
+                FMemory::Memcpy(static_cast<void*>(&run),src+start+prefix*i,prefix);
+                run.signature={};
+            }
+            FMemory::Memcpy(dest+start+5*sizeof(flight::Run),src+start+5*prefix,end-start-5*prefix);
+            version=Format;crc=hash();
+        }else FMemory::Memcpy(this,bytes.GetData(),sizeof(CompanySave));
         if(magic!=0x53475631||version!=Format||finished||crc!=hash()||!session.IsValid()||
            !(roster&1)||roster<3||roster>15||team.current!=0||team.world.nEnemies<0||team.world.nEnemies>flight::MaxEnemies||team.world.route.ending)return false;
         for(int i=0;i<4;++i){

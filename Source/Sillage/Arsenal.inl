@@ -59,7 +59,45 @@ bool Arsenal::receive(int index,uint16_t piece){
     vault[index]=piece;last=uint8_t(index+1);
     return true;
 }
+// Always retain the best roll at its known address. Store the displaced
+// item, including a former favourite. Never silently equip an empty slot.
+int Arsenal::store(int index,uint16_t piece){
+    if(index<0||index>=Slots*Houses||!validPiece(piece)||design(piece)!=1+index%Houses)return 0;
+    auto prior=vault[index];
+    if(receive(index,piece)){
+        if(!prior)return 0;
+        piece=prior;
+    }
+    for(int i=0;i<capacity();++i)if(!reserve[i].piece){
+        reserve[i]={piece,uint8_t(index)};
+        return 0;
+    }
+    return 5;
+}
+bool Arsenal::manage(int cell,int operation,int& coins){
+    if(operation==0){
+        const int priceNow=pagePrice();
+        if(!priceNow||coins<priceNow||cell!=pages)return false;
+        coins-=priceNow;++pages;return true;
+    }
+    if(cell<0||cell>=capacity())return false;
+    auto& copy=reserve[cell];
+    if(!copy.piece)return false;
+    if(operation==1){
+        const int index=copy.index;
+        if(vault[index])return false;
+        if(!receive(index,copy.piece))return false;
+        worn[index/Houses]=uint8_t(index%Houses+1);
+    }else if(operation==2)coins=lower(1000000000,coins+4+grade(copy.piece)*6);
+    else return false;
+    copy={};return true;
+}
 bool Arsenal::sound()const{
+    if(pages<1||pages>3)return false;
+    for(int i=0;i<24;++i){
+        const auto& c=reserve[i];
+        if(c.piece&&(i>=capacity()||c.index>=Slots*Houses||!validPiece(c.piece)||design(c.piece)!=1+c.index%Houses))return false;
+    }
     if(last>Slots*Houses||buildings>3)return false;
     for(int i=0;i<Slots*Houses;++i)if(vault[i]&&(!validPiece(vault[i])||design(vault[i])!=1+i%Houses))return false;
     for(int i=0;i<Slots;++i)if(worn[i]&&(worn[i]>Houses||!vault[i*Houses+worn[i]-1]))return false;

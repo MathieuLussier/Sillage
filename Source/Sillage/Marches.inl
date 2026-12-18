@@ -507,6 +507,13 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             if((centre-eye).SizeSquared()<40*40){
                 if(!hallStep(act,site)){
                     Show(MarshGate,centre-up*.11,1.23,silk,black,pt(post.axis).Rotation());
+                    for(int k=first;k<first+2;++k){
+                        const auto root=pt(map.solids[k].p);
+                        const auto glow=ink(0x72fcdd,1.4f);
+                        Show(Cairn,root-up*.22,.72,ink(0x98c5b6),black,pt(post.axis).Rotation());
+                        Show(Glimmer,root+up*1.6,3.72,glow*.39f);
+                        if(quality)Show(SoulRibbon,root+up*(1.66+.17*FMath::Sin(time*2+k)),FVector(.39,.43,.93),glow,black,spin(117*k));
+                    }
                 }else for(int k=first;k<first+2;++k){
                     const auto base=pt(map.solids[k].p);
                     Show(Obelisk,base-up*.16,FVector(1.08,1.08,.56),silk,lit*.06f,pt(post.axis).Rotation());
@@ -526,6 +533,7 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             const float wind=FMath::Sin(time*1.77f+x*.73f+y);
             const bool water=!onTrail(act,{float(p.X),float(p.Y)},-1.f);
             if(water){
+                if(quality>1)Show(Glimmer,p+up*.032,FVector(1.21,3.76,1),ink(0x92ffed,.135f*sun),black,spin(wind*6));
                 if((x+y)%3==0)Show(Edge,p+up*.02,FVector(.52,1.03,1)*(.12+phase),ink(0x59cfd0,.51f*sun));
                 for(int k=0;k<3;++k)Show(Needle,p+FVector(.22*k,.34*wind+.27*k,.03),
                     FVector(.023,(.23+.17*k)*sun+.04,1),ink(0x73ddd4,(.36f+.15f*k)*sun),black,spin(8*wind));

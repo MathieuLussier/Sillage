@@ -42,11 +42,13 @@ void chillRing(Run& r,V p,float radius){
     }
 }
 #include "ResonantCombat.inl"
+#include "Signatures.inl"
 void riposte(Run& r){
     if(r.pilot!=0||!r.art(0)||r.line.guard>0)return;
     r.line.guard=1;pulse(r,r.p,4,float(r.art(0)),false,true);
 }
 void advanceArts(Run& r){
+    signatureStep(r);
     decay(r.resonance.weapon);decay(r.resonance.helm);decay(r.resonance.ring);
     auto& l=r.line;
     decay(l.guard);decay(l.tempo);
@@ -79,6 +81,7 @@ void advanceArts(Run& r){
     }
 }
 void dashArts(Run& r){
+    signatureDash(r);
     relicDash(r);
     if((r.pilot==0&&r.art(1))||(r.pilot==4&&r.art(1))||(r.pilot==6&&r.art(3))){
         for(int i=0;i<3;++i)traceAt(r,r.p+r.dashDir*(2.7f*i),.6f,r.pilot==6);
@@ -120,6 +123,7 @@ void castArts(Run& r,V startPoint,V target){
 }
 void shiftArts(Run& r,const Input& input){
     relicShift(r);
+    signatureShift(r);
     if(r.charm==8&&r.pilot!=8)blaze(r,r.p,8,5);
     switch(r.pilot){
     case 0:riposte(r);if(r.art(3))lightning(r,r.p,r.art(3),45);break;

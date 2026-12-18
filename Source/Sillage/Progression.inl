@@ -5,7 +5,7 @@ static int masteryRank(const Profile& p,int id){
     return rank;
 }
 int points(const Profile& p,int id){
-    return masteryRank(p,id)-bits(p.talents[id]);
+    return masteryRank(p,id)-traitSpent(p.talents[id]);
 }
 bool canTrain(const Profile& p,int id){
     // A hero played in co-op can earn a point before their solo unlock.
@@ -17,18 +17,18 @@ static uint32_t forgeFlags(const int* meta){
     return flags;
 }
 int Training::forgeCount()const{return bits(forge);}
-int Training::learned()const{return bits(talents);}
+int Training::learned()const{return traitSpent(talents);}
 Training training(const Profile& p,int id){
     if(id<0||id>=NPilots)return {};
-    return {forgeFlags(p.meta),uint16_t(p.talents[id]),uint16_t(masteryRank(p,id))};
+    return {forgeFlags(p.meta),uint32_t(p.talents[id]),uint32_t(masteryRank(p,id))};
 }
 Training training(const Run& r){
     // A checkpoint stores spent points, never the player's current profile.
-    return {forgeFlags(r.meta),uint16_t(r.talents),uint16_t(bits(r.talents))};
+    return {forgeFlags(r.meta),uint32_t(r.talents),uint32_t(traitSpent(r.talents))};
 }
 bool validTraining(Training kit){
     return kit.forge<(1u<<NMeta)&&legalTree(kit.talents)&&
-           kit.rank<=4&&kit.learned()<=kit.rank;
+           kit.rank<=MaxTraining&&kit.learned()<=int(kit.rank);
 }
 void startTrained(Run& run,Training kit,uint32_t seed,int id){
     Profile p{};
@@ -42,7 +42,7 @@ bool train(Profile& p,int id,int node){
     if(!canTrain(p,id))return false;
     int& tree=p.talents[id];
     if(node==RefundTraits){tree=0;return true;}
-    if(node<0||node>=TraitCount||points(p,id)<1||(tree&(1<<node)))return false;
+    if(node<0||node>=TraitCount||points(p,id)<traitCost(node)||(tree&(1<<node)))return false;
     const int wanted=tree|(1<<node);
     if(!legalTree(wanted))return false;
     tree=wanted;

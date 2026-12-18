@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20060;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20070;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -117,7 +117,7 @@ bool validState(const State& data){
         const auto& a=data.members[i].pose;
         if(!(a.reload>=-.02f&&a.reload<=120)||!(a.aura>=0&&a.aura<=4)||a.elements<0||a.elements>7||a.shotTraits<0||a.shotTraits>7||a.burning<0||a.burning>1)return false;
         if(!(a.blessed>=0&&a.blessed<=8)||data.members[i].charm<0||data.members[i].charm>flight::TrophyCount||!flight::valid(a.gear)||!flight::validTraining(data.members[i].savedKit))return false;
-        for(auto& pet:a.skill.minions)if(!point(pet.p)||!point(pet.dir)||!(pet.life>=0&&pet.life<=16&&pet.wait>=0&&pet.wait<=1))return false;
+        for(auto& pet:a.skill.minions)if(!point(pet.p)||!point(pet.dir)||!(pet.life>=0&&pet.life<=18&&pet.wait>=0&&pet.wait<=1))return false;
         auto& score=data.scores[i];
         const auto& down=data.rescues[i];
         if(!(score.damage>=0&&score.damage<=1e15f&&score.heals>=0&&score.heals<=1e12f&&score.best>=0&&score.best<=1e12f
@@ -270,7 +270,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.6";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.7";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);

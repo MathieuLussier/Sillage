@@ -18,9 +18,9 @@ bool verifiedPick=false,timedOut=false,moved=false,attacked=false,castSeen=false
 flight::Training trialKit(bool changed=false)const{
     if(changed)return {1u<<3,1,2};
     switch(peerTest){
-    case 1:return {(1u<<0)|(1u<<12),1042,3};
-    case 2:return {(1u<<1)|(1u<<5)|(1u<<19),2084,3};
-    case 3:return {1u<<4,73,3};
+    case 1:return {(1u<<0)|(1u<<12),1042,4};
+    case 2:return {(1u<<1)|(1u<<5)|(1u<<19),2084,4};
+    case 3:return {1u<<4,73,4};
     default:return {(1u<<8)|(1u<<10),3,2};
     }
 }

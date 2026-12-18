@@ -17,6 +17,19 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
     const float fury=foe.phase?1.f:0.f;
     const C flare=type==16?ink(0xff9239,2):queen?ink(0x91fff0,2):type==11?ink(0xe496ff,2):
         lich?(foe.hp<.3f*foe.maxHp?ink(0xffac55,2):ink(0x67ffdb,2)):ink(0xff745a,2);
+    if(type==15){
+        // A scarlet half-mantle and ivory tusks turn with the captain's
+        // shoulder frame. The missing pauldron leaves the axe hand readable.
+        auto joint=[&](double x,double y,double z){return origin+torso.RotateVector(FVector(x,y,z))*size;};
+        tint*=ink(0xffb198);
+        for(int k=0;k<3;++k){
+            const auto at=joint(-.13,-.34-.075*k,.94-.043*k);
+            Show(SoulRibbon,at,FVector(.65+.19*k,.56,.51)*size,ink(0xd22429),black,
+                (torso*FRotator(-57+6*FMath::Sin(beat+k),169-9*k,28).Quaternion()).Rotator());
+            Show(Bolt,at,FVector(.075,.065,.20)*size,ink(0xffd598),black,(torso*FRotator(-16,0,24+k*9).Quaternion()).Rotator());
+        }
+        if(fury)Show(Glimmer,joint(.27,0,1.13),1.1*size,flare*.22f*effects);
+    }
     Show(first,origin,size,tint,bias,torso.Rotator());
     for(int side:{-1,1}){
         auto socket=shoulder,hand=grip;

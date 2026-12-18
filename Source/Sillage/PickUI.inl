@@ -186,14 +186,14 @@ void pendingPick(){
     const float elapsed=u.time-u.offerAt;
     const float left=1266+x0,cy=707+y0,base=cy+59;
     const bool tab=tabFree()&&u.key==EKeys::Tab;
-    if(tab){u.pickOpen=!u.pickOpen;u.sound=1;return;}
-    if(elapsed<2.45f){
-        const float alpha=1-FMath::SmoothStep(1.96f,2.45f,elapsed);
+    if(tab){u.pickOpen=!u.pickOpen;u.compareHand=u.pickOpen;u.sound=1;return;}
+    if(elapsed<3.4f){
+        const float alpha=1-FMath::SmoothStep(2.8f,3.4f,elapsed);
         const float y=(u.time-u.completionAt<3.35f?140.f:105.f)-14*(1-FMath::SmoothStep(0.f,.28f,elapsed));
-        tablet(612,y-24,376,48,opacity(ink,.94f*alpha),opacity(gilding,alpha));
-        for(float x:{636.f,964.f})star(x,y,10,opacity(gilding,alpha));
-        label(levels==1?FString(lang(TEXT("Upgrade ready"),TEXT("Amélioration disponible"))):
-            num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),800,y,22,opacity(gilding,alpha),.5f,302);
+        tablet(555,y-31,490,62,opacity(ink,.94f*alpha),opacity(gilding,alpha));
+        for(float x:{578.f,1022.f})star(x,y,13,opacity(gilding,alpha));
+        label(levels==1?FString(lang(TEXT("LEVEL "),TEXT("NIVEAU ")))+num(r.act.offered)+lang(TEXT("   /   New choice"),TEXT("   /   Nouveau choix")):
+            num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),800,y,27,opacity(gilding,alpha),.5f,417);
     }
     if(u.lobby.playing&&u.lobby.stale){
         tablet(left,base,310,41,ink,brass);
@@ -210,7 +210,7 @@ void pendingPick(){
         tablet(left,base,310,41,ink,u.pickHover?jade:brass);
         label((tabFree()?FString(TEXT("Tab   ")):FString())+
             lang(TEXT("Show upgrades"),TEXT("Voir les améliorations"))+TEXT("  (")+num(levels)+TEXT(")"),left+155,base+20,21,gilding,.5f,284);
-        if(u.pickHover&&click)u.pickOpen=true;
+        if(u.pickHover&&click){u.pickOpen=true;u.compareHand=true;}
         return;
     }
     int picked=preview(),hover=-1;
@@ -240,7 +240,12 @@ void pendingPick(){
         // A hero's weapon always identifies their art, even if its first
         // translated keyword is a common effect like a shield or a dash.
         if(art){
-            weapon(cx,cy-2,24,r.pilot,tone);
+            const int artId=id-flight::NPerks;
+            if(artId<6)weapon(cx,cy-2,24,r.pilot,tone);
+            else if(artId<8)emblem(cx,cy-2,21,artId+3,jade);
+            else if(artId<10)star(cx,cy-2,20,tone);
+            else crest(cx,cy-2,21,tone);
+            if(artId%2)ring(cx,cy-2,30,opacity(tone,.67f),6,.15f,1.4f);
             for(int side:{-1,1})diamond(cx+side*40,cy,5,gilding);
         }else if(sign)runeIcon(sign,cx,cy-2,1.73f);
         else emblem(cx,cy-2,27,regular?id:100+(passive?id:r.pilot*3+i),tone);
@@ -276,7 +281,25 @@ void pendingPick(){
         label(FString(TEXT("+"))+num(levels-1),left-27,base+20,19,gilding,.5f,36);
     }
     int detail=hover>=0?hover:valid?picked:-1;
-    if(detail>=0){
+    if(u.compareHand&&regular){
+        // Explicit comparison stays in the side column. The centre, dodge,
+        // ability keys and the per-seat confirm button all remain available.
+        constexpr float widthPanel=529.f;
+        const float right=left+310,tx=right-widthPanel;
+        for(int i=0;i<count;++i){
+            const int id=r.choice[i];
+            const auto& card=flight::offering(r,i);
+            const float ty=cy-60-(count-i)*146;
+            const bool hot=over(tx,ty,widthPanel,140);
+            if(hot){hover=i;u.pickHover=true;}
+            const auto tone=picked==i?jade:hot||hover==i?pearl:flight::rareCard(id)?amber:brass;
+            tablet(tx,ty,widthPanel,140,picked==i?opacity(azure,.99f):opacity(ink,.975f),tone);
+            label(num(i+1)+TEXT("    ")+fr(card.name),tx+19,ty+28,26,picked==i?jade:gilding,0,368);
+            label(picked==i?FString(lang(TEXT("Selected"),TEXT("Sélection"))):num(r.stack(id)+1)+TEXT(" / 3"),right-21,ty+28,21,picked==i?jade:pearl,1,111);
+            box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
+            paragraph(rankEffect(id,true),tx+20,ty+70,21,widthPanel-40,pearl,0,true);
+        }
+    }else if(detail>=0){
         const int id=r.choice[detail];
         FString name,info,sub;
         if(passive){
@@ -292,7 +315,10 @@ void pendingPick(){
         }
         const bool art=regular&&id>=flight::NPerks;
         const auto accent=art?gilding:jade;
-        FString family=art?lang(TEXT("Class art"),TEXT("Art de classe")):
+        const int branch=id-flight::NPerks;
+        FString family=art?(branch<4?lang(TEXT("Class art"),TEXT("Art de classe")):
+            branch<6?lang(TEXT("Weapon"),TEXT("Arme")):branch<8?lang(TEXT("Dodge"),TEXT("Esquive")):
+            branch<10?lang(TEXT("Right click"),TEXT("Clic droit")):lang(TEXT("Shift"),TEXT("Maj"))):
             regular?lang(TEXT("General upgrade"),TEXT("Amélioration générale")):
             lang(TEXT("This run only"),TEXT("Pour cette partie"));
         if(regular&&flight::rareCard(id))family+=lang(TEXT("   /   Rare"),TEXT("   /   Rare"));
@@ -307,7 +333,7 @@ void pendingPick(){
                 for(int bit=Flame;bit<=Brand;bit*=2)if(missing&bit)family+=FString(TEXT("   /   "))+runeName(bit);
             }
         }
-        constexpr float textSize=21.f, panel=448.f, fit=panel-40.f;
+        constexpr float textSize=24.f, panel=512.f, fit=panel-40.f;
         TArray<FString> words;
         info.ParseIntoArrayWS(words);
         int rows=1;

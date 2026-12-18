@@ -64,7 +64,8 @@ for(int site:{6,7})if(dungeon(r.act,site)){
             const double height=tiers*.68+.59;
             brick(pillar,across*.58,out*.78,height,night);
             for(double z:{.53,height-.17})brick(pillar+up*z,across*.64,out*.82,.13,edge);
-            if(tiers>1)Show(Archway,pillar+out*1.34-up*.24,.89,silk,black,out.Rotation());
+            // Blind buttresses only. Reserve a complete lintel for an actual exit.
+            if(tiers>1)brick(pillar+out*.49,across*.42,out*.72,height*.86,slate);
             const auto light=pillar+up*height;
             Show(Brazier,light,.73,silk,flame*.08f);
             Show(Glimmer,light+up*.79,2.28,flame*.5f);

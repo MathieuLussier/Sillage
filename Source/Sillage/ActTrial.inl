@@ -58,6 +58,29 @@ void ActReel(){
 void ActTour(){
     if(frame==3){
         d.Active=d.otherActive=0;d.Profile.pilots=511;
+        // Synthetic old record, never access a personal save during tests.
+        auto sample=MakeUnique<FVoyage>();
+        sample->Version=20;sample->Serial=31;sample->Profile.pilots=511;
+        sample->Profile.mastery[7]=3000;sample->Profile.talents[7]=73;
+        sample->Options.master=33;sample->Profile.coins=256;sample->collection.rack.buildings=3;
+        int drop=0;const auto testPiece=flight::actPiece(45,4,0,drop,0,3);
+        sample->collection.rack.receive(drop,testPiece);sample->collection.rack.worn[drop/3]=uint8(drop%3+1);
+        sample->trophies=7;sample->soloGranted=6;sample->records[1][2]=8;
+        flight::start(sample->Run,sample->Profile,45,7);flight::beginAct(sample->Run);sample->Active=1;
+        sample->other=sample->Run;sample->otherActive=1;sample->other.seed=79;
+        TArray<uint8> raw;
+        auto append=[&](int32 start,int32 end){raw.Append(reinterpret_cast<uint8*>(sample.Get())+start,end-start);};
+        constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),b=STRUCT_OFFSET(FVoyage,granted),c=STRUCT_OFFSET(FVoyage,otherActive);
+        append(0,a-FVoyage::RunDelta);append(a,b-FVoyage::RackDelta);append(b,c-FVoyage::RunDelta);
+        append(c,STRUCT_OFFSET(FVoyage,Checksum));
+        uint32 hash20=FCrc::MemCrc32(raw.GetData(),raw.Num());
+        raw.Append(reinterpret_cast<uint8*>(&hash20),4);while(raw.Num()%8)raw.Add(0);
+        auto test=MakeUnique<FVoyage>();
+        Check(test->Import20(raw)&&test->Active&&test->otherActive&&test->Run.seed==45&&test->other.seed==79&&
+            test->Profile.mastery[7]==3000&&test->Profile.talents[7]==73&&test->Options.master==33&&test->trophies==7&&
+            test->soloGranted==6&&test->records[1][2]==8&&!test->collection.rack.vault[drop]&&!test->collection.rack.worn[drop/3]&&
+            test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
+        raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }
@@ -178,7 +201,8 @@ void ActTour(){
     if(frame==86)Key(EKeys::One);
     if(frame==88){Check(ui.previewCard==-1,TEXT("Clear medallion"));Key(EKeys::Escape);}
     if(frame==89){Check(!ui.pickOpen&&r.reward,TEXT("Fold and retain"));Key(EKeys::Tab);}
-    if(frame==90)Key(EKeys::One);
+    if(frame==90){Check(ui.compareHand&&ui.pickOpen,TEXT("Tab compares the three offers"));Key(EKeys::One);}
+    if(frame==91)Shot(TEXT("compare"));
     if(frame==92)Key(EKeys::Enter);
     if(frame==94){Check(!r.reward,TEXT("Explicit confirmation"));r.xp=r.need;}
     if(frame==101)Key(EKeys::Two);
@@ -223,7 +247,7 @@ void ActTour(){
     }
     if(frame==384)for(int i=0;i<r.nEnemies;++i)r.enemies[i].hp=0;
     if(frame==440){Check(ui.finale(),TEXT("Act I finale before tally"));Shot(TEXT("finale"));}
-    if(frame==557){
+    if(frame==568){
         Check(ui.page==Page::Results&&r.act.won()&&!d.Active&&d.soloGranted==510,TEXT("Act I sealed the four rewards"));
         int coins=d.Profile.coins;
         Grant(r,0,d.soloGranted);
@@ -296,7 +320,18 @@ void ActTour(){
     if(frame==738)Key(EKeys::F);
     if(frame==741)Key(EKeys::R);
     if(frame==745){
-        Check(!d.Profile.talents[6]&&flight::points(d.Profile,6)==4,TEXT("Free refund"));
-        StopQA();
+        Check(!d.Profile.talents[6]&&flight::points(d.Profile,6)==8,TEXT("Free refund"));
+        ui.page=Page::Armory;ui.vaultTab=0;ui.selectedItem=0;
     }
+    if(frame==751)Shot(TEXT("equipment"));
+    if(frame==753){
+        ui.vaultTab=4;
+        for(int k=1;k<8;++k){
+            int dest=0;
+            auto item=flight::actPiece(38,k,0,dest,0,2);
+            ui.collection.rack.store(dest,item);ui.collection.rack.store(dest,item);
+        }
+    }
+    if(frame==760)Shot(TEXT("vault"));
+    if(frame==763)StopQA();
 }

@@ -99,8 +99,8 @@ void actResults(){
         tablet(88,612,1422,97,opacity(ink,.9f),steel);
         label(lang(TEXT("No gear collected on this run"),TEXT("Aucune pièce ramassée pendant cette partie")),800,660,25,fog,.5f);
     }
-    label(won?lang(TEXT("Inspect your finds here. The Armory keeps the best roll. Weaker duplicates give 5 shards."),
-        TEXT("Survolez vos trouvailles. L’armurerie conserve le meilleur exemplaire. Un doublon moins fort rapporte 5 éclats.")):
+    label(won?lang(TEXT("Your best rolls go to Equipment. Extras go to the Vault, or give 5 shards when full."),
+        TEXT("Le meilleur va dans Équipement. Les doublons vont au coffre ou valent 5 éclats si plein.")):
         lang(TEXT("Finish the act to keep its finds. Your starting equipment is safe."),TEXT("Terminez l’acte pour garder le butin. Votre équipement de départ est conservé.")),
         100,744,22,fog,0,1395);
     if(hover)inspectFind(hover,FMath::Clamp(hoverX,345.f,1255.f),600,true);

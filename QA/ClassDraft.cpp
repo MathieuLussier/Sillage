@@ -17,11 +17,10 @@ static int artSlot(const Run& hero){
     return slot;
 }
 static void measureHands(){
-    int dealt=0,balanced=0,withArt=0,repeat=0,placement[3]{};
+    int dealt=0;
     auto& r=draftRun;
     for(int p=0;p<NPilots;++p)for(unsigned seed=1;seed<=128;++seed){
         start(r,{},seed,p);beginAct(r);
-        int last[2]={-1,-1};
         for(int level=2;level<=12;++level){
             r.level=r.act.offered=level;
             actHand(r);
@@ -29,47 +28,23 @@ static void measureHands(){
                 assert(r.gift==(level==5?Calling:level==9?Evolution:Attunement));
                 choose(r,0);continue;
             }
-            const int slot=artSlot(r);
+            assert(artSlot(r)==3);
+            for(int id:r.choice)assert(id>=NPerks&&id<CardCount&&r.stack(id)<MaxRank);
             ++dealt;
-            for(int id:r.choice){
-                assert(hasCardSource(r,id,0));
-                if(p==8)assert(id!=29);
-                if(r.hp>=r.maxHp&&!(p==4&&r.art(0)))assert(id!=26&&id!=44&&id!=46&&id!=54);
-            }
-            if(slot>=0)++withArt;
-            if(slot>=0&&slot<3){
-                ++balanced;
-                ++placement[slot];
-                const int art=r.choice[slot];
-                int& prior=last[r.premium];
-                if(art==prior)++repeat;
-                assert(art!=prior||r.stack(NPerks+((art-NPerks)^1))==MaxRank);
-                prior=art;
-            }else assert(false);
             choose(r,(level+int(seed))%3);
         }
     }
-    std::printf("Act I: %d hands, %d with arts, %d with one art plus two shared, same-tier repeats %d. Positions %d %d %d\n",
-        dealt,withArt,balanced,repeat,placement[0],placement[1],placement[2]);
+    std::printf("Act I: %d hands with three distinct class arts below rank III.\n",dealt);
 }
-
 static void depletedDecks(){
     auto& r=draftRun;
-    for(int p=0;p<NPilots;++p)for(int rare=0;rare<2;++rare){
+    for(int p=0;p<NPilots;++p){
         start(r,{},733,p);beginAct(r);
-        r.level=rare?6:4;
-        r.line.ranks[rare*2]=MaxRank;
-        actHand(r);
-        int slot=artSlot(r);
-        assert(slot>=0&&slot<3&&r.choice[slot]==NPerks+rare*2+1);
-        r.line.ranks[rare*2+1]=MaxRank;
+        r.level=4;
+        for(int i=0;i<ClassCards;++i)r.artRank(i)=MaxRank;
         actHand(r);
         assert(artSlot(r)==-1);
         for(auto& level:r.perks)level=MaxRank;
-        r.perks[10]=0;
-        actHand(r);
-        assert(!overdrive(r)&&artSlot(r)==3);
-        r.perks[10]=MaxRank;
         actHand(r);
         assert(overdrive(r));
     }
@@ -86,14 +61,14 @@ static void parties(){
         t.world.level=4;
         for(int i=0;i<3;++i){
             auto& h=t.heroes[i];
-            const int at=artSlot(h);
+            assert(artSlot(h)==3);const int at=0;
             assert(at>=0&&at<3);
             const int id=h.choice[at];
             assert(t.pick(i,2,at,true)&&h.stack(id)==1);
             assert(!t.pick(i,2,at,true));
             assert(t.pick(i,3,0,true));
             const int next=artSlot(h);
-            assert(next>=0&&next<3&&h.choice[next]!=id&&h.act.offered==4);
+            assert(next==3&&h.choice[0]!=id&&h.act.offered==4);
         }
         t.dealPersonal(3);
         assert(t.heroes[3].rng==saved&&t.heroes[3].choice[0]==waiting&&t.heroes[3].act.offered==2);

@@ -186,7 +186,7 @@ void PartyTick(float dt){
     // again or the player dismisses the panel and returns later.
     if(Net.view.act.active&&Net.view.reward&&!Net.view.dead&&!ui.pickOpen&&!c.help&&
        flight::guardianShot(Net.view)<0&&Net.view.act.offered>ui.announcedOffer){
-        ui.pickOpen=true;
+        ui.pickOpen=true;ui.compareHand=false;
         ui.announcedOffer=Net.view.act.offered;
         ui.offerAt=ui.time;
         Music.Fire(44);

@@ -425,6 +425,8 @@ void actPouch(float b){
         if(over(px-21,y+3,42,57))hovered=i;
     }
     for(int i=count;i<8;++i)ring(x+147+45*i,y+30,13,steel,20,0,1.25f);
+    if(over(x+117,y,375,63)&&!hovered)
+        label(FString(lang(TEXT("BAG   "),TEXT("SAC   ")))+num(count)+TEXT(" / 8"),x+307,y-17,22,gilding,.5f);
     if(u.actSeed!=r.seed||(a.taken&u.actSeen)!=u.actSeen){
         u.actSeen=0;u.actSeed=r.seed;u.actFindUntil=0;
     }

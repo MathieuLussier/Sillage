@@ -81,15 +81,17 @@ for j in range(12):
 tone(.003,.38,473,69,24,.7)
 tone(.02,.62,0,0,5,.41,grain=12,attack=.041)
 write(43)
-# Local offer. Three clean plucked harmonics above the melee; no alarm rhythm.
-voice(1.18)
-for j,hz in enumerate([587.33,880,1174.66]):
-    start=.026+j*.117
-    for h,amp in [(1,.83),(2,.32),(3,.075)]:
-        tone(start,.89,hz*h,hz*h,5+j*.28,amp,.31+j*.19,attack=.006)
-    tone(start+.046,.73,hz/2,hz/2,4,.32,.66-j*.12,attack=.02)
-tone(.014,.27,245,493,10,.28,attack=.036)
-write(44,.84)
+# Five-note glass and horn cadence. No RNG consumption, so footsteps,
+# warnings and the following cues remain bit-identical.
+voice(1.67)
+for j,hz in enumerate([392.,493.88,587.33,783.99,1174.66]):
+    start=[0,.078,.17,.30,.51][j]
+    for h,g in [(1,.72),(2,.19),(3,.061),(4.003,.031)]:
+        tone(start,1.11,hz*h,hz*h,4.6-.40*j,g,.29+.1*j,attack=.004)
+    tone(start+.03,1.05,hz*.5,hz*.5,3.3,.32,.7-.1*j,attack=.047)
+tone(.32,1.18,195.99,196.2,2.75,.43,attack=.06)
+tone(.51,.84,783.99,784.9,2,.29,attack=.017)
+write(44,.87)
 # Preserve the random stream used by the later foot and cloth recordings.
 noise(round(.23*sr),37)
 voice(.85)

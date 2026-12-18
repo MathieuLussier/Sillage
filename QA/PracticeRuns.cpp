@@ -15,7 +15,7 @@ static void match(Stats& stats,int hero,int players,int index,bool trained,bool 
     Training kits[4]{};
     int ids[4]{};
     for(int i=0;i<4;++i){
-        if(trained)kits[i]={0,uint16_t(tree),4};
+        if(trained)kits[i]={0,uint32_t(tree),5};
         ids[i]=(hero+2*i+index*i)%NPilots;
     }
     if(frostLegion)ids[1]=hero==8?6:8;
@@ -65,7 +65,7 @@ int main(int argc,char** argv){
         for(bool trained:{false,true}){
             Stats sample;
             for(int n=0;n<54;++n)match(sample,2,1,n,trained);
-            std::printf("Ranger mastery %d ",trained?4:0);
+            std::printf("Ranger mastery %d ",trained?5:0);
             report(sample);
         }
         return 0;
@@ -78,7 +78,7 @@ int main(int argc,char** argv){
             std::printf(" %d:%d",hero,all.wins-before);
             std::fflush(stdout);
         }
-        std::printf(" | party %d mastery %d ",players,trained?4:0);
+        std::printf(" | party %d mastery %d ",players,trained?5:0);
         report(all);
     }
     Stats duo;

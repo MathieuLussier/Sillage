@@ -36,7 +36,7 @@ void technique(Run& r,const Input& input){
                     if(e.hp<before){
                         if(frozen&&drains++<3){
                             protect(r,r.talent(4)?6.f:4.f);
-                            if(r.talent(7))heal(r,3);
+                            if(r.talent(7))decay(r.dashCD,.4f);
                         }
                         if(frozen&&r.talent(8))e.mark=higher(e.mark,3.f);
                         emit(r,FrostBreak,e.p,frozen?1.f:.5f,normal(e.p-r.p),{0,-1});
@@ -145,7 +145,7 @@ void technique(Run& r,const Input& input){
             }
             float previous=target->hp;
             hit(r,*target,powerStats(r).damage*(r.blessed>0?1.6f:1.f)*(r.perks[33]&&previous<target->maxHp*.5f?float(r.rankValue(33)):1.f));
-            if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=float(r.rankValue(31));}
+            if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=higher(target->mark,float(r.rankValue(31)));}
             if(r.talent(9))target->mark=higher(target->mark,2.f);
             fuse(r,*target);
             r.powerDamage+=lower(previous,previous-target->hp);

@@ -6,7 +6,7 @@ public class Sillage : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         bUseUnity = false;
         PublicDependencyModuleNames.AddRange(new [] {"Core","CoreUObject","Engine","InputCore","Slate","SlateCore","RenderCore","RHI","ApplicationCore"});
-        PrivateDependencyModuleNames.AddRange(new [] {"Sockets","Networking","EOSSDK"});
+        PrivateDependencyModuleNames.AddRange(new [] {"ProceduralMeshComponent","Sockets","Networking","EOSSDK"});
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new [] {"UnrealEd","AssetRegistry","MeshDescription","StaticMeshDescription","MaterialEditor"});
     }

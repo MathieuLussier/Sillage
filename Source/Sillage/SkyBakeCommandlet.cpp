@@ -170,14 +170,59 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
     if(FParse::Param(FCommandLine::Get(),TEXT("SpellsOnly")))return spellInk()?0:7;
+    const bool marshOnly=FParse::Param(FCommandLine::Get(),TEXT("MarshOnly"));
     const bool reliefsOnly=FParse::Param(FCommandLine::Get(),TEXT("ReliefsOnly"));
     const bool fenOnly=FParse::Param(FCommandLine::Get(),TEXT("FenOnly"));
     const bool watchOnly=FParse::Param(FCommandLine::Get(),TEXT("WatchOnly"));
     const bool rigOnly=FParse::Param(FCommandLine::Get(),TEXT("MarchRigOnly"));
     const bool campOnly=FParse::Param(FCommandLine::Get(),TEXT("HavenOnly"));
     const bool vaultOnly=FParse::Param(FCommandLine::Get(),TEXT("VaultOnly"));
-    auto* M=(reliefsOnly||fenOnly||campOnly||vaultOnly||rigOnly||watchOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
+    auto* M=(marshOnly||reliefsOnly||fenOnly||campOnly||vaultOnly||rigOnly||watchOnly)?LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel")):Enamel();
     if(!M) return 1;
+    if(marshOnly||!(watchOnly||campOnly||vaultOnly||rigOnly||fenOnly||reliefsOnly)){
+        TArray<FString> marsh;
+        if(!FFileHelper::LoadFileToStringArray(marsh,*(FPaths::ProjectDir()/TEXT("Art/Marsh.txt"))))return 8;
+        FString part;
+        TArray<Face> leaves;
+        int count=0;
+        for(const auto& row:marsh){
+            if(row.StartsWith(TEXT("mesh "))){
+                if(!leaves.IsEmpty()&&!Bake(part,leaves,M))return 9;
+                part=row.Mid(5).TrimStartAndEnd();
+                if(!part.StartsWith(TEXT("Marsh")))return 9;
+                leaves.Reset();++count;
+            }else if(!row.IsEmpty()&&!ReadFacet(row,leaves))return 9;
+        }
+        if(count!=8||leaves.IsEmpty()||!Bake(part,leaves,M))return 10;
+        auto* mud=Asset<UMaterial>(TEXT("M_Tidelands"));
+        mud->SetShadingModel(MSM_Unlit);mud->TwoSided=true;
+        auto* color=UMaterialEditingLibrary::CreateMaterialExpression(mud,UMaterialExpressionVertexColor::StaticClass(),-200,0);
+        // Repeatable, mipmapped silt, chips and leaf veins over the shoreline.
+        constexpr int tile=256;
+        FRandomStream pigment(11061);
+        TArray<FColor> mudPixels;
+        for(int y=0;y<tile;++y)for(int x=0;x<tile;++x){
+            const float u=x*UE_TWO_PI/tile,v=y*UE_TWO_PI/tile;
+            float streak=FMath::Sin(u*3+v*11+2*FMath::Sin(v*3-u*2));
+            const float vein=FMath::Abs(FMath::Sin(7*u+FMath::Sin(5*v+2*u)*3)+.73f*streak);
+            const int grit=pigment.RandRange(0,25)+(vein<.095f?26:0);
+            const uint8 value=uint8(190+grit+9*streak);
+            mudPixels.Emplace(value,value,value,255);
+        }
+        auto* clay=Asset<UTexture2D>(TEXT("T_Riverbed"));
+        clay->Source.Init(tile,tile,1,1,TSF_BGRA8,reinterpret_cast<const uint8*>(mudPixels.GetData()));
+        clay->SRGB=false;clay->AddressX=TA_Wrap;clay->AddressY=TA_Wrap;
+        clay->PostEditChange();
+        if(!Store(clay))return 11;
+        auto* grain=CastChecked<UMaterialExpressionTextureSample>(UMaterialEditingLibrary::CreateMaterialExpression(mud,UMaterialExpressionTextureSample::StaticClass(),-420,220));
+        grain->Texture=clay;grain->SamplerType=SAMPLERTYPE_LinearColor;
+        auto* surface=CastChecked<UMaterialExpressionMultiply>(UMaterialEditingLibrary::CreateMaterialExpression(mud,UMaterialExpressionMultiply::StaticClass(),-80,0));
+        surface->A.Connect(0,color);surface->B.Connect(0,grain);
+        UMaterialEditingLibrary::ConnectMaterialProperty(surface,TEXT(""),MP_EmissiveColor);
+        mud->PostEditChange();
+        if(!Store(mud))return 11;
+        if(marshOnly)return 0;
+    }
     const bool fen=!reliefsOnly&&(fenOnly||!(watchOnly||rigOnly||vaultOnly||campOnly));
     UMaterial* mist=fen?Enamel(true):nullptr;
     if(fen&&!mist)return 1;

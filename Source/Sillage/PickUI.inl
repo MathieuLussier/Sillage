@@ -16,43 +16,66 @@ FString rankEffect(int id,bool upgrading=false)const{
     switch(id){
     case 0:return lang(TEXT("Extra shots fan out at 65% damage."),TEXT("Les tirs latéraux infligent 65 % des dégâts."));
     case 2:return lang(TEXT("Shots pass through more enemies."),TEXT("Vos tirs traversent davantage d’ennemis."));
-    case 7:return lang(TEXT("Critical hits chain lightning between nearby enemies."),TEXT("Les coups critiques propagent la foudre entre les ennemis proches."));
+    case 4:return lang(TEXT("Your shots turn toward nearby enemies. Higher ranks turn faster."),TEXT("Vos tirs suivent les ennemis proches. Les rangs supérieurs accélèrent les virages."));
+    case 5:return r.pilot==4?
+        lang(TEXT("Your weapon and halo inflict Burn for 6 s. The damage multiplier applies to all your Burns."),TEXT("Votre arme et votre halo embrasent 6 s. Le multiplicateur renforce toutes vos brûlures.")):
+        lang(TEXT("Weapon hits inflict Burn for 3 s. The damage multiplier applies to all your Burns."),TEXT("Vos attaques embrasent 3 s. Le multiplicateur renforce toutes vos brûlures."));
+    case 6:return lang(TEXT("Weapon hits apply Chill. Slows ordinary foes by 66% and bosses by 32%."),TEXT("Vos attaques appliquent Givre. Ralentit les ennemis de 66 % et les boss de 32 %."));
+    case 7:return lang(TEXT("Weapon crits chain lightning to nearby foes for 21 damage per strike."),TEXT("Les critiques de l’arme propagent la foudre. Chaque éclair inflige 21 dégâts."));
     case 8:return lang(TEXT("Auto-attack multiplies your base critical chance."),TEXT("Multipliez vos chances de critique en tir automatique."));
+    case 9:return lang(TEXT("Critical hits apply Mark. Everyone deals 50% more damage to the marked enemy."),TEXT("Les coups critiques appliquent Marque. Tous les héros infligent 50 % de plus à la cible."));
+    case 10:return lang(TEXT("Increase both the speed and lifetime of your shots."),TEXT("Vos tirs vont plus vite et restent en vol plus longtemps."));
     case 11:return lang(TEXT("Shots deal extra damage to enemies at full health."),TEXT("Vos tirs frappent plus fort les ennemis indemnes."));
     case 12:return lang(TEXT("Shots finish off ordinary enemies below the health threshold."),TEXT("Vos tirs achèvent les ennemis ordinaires sous ce seuil de vie."));
     case 13:return lang(TEXT("Your projectiles grow larger and hit harder."),TEXT("Vos projectiles grossissent et frappent plus fort."));
-    case 14:return lang(TEXT("Each hit can trigger a shockwave."),TEXT("Chaque impact peut déclencher une onde de choc."));
-    case 15:return lang(TEXT("Dodging fires arrows in all directions."),TEXT("L’esquive libère des flèches dans toutes les directions."));
+    case 14:return lang(TEXT("Each projectile hit can deal 13 extra damage within 2.4 m."),TEXT("Chaque impact de tir peut infliger 13 dégâts supplémentaires sur 2,4 m."));
+    case 15:return lang(TEXT("Dodging fires arrows in all directions for 24 damage each."),TEXT("L’esquive libère des flèches dans toutes les directions. Chacune inflige 24 dégâts."));
+    case 16:return lang(TEXT("Deal damage on contact while dodging through enemies."),TEXT("Blessez les ennemis que vous traversez pendant l’esquive."));
+    case 17:return lang(TEXT("Inflict Burn for 4 s around your starting point when you dodge."),TEXT("À l’esquive, embrasez les ennemis autour du point de départ pendant 4 s."));
+    case 18:return lang(TEXT("At the end of a dodge, deal 12 damage and apply Chill for 2 s."),TEXT("À la fin de l’esquive, infligez 12 dégâts et givrez pendant 2 s."));
+    case 19:return lang(TEXT("Dodge into enemy shots to reflect them with multiplied damage."),TEXT("Esquivez à travers les tirs ennemis pour les renvoyer en multipliant leurs dégâts."));
     case 20:return lang(TEXT("Dodge again sooner."),TEXT("Votre esquive se recharge plus vite."));
+    case 21:return lang(TEXT("Dodge farther and stay invulnerable longer."),TEXT("L’esquive porte plus loin et prolonge votre invulnérabilité."));
     case 22:return lang(TEXT("Dodging restores your shield."),TEXT("L’esquive recharge votre bouclier."));
+    case 23:return lang(TEXT("Attack 65% faster after you dodge."),TEXT("Après une esquive, attaquez 65 % plus vite."));
     case 24:return lang(TEXT("Each dodge shortens your power’s remaining cooldown."),TEXT("Chaque esquive réduit le temps de recharge restant du pouvoir."));
-    case 25:return lang(TEXT("Your power covers a wider area."),TEXT("Votre pouvoir couvre une zone plus large."));
-    case 26:return lang(TEXT("Your power heals you for each of the first five distinct enemies hit."),TEXT("Votre pouvoir vous soigne pour chacune des cinq premières cibles distinctes touchées."));
-    case 27:return lang(TEXT("Your right-click power recharges faster."),TEXT("Votre pouvoir du clic droit se recharge plus vite."));
+    case 25:return r.pilot==8?
+        lang(TEXT("Skeletons reach farther and their explosions cover a larger area."),TEXT("Augmentez la portée des squelettes et le rayon de leurs explosions.")):
+        lang(TEXT("Your power covers a wider area."),TEXT("Votre pouvoir couvre une zone plus large."));
+    case 26:return fr(flight::Powers[r.pilot].name)+lang(TEXT(" now restores HP on the first hit against each of up to 5 different enemies per cast."),TEXT(" vous rend des PV au premier impact sur chaque cible, jusqu’à 5 ennemis par lancement."));
+    case 27:return lang(TEXT("Your power recharges faster."),TEXT("Votre pouvoir se recharge plus vite."));
     case 28:return lang(TEXT("Hit this many enemies with one power to reset dodge."),TEXT("Touchez ce nombre d’ennemis en un seul pouvoir pour réarmer l’esquive."));
-    case 30:return lang(TEXT("Casting your power starts a lightning chain."),TEXT("Lancer un pouvoir déclenche une chaîne d’éclairs."));
+    case 29:return lang(TEXT("Each shot intercepted by your power explodes within 2.3 m."),TEXT("Chaque tir intercepté par votre pouvoir explose sur 2,3 m."));
+    case 30:return lang(TEXT("Casting your power starts a lightning chain for 42 damage per strike."),TEXT("Votre pouvoir déclenche une chaîne d’éclairs de 42 dégâts chacun."));
     case 31:return lang(TEXT("Power hits apply Chill for 3 s and Mark for the duration shown."),TEXT("Les impacts de votre pouvoir appliquent Givre pendant 3 s et Marque pour la durée indiquée."));
     case 32:return lang(TEXT("Casting your power grants a shield."),TEXT("Lancer un pouvoir vous donne du bouclier."));
     case 33:return lang(TEXT("Your power hits harder against enemies below half health."),TEXT("Votre pouvoir frappe plus fort les ennemis sous la moitié de leur vie."));
     case 34:return lang(TEXT("Casting your power slows enemies."),TEXT("Lancer un pouvoir ralentit les ennemis."));
-    case 36:return lang(TEXT("Chilled enemies release arrows on death."),TEXT("Les ennemis gelés libèrent des flèches en mourant."));
-    case 37:return lang(TEXT("Multiply weapon damage against enemies affected by both Burn and Chill."),TEXT("Multipliez les dégâts d’arme contre les cibles à la fois en feu et gelées."));
-    case 39:return lang(TEXT("Burn deals more damage to marked enemies."),TEXT("Le feu inflige plus de dégâts aux cibles marquées."));
-    case 40:return lang(TEXT("Every eighth kill releases homing shots."),TEXT("Une élimination sur huit libère des projectiles guidés."));
+    case 35:return lang(TEXT("Kill a burning enemy to trigger a blast within 2.3 m."),TEXT("Achevez une cible en feu pour déclencher une explosion sur 2,3 m."));
+    case 36:return lang(TEXT("Kill a chilled enemy to release arrows for 12 damage each."),TEXT("Achevez un ennemi givré pour libérer des flèches de 12 dégâts chacune."));
+    case 37:return lang(TEXT("Multiply shot and melee damage against enemies with both Burn and Chill."),TEXT("Multipliez les dégâts de tir et de mêlée contre les cibles en feu et givrées."));
+    case 38:return lang(TEXT("Your lightning inflicts Burn for 3 s and applies Mark."),TEXT("Vos éclairs embrasent pendant 3 s et appliquent Marque."));
+    case 39:return lang(TEXT("Multiply your own Burn damage against enemies marked by any hero."),TEXT("Multipliez les dégâts de vos brûlures sur les cibles marquées par vous ou un allié."));
+    case 40:return lang(TEXT("Every eighth kill releases homing shots for 26 damage each."),TEXT("Une élimination sur huit libère des tirs guidés de 26 dégâts chacun."));
     case 41:return lang(TEXT("Defeat enemies without taking damage to reset dodge."),TEXT("Enchaînez les éliminations sans subir de dégâts pour réarmer l’esquive."));
     case 42:return lang(TEXT("Taking a hit releases a shockwave within 6 m."),TEXT("Un coup reçu libère une onde de choc sur 6 m."));
     case 43:return lang(TEXT("After taking damage, attack 65% faster."),TEXT("Après avoir subi des dégâts, attaquez 65 % plus vite."));
     case 44:return lang(TEXT("Killing an elite restores HP and 3 shield. Cooldown 4 s."),TEXT("Tuer une élite rend des PV et 3 de bouclier. Délai de 4 s."));
+    case 45:return lang(TEXT("Each second your aura damages and burns nearby enemies."),TEXT("Chaque seconde, votre aura blesse et embrase les ennemis proches."));
+    case 46:return lang(TEXT("Recover HP every second while below 35% of your maximum HP."),TEXT("Sous 35 % de vos PV maximum, récupérez des PV chaque seconde."));
     case 47:return lang(TEXT("Raise your maximum HP and heal fully."),TEXT("Augmentez vos PV maximum et retrouvez toute votre vie."));
+    case 48:return lang(TEXT("Each shrine you collect grants shield and deals 85 damage within 8 m."),TEXT("Chaque autel collecté donne du bouclier et inflige 85 dégâts sur 8 m."));
+    case 49:return lang(TEXT("Collect shrines from farther away and double their XP."),TEXT("Collectez les autels à distance et doublez leur gain d’XP."));
     case 50:return lang(TEXT("When a beacon lights, gain shield."),TEXT("À chaque relais allumé, gagnez du bouclier."));
-    case 51:return lang(TEXT("Move and attack faster near the edge of the path."),TEXT("Courez et attaquez plus vite près du bord du chemin."));
+    case 51:return lang(TEXT("Within 3.5 m of the edge, move 22% faster and gain attack speed."),TEXT("À moins de 3,5 m du bord, courez 22 % plus vite et gagnez en cadence."));
     case 52:return lang(TEXT("Stand still to attack faster."),TEXT("Restez immobile pour attaquer plus vite."));
     case 53:return lang(TEXT("Below this health threshold, every attack is a critical hit."),TEXT("Sous ce seuil de vie, chaque attaque est critique."));
-    case 54:return lang(TEXT("Choosing a spell restores health."),TEXT("Choisir un sort vous rend des PV."));
-    case 55:return lang(TEXT("Each volley sends spirits after your enemies."),TEXT("Des esprits traquent vos ennemis à chaque salve."));
-    case 56:return lang(TEXT("At this interval your power is ready again when its effect ends."),TEXT("À cette fréquence, votre pouvoir est prêt dès la fin de son effet."));
-    case 57:return lang(TEXT("Dodging starts a lightning chain."),TEXT("L’esquive déclenche une chaîne d’éclairs."));
-    case 58:return lang(TEXT("Each remaining charge revives you and clears all projectiles."),TEXT("Chaque charge restante vous ranime et efface tous les projectiles."));
+    case 54:return lang(TEXT("Restore HP now and each time you choose a shared upgrade or class art."),TEXT("Récupérez des PV maintenant et à chaque choix d’amélioration commune ou d’art de classe."));
+    case 55:return lang(TEXT("Each volley launches homing spirits for 9 damage each."),TEXT("Chaque salve lance des esprits guidés de 9 dégâts chacun."));
+    case 56:return lang(TEXT("After this many casts, use your power again as soon as it ends."),TEXT("Après ce nombre de lancers, votre pouvoir est utilisable dès la fin de son effet."));
+    case 57:return lang(TEXT("Each dodge starts a lightning chain for 50 damage per strike."),TEXT("À l’esquive, lancez une chaîne d’éclairs de 50 dégâts chacun."));
+    case 58:return lang(TEXT("On a lethal hit, spend one charge to revive at 80% HP and clear all shots."),TEXT("Un coup fatal consomme une charge pour vous ranimer à 80 % de PV et effacer les tirs."));
+    case 59:return lang(TEXT("Every second a blast hits within 3 m of the enemy with the highest max HP."),TEXT("Chaque seconde, une explosion frappe sur 3 m autour de l’ennemi ayant le plus de PV maximum."));
     default:return fr(flight::Perks[id].desc);
     }
 }
@@ -72,13 +95,13 @@ FString rankLine(int id,int rank,bool next)const{
         lang(TEXT("Rear shots"),TEXT("Tirs arrière")),
         lang(TEXT("Extra pierces"),TEXT("Cibles traversées")),
         lang(TEXT("Ricochets"),TEXT("Ricochets")),
-        lang(TEXT("Homing"),TEXT("Guidage")),
+        lang(TEXT("Homing strength"),TEXT("Guidage")),
         lang(TEXT("Burn damage %"),TEXT("Dégâts de feu %")),
-        lang(TEXT("Chill (s)"),TEXT("Gel (s)")),
+        lang(TEXT("Chill (s)"),TEXT("Givre (s)")),
         lang(TEXT("Lightning targets"),TEXT("Cibles foudroyées")),
         lang(TEXT("Auto crit ×"),TEXT("Crit. auto ×")),
         lang(TEXT("Mark (s)"),TEXT("Marque (s)")),
-        lang(TEXT("Range bonus %"),TEXT("Portée bonus %")),
+        lang(TEXT("Speed and lifetime %"),TEXT("Vitesse et durée %")),
         lang(TEXT("Opening bonus %"),TEXT("Bonus initial %")),
         lang(TEXT("Execute below %"),TEXT("Exécution sous %")),
         lang(TEXT("Damage bonus %"),TEXT("Dégâts bonus %")),
@@ -86,7 +109,7 @@ FString rankLine(int id,int rank,bool next)const{
         lang(TEXT("Arrows"),TEXT("Flèches")),
         lang(TEXT("Collision damage"),TEXT("Dégâts de choc")),
         lang(TEXT("Burn radius (m)"),TEXT("Rayon de feu (m)")),
-        lang(TEXT("Ice radius (m)"),TEXT("Rayon de gel (m)")),
+        lang(TEXT("Chill radius (m)"),TEXT("Rayon de givre (m)")),
         lang(TEXT("Reflection ×"),TEXT("Renvoi ×")),
         lang(TEXT("Cooldown cut %"),TEXT("Recharge réduite %")),
         lang(TEXT("Protection (s)"),TEXT("Protection (s)")),
@@ -122,7 +145,7 @@ FString rankLine(int id,int rank,bool next)const{
         lang(TEXT("Fire rate bonus %"),TEXT("Cadence bonus %")),
         lang(TEXT("Fire rate bonus %"),TEXT("Cadence bonus %")),
         lang(TEXT("Critical below %"),TEXT("Critique sous %")),
-        lang(TEXT("Healing"),TEXT("Soins")),
+        lang(TEXT("HP restored"),TEXT("PV rendus")),
         lang(TEXT("Spirits"),TEXT("Esprits")),
         lang(TEXT("Casts per reset"),TEXT("Lancers par recharge")),
         lang(TEXT("Lightning targets"),TEXT("Cibles foudroyées")),
@@ -185,8 +208,8 @@ void pendingPick(){
     if(!u.pickOpen){
         u.pickHover=over(left,base,310,41);
         tablet(left,base,310,41,ink,u.pickHover?jade:brass);
-        label((tabFree()?FString(TEXT("Tab    ")):FString())+num(levels)+
-            lang(TEXT("  •  Upgrade"),TEXT("  •  Amélioration")),left+155,base+20,21,gilding,.5f,284);
+        label((tabFree()?FString(TEXT("Tab   ")):FString())+
+            lang(TEXT("Show upgrades"),TEXT("Voir les améliorations"))+TEXT("  (")+num(levels)+TEXT(")"),left+155,base+20,21,gilding,.5f,284);
         if(u.pickHover&&click)u.pickOpen=true;
         return;
     }
@@ -207,15 +230,28 @@ void pendingPick(){
         const auto& card=passive?flight::Pilots[r.pilot]:flight::offering(r,i);
         const int bits=passive?terms(passiveEffect(id)):regular?cardTerms(id):terms(fr(card.desc));
         const int sign=bits&-bits;
-        const auto tone=sign?runeTone(sign):i==0?hex(0xe4acff):i==1?hex(0x89ddff):gilding;
+        const bool art=regular&&id>=flight::NPerks;
+        const auto tone=art?gilding:sign?runeTone(sign):i==0?hex(0xe4acff):i==1?hex(0x89ddff):gilding;
         const bool chosen=i==picked;
-        const auto border=chosen?jade:hot?pearl:brass;
-        disc(cx,cy,47,chosen?azure:ink);
+        const auto border=chosen?jade:hot?pearl:art?gilding:brass;
+        disc(cx,cy,47,chosen?azure:art?hex(0x37281e):ink);
         ring(cx,cy,46,border,48,0,chosen?3:1.6f);
         ring(cx,cy,40,opacity(chosen?jade:tone,hot||chosen?.94f:.52f),48,0,1.3f);
-        if(sign)runeIcon(sign,cx,cy-2,1.73f);
-        else if(regular&&id>=flight::NPerks)weapon(cx,cy-2,25,r.pilot,tone);
+        // A hero's weapon always identifies their art, even if its first
+        // translated keyword is a common effect like a shield or a dash.
+        if(art){
+            weapon(cx,cy-2,24,r.pilot,tone);
+            for(int side:{-1,1})diamond(cx+side*40,cy,5,gilding);
+        }else if(sign)runeIcon(sign,cx,cy-2,1.73f);
         else emblem(cx,cy-2,27,regular?id:100+(passive?id:r.pilot*3+i),tone);
+        if(regular){
+            const int rank=r.stack(id)+1;
+            for(int j=0;j<rank;++j){
+                const float x=cx+(j-(rank-1)*.5f)*12;
+                diamond(x,cy-39,6,ink);
+                diamond(x,cy-39,4,chosen?jade:tone);
+            }
+        }
         if(chosen){
             diamond(cx+32,cy-30,12,jade);
             line({cx+27,cy-30},{cx+31,cy-26},ink,2.3f);
@@ -228,9 +264,13 @@ void pendingPick(){
     const bool later=over(left,base,132,40),ok=over(left+136,base,174,40);
     u.pickHover=hover>=0||later||ok;
     tablet(left,base,132,40,ink,later?jade:brass);
-    label(lang(TEXT("Esc  Later"),TEXT("Échap  Replier")),left+66,base+20,18,pearl,.5f,116);
+    box(left+8,base+7,48,26,later?jade:brass);
+    label(lang(TEXT("Esc"),TEXT("Échap")),left+32,base+20,17,ink,.5f,44);
+    label(lang(TEXT("Hide"),TEXT("Masquer")),left+91,base+20,19,pearl,.5f,65);
     tablet(left+136,base,174,40,valid?(ok?pearl:jade):deep,valid?jade:steel);
-    label(lang(TEXT("Enter  Confirm"),TEXT("Entrée  Confirmer")),left+223,base+20,18,valid?ink:fog,.5f,157);
+    box(left+145,base+7,62,26,valid?ink:steel);
+    label(lang(TEXT("Enter"),TEXT("Entrée")),left+176,base+20,17,valid?jade:pearl,.5f,56);
+    label(lang(TEXT("Confirm"),TEXT("Confirmer")),left+256,base+20,19,valid?ink:fog,.5f,88);
     if(levels>1){
         disc(left-27,base+20,20,ink);
         label(FString(TEXT("+"))+num(levels-1),left-27,base+20,19,gilding,.5f,36);
@@ -241,7 +281,7 @@ void pendingPick(){
         FString name,info,sub;
         if(passive){
             name=passiveName(id);info=passiveEffect(id);
-            sub=lang(TEXT("Passive   •   This run only"),TEXT("Passif   •   Pour cette partie"));
+            sub=lang(TEXT("Passive   /   One of two slots"),TEXT("Passif   /   Un des deux emplacements"));
         }else{
             const auto& card=flight::offering(r,detail);
             name=fr(card.name);info=regular?rankEffect(id,true):fr(card.desc);
@@ -250,23 +290,45 @@ void pendingPick(){
                 r.gift==flight::Evolution?lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir")):
                 lang(TEXT("This run only"),TEXT("Pour cette partie"));
         }
-        const float textSize=width(info,19)>1320?16.f:19.f;
+        const bool art=regular&&id>=flight::NPerks;
+        const auto accent=art?gilding:jade;
+        FString family=art?lang(TEXT("Class art"),TEXT("Art de classe")):
+            regular?lang(TEXT("General upgrade"),TEXT("Amélioration générale")):
+            lang(TEXT("This run only"),TEXT("Pour cette partie"));
+        if(regular&&flight::rareCard(id))family+=lang(TEXT("   /   Rare"),TEXT("   /   Rare"));
+        if(regular&&flight::needs(id)){
+            const int missing=flight::needs(id)&~flight::elements(r);
+            if(missing){
+                int allies=0;
+                if(u.lobby.playing)for(int i=0;i<4;++i)
+                    if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))allies|=u.lobby.party[i].pose.elements;
+                family=flight::hasCardSource(r,id,allies)?
+                    lang(TEXT("Ally supplies"),TEXT("Effet allié")):lang(TEXT("Still needed"),TEXT("Effet manquant"));
+                for(int bit=Flame;bit<=Brand;bit*=2)if(missing&bit)family+=FString(TEXT("   /   "))+runeName(bit);
+            }
+        }
+        constexpr float textSize=21.f, panel=448.f, fit=panel-40.f;
         TArray<FString> words;
         info.ParseIntoArrayWS(words);
         int rows=1;
         FString row;
         for(const auto& word:words){
             FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
-            if(!row.IsEmpty()&&width(next,textSize)>352){++rows;row=word;}
+            if(!row.IsEmpty()&&width(next,textSize)>fit){++rows;row=word;}
             else row=next;
         }
-        const float h=110+(rows-1)*textSize*1.22f;
-        const float tx=left-78,ty=cy-57-h;
-        tablet(tx,ty,388,h,opacity(ink,.98f),jade);
-        label(name,tx+18,ty+26,24,jade,0,302);
-        label(TEXT("[")+num(detail+1)+TEXT("]"),tx+370,ty+26,18,fog,1,42);
-        label(sub,tx+18,ty+54,19,gilding,0,352);
-        paragraph(info,tx+18,ty+84,textSize,352,pearl,0,true);
+        const float h=148+(rows-1)*textSize*1.22f;
+        const float tx=left+310-panel,ty=cy-57-h;
+        tablet(tx,ty,panel,h,opacity(ink,.98f),accent);
+        fade(tx+12,ty+9,panel-24,57,opacity(accent,.11f),opacity(accent,0),true);
+        diamond(tx+22,ty+23,4,accent);
+        label(family,tx+34,ty+23,19,accent,0,290);
+        label(detail==picked?FString(lang(TEXT("Selected"),TEXT("Sélection"))):TEXT("[")+num(detail+1)+TEXT("]"),
+            tx+panel-20,ty+23,19,detail==picked?jade:fog,1,97);
+        title(name,tx+20,ty+54,28,pearl,0,fit);
+        box(tx+20,ty+75,fit,1,opacity(accent,.45f));
+        label(sub,tx+20,ty+95,20,accent,0,fit);
+        paragraph(info,tx+20,ty+122,textSize,fit,pearl,0,true);
     }
     if(later&&click){u.pickOpen=false;return;}
     if(selecting||(click&&hover>=0&&elapsed>.16f))previewChoice(selecting?key:hover);

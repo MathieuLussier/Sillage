@@ -1,5 +1,7 @@
 #pragma once
 #include <cstdint>
+#include <cmath>
+#include <initializer_list>
 
 // C++20, no engine dependencies. Metres and seconds. Do not hold array references across steps.
 namespace flight {

@@ -21,7 +21,7 @@ void glossary(int slot){
     if(u.lobby.playing)for(int i=0;i<4;++i)
         if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))fromTeam|=u.lobby.party[i].pose.elements;
     int missing=needs(id)&~elements(r);
-    const bool supplied=missing&&(missing&~(id==39?(fromTeam&4):fromTeam))==0;
+    const bool supplied=missing&&hasCardSource(r,id,fromTeam);
     Color flag=jade;
     FString state=lang(TEXT("Available now"),TEXT("Disponible"));
     FString detail,trigger;
@@ -56,8 +56,8 @@ void glossary(int slot){
     }
     bool fire=id==5||id==17||id==35||id==37||id==38||id==39||id==45;
     if(fire){
-        detail=lang(TEXT("Burn   •   10.5 base damage/s at 60 ticks/s. Keeps the longer duration without stacking."),
-                    TEXT("Brûlure   •   10,5 dégâts de base/s en 60 portions. Garde la durée la plus longue, sans cumul."));
+        detail=lang(TEXT("Burn   •   10.5 base damage/s. Only the longest duration applies."),
+                    TEXT("Brûlure   •   10,5 dégâts de base/s. Seule la durée la plus longue s’applique."));
         detail+=r.pilot==4&&(id==5||r.perks[5])?lang(TEXT(" Paladin hits last 6 s."),TEXT(" Coups du paladin, 6 s.")):
             lang(TEXT(" 3 s normally, 4 s from dodge or blade."),TEXT(" 3 s, ou 4 s par esquive ou lame."));
         if(trigger.IsEmpty()){

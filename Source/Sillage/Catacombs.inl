@@ -14,7 +14,7 @@ bool vaultMatch(const Run& r,int pad){return pad==vaultKey(r)||pad==(vaultKey(r)
 V pillar(int index){return angle(.78539816f+index*Tau*.25f)*9.25f;}
 bool guardianFloor(const Run& r){return !r.act.active&&r.wave%5==0&&r.waveTime>0&&!r.vault.room;}
 V constrainRoom(const Run& r,V point,float margin){
-    if(r.act.active){bool inside=false;return closestTrail(r.act,point,margin,inside);}
+    if(r.act.active){bool inside=false;return outsideBuildings(r.act,closestTrail(r.act,point,margin,inside),margin);}
     if(!r.vault.room)return clip(point,Arena-margin);
     float edge=10.f-margin;
     point.x=lower(edge,higher(-edge,point.x));
@@ -31,7 +31,7 @@ static bool vaultValid(const Run& r){
     auto& v=r.vault;
     if(v.room<0||v.room>3||v.stake<0||v.stake>12||v.required<1||v.required>2||
         v.occupied<0||v.occupied>15||v.broken<0||v.broken>15||v.earned<0||v.earned>255||
-        v.combo<0||v.combo>5||r.charm<0||r.charm>TrophyCount||len2(v.flashAt)>(r.act.active?8100:1000)||!std::isfinite(len2(v.flashAt)))return false;
+        v.combo<0||v.combo>5||r.charm<0||r.charm>TrophyCount||len2(v.flashAt)>(r.act.active?57600:1000)||!std::isfinite(len2(v.flashAt)))return false;
     for(int n:{v.opened,v.solved,v.cleared,v.awakened})if(n<0||n>1)return false;
     if(v.room&&(!r.route.active||r.route.event!=3||r.wave%5==0||
        (r.route.choosing&&(!v.solved||!v.cleared))||(v.cleared&&(r.waiting||r.nEnemies))))return false;

@@ -109,7 +109,7 @@ const Text Perks[]={
 
     {"Flammèche","Les ennemis en feu explosent en mourant."},
     {"Frimas","Les ennemis gelés libèrent cinq flèches en mourant."},
-    {"Choc thermique","Frapper une cible à la fois gelée et en feu triple les dégâts."},
+    {"Acier trempé","Vos tirs et coups de mêlée infligent le triple de dégâts aux cibles en feu et givrées."},
     {"Conducteur","Vos éclairs appliquent Brûlure pendant 3 s et Marque."},
     {"Pyromancie","La Brûlure fait plus de dégâts aux cibles marquées."},
     {"Malédiction","Une élimination sur huit libère trois projectiles guidés."},
@@ -247,20 +247,21 @@ void earn(Run& r,int base=1){
 void experience(Run& r,float value){
     r.rules.bank=lower(16.f,r.rules.bank+value*.14f/(1+.65f*difficulty(r)));
 }
+static bool nearMarch(const Run& r,V p,float radius);
 void advanceXP(Run& r){
     if(r.rest>0||r.vault.cleared||(!r.nEnemies&&!r.waiting&&!(r.act.active&&(r.act.started&~r.act.done&142))))return;
-    if(r.act.active&&!r.nEnemies){
+    if(r.act.active){
         bool holding=false;
-        for(int i:{1,2,3,7})if((r.act.started&~r.act.done&(1<<i))&&r.act.progress[i]<1){
-            if(!group)holding|=len2(r.p-land(r.act).sites[i].p)<=sq(actRadius(i));
-            else for(int j=0;j<4;++j)if((group->connected&(1<<j))&&!group->heroes[j].dead)
-                holding|=len2(group->heroes[j].p-land(r.act).sites[i].p)<=sq(actRadius(i));
-        }
+        // An abandoned guard on a distant bank is not an infinite source
+        // of passive XP. One adventurer actually fighting suffices for all.
+        for(int j=0;j<r.nEnemies&&!holding;++j)holding=nearMarch(r,r.enemies[j].p,25.f);
+        for(int i:{1,2,3,7})if(!holding&&(r.act.started&~r.act.done&(1<<i))&&r.act.progress[i]<1)
+            holding=nearMarch(r,land(r.act).sites[i].p,actRadius(i));
         if(!holding)return;
     }
-    const float bonus=lower(r.rules.bank,.72f*Dt);
+    const float bonus=lower(r.rules.bank,(wildFen(r.act)?.53f:.72f)*Dt);
     r.rules.bank-=bonus;
-    r.xp+=.81f*Dt+bonus;
+    r.xp+=(wildFen(r.act)?.68f:.81f)*Dt+bonus;
 }
 // World rewards use the union of connected purchases, irrespective of who
 // picks up the shrine or lands the last hit. Each event is still paid once.
@@ -310,8 +311,11 @@ Enemy* nearest(Run& r,V p,int skip=-1,float range=100,int skip2=-1){
     return target;
 }
 void ignite(Run& r,Enemy& e,float seconds){
+    // A shorter burn must not take over the other player's damage, credit
+    // or Pyromancy multiplier while the stronger timer is still running.
+    if(seconds<=e.burn)return;
     if(group)group->igniter[&e-r.enemies]=uint8_t(group->current);
-    e.burn=higher(e.burn,seconds);
+    e.burn=seconds;
 }
 void combo(Run& r,int kind,V point){
     if(r.vault.flare>.9f)return;
@@ -413,7 +417,7 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
         const bool oath=r.pilot==0&&r.art(3);
         if(oath&&e->burn>0)e->mark=higher(e->mark,2.f);
         hit(r,*e,dmg,true);
-        if(r.perks[38]){ignite(r,*e,3);e->mark=float(r.rankValue(38));}
+        if(r.perks[38]){ignite(r,*e,3);e->mark=higher(e->mark,float(r.rankValue(38)));}
         if(oath)e->mark=higher(e->mark,2.f);
         if(r.pilot==3&&r.art(3)){e->chill=higher(e->chill,float(r.art(3)));e->mark=higher(e->mark,2.f);}
         fuse(r,*e);
@@ -429,6 +433,7 @@ void hurt(Run& r,float n,int source){
     n*=1-resistance(r);
     if(r.route.sigils&8)n*=.85f;
     n*=.01f*r.challenge().damage+(r.route.tier==3?.2f:0.f);
+    if(wildFen(r.act))n*=FenDamage;
     // Late Survival hits can pierce a fraction of stacked guard. A dodge still negates the full hit.
     const float absorbed=lower(r.shield,n*(1-.32f*stress));
     r.blocked+=absorbed;
@@ -571,10 +576,19 @@ void swing(Run& r,V aim,V arc,bool manual){
 // Velocity is a combination of AI steering and a short knockback impulse.
 // Predict only at release. The projectile still flies and collides normally.
 static float movementRate(const Run& r){return (1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);}
-static V enemyDrift(const Enemy& e,V d,float d2,V heading){
+static V enemyDrift(const Enemy& e,V d,float d2,V heading,bool fen){
     int type=e.type;
     V flank=side(d)*((e.uid%2)?1.f:-1.f);
     auto orbit=[&](float distance,float angular){return d*(d2>sq(distance)?2.2f:d2<sq(distance-2)?-1.6f:0.f)+flank*angular;};
+    if(fen){
+        // Match the same steering in prediction and in the authoritative tick.
+        if(type==11&&e.r==.89f)return {};
+        if(type==15)return e.clock<.42f?V{}:d*3.45f;
+        if(type==16)return e.clock<.62f?V{}:d*2.15f;
+        if(type==17)return e.clock<.42f||e.action%3==1?V{}:orbit(6.f,3.4f);
+        if(type==18)return e.clock<.46f?V{}:orbit(5.f,e.phase?4.3f:3.25f);
+        if(type==20)return e.clock<.58f?V{}:orbit(7.f,e.phase?2.65f:1.85f);
+    }
     V drift=d*2.6f;
     switch(type){
         case 1:drift=d*2.2f;break;
@@ -610,7 +624,7 @@ static V intercept(const Run& r,const Enemy& e,float speed,float life){
     const V relative=e.p-r.p;
     const V toward=prey->p-e.p,d=normal(toward);
     const V heading=e.type==12?normal(toward+prey->velocity*.42f):d;
-    const V drift=enemyDrift(e,d,len2(toward),heading)*movementRate(r);
+    const V drift=enemyDrift(e,d,len2(toward),heading,r.act.active)*movementRate(r);
     const float rate=(e.chill>0?(e.type<15?.34f:.68f):1.f)*(r.slow>0?.1f:1.f);
     const float horizon=lower(.8f,life*(1+.01f*r.rankValue(10))*(r.pending==2?.7f:1.f));
     V delta=relative;
@@ -657,6 +671,7 @@ void fire(Run& r,Input input){
         if(!manual&&n%2==0&&j==n/2)arc=0;
         if(k==4)arc+=random01(r)*.2f-.1f;
         float strengthScale=u[0]&&(j<u[0]||j>=n-u[0])?.65f:1.f;
+        if(wildFen(r.act)&&k==2&&j==n/2)strengthScale*=1.23f;
         const int before=r.nShots;
         shoot(r,r.p,rot(lead,arc)*speed[k],strength[k]*strengthScale,life[k],-1,k==0&&j==n/2?4:0,manual);
         if(k==6&&j==n/2&&r.nShots>before){
@@ -672,13 +687,12 @@ void fire(Run& r,Input input){
 int heroBit(){return group?1<<group->current:1;}
 float groupHealth(int n,bool act,int type){
     const int allies=n-1;
-    // Three and four seats can layer fields over the same pack.
-    // Keep solo, duos and the archived rules untouched.
+    // The extra bodies in an act wave scale separately from its health.
     const float base=(1.f+.70f*allies)*(act&&n>2?1.f+.055f*(n-2):1.f);
     if(!act)return base;
-    if(type>=20)return base*(1+.24f*allies);
-    if(type==16||type==18)return base*(1+.16f*allies);
-    return base;
+    if(type>=20)return base*(1+.39f*allies);
+    if(type>=15||type==11)return base*(1+.18f*allies);
+    return base*(1+.045f*higher(0,n-2));
 }
 void targetHero(Run& r,V pos,V end,bool line){
     if(!group)return;
@@ -823,7 +837,7 @@ void pilot(Run& r,Input input){
         if(r.charm==1)heal(r,3);
         if(r.spec==2){
             if(r.pilot==0||r.pilot==2)spread(r,r.p,8,34,r.pilot==0?42.f:32.f);
-            if(r.pilot==7)for(int j=0;j<r.nEnemies;++j)if(len2(r.enemies[j].p-r.p)<=25)r.enemies[j].mark=4;
+            if(r.pilot==7)markRing(r,r.p,5,4);
         }
         if(r.pilot==6&&r.spec==1)pulse(r,r.p,5,24,true);
         if(legendary(r.gear,3))r.dashCD*=.75f;
@@ -838,7 +852,7 @@ void pilot(Run& r,Input input){
         r.invuln=higher(r.invuln,u[21]?.01f*r.rankValue(21):.34f);
         if(r.weapon==Comet)spread(r,r.p,3,30,32,-1,0,1);
         if(design(r.gear.cloak)==6)protect(r,3);
-        if(r.pilot>=5&&r.talent(4))heal(r,r.pilot==5&&r.skill.active>0?4.f:2.f);
+        if(r.pilot==5&&r.talent(4))heal(r,r.skill.active>0?4.f:2.f);
         if(r.pilot==2&&r.talent(4))protect(r,3);
         if(u[15])spread(r,r.p,r.rankValue(15),28,24);
         if(r.pending==7)for(int i=0;i<4;++i){
@@ -846,7 +860,12 @@ void pilot(Run& r,Input input){
             shoot(r,p,{},46,4,-1,3);
         }
         if(u[17]){
-            for(int i=0;i<r.nEnemies;++i)if(len2(r.enemies[i].p-r.p)<sq(float(r.rankValue(17))))ignite(r,r.enemies[i],4);
+            for(int i=0;i<r.nEnemies;++i){
+                auto& foe=r.enemies[i];
+                if(foe.hp>0&&len2(foe.p-r.p)<sq(float(r.rankValue(17)))){
+                    ignite(r,foe,4);fuse(r,foe);
+                }
+            }
             emit(r,Pulse,r.p,float(r.rankValue(17)));
         }
         if(u[22])protect(r,float(r.rankValue(22)));
@@ -928,6 +947,7 @@ void spawn(Run& r,int type,V p,int elite=-1){
         if(elite>=0)e.r*=1.33f;
     }
     if(group)e.hp*=groupHealth(group->count,r.act.active,type);
+    if(wildFen(r.act))e.hp*=FenLife;
     e.hp*=.01f*r.challenge().life+.15f*r.route.tier;
     if(r.route.active){
         if(r.route.flags&&r.route.trail[2]==2&&r.wave>=4)e.hp*=1.2f;
@@ -962,7 +982,7 @@ void defeat(Run& r){
         }
         if(r.pilot==7&&r.art(1)){
             if(auto* next=nearest(r,p,e.uid,10)){
-                next->mark=higher(next->mark,float(r.art(1)));emit(r,Chain,p,1,next->p);
+                next->mark=higher(next->mark,float(r.art(1)));emit(r,Chain,p,1,next->p);fuse(r,*next);
             }
         }
         if(r.pilot==5&&r.skill.active>0)heal(r,3);
@@ -1009,7 +1029,18 @@ void defeat(Run& r){
         if(r.kills%13==0)earn(r);
         if(r.pending==5){value*=2;count(r.coins,r.coins-before);}
         experience(r,value*(r.event==14?2:1));
-        if(type==3)for(int j=0;j<3;++j)spawn(r,6,p+randomPos(r,.85f));
+        if(type==3){
+            // Normal spawn consumes a wave budget, which is zero in the act.
+            // Count both splitters against their actual encounter and keep a
+            // short birth grace so a melee kill cannot inflict instant damage.
+            if(r.act.active){
+                const int site=r.act.origins[i];
+                for(int sign:{-1,1}){
+                    const V at=walkRoom(r,p,p+side(normal(r.p-p))*(sign*1.7f),.46f);
+                    if(enlist(r,site,6,at))emit(r,BoneBurst,at,.78f);
+                }
+            }else for(int j=0;j<3;++j)spawn(r,6,p+randomPos(r,.85f));
+        }
         if(markedFoe(r,e))zone(r,Blast,p,3.1f,1.35f,type);
         if(e.elite==0)zone(r,Blast,p,2.7f,.95f,type);
         if(e.elite==7)for(int j=0;j<4;++j)spawn(r,1,p+randomPos(r,1.2f));
@@ -1038,8 +1069,10 @@ void salvo(Run& r,const Enemy& e,int n,float speed,float turn=.22f){
     for(int i=0;i<n;++i)shoot(r,e.p,rot(e.dir,(i-(n-1)*.5f)*turn)*speed,10,5,e.type);
 }
 void rush(Enemy& e,float time){e.warn=time;e.rush=.54f;}
+#include "FenRulers.inl"
 void ruler(Run& r,Enemy& e){
     int k=e.type;
+    if(r.act.active&&((k>=15&&k<=18)||k==20)){fenRuler(r,e);return;}
     bool hard=e.phase>0;
     int mode=(e.action-1)%(hard?3:2);
     V p=e.p, d=e.dir;
@@ -1084,16 +1117,7 @@ void ruler(Run& r,Enemy& e){
         else rush(e,.7f);
         break;
     case 16:
-        // A fault opens behind the charge. Its second arm leaves a
-        // generous escape on either side of the original warning.
-        if(r.act.active&&mode==0){
-            rush(e,.91f);
-            for(int j=1;j<=4;++j)zone(r,Blast,p+d*(j*2.6f),1.56f,1.26f+.2f*j,k);
-        }else if(r.act.active&&mode==1){
-            const V anchor=r.p+clip(r.velocity*.26f,1.75f);
-            zone(r,Blast,anchor,2.68f,1.2f,k);
-            for(int hand:{-1,1})zone(r,Blast,anchor+side(d)*(hand*4.3f),2.25f,1.94f,k);
-        }else if(mode==0)rush(e,.76f);
+        if(mode==0)rush(e,.76f);
         else if(mode==1)zone(r,Blast,r.p,3,.92f,k);
         else for(int i=1;i<6;++i)zone(r,Mine,p+d*(i*3.f),2,.7f+i*.23f,k);
         break;
@@ -1103,14 +1127,7 @@ void ruler(Run& r,Enemy& e){
         else zone(r,Vortex,r.p,8,2.5f,k);
         break;
     case 18:
-        // Sweep inwards. Leave the centre clear after the first strike.
-        if(r.act.active&&mode==1){
-            const V aim=r.p-d*12;
-            for(int j=-2;j<=2;++j){
-                const V line=aim+side(d)*(3.4f*j);
-                zone(r,Beam,line,.85f,1.15f+.42f*std::abs(j),k,line+d*24);
-            }
-        }else if(mode==0){zone(r,Blast,p,8,1.4f,k);for(int i=0;i<5;++i)spawn(r,6,p+randomPos(r,1.8f));}
+        if(mode==0){zone(r,Blast,p,8,1.4f,k);for(int i=0;i<5;++i)spawn(r,6,p+randomPos(r,1.8f));}
         else if(mode==1)beam(r,p,d,1.3f,1.18f,k);
         else for(int i=0;i<4;++i)zone(r,Blast,r.p+angle(i*Tau/4)*3.f,2.4f,1,k);
         break;
@@ -1186,13 +1203,45 @@ void foes(Run& r,float dt){
         }
         if(e.reactionTime)--e.reactionTime;
         decay(e.mark);decay(e.chill);
+        if(e.hp<=0)continue;
         float delta=dt*(e.chill>0?(e.type<15?.34f:.68f):1.f);
+        // A withdrawn encounter cannot target the other bank. Return to the
+        // clearing without erasing wounds or granting a second entrance.
+        if(r.act.active&&r.act.origins[i]){
+            const auto& home=land(r.act).sites[r.act.origins[i]];
+            if(!nearMarch(r,home.p,home.radius+15.f)){
+                e.p=walkRoom(r,before,before+clip(home.p-before,delta*3.f),.35f);
+                e.dir=normal(home.p-e.p,e.dir);e.vel={};e.warn=e.rush=0;
+                e.clock=higher(e.clock,.55f);continue;
+            }
+        }
         float last=e.age;
         e.age+=delta;
         if(e.age>7200)e.age=0;
         int type=e.type;
+        if(r.act.active&&!r.act.origins[i]&&len2(r.p-e.p)>sq(18.f)){
+            // Roaming packs that fall behind follow the bends instead of
+            // casting through water. Reconsider only three times per second,
+            // staggered per UID to avoid a spike in a four-player party.
+            if((r.tick+e.uid)%20==0||e.age<Dt*1.1f){
+                int site=0;
+                float best=1.e8f;
+                for(int k=0;k<SiteCount;++k){
+                    const auto point=land(r.act).sites[k].p;
+                    const float cost=len2(point-r.p);
+                    if(cost<best){site=k;best=cost;}
+                }
+                const bool direct=onTrail(r.act,e.p+(r.p-e.p)*.5f,.45f)&&
+                    !crossesWall(r.act,e.p,r.p,.4f);
+                const V guide=direct?r.p:marchWaypoint(r.act,e.p,site);
+                e.dir=normal(guide-e.p,normal(r.p-e.p));e.vel={};
+            }
+            e.p=walkRoom(r,before,before+e.dir*(delta*3.1f),.35f);
+            e.warn=e.rush=0;e.clock=higher(e.clock,.5f);
+            continue;
+        }
         if(type>=15&&e.phase==0&&e.hp<e.maxHp*.5f){
-            ++e.phase;e.clock=.55f;
+            ++e.phase;e.clock=r.act.active?1.32f:.55f;
             if(type>=20){
                 e.action=0;e.clock=1.7f;e.warn=e.rush=0;e.vel={};
                 r.vault.awakened=1;r.vault.fury=1.85f;
@@ -1200,7 +1249,7 @@ void foes(Run& r,float dt){
                 emit(r,Pulse,e.p,8.f);
             }
             emit(r,Alarm,e.p,e.r);
-            zone(r,Blast,e.p,5,1.16f,type);
+            zone(r,Blast,e.p,5,r.act.active?1.54f:1.16f,type);
         }
         if(e.hp<=0)continue;
         if(r.rules.challenge>=2&&type>=15&&int(last/5)!=int(e.age/5)){
@@ -1224,7 +1273,7 @@ void foes(Run& r,float dt){
         V d=normal(r.p-e.p);
         if(type>=20&&e.phase&&e.action==0){
             e.dir=d;
-            if(decay(e.clock,delta)==0){count(e.action);ruler(r,e);}
+            if(decay(e.clock,r.act.active?.5f*(dt+delta):delta)==0){count(e.action);ruler(r,e);}
         }else if(r.pilot==2 && r.power.ticks && (e.powerHit&heroBit()) && type<15){
             e.vel={}; // Pin ordinary targets but keep their contact damage.
         }else if(e.warn>0)decay(e.warn,delta);
@@ -1234,7 +1283,7 @@ void foes(Run& r,float dt){
         }else{
             e.dir=d;
             if(type==12)e.dir=normal(r.p+r.velocity*.42f-e.p);
-            V drift=enemyDrift(e,d,d2,e.dir);
+            V drift=enemyDrift(e,d,d2,e.dir,r.act.active);
             if(r.act.active&&type==0&&d2<sq(2.4f)){
                 e.clock=lower(e.clock,.5f);
                 drift=d*(e.clock<.22f?4.2f:1.65f);
@@ -1242,10 +1291,14 @@ void foes(Run& r,float dt){
             if(!(r.act.active&&type==11&&r.act.origins[i]==2))
                 e.p=e.p+(drift*difficultySpeed+e.vel)*delta;
             e.vel=e.vel*.90f;
-            if(decay(e.clock,delta)==0){
+            // Frost still slows the whole stride, including a charge. A
+            // crowned caster can keep weaving while their feet are rooted.
+            const bool casting=r.act.active&&(type>=15||(type==11&&r.act.origins[i]==2));
+            if(decay(e.clock,casting?.5f*(dt+delta):delta)==0){
                 count(e.action);
                 e.clock=2.4f;
                 if(type>=15)ruler(r,e);
+                else if(type==11&&r.act.active&&r.act.origins[i]==2)wardenHex(r,e);
                 else switch(type){
                     case 0:
                         if(r.act.active&&d2<sq(e.r+1.12f)){
@@ -1339,6 +1392,7 @@ void areas(Run& r,float dt){
                 if(d2<=sq(dangerRadius(z))){
                     // The longer red telegraph gives time to walk out, even without a dodge.
                     float power=z.kind==Beam?15.f:13.f;
+                    if(r.act.active&&z.source==20)power+=3.f;
                     if(z.kind==Blast)power*=1+pressure(r)*1.85f;
                     hurt(r,power,z.source);
                 }
@@ -1603,10 +1657,10 @@ void wave(Run& r){
         }
     }
 }
-void dealCards(Run& r,const int* seen=nullptr,int allies=0);
+void dealCards(Run& r,const int* seen=nullptr,int allies=0,const Run* scene=nullptr);
 // Draw only when the owner is ready for the next hand. The PRNG belongs
 // to that seat, so deferring a choice never rerolls a pending hand.
-void actHand(Run& r,int allies=0,int handLevel=0){
+void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
     if(!handLevel)handLevel=r.level;
     r.reward=true;r.gift=Normal;r.heat=0;r.premium=false;
     if(handLevel==3||handLevel==7){
@@ -1625,7 +1679,7 @@ void actHand(Run& r,int allies=0,int handLevel=0){
         r.choice[0]=0;r.choice[1]=1;r.choice[2]=handLevel==5?0:2;
     }else{
         r.premium=(handLevel==2&&r.meta[19])||handLevel%6==0;
-        dealCards(r,nullptr,allies);
+        dealCards(r,nullptr,allies,scene);
     }
 }
 void draft(Run& r){
@@ -1636,7 +1690,7 @@ void draft(Run& r){
         if(r.xp>=r.need){
             r.xp-=r.need;
             count(r.level);
-            r.need=42.f+lower(20,r.level)*2.f;
+            r.need=wildFen(r.act)?54.f+lower(20,r.level)*3.f:42.f+lower(20,r.level)*2.f;
         }
         // Pending hands are stable. Deal them in level order, just like Team::dealPersonal.
         if(!group&&!r.reward&&r.act.offered<r.level){
@@ -1661,9 +1715,33 @@ void draft(Run& r){
     if(r.queued>0)--r.queued;
     dealCards(r);
 }
-void dealCards(Run& r,const int* seen,int allies){
+// Evaluate only at deal time. A player may store this hand, lose their
+// ally or leave the area and still return to exactly the same choices.
+static bool readyForHand(const Run& h,const Run& scene,int id,int own,int allies){
+    if(h.stack(id)>=MaxRank||(id==29&&h.pilot==8))return false;
+    if(!h.act.active||id>=NPerks)return true;
+    if(!hasCardSource(h,id,own,allies))return false;
+    if(h.pending==9&&(id==22||id==32||id==50))return false;
+    if(id==50&&(scene.act.done&14)==14)return false;
+    if((id==48||id==49)&&(scene.act.started&142)==142){
+        for(int i=0;i<scene.nZones;++i)if(scene.zones[i].kind==Shrine&&scene.zones[i].time>0)return true;
+        return false;
+    }
+    // The innate Chill of a trained trident already exceeds rank I.
+    if(id==6&&h.pilot==6&&h.talent(0)&&!h.perks[6])return false;
+    // Offer recovery to wounded adventurers or to builds which deliberately
+    // exploit overhealing. These cards grant healing rather than require it.
+    if((id==26||id==44||id==46||id==54)&&h.hp>=h.maxHp&&!(h.pilot==4&&h.art(0)))return false;
+    return true;
+}
+void dealCards(Run& r,const int* seen,int allies,const Run* scene){
     int remaining=0;
-    for(int i=0;i<CardCount;++i)remaining+=r.stack(i)<MaxRank&&!(i==29&&r.pilot==8);
+    const int own=elements(r),available=own|allies;
+    bool ready[CardCount]{};
+    for(int i=0;i<CardCount;++i){
+        ready[i]=readyForHand(r,scene?*scene:r,i,own,allies);
+        remaining+=ready[i];
+    }
     r.reward=true;
     // Never show duplicate cards. At saturation, rare bonuses persist and the focus shifts to trade-offs.
     r.heat=remaining<3||(!r.premium&&r.level>=24&&r.level%6==0)?1.f:0.f;
@@ -1685,7 +1763,7 @@ void dealCards(Run& r,const int* seen,int allies){
     if(r.act.active){
         int pool[ClassCards]{},n=0,last=-1;
         for(int id=NPerks;id<CardCount;++id){
-            if(r.stack(id)>=MaxRank)continue;
+            if(!ready[id])continue;
             --shared;
             if(rareCard(id)!=r.premium)continue;
             if(std::find(history,history+3,id+1)!=history+3)last=id;
@@ -1698,12 +1776,11 @@ void dealCards(Run& r,const int* seen,int allies){
         const bool specialty=!r.act.active&&j==0&&(r.level==2||r.premium||r.level%4==0);
         const bool rare=r.premium||(!specialty&&toss(r,10)==0);
         const bool improve=j==1&&(r.level<=1||toss(r,100)<62);
-        const int own=elements(r),available=own|allies;
         // Prefer fresh cards, then relax one hand at a time. Only a depleted
         // rarity can fall back to the other pool. A newly enabled combo can return.
         for(int pass=0;pass<7&&!countPool;++pass){
             for(int i=0;i<CardCount;++i){
-                if(i==29&&r.pilot==8)continue;
+                if(!ready[i])continue;
                 if(r.act.active&&i>=NPerks&&shared>=3-first)continue;
                 const int rank=r.stack(i);
                 if(rank>=MaxRank||std::find(r.choice,r.choice+j,i)!=r.choice+j)continue;
@@ -1963,7 +2040,7 @@ bool valid(const Run& r){
            (a.won()&&((a.done&14)!=14||!(a.taken&16)))||a.won()!=bool(r.route.ending))return false;
         for(int j=0;j<SiteCount;++j)if(!(a.progress[j]>=0&&a.progress[j]<=1&&
             a.live[j]>=0&&a.live[j]<=MaxEnemies&&a.quality[j]>=0&&a.quality[j]<=4&&
-            a.next[j]>=0&&a.next[j]<=120&&a.beat[j]>=0&&a.beat[j]<128&&finite(a.cache[j])))return false;
+            a.next[j]>=0&&a.next[j]<=120&&a.beat[j]>=0&&a.beat[j]<(j==5&&wildFen(a)?16384:128)&&finite(a.cache[j])))return false;
     }
     if(r.gift==Attunement){
         if(!r.act.active||r.resonance.passives[1])return false;
@@ -1987,7 +2064,7 @@ bool valid(const Run& r){
     for(auto rank:r.line.ranks)if(rank>MaxRank)return false;
     if(r.line.cursor>=4||r.line.known>15||r.line.streak<0||r.line.streak>3||r.line.target<0)return false;
     for(float t:{r.line.guard,r.line.tempo,r.line.ember})if(!(t>=0&&t<=20))return false;
-    for(const auto& node:r.line.nodes)if(!(node.life>=0&&node.life<=9&&len2(node.p)<(r.act.active?8100:1024)))return false;
+    for(const auto& node:r.line.nodes)if(!(node.life>=0&&node.life<=9&&len2(node.p)<(r.act.active?57600:1024)))return false;
     if(r.gift && (!r.reward||r.heat!=0||r.premium))return false;
     if(r.gift==Calling&&(r.spec||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=0))return false;
     if(r.gift==Evolution&&(r.path||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=2))return false;
@@ -1999,7 +2076,7 @@ bool valid(const Run& r){
     for(int k:r.meta)if(k<0||k>1)return false;
     for(int n:{r.seconds,r.kills,r.bosses,r.casts,r.coins,r.wave,r.level,r.serial,int(r.stage),r.pending,r.queued,r.streak,
         r.maxStreak,r.eliteKills,r.shrines,r.bestPower,r.parries})if(n<0||n>MaxCounter)return false;
-    if(!(len2(r.p)<=sq(r.act.active?74.f:Arena)&&r.hp>=0&&r.maxHp>0&&r.hp<=r.maxHp&&r.maxHp<1000&&r.need>=1&&r.shield>=0&&r.shield<=60))return false;
+    if(!(len2(r.p)<=sq(r.act.active?200.f:Arena)&&r.hp>=0&&r.maxHp>0&&r.hp<=r.maxHp&&r.maxHp<1000&&r.need>=1&&r.shield>=0&&r.shield<=60))return false;
     for(V v:{r.velocity,r.dir,r.power.focus,r.dashDir})if(!finite(v))return false;
     for(float f:{r.waveTime,r.rest,r.eventTime,r.xp,r.need,r.dashCD,r.dashMax,r.dashTime,r.invuln,r.flash,
         r.spawn,r.fire,r.slow,r.frenzy,r.special,r.pulse,r.ward,r.delay,r.grace,r.heat,r.incoming,r.dealt})
@@ -2033,7 +2110,7 @@ Input autopilot(const Run& r,int seat){
         const V focus=land(r.act).sites[site].p;
         const V orbit=angle(seconds*1.32f+seat*1.57f);
         V goal=focus+orbit*4.1f;
-        if(len2(r.p-focus)>sq(8.f))goal=focus;
+        if(len2(r.p-focus)>sq(8.f))goal=marchWaypoint(r.act,r.p,site);
         float closest=1.e6f;
         for(int i=0;i<r.nEnemies;++i){
             V diff=r.enemies[i].p-r.p;
@@ -2047,8 +2124,8 @@ Input autopilot(const Run& r,int seat){
                 nearestGuard=len2(r.enemies[i].p-r.p);goal=r.enemies[i].p;
             }
         }
-        if(site==4&&closest<20&&closest>1)goal=r.p+side(normal(input.target-r.p))*4.f;
-        if(site==4&&r.p.x<Portcullis.x+1.25f)goal=Portcullis+V{1.5f,0};
+        if(site==4&&closest<20&&closest>1&&len2(r.p-focus)<sq(12.f))goal=r.p+side(normal(input.target-r.p))*4.f;
+        if(site==4&&len2(r.p-Portcullis)<sq(1.6f))goal=Portcullis+V{2.4f,0};
         if(guardianShot(r)>=0)return {};
         input.move=normal(goal-r.p);
         input.revive=true;

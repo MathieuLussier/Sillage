@@ -1,4 +1,4 @@
-param([string]$Root='Livraison\ActI-Alpha5-5\Windows',[ValidateSet('2','4','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
+param([string]$Root='Livraison\ActI-Alpha6\Windows',[ValidateSet('2','4','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -121,7 +121,7 @@ if($Mode -in 'Profile7','Profile8','Profile9','Profile10','Profile11'){
 }
 if($Mode -eq 'Guide'){
     $width,$height=if($GuideUHD){3840,2160}else{1280,720}
-    $shots=@('talentsHome','talentsHomeFR','guideHome','guideHomeFR','guidePaused','talentsLocked')+@(0..13|ForEach-Object {'topic{0:D2}' -f $_})
+    $shots=@('talentsHome','talentsHomeFR','guideHome','guideHomeFR','guidePaused','talentsLocked')+@(0..15|ForEach-Object {'topic{0:D2}' -f $_})
     foreach($name in $shots){
         $file=Get-Item -LiteralPath "$bench\Peer94\$name.png"
         if($file.LastWriteTimeUtc -lt $start){throw "Capture périmée $name"}

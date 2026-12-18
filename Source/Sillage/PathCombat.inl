@@ -129,7 +129,10 @@ void shiftArts(Run& r,const Input& input){
     case 6:{
         if(r.art(2)){
             int frozen=0;
-            for(int i=0;i<r.nEnemies;++i)frozen+=r.enemies[i].hp>0&&r.enemies[i].chill>0&&len2(r.enemies[i].p-r.p)<=100;
+            for(int i=0;i<r.nEnemies;++i){
+                const auto& e=r.enemies[i];
+                frozen+=e.hp>0&&e.chill>0&&touchesDisc(r.p,shiftRadius(r),e.p,e.r);
+            }
             protect(r,float(lower(6,frozen)*r.art(2)));
         }
         if(r.art(1)){
@@ -139,7 +142,9 @@ void shiftArts(Run& r,const Input& input){
             for(int j=1;j<=5;++j)emit(r,PowerWave,r.p+(end-r.p)*(j*.2f),1.65f,end,{0,1});
             for(int j=0;j<r.nEnemies;++j){
                 auto& e=r.enemies[j];
-                if(e.hp>0&&segment(e.p,r.p,end)<sq(1.65f+e.r)){hit(r,e,float(r.art(1)));e.chill=higher(e.chill,3.f);}
+                if(e.hp>0&&segment(e.p,r.p,end)<sq(1.65f+e.r)){
+                    hit(r,e,float(r.art(1)));e.chill=higher(e.chill,3.f);fuse(r,e);
+                }
             }
         }
         break;

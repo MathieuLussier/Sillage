@@ -26,6 +26,8 @@ struct Act {
     bool active=false;
     // Occupies a former alignment byte. Zero denotes the original road graph.
     uint8_t plan=0;
+    // Bytes 2-3 were padding in Carnet2 and in the 2005 group checkpoint.
+    uint16_t terrain=0;
     int started=0,done=0,loot=0,taken=0;
     float progress[SiteCount]{};
     int live[SiteCount]{};
@@ -39,20 +41,122 @@ struct Act {
 };
 // No process-global "current" map. Concurrent runs and reconnect snapshots
 // index the same immutable site and road tables using the host's plan.
+// Act I pressure is intrinsic, leaving the later Curse rules independent.
+inline constexpr float FenLife=1.32f,FenDamage=1.25f;
+inline bool wildFen(const Act& a){return a.terrain==0x6fea&&a.plan!=0;}
+struct Bend { int a,b; float radius; V axis; float inverse; };
+inline constexpr int FenNodes=33, FenSpans=34;
+// Terrain generation owns the transforms, even on a headless host.
+// Local X points outwards from the clearing, local Y along the facade.
+struct FenFooting { V p,axis,half; };
 struct FenLayout {
+    FenFooting solids[11]{}; // lodge, two watch posts and up to four arches
+    int solidCount=0;
+    void placeBuildings(int plan);
     ActSite sites[SiteCount]{};
-    ActPath paths[sizeof(PathsAct)/sizeof(PathsAct[0])]{};
+    ActPath paths[9]{};
+    // The tenth branch leads to the drowned vault. Every bend is a vertex
+    // for navigation as well as a physical junction in the playable terrain.
+    V node[FenNodes]{};
+    Bend spans[FenSpans]{};
+    float costs[SiteCount][FenNodes]{};
+    void weave(int k){
+        uint32_t state=0x5e4dd32bu+uint32_t(k)*334214467u;
+        auto draw=[&](int n){
+            state^=state<<13;state^=state>>17;state^=state<<5;
+            return int(state%uint32_t(n));
+        };
+        const float bank=draw(2)?1.f:-1.f;
+        const float tide=draw(2)?1.f:-1.f;
+        sites[0]={{-156.f-draw(17),float(draw(29)-14)},13};
+        sites[1]={{-105.f+draw(15),tide*(10.f+draw(12))},16};
+        sites[2]={{-47.f+draw(19),-tide*(7.f+draw(15))},17};
+        sites[5]={{-138.f+draw(23),bank*(65.f+draw(17))},15};
+        sites[6]={{-104.f+draw(32),-bank*(67.f+draw(16))},12};
+        sites[7]={{-50.f+draw(30),bank*(64.f+draw(19))},17};
+        sites[8]={{4.f+draw(17),-bank*(59.f+draw(21))},15};
+        for(int i=0;i<SiteCount;++i)node[i]=sites[i].p;
+        paths[4]={draw(2),5,5.5f};
+        paths[5]={5,draw(2)?7:2,6.f};
+        paths[6]={2,7,7.f};
+        paths[7]=draw(2)?ActPath{7,3,6.f}:ActPath{6,8,6.f};
+        paths[8]={draw(2)?3:2,8,7.f};
+        for(int i=0;i<10;++i){
+            const auto path=i==9?ActPath{1,6,4.5f}:paths[i];
+            auto p=node[path.a],q=node[path.b];
+            const float dx=q.x-p.x,dy=q.y-p.y;
+            const float length=std::sqrt(dx*dx+dy*dy);
+            const int pivot=9+i*2;
+            auto bend=[&](float t,float offset){
+                return V{p.x+t*dx-offset*dy/length,p.y+t*dy+offset*dx/length};
+            };
+            float sway=(draw(2)?1.f:-1.f)*(6.f+draw(10));
+            if(i==3){
+                node[pivot]=Portcullis;
+                node[pivot+1]={45.f,Portcullis.y};
+            }else{
+                node[pivot]=bend(.31f,sway);
+                node[pivot+1]=bend(.68f,sway*(draw(3)?.65f:-.38f));
+                for(int n:{pivot,pivot+1})if(node[n].x>25)node[n].x=25;
+            }
+            for(int j=0;j<3;++j){
+                int u=j==0?path.a:pivot+j-1,v=j==2?path.b:pivot+j;
+                V axis={node[v].x-node[u].x,node[v].y-node[u].y};
+                const float d2=axis.x*axis.x+axis.y*axis.y;
+                const float width=i==3?7.f:path.radius+1.15f+(draw(7)-2)*.8f;
+                spans[i*3+j]={u,v,width,axis,1.f/d2};
+            }
+        }
+        // The flooded vault and the crypt continue beyond the forest paths.
+        // The entry court and the gallery are physical parts of this map.
+        for(int site:{6,7}){
+            const int entry=29+2*(site-6);
+            node[entry]=node[site];
+            node[entry+1]=node[entry];
+            const float dir=node[site].y<0?-1.f:1.f;
+            node[entry+1].x+=draw(2)?5.f:-5.f;
+            node[entry+1].y+=dir*15.f;
+            node[site].y+=dir*32.f;
+            sites[site].p=node[site];
+            for(int j=0;j<30;++j){
+                if(spans[j].a==site)spans[j].a=entry;
+                if(spans[j].b==site)spans[j].b=entry;
+            }
+            for(int j=0;j<2;++j){
+                const int u=entry+j,v=j?site:entry+1;
+                V axis={node[v].x-node[u].x,node[v].y-node[u].y};
+                spans[entry+1+j]={u,v,j?5.4f:6.25f,axis,1.f/(axis.x*axis.x+axis.y*axis.y)};
+            }
+        }
+        placeBuildings(k);
+        // Solve costs once, never per frame or per network seat.
+        for(int site=0;site<SiteCount;++site){
+            auto& cost=costs[site];
+            for(auto& n:cost)n=1.e5f;
+            cost[site]=0;
+            for(int pass=0;pass<FenNodes;++pass){
+                bool changed=false;
+                for(const auto& e:spans){
+                    const float length=std::sqrt(1.f/e.inverse);
+                    if(cost[e.a]>cost[e.b]+length){cost[e.a]=cost[e.b]+length;changed=true;}
+                    if(cost[e.b]>cost[e.a]+length){cost[e.b]=cost[e.a]+length;changed=true;}
+                }
+                if(!changed)break;
+            }
+        }
+    }
 };
 inline const FenLayout& land(const Act& a){
     struct Book {
-        FenLayout plans[256]{};
+        FenLayout plans[511]{};
         Book(){
-            for(int k=0;k<256;++k){
+            for(int k=0;k<=510;++k){
                 auto& m=plans[k];
                 for(int i=0;i<SiteCount;++i)m.sites[i]=SitesAct[i];
                 int j=0;
                 for(auto road:PathsAct)m.paths[j++]=road;
                 if(!k)continue;
+                if(k>255){m.weave(k-255);continue;}
                 // Keep the ford, quay and gate aligned with physical collision.
                 m.sites[2].p={float(k%7-3),float(1+(k*13)%9)};
                 m.sites[5].p={float(-35+(k*5)%12),float(22+(k*7)%9)};
@@ -66,13 +170,37 @@ inline const FenLayout& land(const Act& a){
         }
     };
     static const Book book;
-    return book.plans[a.plan];
+    return book.plans[a.plan+(wildFen(a)?255:0)];
 }
 inline uint8_t fenPlan(uint32_t seed){
     seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;
     return uint8_t(1+seed%255);
 }
 inline bool drownedVault(const Act& a){return (a.plan&1)!=0;}
+inline float marchReach(const Act& a,int site){
+    return site>=1&&site<=3?land(a).sites[site].radius+1.f:marchReach(site);
+}
+inline bool dungeon(const Act& a,int site){return wildFen(a)&&(site==7||(site==6&&drownedVault(a)));}
+inline int hallStep(const Act& a,int site){
+    if(!dungeon(a,site))return 2;
+    const int flags=a.beat[5]>>(2*(site-6));
+    return !(flags&1)?0:!(flags&2)?1:2;
+}
+inline V chamber(const Act& a,int site,int depth){
+    return depth>=2?land(a).sites[site].p:land(a).node[29+2*(site-6)+depth];
+}
+// Three principal roads, and four of the six alternative roads per plan.
+// The short final approach belongs entirely to the guardian.
+inline int roadside(const Act& a,int lane){
+    if(!wildFen(a)||lane==3||(lane>=4&&(lane+a.plan)%3==0))return -1;
+    return (lane+a.plan/3)%3;
+}
+inline V roadsidePoint(const Act& a,int lane){
+    const auto& m=land(a);
+    const auto& e=m.spans[lane*3+1];
+    return {m.node[e.a].x+e.axis.x*.56f,m.node[e.a].y+e.axis.y*.56f};
+}
+inline int roadsideFlag(int lane){return 1<<(lane+4);}
 inline bool cryptKeeper(const Act& a){return (a.plan&2)!=0;}
 inline float fenRadius(const Act& a,int site){
     return site==6&&drownedVault(a)?6.25f:actRadius(site);
@@ -84,7 +212,15 @@ inline bool haunted(const Act& a,int i){return a.plan&&(i+a.plan/5)%supplyCount(
 inline V supplyAt(const Act& a,int i){
     const auto& map=land(a);
     constexpr int roads[]={1,2,4,5,6,7,8};
-    const auto& path=map.paths[roads[(i*3+a.plan)%7]];
+    const int route=roads[(i*3+a.plan)%7];
+    if(wildFen(a)){
+        // A pocket behind the reeds, away from the line between landmarks.
+        const auto& e=map.spans[3*route+1];
+        const auto p=map.node[e.a];
+        const float offset=(e.radius-1.1f)*std::sqrt(e.inverse)*((a.plan+i)%2?1.f:-1.f);
+        return {p.x+.48f*e.axis.x-e.axis.y*offset,p.y+.48f*e.axis.y+e.axis.x*offset};
+    }
+    const auto& path=map.paths[route];
     const V p=map.sites[path.a].p,q=map.sites[path.b].p;
     const float k=.42f+.04f*((a.plan+i)%5);
     return {p.x+(q.x-p.x)*k,p.y+(q.y-p.y)*k};

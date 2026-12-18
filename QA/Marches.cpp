@@ -18,7 +18,7 @@ static void foundation(int seats){
     assert(!team.pick(0,2,0,true)&&!team.pick(0,2,3,true));
     team.controls[0].move={1,0};
     for(int i=0;i<48;++i)team.tick(mask);
-    assert(team.heroes[0].p.x>-53.f);
+    assert(team.heroes[0].p.x>land(team.world.act).sites[0].p.x+1.f);
     team.world.xp=team.world.need;
     team.tick(mask);
     assert(team.heroes[0].gift==Attunement&&team.heroes[1].choice[0]==saved);
@@ -39,7 +39,7 @@ static void rewardsAndChoices(){
     team.begin(54321,ids); // seed with the quiet reliquary
     team.enterAct();
     assert(!drownedVault(team.world.act));
-    team.world.p=team.heroes[0].p=SitesAct[6].p;
+    team.world.p=team.heroes[0].p=land(team.world.act).sites[6].p;
     team.tick(15);
     assert(team.heroes[0].act.taken==64);
     for(int i=1;i<4;++i)assert(team.heroes[i].act.taken==0);
@@ -88,6 +88,7 @@ int main(){
         assert((walkRoom(gate,end,start,.4f).x<Portcullis.x)==(std::abs(dy)<=2));
     }
     assert(crossesWall(gate.act,Portcullis+V{-3,6},Portcullis+V{3,0},.4f));
+    gate.act.terrain=0; // The old crossing remains playable on a restored alpha.5 save.
     assert(!onTrail(gate.act,{-5,-13})&&!onTrail(gate.act,{-20,-18})&&!onTrail(gate.act,{8,-29}));
     for(int i=1;i<4;++i)for(int j=0;j<=20;++j)
         assert(onTrail(gate.act,Backwater[i-1]+(Backwater[i]-Backwater[i-1])*(j*.05f),.4f));
@@ -111,14 +112,14 @@ int main(){
     assert(view.p.x<Portcullis.x-1&&view.act.live[4]==0);
     printf("OK 12 dash/blink approaches and recovery from an invalid position\n");
     printf("OK wall sweep, closed/lifting/open centre, return and hidden ford\n");
-    for(auto road:land(view.act).paths){
-        auto p=land(view.act).sites[road.a].p,q=land(view.act).sites[road.b].p;
+    for(auto road:land(view.act).spans){
+        auto p=land(view.act).node[road.a],q=land(view.act).node[road.b];
         for(int j=0;j<=100;++j){
             V at=p+(q-p)*(.01f*j);
             assert(onTrail(view.act,at,.4f)&&len2(constrainRoom(view,at,.4f)-at)<.001f);
         }
     }
-    for(int i=-80;i<=80;++i)for(int j=-48;j<=48;++j){
+    for(int i=-196;i<=80;++i)for(int j=-134;j<=134;++j){
         V at=constrainRoom(view,{float(i),float(j)},.4f);
         assert(onTrail(view.act,at,.399f));
     }
@@ -143,5 +144,5 @@ int main(){
     hurt(view,20,16);
     assert(view.hp<life);
     printf("OK split party, local guardian shot, remote mini-boss mobile and vulnerable\n");
-    printf("phase2: 9 mapped roads + ford, 15617 projections, simultaneous separated encounters OK\n");
+    printf("phase2: 34 mapped spans, 74513 projections, simultaneous separated encounters OK\n");
 }

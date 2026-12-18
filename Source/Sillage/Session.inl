@@ -1,7 +1,7 @@
 // Commands are complete, repeated input samples. Edge counters make a
 // retransmitted dodge or spell idempotent. No position or damage from clients.
 void mark(int seat,flight::V p,double now){
-    if(now-lastPing[seat]<1.25||p.x*p.x+p.y*p.y>8100)return;
+    if(now-lastPing[seat]<1.25||p.x*p.x+p.y*p.y>57600)return;
     lastPing[seat]=now;
     state.marker=p;state.pingOwner=seat;state.pingTime=3.5f;
 }

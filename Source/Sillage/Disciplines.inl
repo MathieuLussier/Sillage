@@ -48,12 +48,19 @@ void dashDisciplines(Run& r){
         break;
     case 7:
         if(r.talent(1))markRing(r,r.p,3,2);
-        if(r.talent(4)&&r.power.ticks)protect(r,2);
+        if(r.talent(4)){
+            int reaped=0;
+            for(int j=0;j<r.nEnemies&&reaped<3;++j){
+                const auto& e=r.enemies[j];
+                if(e.hp>0&&e.mark>0&&len2(e.p-r.p)<=9)++reaped;
+            }
+            protect(r,2.f*reaped);
+        }
         break;
     case 8:
         for(auto& pet:r.skill.minions)if(pet.life>0){
             if(r.talent(1))protect(r,1);
-            if(r.talent(4))decay(pet.wait,.25f);
+            if(r.talent(4))decay(pet.wait,.4f);
         }
         break;
     }

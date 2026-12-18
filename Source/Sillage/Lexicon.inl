@@ -9,7 +9,7 @@ int runeOf(const FString& source)const{
     const FString w=source.ToLower();
     auto root=[&](const TCHAR* part){return w.Contains(part,ESearchCase::CaseSensitive);};
     if(root(TEXT("brûl"))||root(TEXT("burn"))||root(TEXT("ignit"))||root(TEXT("embras"))||w==TEXT("feu")||w==TEXT("fire."))return Flame;
-    if(root(TEXT("givr"))||root(TEXT("chill"))||root(TEXT("gelé"))||root(TEXT("gèl"))||root(TEXT("glac")))return Frost;
+    if(root(TEXT("givr"))||root(TEXT("chill"))||root(TEXT("gelé"))||root(TEXT("gèl"))||root(TEXT("glac"))||root(TEXT("frozen")))return Frost;
     if(root(TEXT("marqu"))||(root(TEXT("mark"))&&!root(TEXT("marker"))&&!root(TEXT("market"))))return Brand;
     if(root(TEXT("éclair"))||root(TEXT("foudre"))||root(TEXT("lightning")))return StormBolt;
     if(root(TEXT("shield"))||root(TEXT("bouclier")))return Guard;
@@ -18,7 +18,7 @@ int runeOf(const FString& source)const{
     if(root(TEXT("recharge"))||root(TEXT("cooldown")))return Recovery;
     if(root(TEXT("skelet"))||root(TEXT("squelet"))||root(TEXT("ossuai"))||root(TEXT("ossuar")))return LegionSign;
     if(root(TEXT("silenc")))return Silenced;
-    if(root(TEXT("heal"))||root(TEXT("soin"))||root(TEXT("soign"))||w==TEXT("hp")||w==TEXT("pv"))return Life;
+    if((root(TEXT("heal"))&&!root(TEXT("health")))||root(TEXT("soin"))||root(TEXT("soign"))||w==TEXT("hp")||w==TEXT("pv"))return Life;
     if(w==TEXT("shift")||w==TEXT("maj"))return TechniqueSign;
     if(root(TEXT("pouvoir"))||w==TEXT("power"))return Spell;
     return 0;
@@ -112,16 +112,20 @@ FString runeText(int t,const flight::Run& a,int id=-1,int next=0)const{
     case StormBolt:return id==38?lang(TEXT("Only your own lightning triggers Conductor. Try Thunderstorm."),TEXT("Seuls vos éclairs activent Conducteur. Essayez Orage.")):
         lang(TEXT("Jumps up to 15 m from each hit. Conductor adds Burn and Mark."),TEXT("Rebondit sur 15 m par impact. Conducteur ajoute Brûlure et Marque."));
     case Guard:return a.pending==9?lang(TEXT("Your oath prevents all shield gain."),TEXT("Votre serment empêche de gagner du bouclier.")):
-        lang(TEXT("Absorbs up to 60 damage. Late Survival hits partly bypass it."),TEXT("Absorbe jusqu’à 60 dégâts. En Survie avancée, une partie le traverse."));
-    case Precision:return FString(lang(TEXT("Base damage ×2.1. Auto "),TEXT("Dégâts de base ×2,1. Auto ")))+measure(100*flight::critChance(a,false))+lang(TEXT("%  •  Manual "),TEXT(" %  •  Manuel "))+measure(100*flight::critChance(a,true))+TEXT("%");
+        lang(TEXT("Absorbs incoming damage before you lose HP. Maximum 60 shield."),TEXT("Absorbe les dégâts avant vos PV. Maximum de 60 points de bouclier."));
+    case Precision:return FString(lang(TEXT("Shots ×2.1, melee ×2. Auto "),TEXT("Tirs ×2,1, mêlée ×2. Auto ")))+measure(100*flight::critChance(a,false))+lang(TEXT("%  •  Manual "),TEXT(" %  •  Manuel "))+measure(100*flight::critChance(a,true))+TEXT("%");
     case Roll:return measure(rank(21)?rank(21)*.01f:.34f)+lang(TEXT(" s of invulnerability. Dodge through bodies and shots."),TEXT(" s d’invulnérabilité. Traversez la horde et les tirs."));
     case Recovery:return lang(TEXT("Time until you can cast again. Each ability has its own timer."),TEXT("Délai avant de relancer. Chaque capacité a son propre délai."));
     case Spell:return fr(flight::Powers[a.pilot].name)+TEXT("  •  ")+measure(flight::powerDelay(a))+lang(TEXT(" s cooldown. Use "),TEXT(" s de recharge. Touche "))+bind(Power);
     case TechniqueSign:return fr(flight::Skills[a.pilot].name)+TEXT("  •  ")+shiftKey()+TEXT("  •  ")+measure(flight::techniqueDelay(a))+lang(TEXT(" s cooldown."),TEXT(" s de recharge."));
-    case LegionSign:return shiftKey()+lang(TEXT(" detonates skeletons. Expiry and replacement do not."),TEXT(" déclenche les explosions. Aucun effet à l’expiration ou au remplacement."));
+    case LegionSign:
+        if(a.resonance.has(flight::LastRites))return lang(TEXT("Last Rites makes expiring or sacrificed skeletons explode for 36 damage within 3 m."),TEXT("Derniers rites déclenche 36 dégâts sur 3 m à l’expiration ou au sacrifice d’un squelette."));
+        if(a.pilot!=8)return lang(TEXT("Summoned skeletons fight for 4 s. You can command up to five."),TEXT("Les squelettes invoqués combattent 4 s. Vous pouvez en avoir jusqu’à cinq."));
+        return shiftKey()+lang(TEXT(" triggers each skeleton’s blast. Summon up to five."),TEXT(" déclenche une onde par squelette. Limite de cinq squelettes."));
     case Silenced:return lang(TEXT("Weapon attacks stop. Your power still works and deals double damage."),TEXT("Arme bloquée. Votre pouvoir reste actif et frappe deux fois plus fort."));
     default:return id==46?lang(TEXT("Regeneration starts below 35% HP and stops at the threshold."),TEXT("Régénération sous 35 % des PV. Elle cesse au seuil.")):
-        lang(TEXT("Healing stops at maximum HP. It cannot revive a fallen ally."),TEXT("Les soins s’arrêtent aux PV max. Ils ne raniment pas un allié."));
+        a.pilot==4&&a.art(0)?lang(TEXT("Overflowing Grace converts your excess healing into shield."),TEXT("Grâce débordante transforme vos soins excédentaires en bouclier.")):
+        lang(TEXT("HP is your health. At zero, you need a revival to keep fighting."),TEXT("Les PV représentent votre vie. À zéro, il faut vous ranimer pour continuer."));
     }
 }
 // A keyword and its miniature carry the same shape on every screen.

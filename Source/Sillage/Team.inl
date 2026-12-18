@@ -107,7 +107,7 @@ void Team::dealPersonal(int seat){
     int allies=0;
     for(int i=0;i<4;++i)if(i!=seat&&(connected&(1<<i)))allies|=elements(heroes[i]);
     h.nFx=0;
-    actHand(h,allies);
+    actHand(h,allies,0,&world);
     votes[seat]=-1;
     emit(world,Level,h.p);
 }
@@ -221,7 +221,9 @@ void Team::tick(int mask){
         int n=0;
         for(int i=0;i<4;++i)n+=(mask>>i)&1;
         if(!n)return;
-        for(int i=0;i<r.nEnemies;++i){
+        // The act director scales each encounter by the heroes on that bank.
+        // A reconnect must not temporarily apply a second, global multiplier.
+        for(int i=0;!r.act.active&&i<r.nEnemies;++i){
             const int type=r.enemies[i].type;
             const float ratio=groupHealth(n,r.act.active,type)/groupHealth(count,r.act.active,type);
             r.enemies[i].hp*=ratio;

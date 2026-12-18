@@ -139,8 +139,8 @@ Lesson baseLesson(const flight::Run& run,const flight::PowerStats& v) const {
                  lang(TEXT("Sacrifice every active skeleton. Each explodes in place for {blast} damage and heals you for {gain} HP. With none left, deal {empty} damage around yourself without healing."),
                       TEXT("Sacrifiez vos squelettes. Chacun explose sur place pour {blast} dégâts et vous rend {gain} PV. Sans squelette, infligez {empty} dégâts autour de vous sans soin."))),
              info(lang(TEXT("{reach} m per blast   •   Overlapping blasts stack"),TEXT("Rayon de {reach} m   •   Les explosions se cumulent")))},
-            lang(TEXT("Let your skeletons reach the pack, then press Shift. Expiring skeletons never explode on their own."),
-                 TEXT("Laissez les squelettes rejoindre le groupe, puis appuyez sur Maj. Ils n’explosent pas à la fin de leur durée de vie."))};
+            lang(TEXT("Let your skeletons reach the pack, then press Shift. Last Rites adds an explosion when they expire or are sacrificed."),
+                 TEXT("Laissez les squelettes approcher, puis appuyez sur Maj. Derniers rites ajoute une explosion à leur disparition ou à leur sacrifice."))};
     }
     }
 }

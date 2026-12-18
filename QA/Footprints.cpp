@@ -123,13 +123,14 @@ int main(int argc,char** argv){
     choose(r,0);step(r,{});
     assert(r.spec==1&&!r.reward&&valid(r));
     std::puts("PASS solo actions while choosing, deferred levels 2 through 5 resolved once in order");
-    const auto next=marchWaypoint(r.act,Backwater[1],3);
+    Act original=r.act;original.terrain=0;
+    const auto next=marchWaypoint(original,Backwater[1],3);
     assert(next.y>Backwater[1].y&&next.x< -20);
     for(int site:{1,2,3,4}){
         r.act.done=14;r.act.next[3]=0;
         for(int i=0;i<SiteCount;++i){
             auto p=land(r.act).sites[i].p;
-            for(int j=0;j<350&&len2(p-land(r.act).sites[site].p)>sq(actRadius(site));++j){
+            for(int j=0;j<1100&&len2(p-land(r.act).sites[site].p)>sq(actRadius(site));++j){
                 auto dir=normal(marchWaypoint(r.act,p,site)-p);
                 p=walkRoom(r,p,p+dir*.45f,.4f);
             }

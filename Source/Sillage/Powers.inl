@@ -94,7 +94,10 @@ void advancePower(Run& r){
             if(len2(r.p-center)<=sq(radius)){
                 heal(r,stats.heal);
                 protect(r,stats.shield);
-            }else if(r.art(3)){
+            }
+            // With the moving halo the hero can never step outside it.
+            // Keep Pilgrim useful after either order of upgrades.
+            if(r.art(3)&&(r.path==1?len2(r.velocity)>1:len2(r.p-center)>sq(radius))){
                 pulse(r,r.p,5,float(r.art(3)));
                 markRing(r,r.p,5,2,false,true);
             }
@@ -143,7 +146,7 @@ void advancePower(Run& r){
             }
             if(k==7){
                 if(e.type<15)e.vel=normal(center-e.p)*21;
-                if(r.path==2)e.mark=4;
+                if(r.path==2)e.mark=higher(e.mark,4.f);
             }
             if(k==3||k==6)e.chill=higher(e.chill,2.6f);
             if(k==4)ignite(r,e,higher(e.burn,u[5]?6.f:3.f));

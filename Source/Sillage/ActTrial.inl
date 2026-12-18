@@ -29,7 +29,7 @@ void ActReel(){
         flight::start(r,{},603711,Stage.closeup?8:views?6:5);
         flight::beginAct(r);
         r.p={flight::land(r.act).sites[1].p.x-14,flight::land(r.act).sites[1].p.y-4};
-        if(Stage.closeup){r.p={-30.1f,7.65f};r.act.started=r.act.done=2;}
+        if(Stage.closeup){r.p=flight::land(r.act).sites[1].p;r.act.started=r.act.done=2;}
         InFlight=true;ui.page=Page::Play;ui.quality=2;d.Options.shake=0;
         d.Options.master=84;d.Options.music=31;d.Options.effects=85;
         Music.recordTick=0;Music.recording.Reset();
@@ -88,6 +88,46 @@ void ActTour(){
         }
         Check(gestures,TEXT("9 distinct Shift and power weapon rotations"));
         Check(!count(FWindStage::GreatBlade)&&held,TEXT("All 9 heroes keep both hands and no back sword across 3 weapon families"));
+        // Pose and batch probes use a detached stage. No synthetic hit, cue
+        // or actor is sent to the active world or to a network peer.
+        bool articulated=true;
+        constexpr int captains[]={11,15,16,17,20};
+        constexpr int bodies[]={FWindStage::Cast11_0,FWindStage::Cast15_0,FWindStage::Cast16_0,
+            FWindStage::Cast17_0,FWindStage::Cast20_0};
+        for(int j=0;j<5;++j){
+            flight::Enemy foe{};
+            foe.type=captains[j];foe.hp=foe.maxHp=500;foe.age=4;
+            for(float draw:{0.f,1.f})
+                sample->Command(foe,FVector::ZeroVector,FQuat::Identity,1,
+                    FLinearColor::White,FLinearColor::Black,draw,0,1);
+            articulated&=count(bodies[j])==2;
+            for(int side=1;side<=2;++side){
+                const auto& arm=sample->batch[bodies[j]+side].Poses;
+                articulated&=arm.Num()==2&&!arm[0].GetRotation().Equals(arm[1].GetRotation(),.04);
+            }
+        }
+        Check(articulated,TEXT("Five champion bodies, ten independently animated arms"));
+        sail::Avatar reaper{};
+        reaper.pilot=7;
+        FWindStage::Motion walking{};
+        auto march=[&](float x,float y){
+            reaper.p={x,y};
+            sample->Mantle(reaper,walking,1.f/60.f,.46f,true);
+        };
+        march(0,0);march(.72f,0);march(.72f,.72f);
+        const auto& wake=walking.balance;
+        const bool bent=wake.samples>=6&&wake.wake[1].Y>.42&&wake.wake[5].X<.51&&FMath::Abs(wake.wake[5].Y)<.001;
+        march(15,15);
+        Check(bent&&wake.samples==1&&wake.fade==0,TEXT("Spectral trail follows a corner and resets on a remote correction"));
+        FWavelet blizzard{};
+        blizzard.fx.kind=flight::PowerWave;blizzard.fx.value=4;
+        blizzard.fx.c={7,1};blizzard.life=.58f;blizzard.t=.17f;
+        int spires=count(FWindStage::RimeSpire);
+        bool growing=sample->Signature(blizzard,1)&&count(FWindStage::RimeSpire)>=spires+7;
+        spires=count(FWindStage::RimeSpire);
+        blizzard.t=.39f;
+        bool scattering=sample->Signature(blizzard,1)&&count(FWindStage::RimeSpire)>spires;
+        Check(growing&&scattering,TEXT("Oracle crystal crown grows then splinters"));
     }
     if(frame==14)Shot(TEXT("home"));
     if(frame==16){
@@ -105,19 +145,21 @@ void ActTour(){
     if(frame==37){
         Check(Music.loadedThemes==FActMusic::Tracks&&Music.Files==FOrchestre::FileCount,TEXT("Act I soundtrack loaded"));
         Check(r.act.active&&d.Active&&flight::valid(r),TEXT("Act I start from menu"));
+        Check(Stage.loam&&Stage.loam->IsVisible()&&Stage.loam->GetNumSections()==1&&Stage.loam->GetMaterial(0)&&
+            Stage.loam->GetMaterial(0)->GetName()==TEXT("M_Tidelands"),TEXT("Marsh terrain and material loaded"));
         Shot(TEXT("arrival"));
     }
     if(frame==45){
         Handle(Action::Suspend);
         auto backup=MakeUnique<FLedger>();
         Check(backup->Open(true)&&backup->Data.Active&&backup->Data.Run.seed==r.seed&&
-            backup->Data.Run.act.active&&backup->Data.Run.act.plan==r.act.plan&&r.act.plan!=0,TEXT("Act I isolated save and reload"));
+            flight::wildFen(backup->Data.Run.act)&&backup->Data.Run.act.active&&backup->Data.Run.act.plan==r.act.plan&&r.act.plan!=0,TEXT("Act I isolated save and reload"));
         Handle(Action::Resume);
         r.p=flight::land(r.act).sites[1].p;
     }
-    if(frame==49){r.p={-30,-1};ui.quality=0;}
+    if(frame==49){r.p=flight::land(r.act).node[11];ui.quality=0;}
     if(frame==51)Shot(TEXT("fork-low"));
-    if(frame==53){r.p={-30,6};ui.quality=2;}
+    if(frame==53){r.p=flight::land(r.act).node[11];ui.quality=2;}
     if(frame==55)Shot(TEXT("fork-return"));
     if(frame==57)r.p=flight::land(r.act).sites[1].p;
     if(frame==62)Shot(TEXT("relay"));
@@ -141,7 +183,14 @@ void ActTour(){
     if(frame==94){Check(!r.reward,TEXT("Explicit confirmation"));r.xp=r.need;}
     if(frame==101)Key(EKeys::Two);
     if(frame==106)Shot(TEXT("passives"));
-    if(frame==116){ui.index=0;Handle(Action::Choose);r.p=flight::land(r.act).sites[7].p;}
+    if(frame==116){ui.index=0;Handle(Action::Choose);r.p=flight::chamber(r.act,7,0);}
+    if(frame==119)Shot(TEXT("gateway"));
+    if(frame==121)r.p=flight::chamber(r.act,7,1);
+    if(frame==125){
+        Check(flight::hallStep(r.act,7)==2&&!(r.act.loot&128),TEXT("Both braziers, no premature dungeon chest"));
+        Shot(TEXT("gallery"));
+    }
+    if(frame==126)r.p=flight::chamber(r.act,7,2);
     if(frame==139)Shot(TEXT("crypt"));
     if(frame==142){
         r.p=flight::land(r.act).sites[2].p;r.act.started=r.act.done=r.act.taken=2;
@@ -152,8 +201,13 @@ void ActTour(){
         r.act.started=r.act.done=r.act.taken=6;
         r.p={32.5f,-1.5f};Shot(TEXT("wall"));
     }
-    if(frame==163)Shot(TEXT("quest"));
-    if(frame==159){r.p=flight::Backwater[1];Shot(TEXT("ford"));}
+    if(frame==163){
+        r.p=flight::chamber(r.act,7,2);r.act.done|=128;r.act.started|=128;r.act.loot|=128;
+        r.act.beat[5]=12;r.act.cache[7]=r.p;r.act.cache[7].y+=r.p.y>0?9.15f:-9.15f;
+        Shot(TEXT("quest"));
+    }
+    if(frame==166)Shot(TEXT("treasure"));
+    if(frame==159){r.p=flight::land(r.act).node[27];Shot(TEXT("ford"));}
     if(frame==168){
         flight::start(r,d.Profile,91321,5);flight::beginAct(r);
         r.act.started=r.act.done=r.act.taken=494;

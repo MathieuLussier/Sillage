@@ -11,7 +11,10 @@ void rime(Run& r,V centre,float radius){
     emit(r,PowerWave,centre,radius);
     for(int i=0;i<r.nEnemies;++i){
         auto& target=r.enemies[i];
-        if(target.hp>0&&len2(target.p-centre)<=sq(radius+target.r))target.chill=higher(target.chill,2.f);
+        if(target.hp>0&&len2(target.p-centre)<=sq(radius+target.r)){
+            target.chill=higher(target.chill,2.f);
+            fuse(r,target);
+        }
     }
 }
 void raiseEchoes(Run& r,V at,int countPets){
@@ -114,6 +117,7 @@ void relicCast(Run& r){
             if(e.hp>0&&e.burn>0&&len2(e.p-r.p)<=sq(reach)){
                 e.mark=higher(e.mark,4.f);
                 emit(r,Spark,e.p);
+                fuse(r,e);
             }
         }
     }

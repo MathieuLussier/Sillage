@@ -11,14 +11,14 @@ inline int focusRanks(const Run& r){
 }
 inline float techniqueDelay(const Run& r){return Skills[r.pilot].cooldown/(1+.055f*focusRanks(r));}
 inline bool conductor(const Run& r){
-    return r.pilot==3||(r.pilot==0&&(r.spec==2||r.art(3)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
+    return r.pilot==3||(r.pilot==0&&(r.spec==2||r.art(3)||r.talent(8)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
         design(r.gear.pieces[5])==3||design(r.gear.pieces[1])==1;
 }
 inline int elements(const Run& r){
     auto u=r.perks;
     bool charged=u[38]&&conductor(r);
     bool flame=(r.pilot==1&&r.spec==2)||(r.pilot==5&&r.spec==1)||(r.pilot==2&&r.path==1)||r.pilot==4||r.weapon==Emberbrand||u[5]||u[17]||u[45]||charged;
-    bool cold=r.biome==3||r.pilot==3||(r.pilot==1&&r.path==1)||(r.pilot==5&&r.spec==2)||r.pilot==6||r.armour==Frostmail||(r.pilot==1&&r.spec==1)||u[6]||u[18]||u[31];
+    bool cold=(!r.act.active&&r.biome==3)||r.pilot==3||(r.pilot==1&&r.path==1)||(r.pilot==5&&r.spec==2)||r.pilot==6||r.armour==Frostmail||(r.pilot==1&&r.spec==1)||u[6]||u[18]||u[31];
     bool mark=r.pilot==2||r.pilot==1||r.pilot==7||u[9]||u[31]||charged||(cold&&r.pilot==5);
     const int k=r.pilot;
     flame|=r.charm==8||(k==0&&r.talent(9))||(k==1&&r.talent(11))||(k==5&&r.talent(6))||(k==8&&r.talent(11));
@@ -36,9 +36,20 @@ inline int elements(const Run& r){
     flame|=r.resonance.has(Firefly)||design(gear[0])==1||design(gear[2])==1||design(gear[3])==1;
     cold|=r.resonance.has(BlackIce)||design(gear[0])==2||design(gear[3])==2||design(gear[4])==2;
     mark|=r.resonance.has(BlackIce)||design(gear[1])==3||design(gear[2])==3||design(gear[3])==3||(flame&&design(gear[5])==1);
+    mark|=cold&&k==5;
     return flame+2*cold+4*mark;
 }
 inline int needs(int i){return i==35?1:i==36?2:i==37?3:i==39?5:0;}
+// Mark and Chill on the target are shared. Pyromancy multiplies the
+// caster's own Burn ticks, and Conductor listens to the caster's bolts.
+inline bool hasCardSource(const Run& hero,int id,int own,int allies){
+    if(id==38)return conductor(hero);
+    if(id==39)allies&=4;
+    return !(needs(id)&~(own|allies));
+}
+inline bool hasCardSource(const Run& hero,int id,int allies){
+    return hasCardSource(hero,id,elements(hero),allies);
+}
 // Shared by the fixed-step simulation, transport, world and HUD. No save layout changes.
 constexpr int fxRank(int k){
     return k==BoneBurst?5:k==PowerCast||k==Major?4:

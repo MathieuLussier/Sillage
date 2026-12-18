@@ -36,7 +36,7 @@ void guideControls(const flight::Run& hero){
         lang(TEXT("Dodge in the direction you’re moving to pass through enemies and briefly avoid damage."),TEXT("Esquivez dans le sens de votre déplacement. Vous pouvez traverser les ennemis et éviter brièvement les dégâts.")));
     guideControl(3,bind(Power),fr(flight::Powers[k].name),powers[k],flight::powerDelay(hero));
     const auto& skill=flight::Skills[k];
-    guideControl(4,shiftKey(),fr(skill.name),(hero.spec||k==8||(k==0&&hero.pending==9))?explain(hero,flight::powerStats(hero)).shift.effect:fr(skill.details),flight::techniqueDelay(hero));
+    guideControl(4,shiftKey(),fr(skill.name),(hero.spec||k==8||(k==0&&hero.pending==9)||(k==6&&hero.talent(4)))?explain(hero,flight::powerStats(hero)).shift.effect:fr(skill.details),flight::techniqueDelay(hero));
 }
 void guideEntry(int index,const FString& name,const FString& help,int symbol,Color accent){
     const float y=240+132.f*index;
@@ -48,6 +48,10 @@ void guideEntry(int index,const FString& name,const FString& help,int symbol,Col
     case 7: star(571,y+65,22,accent);break;
     case 8: ring(571,y+65,20,accent,4,0,2);star(571,y+65,13,accent);break;
     case 9: arrow(565,y+65,1,accent,13);arrow(578,y+65,1,accent,13);break;
+    case 10:case 11:case 12:
+        runeIcon(symbol==11?Frost:Flame,557,y+65,.87f);
+        runeIcon(symbol==10?Frost:Brand,585,y+65,.87f);
+        break;
     default:modeIcon(571,y+65,symbol,accent);break;
     }
     label(name,640,y+32,27,accent,0,824);
@@ -57,22 +61,22 @@ void guideEntry(int index,const FString& name,const FString& help,int symbol,Col
 }
 void guideArena(){
     guideEntry(0,lang(TEXT("Open the road"),TEXT("Ouvrir la voie")),
-        lang(TEXT("Follow the gold road. Survive the assaults, kill the wardens at the Crossroads and defeat the captains to open the gate."),
-             TEXT("Suivez la voie dorée. Repoussez les assauts, tuez les sentinelles au Carrefour puis les capitaines pour ouvrir la herse.")),0,amber);
+        lang(TEXT("Follow the lanterns through the marsh. Repel the assaults, defeat the wardens and kill the captains to open the gate."),
+             TEXT("Suivez les lanternes dans le marais. Repoussez les assauts, battez les sentinelles puis les capitaines pour ouvrir la herse.")),0,amber);
     guideEntry(1,lang(TEXT("Break the siege"),TEXT("Briser le siège")),
         lang(TEXT("Fight anywhere on the island. The counter tracks incoming packs. Clear the last defenders to advance. The crypt alone needs a hero inside the seal."),
              TEXT("Combattez sur toute l’île. Le compteur suit les assauts. Battez les derniers défenseurs pour avancer. Seule la crypte exige de rester dans le sceau.")),8,jade);
     guideEntry(2,lang(TEXT("Signals on the ground"),TEXT("Signaux au sol")),
-        lang(TEXT("Step out of red circles before they burst. The nearest threat appears above your hero. Save a dodge for a way through the crowd."),
-             TEXT("Quittez les cercles rouges avant l’explosion. Un avertissement apparaît sur votre héros. Gardez une esquive pour traverser la foule.")),9,ember);
+        lang(TEXT("Leave red zones before impact. A timer above your hero warns of the nearest threat. Save a dodge to get through the crowd."),
+             TEXT("Sortez du rouge avant l’impact. Le compte à rebours sur votre héros signale le danger proche. Gardez une esquive pour traverser la foule.")),9,ember);
     guideEntry(3,lang(TEXT("Silence    /    Why did my weapon stop?"),TEXT("Silence    /    Pourquoi mon arme s’arrête-t-elle ?")),
         lang(TEXT("A purple Silence warning blocks normal attacks, even when aiming. Your main power deals double damage. Dodge and Shift still work."),
              TEXT("L’alerte violette de silence bloque les tirs, même en visant. Les dégâts du pouvoir doublent. L’esquive et Maj restent disponibles.")),5,hex(0xd8aaff));
 }
 void guideGrowth(){
     guideEntry(0,lang(TEXT("Level up    /    Choose your card"),TEXT("Gain de niveau    /    Choisir une carte")),
-        lang(TEXT("Combat and kills grant XP. Click or press 1–3 to select or clear a card. Press Enter to confirm. Spells stop appearing at rank III."),
-             TEXT("Combat et éliminations donnent de l’XP. Clic ou 1 à 3 pour choisir ou retirer une carte. Entrée pour confirmer. Au rang III, le sort ne revient plus.")),7,jade);
+        lang(TEXT("Your weapon marks a class art. Diamonds show the offered rank. Click or press 1–3 to select or clear. Enter confirms. Max rank III."),
+             TEXT("Votre arme signale un art de classe. Les losanges indiquent le rang. Clic ou 1–3 pour choisir ou retirer. Entrée confirme. Rang max III.")),7,jade);
     guideEntry(1,lang(TEXT("Levels 3 and 7    /    Resonance"),TEXT("Niveaux 3 et 7    /    Résonance")),
         lang(TEXT("Choose one passive for each of the two hexagons. Effects combine automatically. Hover over a hexagon to review your choice."),
              TEXT("Choisissez un passif pour chaque hexagone. Les effets compatibles se combinent automatiquement. Survolez un hexagone pour relire son effet.")),8,amber);
@@ -85,11 +89,11 @@ void guideGrowth(){
 }
 void guideDepths(){
     guideEntry(0,lang(TEXT("Side roads"),TEXT("Chemins de traverse")),
-        lang(TEXT("Routes change each run. Crossed blades mark a mini-boss. Walk up to supply chests. A skull warns of an ambush."),
-             TEXT("Les routes varient. Les lames croisées signalent un mini-boss. Approchez des coffres de ravitaillement. Un crâne annonce une embuscade.")),1,jade);
+        lang(TEXT("Crossed blades mark mini-bosses. Search the reeds near pink flowers for supplies. A skull warns of an ambush."),
+             TEXT("Lames croisées pour les mini-boss. Fouillez les roseaux près des fleurs roses. Un crâne annonce une embuscade.")),1,jade);
     guideEntry(1,lang(TEXT("The sunken crypt"),TEXT("La crypte engloutie")),
-        lang(TEXT("Hold the crypt seal for 12 s and clear the room for 24 HP. If the ossuary appears, break its three locks."),
-             TEXT("Tenez le sceau 12 s et videz la crypte pour récupérer 24 PV. Si l’ossuaire apparaît, brisez ses trois verrous.")),8,amber);
+        lang(TEXT("The second brazier grants 28 shield nearby. Hold the seal for 12 s or break three locks. Clear the room and open your chest."),
+             TEXT("Le second brasier donne 28 de bouclier à proximité. Tenez le sceau 12 s ou brisez trois verrous. Videz la salle et ouvrez le coffre.")),8,amber);
     guideEntry(2,lang(TEXT("Personal finds"),TEXT("Trouvailles personnelles")),
         lang(TEXT("On a detour each hero must approach their own drop. Beacons and the guardian send gear to the entire party. Defeat the guardian to keep it."),
              TEXT("En détour, rejoignez chacun votre butin. Les relais et le gardien donnent une pièce à tout le groupe. Battez le gardien pour les garder.")),3,amber);
@@ -97,13 +101,27 @@ void guideDepths(){
         lang(TEXT("Combine Burn, Chill or Mark on one enemy. Both powers stay active. Fusions recover in 1.6 s per hero, 0.8 s per target for the same pair."),
              TEXT("Mêlez feu, givre ou marque. Les pouvoirs restent actifs. Une fusion par héros toutes les 1,6 s. Même duo sur une cible toutes les 0,8 s.")),4,jade);
 }
+void guideFusions(){
+    guideEntry(0,lang(TEXT("Two effects on the same target"),TEXT("Deux effets sur la même cible")),
+        lang(TEXT("Your effects and your allies’ combine automatically within 3 m. You keep both powers. Cooldown per hero 1.6 s, per target for the same pair 0.8 s."),
+             TEXT("Vos effets et ceux des alliés se combinent sur 3 m. Vos pouvoirs restent actifs. Délai de 1,6 s par héros et 0,8 s par duo sur une cible.")),7,jade);
+    guideEntry(1,lang(TEXT("Steam burst    /    Burn + Chill"),TEXT("Choc thermique    /    Brûlure + Givre")),
+        lang(TEXT("The blast deals 48 base damage and pushes ordinary enemies away. If all three effects are active, this pair takes priority."),
+             TEXT("L’explosion inflige 48 dégâts de base et repousse les ennemis ordinaires. Si les trois effets sont présents, ce duo a la priorité.")),10,amber);
+    guideEntry(2,lang(TEXT("Star prison    /    Chill + Mark"),TEXT("Prison astrale    /    Givre + Marque")),
+        lang(TEXT("Deal 26 base damage and apply Chill for 3 s. Interrupt ordinary enemies mid-charge."),
+             TEXT("Infligez 26 dégâts de base et appliquez Givre pendant 3 s. La prison interrompt la charge des ennemis ordinaires.")),11,hex(0x96dfff));
+    guideEntry(3,lang(TEXT("Soul fire    /    Burn + Mark"),TEXT("Feu des âmes    /    Brûlure + Marque")),
+        lang(TEXT("Deal 20 base damage. Enemies not already burning catch fire for 3 s. Gain 2 shield per enemy hit, up to 6."),
+             TEXT("Infligez 20 dégâts de base. Les cibles encore indemnes de feu brûlent 3 s. Gagnez 2 de bouclier par ennemi touché, jusqu’à 6.")),12,hex(0xffb3ad));
+}
 void guideModes(){
     guideEntry(0,lang(TEXT("Act I    /    The Gloamfen"),TEXT("Acte I    /    Les Marais du Crépuscule")),
-        lang(TEXT("Start a solo run or use Multiplayer for 2–4 players. Explore side roads for extra XP and gear or head straight to the beacons."),
-             TEXT("Lancez une partie solo ou choisissez Multijoueur à 2–4 joueurs. Explorez les détours pour gagner XP et butin ou filez vers les relais.")),0,amber);
+        lang(TEXT("Each beacon heals you. In solo the third restores full HP. Detours grant extra XP and gear. In co-op, nearby heroes set the assault size."),
+             TEXT("Chaque relais soigne. En solo le troisième rend tous les PV. Les détours donnent XP et butin. En coop, les assauts suivent l’effectif local.")),0,amber);
     guideEntry(1,lang(TEXT("M    /    Field map"),TEXT("M    /    Carte du terrain")),
-        lang(TEXT("Your marker is white. Follow the solid gold road or try a dotted path. Hover over a landmark to see its name and distance."),
-             TEXT("Votre marqueur est blanc. Suivez la route dorée ou les pointillés d’un détour. Survolez un lieu pour voir son nom et sa distance.")),1,jade);
+        lang(TEXT("Follow the gold trail on the map. Arches mark dungeons. Hover over a landmark for its name and distance."),
+             TEXT("Suivez le tracé doré sur la carte. Les arches indiquent les donjons. Survolez un lieu pour voir son nom et sa distance.")),1,jade);
     guideEntry(2,lang(TEXT("Save and resume"),TEXT("Sauvegarder et reprendre")),
         lang(TEXT("In solo, save from Esc. In co-op, enable Host checkpoints in Settings before you host. Resume privately with the original party."),
              TEXT("En solo, sauvegardez via Échap. En coop, activez la sauvegarde de l’hôte dans Réglages avant de créer le salon. Reprenez en privé avec le même groupe.")),2,amber);
@@ -116,8 +134,8 @@ void guideParty(){
         lang(TEXT("New online parties are public. Press V before hosting or in the lobby to switch to private. Choose Join for the list or paste a code."),
              TEXT("Les nouveaux salons sont publics. V passe en privé avant la création ou au salon. Rejoindre ouvre la liste ou permet de coller un code.")),2,amber);
     guideEntry(1,lang(TEXT("Shared XP, individual upgrades"),TEXT("XP partagée, améliorations personnelles")),
-        lang(TEXT("Hover over a medallion. Click or use 1–3 to select or clear. Enter confirms. Esc folds, Tab reopens. Combat continues."),
-             TEXT("Survolez un médaillon. Clic ou 1–3 pour sélectionner ou retirer. Entrée confirme. Échap replie, Tab rouvre. Le combat continue.")),4,jade);
+        lang(TEXT("Hover over a medallion. Click or use 1–3 to select or clear. Enter confirms. Esc hides, Tab reopens. Combat continues."),
+             TEXT("Survolez un médaillon. Clic ou 1–3 pour sélectionner ou retirer. Entrée confirme. Échap masque, Tab rouvre. Le combat continue.")),4,jade);
     guideEntry(2,lang(TEXT("E    /    Revive an ally"),TEXT("E    /    Ranimer un allié")),
         lang(TEXT("Within 30 s, stand beside your ally and hold E for 2 s without dodging. They return with 40% HP. Lighting a beacon also revives fallen allies."),
              TEXT("Vous avez 30 s pour aider. Près de l’allié, maintenez E pendant 2 s sans esquiver. Il revient avec 40 % de ses PV. Allumer un relais le relève aussi.")),7,amber);
@@ -167,27 +185,28 @@ void guide(){
         lang(TEXT("Map and saves"),TEXT("Carte et sauvegardes")),
         lang(TEXT("Co-op"),TEXT("Coopération")),
         lang(TEXT("Gear and talents"),TEXT("Butin et talents")),
-        lang(TEXT("Exploration"),TEXT("Exploration"))
+        lang(TEXT("Exploration"),TEXT("Exploration")),
+        lang(TEXT("Fusions"),TEXT("Fusions"))
     };
     constexpr int total=UE_ARRAY_COUNT(topics);
     int section=(u.guideSection+total+dy+int(u.key==EKeys::Tab))%total;
     const int number=digit(u.key);
     if(number>=1&&number<=total)section=number-1;
-    for(int i=0;i<total;++i)if(hit(88,240+i*77,390,68))section=i;
+    for(int i=0;i<total;++i)if(hit(88,240+i*67,390,60))section=i;
     if(section!=u.guideSection){u.guideSection=section;u.sound=1;}
     for(int i=0;i<total;++i){
-        const float y=240+77.f*i;
+        const float y=240+67.f*i;
         const bool active=section==i;
         const Color accent=active?ink:amber;
-        tablet(88,y,390,68,active?gilding:opacity(deep,.96f),active||over(88,y,390,68)?amber:brass);
-        if(active)fade(97,y+6,371,56,opacity(amber,.8f),opacity(gilding,.5f));
-        if(i==1)barredBlade(137,y+34,20,accent);
+        tablet(88,y,390,60,active?gilding:opacity(deep,.96f),active||over(88,y,390,60)?amber:brass);
+        if(active)fade(97,y+6,371,48,opacity(amber,.8f),opacity(gilding,.5f));
+        if(i==1)barredBlade(137,y+30,20,accent);
         else{
-            constexpr int icons[]={0,0,4,1,2,3,1};
-            modeIcon(137,y+34,icons[i],accent);
+            constexpr int icons[]={0,0,4,1,2,3,1,4};
+            modeIcon(137,y+30,icons[i],accent);
         }
-        label(topics[i],185,y+34,26,active?ink:pearl,0,232);
-        label(num(i+1),445,y+34,21,active?ink:fog,.5f);
+        label(topics[i],185,y+30,26,active?ink:pearl,0,232);
+        label(num(i+1),445,y+30,21,active?ink:fog,.5f);
     }
     tablet(505,240,1006,530,opacity(deep,.96f),brass);
     u.guideWrap=0;
@@ -200,9 +219,10 @@ void guide(){
     case 4:guideParty();break;
     case 5:guideLoadout();break;
     case 6:guideDepths();break;
+    case 7:guideFusions();break;
     }
     if(!tipName.IsEmpty())tipRun=&hero;
-    label(lang(TEXT("1–7    Choose a topic     /     Scroll to browse"),TEXT("1–7    Choisir une rubrique     /     Molette    Parcourir")),678,837,22,fog,.5f,681);
+    label(lang(TEXT("1–8    Choose a topic     /     Scroll to browse"),TEXT("1–8    Choisir une rubrique     /     Molette    Parcourir")),678,837,22,fog,.5f,681);
     inspectButton(1057,812,453);
     if(back()||u.key==EKeys::G){
         if(online){u.partyGuide=false;u.sound=2;}

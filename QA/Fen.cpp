@@ -28,7 +28,7 @@ int main(){
         for(int site=1;site<SiteCount;++site)for(int i=0;i<SiteCount;++i){
             auto p=land(r.act).sites[i].p;
             const auto target=land(r.act).sites[site].p;
-            for(int j=0;j<510&&len2(p-target)>sq(fenRadius(r.act,site));++j){
+            for(int j=0;j<1100&&len2(p-target)>sq(fenRadius(r.act,site));++j){
                 auto dir=normal(marchWaypoint(r.act,p,site)-p);
                 p=walkRoom(r,p,p+dir*.45f,.4f);
             }
@@ -47,6 +47,15 @@ int main(){
         for(int site:{5,6,7,8}){
             start(r,profile,21,6);beginAct(r);r.act.plan=uint8_t(k);
             r.p=land(r.act).sites[site].p;r.act.patrol=55;
+            if(dungeon(r.act,site)){
+                step(r,{});assert(!(r.act.started&(1<<site))&&!(r.act.loot&(1<<site)));
+                for(int room=0;room<2;++room){
+                    r.p=chamber(r.act,site,room);step(r,{});
+                    assert(hallStep(r.act,site)==room+1&&!(r.act.loot&(1<<site)));
+                    for(int n=0;n<r.nEnemies;++n)r.enemies[n].hp=0;
+                }
+                r.p=land(r.act).sites[site].p;
+            }
             const int bit=1<<site;
             for(int n=0;n<900&&!(r.act.done&bit);++n){
                 r.invuln=2;r.p=land(r.act).sites[site].p;
@@ -57,6 +66,10 @@ int main(){
                     if(r.act.origins[j]==site&&r.enemies[j].type>=15)++guardians;
                     r.enemies[j].hp=0;
                 }
+            }
+            if(dungeon(r.act,site)){
+                assert((r.act.loot&(1<<site))&&!(r.act.taken&(1<<site)));
+                assert(onTrail(r.act,r.act.cache[site],.6f));
             }
             if(site==6)locks=r.act.beat[6];
             if((r.act.done&bit)&&!(r.act.taken&bit)){
@@ -73,6 +86,7 @@ int main(){
     for(int size=2;size<=4;++size){
         team.begin(5294,ids);team.enterAct();
         team.connected=(1<<size)-1;team.count=size;
+        team.world.fire=9;for(auto& hero:team.heroes)hero.fire=9; // Keep the ambush alive for the count.
         const auto& a=team.world.act;
         int slot=0;while(!haunted(a,slot))++slot;
         for(int seat=0;seat<size;++seat){
@@ -90,6 +104,49 @@ int main(){
         team.view(1,view);
         assert(view.act.plan==a.plan&&(view.act.beat[0]&(1<<slot))&&team.world.nEnemies==2);
     }
+    // Split the party, light the first brazier with the guest and complete
+    // the second without them. A reconnect restores the unclaimed reward.
+    for(int seats=2;seats<=4;++seats)for(int id:{6,7}){
+        int mask=(1<<seats)-1,bit=1<<id;
+        unsigned seed=37;
+        while(!(fenPlan(seed)&1))++seed;
+        team.begin(seed,ids);team.enterAct();
+        auto& w=team.world;
+        w.act.patrol=120;
+        team.heroes[1].p=chamber(w.act,id,0);
+        team.tick(mask);
+        assert(hallStep(w.act,id)==1);
+        w.p=chamber(w.act,id,1);
+        team.tick(1);
+        assert(hallStep(w.act,id)==2&&!(w.act.loot&bit));
+        w.p=chamber(w.act,id,2);
+        for(int j=0;j<960&&!(w.act.done&bit);++j){
+            w.invuln=5;
+            for(int n=0;n<w.nEnemies;++n)w.enemies[n].hp=0;
+            team.tick(1);
+        }
+        assert((w.act.loot&bit)&&!w.act.live[id]);
+        w.p=w.act.cache[id];team.tick(1);
+        team.tick(mask);
+        for(int seat=0;seat<seats;++seat){
+            team.view(seat,view);
+            assert(valid(view)&&hallStep(view.act,id)==2);
+            assert(bool(view.act.taken&bit)==(seat==0));
+            assert(bool(view.act.loot&bit)==(seat!=0));
+        }
+        for(int seat=1;seat<seats;++seat)team.heroes[seat].p=w.p;
+        team.tick(mask);team.tick(1);team.tick(mask);
+        for(int seat=0;seat<seats;++seat){
+            team.view(seat,view);
+            assert(valid(view)&&(view.act.taken&bit)&&!(view.act.loot&bit));
+            int receipt=0;Profile owner{};Collection inventory{};
+            assert(!bankAct(view,inventory,owner,receipt)&&receipt==0);
+            view.act.done|=16;view.route.ending=1;
+            assert(bankAct(view,inventory,owner,receipt)&&receipt==bit);
+            assert(!bankAct(view,inventory,owner,receipt));
+        }
+    }
+    std::puts("PASS split party 2/3/4, both dungeons, reconnect and one personal receipt only on victory");
     start(r,profile,9,6);beginAct(r);
     auto& guard=r.enemies[0];
     guard={};guard.uid=1;guard.type=5;guard.hp=guard.maxHp=500;guard.p=r.p+V{1,0};guard.dir={-1,0};

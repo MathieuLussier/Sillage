@@ -12,9 +12,11 @@ static FVector marchLamp(const flight::Run& r,int site,int index){
     return pt(flight::land(r.act).sites[site].p)+radial(degrees[site-1][index]*(UE_PI/180.f),flight::actRadius(site)+.37f);
 }
 
+#include "Wetlands.inl"
 void FWindStage::Marches(const flight::Run& r)
 {
     using namespace flight;
+    if(wildFen(r.act)){Wetlands(r);return;}
     const FVector up=FVector::UpVector;
     const C bronze=ink(0x986440), chalk=ink(0xb1a378), basalt=ink(0x223644);
     const C clay=ink(0x59484a), slate=ink(0x47616a);
@@ -494,6 +496,46 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
     const auto up=FVector::UpVector;
     const auto eye=pt(r.p);
     const C lit=ink(0x66ebc6,1.34f),unlit=ink(0x918172),amber=ink(0xffc963,1.54f);
+    // The first brazier breaks the lintel. Keep the two solid jambs
+    // visible at the exact same anchors without masking the ambush.
+    if(wildFen(act)){
+        const auto& map=land(act);
+        int first=3;
+        for(int site:{6,7})if(dungeon(act,site)){
+            const auto& post=map.solids[first];
+            const auto centre=(pt(post.p)+pt(map.solids[first+1].p))*.5;
+            if((centre-eye).SizeSquared()<40*40){
+                if(!hallStep(act,site)){
+                    Show(MarshGate,centre-up*.11,1.23,silk,black,pt(post.axis).Rotation());
+                }else for(int k=first;k<first+2;++k){
+                    const auto base=pt(map.solids[k].p);
+                    Show(Obelisk,base-up*.16,FVector(1.08,1.08,.56),silk,lit*.06f,pt(post.axis).Rotation());
+                    Show(Glimmer,base+up*1.49,1.86,lit*.61f);
+                }
+            }
+            first+=4;
+        }
+    }
+    // Swim trails and small rings never share the red attack geometry.
+    if(wildFen(act)&&quality){
+        const int wx=FMath::FloorToInt(eye.X/4.),wy=FMath::FloorToInt(eye.Y/4.);
+        for(int x=wx-3;x<=wx+4;++x)for(int y=wy-5;y<=wy+5;++y){
+            const auto p=FVector(4*x+1.47*FMath::Sin(2.5*y),4*y+.56*FMath::Cos(5.1*x),-.56);
+            const float phase=FMath::Frac(time*.22f+.49f*x+.37f*y+30.f);
+            const float sun=FMath::Sin(phase*UE_PI);
+            const float wind=FMath::Sin(time*1.77f+x*.73f+y);
+            const bool water=!onTrail(act,{float(p.X),float(p.Y)},-1.f);
+            if(water){
+                if((x+y)%3==0)Show(Edge,p+up*.02,FVector(.52,1.03,1)*(.12+phase),ink(0x59cfd0,.51f*sun));
+                for(int k=0;k<3;++k)Show(Needle,p+FVector(.22*k,.34*wind+.27*k,.03),
+                    FVector(.023,(.23+.17*k)*sun+.04,1),ink(0x73ddd4,(.36f+.15f*k)*sun),black,spin(8*wind));
+            }else if((x+3*y)%5==0&&effects>.12f){
+                const auto light=p+FVector(1.3*wind,.86*FMath::Sin(2*phase*UE_PI),1.28+sun);
+                Show(Glimmer,light,.66,ink(0xffde63,.42f*sun));
+                Show(Gem,light,.18,ink(0xffeca6,1.3f*sun));
+            }
+        }
+    }
     // Low ground fog stretches across the inlets. Lantern and moon pools
     // are additive so a silhouette can still occlude a pool of light.
     Show(Glimmer,eye+up*.028,FVector(6.1,5.8,1),ink(0xffdc96,.32f));
@@ -565,12 +607,23 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
     for(int i=1;i<SiteCount;++i){
         const int bit=1<<i;
         const auto center=pt(land(r.act).sites[i].p);
-        if((center-eye).SizeSquared()>45*45)continue;
+        if((center-eye).SizeSquared()>52*52)continue;
         const bool finished=(act.done&bit)!=0;
         const bool opened=i==1||i>4||(act.done&(bit>>1));
         const bool awake=(act.started&bit)!=0;
         const float reach=fenRadius(act,i);
         const float phase=time*1.81f+i;
+        if(dungeon(act,i)){
+            for(int hall=0;hall<2;++hall){
+                const auto lamp=pt(chamber(act,i,hall));
+                const bool raised=hallStep(act,i)>hall;
+                const C tint=raised?lit:hallStep(act,i)==hall?amber:unlit;
+                Show(Brazier,lamp,.85,silk,tint*.12f);
+                Show(Glimmer,lamp+up*1.12,2.43,tint*.68f);
+                if(!raised&&hallStep(act,i)==hall)Show(Reliquary,lamp+up*(2.3+.19*FMath::Sin(time*3)),.91,silk,tint*.56f,spin(67*time));
+            }
+            if(hallStep(act,i)<2)continue;
+        }
         // Warm entry circle, then the actual area that keeps the encounter alive.
         // Inner ticks turn mint with progress. Never give away the hidden crossing.
         if(i==6&&drownedVault(act)&&!finished&&(center-eye).SizeSquared()<144){
@@ -584,10 +637,10 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             }
         }
         if(opened&&!finished&&i!=6&&(!awake||i<=3||i==7)){
-            const float boundary=awake?marchReach(i):reach;
+            const float boundary=awake?marchReach(act,i):reach;
             const auto rim=(i<=4?amber:lit)*(.88f+.12f*FMath::Cos(phase));
-            Show(Edge,center+up*.094,boundary,rim*1.34f);
-            Show(Edge,center+up*.093,boundary-.115,rim*.58f);
+            if(!wildFen(act)||i==7)Show(Edge,center+up*.094,boundary,rim*1.34f);
+            if(!wildFen(act))Show(Edge,center+up*.093,boundary-.115,rim*.58f);
             for(int n=0;n<24;++n){
                 const float a=n*UE_TWO_PI/24;
                 const bool majorTick=n%3==0;
@@ -608,7 +661,7 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         if(i<=3||i==7){
             const auto hue=finished?lit:opened?(i==7?ink(0x90cfff):amber):unlit;
             if(i==7)Show(Edge,center+up*.016,reach,hue);
-            if(i<4&&finished){
+            if(i<4&&finished&&!wildFen(act)){
                 const auto road=pt(land(r.act).sites[i+1].p)-center;
                 for(int k=1;k<8;++k){
                     const auto mark=center+road*(k*.115);
@@ -668,19 +721,19 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
                 Show(Edge,center+up*.016,reach,halo);
                 Show(Diadem,center+up*(.86+.19*FMath::Sin(phase)),1.67,silk,halo*.38f,spin(20*time));
             }
-        }else if(i==6&&!drownedVault(act)&&!finished&&(center-eye).SizeSquared()<64){
+        }else if(i==6&&!drownedVault(act)&&!finished&&(center-eye).SizeSquared()<(wildFen(act)?18.:64.)){
             Show(Coffer,center,1.22,silk,amber*.062f);
             Show(Edge,center+up*.016,reach,amber);
             Show(Gem,center+up*(1.71+.14*FMath::Sin(phase)),2.21,amber,black,spin(time*40));
         }else if(!awake&&(i==5||i==8)){
-            Show(Seal,center+up*.016,reach,ink(0xb9996f));
+            if(!wildFen(act))Show(Seal,center+up*.016,reach,ink(0xb9996f));
             Show(GreatBlade,center+up*1.77,2.12,silk,amber*.34f,FRotator(156,time*26,0));
         }
     }
     for(int j=0;j<supplyCount(act);++j){
         if(act.beat[0]&(1<<j))continue;
         const auto root=pt(supplyAt(act,j));
-        if((eye-root).SizeSquared()>289)continue;
+        if((eye-root).SizeSquared()>(wildFen(act)?4.25*4.25:289.))continue;
         const bool danger=haunted(act,j)&&!(act.beat[8]&(1<<j));
         const C tone=danger?ink(0xd486fa):lit;
         Show(Coffer,root,.62,silk,tone*.15f);
@@ -698,12 +751,16 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         constexpr int hues[]={0xf6ebcf,0x56f6ac,0x63caff,0xc18aff,0xffba39};
         const auto hue=ink(hues[gradeIndex],1.55f);
         const auto root=pt(act.cache[i]);
-        if(i==6&&(root-eye).SizeSquared()>64)continue;
+        if(i==6&&!dungeon(act,i)&&(root-eye).SizeSquared()>64)continue;
         const float phase=time*(1.95f+gradeIndex*.31f)+i;
+        if(dungeon(act,i)){
+            Show(Glimmer,root+up*.34,3.7,hue*.6f);
+            Show(Bolt,root+up*1.89,FVector(.072,.072,2.1),hue);
+        }
         Show(Coffer,root,.88,silk,hue*.082f);
         Show(Ring,root+up*.058,1.01,hue);
         Show(Edge,root+up*.036,2.5,hue*.64f);
-        Show(Gem,root+up*(1.42+.11*FMath::Sin(phase)),2.68,hue,black,spin(phase*42));
+        Show(Reliquary,root+up*(1.42+.11*FMath::Sin(phase)),1.14,hue,black,spin(phase*42));
         for(int j=0;j<=gradeIndex;++j){
             const float a=(j-gradeIndex*.5f)*.39f;
             Show(Bolt,root+up*(1.98+.14*FMath::Cos(a))+FVector(0,a,0),FVector(.101,.101,.18),hue);
@@ -771,6 +828,7 @@ void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
     // Pilots' lanterns. Their feet and the projected light stay over water.
     // A bend of the inlet can hide a light, never move it into the road.
     if(entrance<0||entrance>=1.f)for(int site:{0,1,3,5,6,7,8}){
+        if(dungeon(r.act,site))continue;
         const auto& island=land(r.act).sites[site];
         const auto shore=pt(island.p);
         if((shore-listener).SizeSquared()>38*38)continue;

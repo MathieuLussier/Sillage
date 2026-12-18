@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.5.5** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.6** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.5).
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.6).
 
 ## Suivre une partie dans le code
 
@@ -17,11 +17,19 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
-Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20055. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
+Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20060. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
 
-## Vérifier les changements de l’alpha.5.5
+## Explorer l’alpha.6
 
-[Disciplines](QA/Disciplines.cpp) contrôle les 4 096 masques, les choix de branches et les réactions élémentaires. [ClassDraft](QA/ClassDraft.cpp) vérifie la place des arts de chaque héros dans les offres. [PracticeRuns](QA/PracticeRuns.cpp) compare 324 parties automatisées. [Playback](QA/Playback.cpp) rejoue les arrivées d’événements et le déplacement des monstres.
+[Changements depuis l’alpha.5.5](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.5...v2.0.0-alpha.6). Un nouveau départ crée un marais étendu avec un ou deux donjons. [Wetlands](QA/Wetlands.cpp) compare les surfaces de collision sur 255 paires de plans. [Fen](QA/Fen.cpp) vérifie les trajets, les brasiers, les récompenses et les reconnexions. Le rendu du terrain se trouve dans [Wetlands.inl](Source/Sillage/Wetlands.inl).
+
+[Buildings](QA/Buildings.cpp) teste les maisons, les arches et les obstacles. [Roads](QA/Roads.cpp) vérifie sept rencontres de chemin par plan. [VaultStone](Source/Sillage/VaultStone.inl) dessine les salles souterraines. [Pressure](QA/Pressure.cpp) mesure la densité des combats et les intervalles entre les niveaux pour chaque taille de groupe.
+
+[Confrontations](QA/Confrontations.cpp) rejoue des combats isolés. [PracticeRuns](QA/PracticeRuns.cpp) simule 444 parties de un à quatre joueurs. Ces scénarios automatisés servent à comparer les versions et demandent une validation par des joueurs.
+
+## Changements de l’alpha.5.5
+
+[Disciplines](QA/Disciplines.cpp) contrôle les 4 096 masques, les choix de branches et les réactions élémentaires. [ClassDraft](QA/ClassDraft.cpp) vérifie la place des arts de chaque héros dans les offres. [PracticeRuns](QA/PracticeRuns.cpp) comparait 324 parties automatisées dans cette version. [Playback](QA/Playback.cpp) rejoue les arrivées d’événements et le déplacement des monstres.
 
 ## Changements de l’alpha.5.4
 
@@ -40,6 +48,8 @@ Les tests [Marches](QA/Marches.cpp) couvrent les esquives et les téléportation
 Depuis la racine sous Windows, utiliser PowerShell 7, Visual Studio 2022 avec les outils C++ x64 et Python 3. Les tests C++ écrivent dans le dossier local ignoré par Git.
 
 ~~~powershell
+./QA/CombatCheck.ps1 -Suite Wetlands
+./QA/CombatCheck.ps1 -Suite Confrontations
 ./QA/CombatCheck.ps1 -Suite Fen
 ./QA/CombatCheck.ps1 -Suite FrostPair
 ./QA/CombatCheck.ps1 -Suite Footprints

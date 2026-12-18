@@ -15,8 +15,10 @@ void GuideTrial(){
     }
     if(frame==10)Shot(TEXT("guideHome"));
     if(frame==11){
-        flight::start(r,d.Profile,502,5);
-        flight::start(d.other,d.Profile,503,8);flight::embark(d.other);
+        // The 2.0 home screen resumes slot 1 (Act I), never the old wave slot.
+        ui.campaign=true;d.singleCampaign=1;
+        flight::start(r,d.Profile,502,5);flight::beginAct(r);
+        flight::start(d.other,d.Profile,503,8);
         d.Active=d.otherActive=1;ui.suspended=true;
     }
     if(frame==14)Key(EKeys::T);
@@ -66,11 +68,11 @@ void GuideTrial(){
     }
     if(frame==47){Check(ui.page==Page::Tree&&ui.treeHero==5,TEXT("home talent button"));Key(EKeys::T);}
     if(frame==51)click(1376,711);
-    if(frame>=54&&frame<124){
-        int index=(frame-54)/5,part=(frame-54)%5;
+    if(frame>=54&&frame<118){
+        int index=(frame-54)/4,part=(frame-54)%4;
         if(!part){
-            d.Options.french=index>=7;
-            if(index==7){
+            d.Options.french=index>=8;
+            if(index==8){
                 FCStringAnsi::Strcpy(d.Options.keys[sail::Up],"Z");
                 FCStringAnsi::Strcpy(d.Options.keys[sail::Left],"Q");
                 FCStringAnsi::Strcpy(d.Options.keys[sail::Power],"F");
@@ -82,7 +84,7 @@ void GuideTrial(){
         }
         if(part==3){
             Log(FString::Printf(TEXT("TOPIC section=%d french=%d rows=%d"),ui.guideSection,int(d.Options.french),ui.guideWrap));
-            Check(ui.page==Page::Guide&&ui.guideSection==index%7&&ui.guideWrap>0&&ui.guideWrap<=2,TEXT("bilingual combat guide fits"));
+            Check(ui.page==Page::Guide&&ui.guideSection==index%8&&ui.guideWrap>0&&ui.guideWrap<=2,TEXT("bilingual combat guide fits"));
             Shot(*FString::Printf(TEXT("topic%02d"),index));
         }
     }
@@ -113,7 +115,7 @@ void GuideTrial(){
     if(frame==209)Key(EKeys::Escape);
     if(frame==212)Key(EKeys::G);
     if(frame==215){
-        Check(ui.page==Page::Guide&&ui.back==Page::Pause&&r.talents==0&&r.seed==502,TEXT("solo guide keeps original run"));
+        Check(ui.page==Page::Guide&&ui.back==Page::Pause&&r.talents==0&&r.seed==502&&r.act.active,TEXT("solo guide keeps original run"));
         Shot(TEXT("guidePaused"));Key(EKeys::P);
     }
     if(frame==218){Check(ui.inspectPowers&&ui.page==Page::Guide,TEXT("paused guide opens live power details"));Key(EKeys::Escape);}

@@ -1,0 +1,167 @@
+// Driven by replicated attack clocks and pose counters. These silhouettes
+// never predict hits or turn a visual target into a gameplay target.
+void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,float size,
+    FLinearColor tint,FLinearColor bias,float draw,float strike,float effects)
+{
+    const int type=foe.type;
+    const int first=type==11?Cast11_0:type==15?Cast15_0:type==16?Cast16_0:type==17?Cast17_0:Cast20_0;
+    // World-space articulation after body rotation. Coordinates come from
+    // normalized Fleet vertices, so the same joint follows every scale.
+    const FVector shoulder=type==11?FVector(0,.33153,1.81513):type==15?FVector(0,.26197,.94938):
+        type==16?FVector(.017,.44256,1.33):type==17?FVector(.02218,.21473,1.39132):FVector(0,.23960,1.34353);
+    const FVector grip=type==11?FVector(.44,.54,1.31):type==15?FVector(.25,.34,.71):
+        type==16?FVector(.25,.65,.73):type==17?FVector(.4,.57,1.4):FVector(.32,.54,1.08);
+    const float beat=foe.age*3+foe.uid*.13f;
+    const float focus=foe.warn>0?1.f:foe.rush>0?0.f:draw;
+    const bool lich=type==20,queen=type==17;
+    const float fury=foe.phase?1.f:0.f;
+    const C flare=type==16?ink(0xff9239,2):queen?ink(0x91fff0,2):type==11?ink(0xe496ff,2):
+        lich?(foe.hp<.3f*foe.maxHp?ink(0xffac55,2):ink(0x67ffdb,2)):ink(0xff745a,2);
+    Show(first,origin,size,tint,bias,torso.Rotator());
+    for(int side:{-1,1}){
+        auto socket=shoulder,hand=grip;
+        socket.Y*=side;hand.Y*=side;
+        const float sway=FMath::Sin(beat+side*.87f);
+        FRotator angle(0,0,0);
+        if(type==16)angle=FRotator(77*focus-17*strike+6*sway,side*12*focus,side*17*focus);
+        if(type==15){
+            const float chop=((foe.action&1)?side:-side)>0?1.f:.36f;
+            angle=FRotator((86*focus-35*strike)*chop+11*sway,side*(22*focus-44*strike)*chop,side*15*focus);
+        }
+        if(type==11)angle=FRotator((side>0?42:81)*focus-22*strike+8*sway,side*(23*focus-27*strike),-side*16*focus);
+        if(queen)angle=FRotator(14*sway+47*focus-30*strike,side*(23*focus-39*strike),side*28*focus);
+        if(lich)angle=FRotator(8*sway+(side>0?51:85)*focus-24*strike,side*(31*focus-34*strike),side*(10+18*focus));
+        const FQuat arm=angle.Quaternion();
+        const FVector pivot=origin+torso.RotateVector(socket-arm.RotateVector(socket))*size;
+        const FQuat rot=torso*arm;
+        Show(first+(side>0?2:1),pivot,size,tint,bias+flare*(.14f*focus),rot.Rotator());
+        if(lich&&side>0)hand=FVector(.36,.54,2.14);
+        if(type==11&&side>0)hand=FVector(.60,.54,2.74);
+        const FVector flame=pivot+rot.RotateVector(hand)*size;
+        if(focus>.04f||strike>.04f){
+            const float charge=(focus+.51f*strike)*size;
+            Show(Glimmer,flame,1.83*charge,flare*(.36f+.42f*effects));
+            if(type!=16&&type!=15)
+                Show(Reliquary,flame,.51*charge,silk,flare*.62f,spin(187*foe.age));
+            if(effects>.2f&&quality)
+                Show(Arc,flame,.60*charge,flare,black,FRotator(38,side*209*foe.age,0));
+        }
+        if(lich||queen){
+            // The queen's shroud pours downwards and fans open on the cry.
+            // The king's mantle rises like a pair of funeral standards.
+            const auto back=origin+torso.RotateVector(FVector(-.19,.36*side,1.44))*size;
+            for(int j=0;j<2+quality;++j){
+                float spread=18*j+26*focus;
+                auto silkRot=FRotator(queen?52-11*j:-9+13*j-34*focus,
+                    -side*(29+spread+7*sway),side*(14+38*sway));
+                Show(SoulRibbon,back,FVector(1.29+.12*j+.4*focus,.77,.73)*size,
+                    queen?ink(0x94b4ff):ink(0xffcfda),flare*(.037f+.029f*fury),(torso*silkRot.Quaternion()).Rotator());
+            }
+        }
+    }
+    if(lich&&foe.age>=flight::Entrance){
+        const FVector crown=origin+torso.RotateVector(FVector(-.35,0,2.06))*size;
+        const auto scale=(.62+.18*fury+.19*focus)*size;
+        Show(Arc,crown,scale,gold*.89f,black,FRotator(70,180,foe.age*52));
+        if(quality)Show(Glimmer,crown,scale*2.75,flare*.19f*effects);
+    }
+}
+
+void FWindStage::Mantle(const sail::Avatar& hero,Motion& pose,float dt,float effects,bool remote)
+{
+    auto& trail=pose.balance;
+    const int id=hero.pilot;
+    const float now=trail.breath;
+    const auto pos=pt(hero.p);
+    const float action=FMath::Max(pose.gesture,pose.shift);
+    const float cast=FMath::Sin(UE_PI*action);
+    const float weight=pose.swing*pose.swing;
+    const auto rot=spin(pose.yaw+pose.turn);
+    const auto up=FVector::UpVector;
+    const float gain=remote?.62f:1.f;
+    const int detail=(quality>0&&effects>.11f?1:0)+(quality==2&&effects>.56f?1:0);
+    const float rise=FMath::Sin(now*2.48f)*.09f;
+    auto local=[&](double x,double y,double z){return pos+rot.RotateVector(FVector(x,y,z));};
+    if(id==7){
+        // A staggered wake sampled every 24 cm follows real turns instead
+        // of extrapolating from the current velocity. Replant on correction.
+        const auto previous=trail.wake[0];
+        const auto delta=pos-previous;
+        const float length=float(delta.Size());
+        if(!trail.samples||length>2.8f){
+            trail.samples=1;trail.remainder=trail.fade=0;
+        }else if(dt>0){
+            if(length>.005f){
+                constexpr float spacing=.24f;
+                for(float d=spacing-trail.remainder;d<=length;d+=spacing){
+                    trail.samples=FMath::Min(9,trail.samples+1);
+                    for(int j=trail.samples-1;j>1;--j)trail.wake[j]=trail.wake[j-1];
+                    trail.wake[1]=previous+delta*(d/length);
+                }
+                trail.remainder=FMath::Fmod(length+trail.remainder,spacing);
+                trail.fade=FMath::Min(1.f,trail.fade+length*1.7f);
+            }else{
+                trail.fade=FMath::Max(0.f,trail.fade-dt*2.6f);
+                if(trail.fade<=0)trail.samples=1;
+            }
+        }
+        trail.wake[0]=pos;
+        for(int j=1;j<trail.samples&&detail>0&&trail.fade>.01f;++j){
+            float k=(1-.105f*j)*trail.fade*gain;
+            const auto shadow=trail.wake[j]+up*(.28+.13*j+.17*FMath::Sin(now*7+j*2));
+            Show(Bolt,shadow,FVector(.18,.17,.29)*k,ink(0x110823),black,FRotator(51*j,now*185,49*j));
+            if(detail==2)Show(Glimmer,shadow,1.04*k,ink(0x7831ba,.49f*k));
+        }
+        if(weight>.035f){
+            Show(Glaive,pos+up*(.85+.48*weight),FVector(1.81,1.68,1)*(.86+.17*weight),
+                ink(0xd695ff,1.37f*gain),black,FRotator(-13,pose.yaw+83-165*weight,12));
+        }
+    }
+    if(id==3||id==6){
+        // A tilted orrery for lightning, hovering shards for the oracle.
+        const int n=id==6?3:2;
+        for(int j=0;j<n;++j){
+            float a=now*(id==3?2.39f:.84f)+j*UE_TWO_PI/n;
+            auto gem=pos+radial(a,.82f+.39f*cast)+up*(1.23+.29*FMath::Sin(a*2+now)+.47*cast);
+            if(id==6)Show(RimeSpire,gem,FVector(.13,.11,.53)*(.82+.31*weight),silk*gain,
+                ice*.03f,FRotator(22,a*57.296,0));
+            else Show(Reliquary,gem,.43,ink(0xa782ff,gain),ink(0xc09aff,.41f),FRotator(45,a*57.296,0));
+            if(detail)Show(Glimmer,gem,.83,ink(id==3?0xb681ff:0x82d8ff,.44f*effects));
+        }
+        if(id==3&&detail)Show(Arc,pos+up*1.32,.94,ink(0xd6adff,.91f*gain),black,FRotator(29,125*now,6));
+    }
+    if(id==4){
+        const auto halo=local(-.21,0,2.26+rise+.15*cast);
+        Show(Edge,halo,.47+.19*cast,gold*gain,black,FRotator(29,pose.yaw,0));
+        if(detail)Show(Glimmer,halo,1.76,gold*.28f*effects);
+    }
+    if(id==8){
+        // A will-o'-the-wisp with a skull inhabits the free shoulder.
+        const auto ghost=local(-.23,-.69-.17*cast,1.53+rise+.25*cast);
+        Show(WardenMask,ghost,.66,ink(0xbfffd2,gain),ink(0x42ffad,.23f),spin(178+19*FMath::Sin(now*2)));
+        if(detail)Show(Glimmer,ghost,1.73,ink(0x77ffe1,.47f*effects));
+        Show(SoulRibbon,ghost,FVector(.82,.68,.42),ink(0x85ffec),ink(0x5dffba,.15f),FRotator(74+rise*90,pose.yaw,0));
+    }
+    if(id==0||id==1||id==5){
+        if(weight>.016f&&id!=1){
+            const int side=id==5&&pose.shots%2?-1:1;
+            auto tone=id==0?ink(0x81eaff,1.6f):ink(0xffaf52,1.6f);
+            Show(Arc,pos+up*(.78+.28*weight),1.37+.33*weight,tone*gain*weight,black,
+                FRotator(-9,pose.yaw+side*(79-136*weight),side*22));
+        }
+        if(id!=0&&detail){
+            for(int j=0;j<2+detail;++j){
+                float t=FMath::Frac(now*(id==5?1.42f:.87f)+j*.29f);
+                auto at=local(-.21-.38*t,(j%2?1:-1)*(.48+.27*t),.73+1.26*t);
+                Show(Bolt,at,FVector(.055,.057,.16)*(1-t),j%2?gold:ink(0xff802a,2.2f));
+            }
+        }
+    }
+    if(id==2&&detail){
+        for(int j=0;j<2+detail;++j){
+            const float t=FMath::Frac(now*.91f+.254f*j);
+            auto leaf=local(-.13-t*(.68+pose.stride),(j%2?-1:1)*(.48+.25*FMath::Sin(t*7)),1.47-t*1.28);
+            Show(Plume,leaf,.44*(1-t),ink(0xb5ff91,gain),black,FRotator(180*t,pose.yaw+217*t,359*t));
+        }
+    }
+}

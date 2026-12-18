@@ -12,11 +12,20 @@ static V closestTrail(const Act& act,V point,float margin,bool& inside){
         const float dist=std::sqrt(d2);
         if(dist-radius<bestGap){
             bestGap=dist-radius;
-            best=centre+d*(radius/dist);
+            best=centre+d*((wildFen(act)?higher(0.f,radius-.0002f):radius)/dist);
         }
         return false;
     };
     for(const auto& site:land(act).sites)if(testBank(site.p,site.radius))return point;
+    if(wildFen(act)){
+        auto& map=land(act);
+        for(const auto& arc:map.spans){
+            V a=map.node[arc.a];
+            float t=lower(1.f,higher(0.f,dot(point-a,arc.axis)*arc.inverse));
+            if(testBank(a+arc.axis*t,arc.radius))return point;
+        }
+        return best;
+    }
     for(const auto& road:land(act).paths){
         V a=land(act).sites[road.a].p,d=land(act).sites[road.b].p-a;
         const float t=lower(1.f,higher(0.f,dot(point-a,d)/len2(d)));
@@ -29,14 +38,15 @@ static V closestTrail(const Act& act,V point,float margin,bool& inside){
     }
     return best;
 }
+#include "Buildings.inl"
 bool onTrail(const Act& act,V point,float margin){
     bool inside=false;
     closestTrail(act,point,margin,inside);
-    return inside;
+    return inside&&(margin<0||!inFooting(act,point,margin));
 }
 // Intersect with the full thickness of the curtain wall, not just the
 // destination. A blink and a 60 Hz step must agree at either door jamb.
-bool crossesWall(const Act& act,V from,V to,float margin){
+static bool crossesCurtain(const Act& act,V from,V to,float margin){
     V a=from-Portcullis,b=to-Portcullis;
     if(a.x>b.x){const auto tmp=a;a=b;b=tmp;}
     const float thick=WallDepth+margin-.0001f;
@@ -47,6 +57,9 @@ bool crossesWall(const Act& act,V from,V to,float margin){
     if(lower(y0,y1)>WallSpan+margin||higher(y0,y1)<-WallSpan-margin)return false;
     return !gateOpen(act)||higher(std::abs(y0),std::abs(y1))>GateHalfWidth-margin+.0001f;
 }
+bool crossesWall(const Act& act,V from,V to,float margin){
+    return crossesCurtain(act,from,to,margin)||buildingHit(act,from,to,margin).blocked;
+}
 // Guide the next leg along a traversable road. In particular, from the ford
 // the direct bearing to the next relay points across water. Never reveal the
 // hidden path to someone travelling along the main road.
@@ -56,12 +69,40 @@ V marchWaypoint(const Act& act,V from,int site){
     auto clear=[&](V target){
         if(crossesWall(act,from,target,.4f))return false;
         const V delta=target-from;
-        const int samples=1+int(std::sqrt(len2(delta))*2);
+        const int samples=1+int(std::sqrt(len2(delta))*(wildFen(act)?.75f:2.f));
         for(int j=1;j<=samples;++j)
             if(!onTrail(act,from+delta*(float(j)/samples),.35f))return false;
         return true;
     };
     const V destination=pos(site);
+    if(wildFen(act)){
+        const auto& map=land(act);
+        if(site==4&&!gateOpen(act)&&from.x>25.f&&std::abs(from.y-Portcullis.y)<5.f)return Portcullis;
+        // Both ends of a capsule are reachable from every point inside it.
+        // Bank clearance excludes phantom shortcuts across a thin inlet.
+        float score=1.e6f;
+        V best=destination;
+        auto visit=[&](int n){
+            const V v=map.node[n];
+            float d2=len2(from-v);
+            if(d2<.09f&&n!=site)return;
+            float cost=map.costs[site][n]+std::sqrt(d2);
+            if(cost>=score-.0001f||crossesWall(act,from,v,.4f))return;
+            score=cost;best=v;
+        };
+        if(len2(from-destination)<=sq(map.sites[site].radius)&&!crossesWall(act,from,destination,.4f))return destination;
+        for(const auto& arc:map.spans){
+            V d=from-map.node[arc.a];
+            float t=lower(1.f,higher(0.f,dot(d,arc.axis)*arc.inverse));
+            if(len2(d-arc.axis*t)>sq(arc.radius-.39f))continue;
+            visit(arc.a);visit(arc.b);
+        }
+        for(int n=0;n<SiteCount;++n)if(len2(from-map.node[n])<=sq(map.sites[n].radius-.39f))visit(n);
+        if(score==1.e6f){
+            for(int n=0;n<FenNodes;++n)if(clear(map.node[n]))visit(n);
+        }
+        return best;
+    }
     if(clear(destination))return destination;
     float remaining[N];
     for(auto& cost:remaining)cost=10000;
@@ -87,14 +128,14 @@ V marchWaypoint(const Act& act,V from,int site){
     if(site==4&&!gateOpen(act)&&from.x>land(act).sites[3].p.x-1&&std::abs(from.y-Portcullis.y)<5)return Portcullis;
     return best;
 }
-V walkRoom(const Run& r,V from,V point,float margin){
-    V to=constrainRoom(r,point,margin);
-    if(!r.act.active)return to;
+static V walkBanks(const Run& r,V from,V point,float margin){
+    bool inside=false;
+    V to=closestTrail(r.act,point,margin,inside);
     const float depth=WallDepth+margin,gap=GateHalfWidth-margin;
-    if(!gateOpen(r.act)&&to.x>Portcullis.x-depth&&to.y>-17.5f){
+    if(!gateOpen(r.act)&&to.x>Portcullis.x-depth&&(wildFen(r.act)||to.y>-17.5f)){
         // Also recover early-alpha saves made beyond the locked gate.
         to.x=Portcullis.x-depth;
-    }else if(crossesWall(r.act,from,to,margin)){
+    }else if(crossesCurtain(r.act,from,to,margin)){
         const float start=from.x-Portcullis.x;
         if(std::abs(start)>=depth-.0002f)
             to.x=Portcullis.x+(start<0?-depth:depth);
@@ -114,6 +155,32 @@ V walkRoom(const Run& r,V from,V point,float margin){
         to.y=good;
     }
     return to;
+}
+V walkRoom(const Run& r,V from,V point,float margin){
+    if(!r.act.active)return constrainRoom(r,point,margin);
+    if(!wildFen(r.act))return walkBanks(r,from,point,margin);
+    V to=point;
+    // A correction may start in masonry. Recover on the nearest dry face.
+    if(inFooting(r.act,from,margin))return outsideBuildings(r.act,from,margin);
+    for(int face=0;face<2;++face){
+        // Test the intended ray first. Projecting a blink endpoint out of
+        // water can otherwise shift it onto a different bank behind a wall.
+        auto hit=buildingHit(r.act,from,to,margin);
+        if(!hit.blocked){
+            const auto dry=walkBanks(r,from,to,margin);
+            if(dry.x==to.x&&dry.y==to.y)return to;
+            to=dry;
+            hit=buildingHit(r.act,from,to,margin);
+            if(!hit.blocked)return to;
+        }
+        const V d=to-from;
+        const V stop=from+d*higher(0.f,hit.when-.0004f/higher(.0004f,std::sqrt(len2(d))));
+        if(!onTrail(r.act,stop,margin))return from;
+        const V rest=to-stop;
+        from=stop;
+        to=stop+rest-hit.normal*dot(rest,hit.normal);
+    }
+    return from;
 }
 // Camera, HUD and protection share the authoritative clock. Never select
 // a mini-boss, or take over an explorer's camera elsewhere in the act.
@@ -151,13 +218,13 @@ bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
 }
 int actSource(int site){return site==4?3:site==5||site==8?2:site==6||site==7?1:0;}
 void beginAct(Run& r,int seat){
-    r.act={};r.act.active=true;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
+    r.act={};r.act.active=true;r.act.terrain=0x6fea;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
     r.act.patrol=1.8f;
     r.route={};r.route.active=1;
     r.rules.challenge=0;r.wave=1;r.biome=0;
     r.p=land(r.act).sites[0].p+V{0,(seat==0?0.f:seat==1?-1.6f:seat==2?1.6f:3.2f)};
     r.power.focus=r.p;
-    r.need=r.meta[7]?24.f:30.f;
+    r.need=r.meta[7]?35.f:42.f;
     r.rng=(r.seed^(uint32_t(seat)*0x9e3779b9U))|1u;
     for(int site=1;site<SiteCount;++site){
         int index=0;

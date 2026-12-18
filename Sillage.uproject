@@ -4,6 +4,7 @@
  "Category": "Games",
  "Modules": [ { "Name":"Sillage","Type":"Runtime","LoadingPhase":"Default" } ],
  "Plugins": [
+    {"Name":"ProceduralMeshComponent","Enabled":true},
     {"Name":"AndroidFileServer","Enabled":false},
     {"Name":"OpenImageDenoise","Enabled":false},
     {"Name":"ModelingToolsEditorMode","Enabled":false},

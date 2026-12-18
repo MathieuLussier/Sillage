@@ -87,7 +87,9 @@ PowerStats powerStats(const Run& r){
     constexpr float base[]={.44f,.92f,.34f,1.26f,.38f,.42f,.54f,.34f,.27f};
     constexpr int beats[]={4,6,5,1,5,6,4,4,1};
     const auto& def=Powers[k];
-    float scale=(100+lower(r.level,35)*5.f)*(1+.2f*r.meta[5]);
+    // Early ranks grow gradually. Preview and damage share this curve.
+    const float growth=wildFen(r.act)?3.5f*lower(8,r.level)+5.f*higher(0,lower(35,r.level)-8):lower(r.level,35)*5.f;
+    float scale=(100+growth)*(1+.2f*r.meta[5]);
     if(r.event==SilenceEvent)scale*=2;
     if(r.pending==3)scale*=3;
     if(r.pending==7)scale*=.7f;
@@ -95,7 +97,7 @@ PowerStats powerStats(const Run& r){
     if(k==3&&b==2)scale*=1.65f;
     if(k>=5&&r.talent(5))scale*=1.2f;
     if(setCount(r.gear,3)>=4)scale*=1.25f;
-    scale*=1+.115f*focusRanks(r);
+    scale*=1+(wildFen(r.act)?.085f:.115f)*focusRanks(r);
     float d=scale*base[k];
     PowerStats s{beats[k],def.ticks,powerDelay(r),powerRadius(r),d,d,0,0};
     if(k==0&&b==1)s.beats=6;

@@ -31,6 +31,11 @@ static void measureHands(){
             }
             const int slot=artSlot(r);
             ++dealt;
+            for(int id:r.choice){
+                assert(hasCardSource(r,id,0));
+                if(p==8)assert(id!=29);
+                if(r.hp>=r.maxHp&&!(p==4&&r.art(0)))assert(id!=26&&id!=44&&id!=46&&id!=54);
+            }
             if(slot>=0)++withArt;
             if(slot>=0&&slot<3){
                 ++balanced;
@@ -129,10 +134,88 @@ static void signatures(){
         fuse(r,foe);assert(before==foe.hp);
     }
 }
+static void prerequisites(){
+    auto& r=draftRun;
+    start(r,{},9,6);beginAct(r);
+    assert(elements(r)==2);
+    assert(!hasCardSource(r,37,0)&&hasCardSource(r,37,1));
+    assert(!hasCardSource(r,39,5)); // An ally's own fire can't use our Pyromancy.
+    r.perks[17]=1;
+    assert(!hasCardSource(r,39,0)&&hasCardSource(r,39,4));
+    assert(!hasCardSource(r,38,7));
+    r.perks[30]=1;assert(hasCardSource(r,38,0));
+    start(r,{},9,0);beginAct(r);
+    r.talents=4|32|256;assert(hasCardSource(r,38,0));
+    start(r,{},9,6);beginAct(r);
+    r.talents=1;
+    assert(!readyForHand(r,r,6,elements(r),0));
+    assert(!readyForHand(r,r,26,elements(r),0));
+    r.hp=19;
+    assert(readyForHand(r,r,26,elements(r),0));
+    auto& t=draftParty;
+    const int ids[]={6,4,5,8};
+    t.begin(9,ids);t.enterAct();t.connected=3;t.count=2;
+    t.world.act.started=t.world.act.done=142;
+    for(int i:{48,49,50})assert(!readyForHand(r,t.world,i,elements(r),0));
+    zone(t.world,Shrine,r.p,1,2);
+    assert(readyForHand(r,t.world,48,elements(r),0));
+    assert(!readyForHand(r,t.world,50,elements(r),0));
+    t.world.nZones=0;
+    // A late hand reads the true world progress without copying it into the seat.
+    auto& h=t.heroes[0];
+    t.world.level=2;
+    for(auto& k:h.perks)k=MaxRank;
+    for(int i:{37,48,49,50,59})h.perks[i]=0;
+    h.perks[1]=0;
+    h.perks[5]=h.perks[45]=h.perks[17]=h.perks[38]=MaxRank;
+    t.dealPersonal(0);
+    assert(artSlot(h)>=0);
+    for(int id:h.choice)assert(id!=48&&id!=49&&id!=50);
+    // On a second seat the same enemy keeps its existing, longer burn.
+    auto& w=t.world;
+    group=&t;
+    auto& target=w.enemies[w.nEnemies++];
+    target={};target.hp=target.maxHp=1000;target.uid=1;
+    ignite(w,target,5);t.select(1);
+    ignite(w,target,3);assert(t.igniter[0]==0&&target.burn==5);
+    ignite(w,target,6);assert(t.igniter[0]==1&&target.burn==6);
+    group=nullptr;
+    std::puts("PASS source ownership, connected allies, health, active shrines, team progress and burn attribution.");
+}
+static void identity(){
+    auto& r=draftRun;
+    Input dash{};dash.dash=true;dash.move={1,0};
+    for(int p:{5,6,7,8}){
+        start(r,{},17,p);r.talents=2|16;r.hp=20;r.fire=3;
+        r.waiting=1;spawn(r,0,{1,0});
+        if(p==8)r.skill.minions[0]={{},{1,0},3,.7f};
+        pilot(r,dash);
+        assert(r.hp==(p==5?22.f:20.f));
+        if(p==7)assert(r.shield==2&&r.enemies[0].mark>0);
+        if(p==8)assert(r.shield==1&&r.skill.minions[0].wait<.3f);
+    }
+    start(r,{},17,6);
+    r.talents=2|16|128;r.hp=20;r.dashCD=1.5f;r.waiting=4;
+    for(int i=0;i<4;++i){
+        spawn(r,0,{float(1+i),0});
+        auto& foe=r.enemies[i];foe.hp=foe.maxHp=1000;foe.chill=3;
+    }
+    Input shift{};shift.skill=true;
+    technique(r,shift);
+    assert(r.hp==20&&r.shield==18&&std::abs(r.dashCD-.3f)<.001f);
+    start(r,{},17,4);
+    r.line.ranks[3]=1;r.path=1;r.waiting=1;
+    spawn(r,0,{1,0});auto& foe=r.enemies[0];foe.hp=foe.maxHp=4000;
+    r.velocity={3,0};beginPower(r,{});advancePower(r);
+    assert(foe.mark>0&&foe.burn>0&&r.resonance.fusion==3);
+    std::puts("PASS four personal dodge effects, Shatter cap, moving aura with Day Pilgrim.");
+}
 int main(){
     measureHands();
     depletedDecks();
     parties();
     signatures();
+    prerequisites();
+    identity();
     std::puts("PASS 9 heroes, depleted tiers, four independent drafts and 27 signature fusions.");
 }

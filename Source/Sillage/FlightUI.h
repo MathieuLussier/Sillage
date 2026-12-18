@@ -64,9 +64,12 @@ struct Avatar{
     float blessed=0,aura=0;
     int elements=0,burning=0;
     float reload=0;
+    int shotTraits=0; // Projectiles only. elements describes all available fusion sources.
     static Avatar read(const flight::Run& r,uint32 fired=0,uint32 powers=0){
         return {r.p,r.dir,r.dashTime>0?flight::V{42.f*r.dashDir.x,42.f*r.dashDir.y}:r.velocity,r.power.focus,r.pilot,r.weapon,r.armour,int(r.power.ticks),
-            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),int(r.perks[45]!=0),r.fire};
+            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),int(r.perks[45]!=0),r.fire,
+            ((r.perks[5]||r.weapon==flight::Emberbrand||r.pilot==4)?1:0)|
+            ((r.pilot==6||r.perks[6])?2:0)|(r.perks[7]?4:0)};
     }
 };
 struct Cabin

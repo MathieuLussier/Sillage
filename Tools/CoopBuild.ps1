@@ -1,6 +1,6 @@
 param(
     [string]$UE='C:\Program Files\Epic Games\UE_5.9',
-    [string]$Output='Local\Coop1110',
+    [string]$Output='Local\Act2005',
     [switch]$ArchiveOnly,
     [switch]$Peer2PeerConfirmed
 )

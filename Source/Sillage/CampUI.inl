@@ -31,16 +31,13 @@ void campMenu(){
             label(lang(TEXT("Gather your party and ready up in the lobby."),TEXT("Rassemblez le groupe et confirmez dans le salon.")),800,440,24,fog,.5f,675);
             if(link(535,514,530,lang(TEXT("Open lobby"),TEXT("Ouvrir le salon")))||accept){c.table=c.camp=false;}
         }else{
-            nav(3);
-            for(int j=0;j<2;++j){
-                FString caption=modeName(j==1);
-                if(u.savedWave[j])caption+=FString(lang(TEXT("   •   Resume   "),TEXT("   •   Reprendre   ")))+num(u.savedWave[j]);
-                if(button(j,caption,518,328+85*j,564,64)){
-                    if(p.pilots&(1<<k))u.pilot=k;
-                    c.table=c.camp=false;request(Action::PlaySolo,j);
-                }
+            nav(2);
+            label(actTitle(),800,335,25,jade,.5f,682);
+            if(button(0,FString(TEXT("Solo    /    "))+runAction(),518,397,564,64)){
+                if(p.pilots&(1<<k))u.pilot=k;
+                c.table=c.camp=false;request(Action::PlaySolo,1);
             }
-            if(button(2,lang(TEXT("Host or join"),TEXT("Héberger ou rejoindre")),518,498,564,64,true,jade)){
+            if(button(1,lang(TEXT("Host or join"),TEXT("Héberger ou rejoindre")),518,492,564,64,true,jade)){
                 c.table=c.camp=false;u.focus=0;
             }
         }
@@ -86,7 +83,6 @@ void campMenu(){
     crest(68,60,23,amber);
     title(lang(TEXT("Emberhold"),TEXT("Fort-Braise")),110,59,32,pearl,0,305);
     if(room){
-        if(!u.practice)difficultyLink(1172,104,397,true);
         if(c.host&&!c.local&&!c.resume&&!u.practice){
             if((link(30,104,415,TEXT("V    ")+visibilityText())||u.key==EKeys::V)&&!c.listing)
                 request(Action::Visibility);

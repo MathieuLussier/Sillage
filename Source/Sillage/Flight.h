@@ -9,6 +9,7 @@ constexpr float EventDuration=12.f;
 constexpr int MaxEnemies=180, MaxShots=640, MaxZones=80, MaxFx=192;
 constexpr float Arena=20.f, Dt=1.f/60.f;
 struct V { float x=0,y=0; };
+#include "Act.h"
 struct Text { const char* name; const char* desc; }; // UTF8
 extern const Text Pilots[NPilots], Perks[NPerks], Meta[NMeta], Goals[NGoals], Events[NEvents];
 extern const char* const Regions[5], *const Types[NTypes], *const Elites[8], *const Unlock[NPilots];
@@ -40,6 +41,7 @@ enum SmithAction { Wear, Temper, Salvage, Trade };
 int setCount(const Loadout& g,int house);
 bool legendary(const Loadout& g,int slot);
 uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier=0,int challenge=0);
+uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source);
 int merchantFee(int slot);
 void unlock(Arsenal& a,int bosses,int wave);
 struct Collection {
@@ -103,7 +105,7 @@ struct Zone {
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
 enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate };
 struct Fx { int kind=0; V p{}, b{}, c{}; float value=0; }; // PowerCast origin->focus; PowerWave center and radius; Dash/Chain p->b; Pulse radius value; Impact/Critical damage; Kill/Major radius
-enum Gift { Normal, Evolution, Legendary, Calling, Caravan };
+enum Gift { Normal, Evolution, Legendary, Calling, Caravan, Attunement };
 enum Relic { None, Fang, Comet, Hourglass, Emberbrand, Stormbow, Aegis, Frostmail, Wings, Briars, Chalice, Mend };
 struct Companion { V p{},dir{1,0};float life=0,wait=0; };
 struct Technique { float cooldown=0,active=0; uint32_t uses=0; Companion minions[5]; };
@@ -144,6 +146,7 @@ struct Lineage {
     int streak=0;
 };
 static_assert(sizeof(Lineage)==80);
+#include "Resonance.inl"
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -180,12 +183,15 @@ struct Run {
     float blessed=0;
     RunRules rules;
     Lineage line;
+    Act act;
+    Resonance resonance;
     int stack(int id)const{return id<NPerks?perks[id]:line.ranks[id-NPerks];}
     int art(int i)const{return line.ranks[i]?Arts[pilot][i].amount[line.ranks[i]-1]:0;}
     int rankValue(int id)const{return flight::rankValue(id,perks[id]);}
     const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}
     bool talent(int id) const { return (talents & (1<<id))!=0; }
 };
+bool bankAct(const Run& run,Collection& book,Profile& profile,int& receipt);
 void migrateRanks(Run& r);
 void restoreRun7(Run& r,const void* bytes);
 void restoreRun8(Run& r,const void* bytes);
@@ -238,6 +244,8 @@ struct Team {
     uint16_t shotSerial=0;
     int votes[4]{},answered=0,automatic=0;
     void deal(bool firstLevel=false);
+    void dealPersonal(int seat);
+    void enterAct();
     int options(int seat) const;
     bool vote(int seat,uint32_t round,int slot);
     bool pick(int seat,uint32_t round,int slot,bool confirm);

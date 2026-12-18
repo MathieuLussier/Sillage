@@ -55,11 +55,8 @@ void technique(Run& r,const Input& input){
                 if(group&&!(group->connected&(1<<i)))continue;
                 Run& h=group&&i!=group->current?group->heroes[i]:r;
                 if(h.dead||len2(h.p-r.p)>sq(range))continue;
-                if(h.pilot==8){
-                    bool summoned=false;
-                    for(auto& pet:h.skill.minions)if(pet.life>0)summoned=true;
-                    if(summoned){h.blessed=8;combo(r,4,h.p);}
-                }
+                // The blessing follows all skeletons, including gear echoes.
+                for(const auto& pet:h.skill.minions)if(pet.life>0){h.blessed=8;combo(r,4,h.p);break;}
                 if(&h==&r)heal(r,cure);
                 else{
                     float delta=lower(cure,h.maxHp-h.hp);
@@ -80,6 +77,7 @@ void technique(Run& r,const Input& input){
                 ++active;
                 if(!rule.keep)pet.life=0;
                 pulse(r,pet.p,rule.radius,rule.blast,false,false,BoneBurst,rule.keep?1.f:2.f);
+                if(!rule.keep)funeral(r,pet.p);
                 if(r.charm==8)blaze(r,pet.p,rule.radius,5);
                 if(rule.hp>0)heal(r,rule.hp);
             }
@@ -87,29 +85,38 @@ void technique(Run& r,const Input& input){
             break;
         }
         }
+        // Resolve sacrifice first so brand-new echoes survive this keypress.
+        if(r.resonance.has(TwinSouls))raiseEchoes(r,r.p,1);
     }
     if(r.pilot==0&&s.active>0)
         for(int i=r.nShots-1;i>=0;--i)if(r.shots[i].hostile&&len2(r.shots[i].p-r.p)<=9){
             r.shots[i]=r.shots[--r.nShots];count(r.parries);riposte(r);
         }
-    if(r.pilot!=8)return;
     for(int i=0;i<5;++i){
         auto& pet=s.minions[i];
         if(pet.life<=0)continue;
         if(decay(pet.life)<=0){
             emit(r,PetEnd,pet.p);
+            funeral(r,pet.p);
             if(r.charm==7)for(int sign:{-1,1})shoot(r,pet.p,rot(pet.dir,.8f*sign)*18,66,2,-1,1);
             continue;
         }
         decay(pet.wait);
-        Enemy* target=nearest(r,pet.p);
-        V goal=target?target->p:r.p+angle(i*Tau/(r.spec==1?5:3))*1.6f;
+        Enemy* target=nearest(r,pet.p,-1,25);
+        V goal=target?target->p:r.p+angle(i*Tau/5)*1.6f;
         V delta=goal-pet.p;
         pet.dir=normal(delta,pet.dir);
         float reach=target?target->r+1.1f*(1+.01f*r.rankValue(25)):.1f;
         if(len2(delta)>sq(reach))pet.p=constrainRoom(r,pet.p+pet.dir*lower(12*Dt,std::sqrt(len2(delta))-.04f),.3f);
         else if(target&&pet.wait<=.0001f){
             pet.wait=.75f;
+            if(r.pilot!=8){
+                // Gear echoes share a modest attack. A class power's damage,
+                // hit count and healing budget remain specific to its caster.
+                hit(r,*target,16.f*(r.blessed>0?1.6f:1.f));
+                emit(r,PetStrike,pet.p,1,target->p);
+                continue;
+            }
             if(!(target->powerHit&heroBit())){
                 target->powerHit|=uint16_t(heroBit());
                 ++r.power.hits;r.bestPower=higher(r.bestPower,int(r.power.hits));

@@ -97,7 +97,7 @@ void ossuaryPanel(float x,float b){
         if(u.boneBefore>0)info=FString(rule.keep?lang(TEXT("Kept   "),TEXT("Conservés   ")):lang(TEXT("Sacrificed   "),TEXT("Sacrifiés   ")))+num(u.boneBefore);
         else info=lang(TEXT("Solo pulse"),TEXT("Onde solo"));
     }else{
-        info=num(count)+TEXT(" / ")+num(rule.size);
+        info=num(count)+TEXT(" / ")+num((r.resonance.has(flight::LastRites)||flight::design(r.gear.pieces[0])==3)?5:FMath::Max(rule.size,count));
         if(count)info+=TEXT("   •   ")+decimal(life)+TEXT(" s");
         else info+=lang(TEXT("   •   Pulse"),TEXT("   •   Onde"));
     }
@@ -113,5 +113,276 @@ void ossuaryPanel(float x,float b){
     }
     if(ready&&count&&life<2&&!recent){
         label(shiftKey()+lang(TEXT("   •   Detonate"),TEXT("   •   Détonation")),x+517,b-139,20,amber,.5f,214);
+    }
+}
+
+// The compact chart faces the same way as the field camera: +X up, +Y right.
+// Read coordinates and objective flags from the same snapshot as the world.
+const TCHAR* landmark(int site)const{
+    const TCHAR* names[]={
+        lang(TEXT("Dawn Quay"),TEXT("Port de l’Aube")),
+        lang(TEXT("The Watch"),TEXT("Le Guet")),
+        lang(TEXT("The Crossroads"),TEXT("Le Carrefour")),
+        lang(TEXT("The Ramparts"),TEXT("Les Remparts")),
+        lang(TEXT("The Broken Crown"),TEXT("La Couronne brisée")),
+        lang(TEXT("Red Orchard"),TEXT("Le Verger rouge")),
+        lang(TEXT("The Reliquary"),TEXT("Le Reliquaire")),
+        lang(TEXT("The Sunken Crypt"),TEXT("La Crypte engloutie")),
+        lang(TEXT("The Spears"),TEXT("Les Lances"))};
+    static_assert(UE_ARRAY_COUNT(names)==flight::SiteCount);
+    return names[site];
+}
+float marchDistance(flight::V at)const{
+    return FMath::Sqrt(FMath::Square(r.p.x-at.x)+FMath::Square(r.p.y-at.y));
+}
+void marchChart(float x,float y,int goal){
+    const auto& a=r.act;
+    constexpr float w=198,h=272;
+    const bool hot=over(x,y,w,h);
+    tablet(x,y,w,h,opacity(ink,hot?.94f:.76f),opacity(brass,.84f));
+    const float cx=x+w*.5f,cy=y+h*.5f;
+    auto place=[cx,cy](flight::V p){return XY(cx+1.99f*p.y,cy-1.76f*p.x);};
+    const float pulse=.5f+.5f*FMath::Cos(3*u.time);
+    for(const auto& path:flight::PathsAct){
+        const auto from=place(flight::SitesAct[path.a].p),to=place(flight::SitesAct[path.b].p);
+        const bool main=path.b<=4;
+        line(from,to,opacity(main?amber:jade,main?.32f:.18f),main?9:5);
+        if(main)line(from,to,opacity(amber,path.b<=goal?.94f:.46f),2);
+        else for(int i=0;i<8;++i)line(from+(to-from)*(i/8.),from+(to-from)*((i+.55)/8.),opacity(jade,.79f),1.35f);
+    }
+    int hover=-1;
+    for(int i=0;i<flight::SiteCount;++i){
+        const auto point=place(flight::SitesAct[i].p);
+        const float xx=point.X,yy=point.Y;
+        const bool clear=i==0||(a.done&(1<<i));
+        const bool loot=a.loot&(1<<i);
+        const bool selectedSite=over(xx-13,yy-13,26,26);
+        const Color tone=selectedSite?pearl:loot?rarityColor(a.quality[i]):clear?jade:i>4?jade:i==goal?gilding:brass;
+        if(i==goal)ring(xx,yy,14+2*pulse,opacity(amber,.5f+.45f*pulse),28,0,1.5f);
+        if(selectedSite)hover=i;
+        diamond(xx,yy,12,ink);
+        if(loot||(i==6&&!clear)){
+            box(xx-7,yy-4,14,10,tone);box(xx-5,yy-2,10,6,ink);box(xx-7,yy-7,14,2,tone);diamond(xx,yy,2.6f,tone);
+        }else if(clear){
+            diamond(xx,yy,8,azure);
+            line({xx-5,yy},{xx-1,yy+4},tone,2.3f);line({xx-1,yy+4},{xx+5,yy-4},tone,2.3f);
+        }else if(i==4)crest(xx,yy,11,tone);
+        else if(i==7){ring(xx,yy,10,tone,6,0,2);diamond(xx,yy,3,tone);}
+        else if(i>4){
+            line({xx-6,yy-6},{xx+6,yy+6},tone,2.4f);line({xx+6,yy-6},{xx-6,yy+6},tone,2.4f);
+        }else{
+            ring(xx,yy,9,tone,4,0,2);
+            if(a.started&(1<<i))diamond(xx,yy,4,tone);
+        }
+    }
+    auto& c=u.lobby;
+    if(c.playing)for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i))){
+        const auto& hero=c.party[i].pose;
+        const auto point=place(hero.p);
+        const Color ally=hero.hp>0?hex(0x85d4ff):ember;
+        diamond(point.X,point.Y,7,ink);diamond(point.X,point.Y,5,ally);
+        if(over(point.X-7,point.Y-7,14,14))label(c.party[i].name,x-11,point.Y,19,ally,1,151);
+    }
+    if(c.playing&&(u.networkPrefs&2)&&c.pingTime>0&&c.pingOwner>=0){
+        const auto point=place(c.marker);
+        star(point.X,point.Y,8,jade);ring(point.X,point.Y,10+4*pulse,jade,16,0,1.25f);
+    }
+    const auto player=place(r.p);
+    diamond(player.X,player.Y,7,ink);diamond(player.X,player.Y,5,pearl);
+    ring(player.X,player.Y,7,pearl,16,0,1.6f);
+    if(hover>=0){
+        const int bit=1<<hover;
+        const auto* hint=(a.loot&bit)?lang(TEXT("Unclaimed gear"),TEXT("Butin à ramasser")):
+            (!hover||(a.done&bit))?lang(TEXT("Cleared"),TEXT("Terminé")):
+            hover==4?lang(TEXT("Guardian"),TEXT("Gardien")):
+            hover==6?lang(TEXT("Chest"),TEXT("Coffre")):
+            hover==7?lang(TEXT("Dungeon"),TEXT("Donjon")):
+            hover>4?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):lang(TEXT("Beacon"),TEXT("Relais"));
+        const float yy=y+h+9;
+        tablet(x-63,yy,w+63,69,opacity(ink,.96f),brass);
+        label(landmark(hover),x+w-15,yy+21,22,pearl,1,w+34);
+        label(FString(hint)+TEXT("   •   ")+num(FMath::RoundToInt(marchDistance(flight::SitesAct[hover].p)))+TEXT(" m"),
+              x+w-15,yy+48,20,hover>4?jade:amber,1,w+34);
+    }
+}
+void actNavigation(float t,float y,float b){
+    const auto& a=r.act;
+    int goal=1;
+    while(goal<4&&(a.done&(1<<goal)))++goal;
+    int site=goal;
+    float nearest=17;
+    for(int i=5;i<flight::SiteCount;++i){
+        float d=marchDistance(flight::SitesAct[i].p);
+        if((a.done&(1<<i))||d>=nearest)continue;
+        site=i;nearest=d;
+    }
+    const float x=t-386;
+    const float dist=marchDistance(flight::SitesAct[site].p);
+    const bool optional=site>4;
+    const bool started=a.started&(1<<site);
+    const bool holding=site<4||site==7;
+    const float holdRadius=flight::actRadius(site);
+    const Color tone=optional?jade:amber;
+    const float percent=FMath::Clamp(a.progress[site],0.f,1.f);
+    tablet(x,y-10,398,129,opacity(ink,.89f),opacity(tone,.85f));
+    fade(x+10,y-5,329,36,opacity(tone,.12f),opacity(tone,0));
+    label(optional?lang(TEXT("DETOUR"),TEXT("DÉTOUR")):modeName(true),x+19,y+13,19,tone);
+    label(clockLabel(r.seconds),t-9,y+13,20,fog,1,101);
+    for(int j=1;j<=3;++j){
+        const float px=x+125+j*24;
+        if(j>1)line({px-18,y+13},{px-6,y+13},brass);
+        diamond(px,y+13,6,(a.done&(1<<j))?jade:j==goal?amber:brass);
+        if(!(a.done&(1<<j)))diamond(px,y+13,3,ink);
+    }
+    crest(x+226,y+13,10,goal==4?amber:brass);
+    title(landmark(site),x+19,y+47,25,pearl,0,287);
+    label(num(FMath::RoundToInt(dist))+TEXT(" m"),t-9,y+47,22,tone,1,67);
+    FString task;
+    if(site==6)task=lang(TEXT("Approach the chest"),TEXT("Approchez du coffre"));
+    else if(holding){
+        if((!started||dist>holdRadius)&&percent<1.f)task=site==7?
+            lang(TEXT("Enter the crypt"),TEXT("Entrez dans la crypte")):
+            lang(TEXT("Reach the golden circle"),TEXT("Rejoignez le cercle doré"));
+        else if(percent<1.f&&a.live[site]<18)task=lang(TEXT("Hold the circle"),TEXT("Tenez le cercle"));
+        else task=lang(TEXT("Defeat the defenders"),TEXT("Éliminez les défenseurs"));
+        if(started&&a.live[site]>0)task+=TEXT("   •   ")+num(a.live[site])+lang(TEXT(" left"),TEXT(" restants"));
+    }else if(site==4)task=started?lang(TEXT("Defeat the guardian"),TEXT("Terrassez le gardien")):
+        lang(TEXT("Approach the crown"),TEXT("Rejoignez la couronne"));
+    else task=lang(TEXT("Hunt the mini-boss"),TEXT("Traquez le mini-boss"));
+    label(task,x+19,y+81,21,tone,0,350);
+    if(holding)gauge(x+20,y+101,355,4,percent,1,tone);
+    else flourish(x+198,y+100,125,opacity(tone,.79f));
+    const float mapX=t-186,mapY=y+162;
+    bool mapKey=true;
+    for(int i=0;i<BindCount;++i)if(s.key(i)==EKeys::M)mapKey=false;
+    if((mapKey&&u.key==EKeys::M)||hit(mapX,y+127,198,30)){u.actChart=!u.actChart;u.sound=1;}
+    const Color mapTint=over(mapX,y+127,198,30)?jade:fog;
+    tablet(mapX,y+127,198,30,opacity(ink,.83f),steel);
+    label((mapKey?FString(TEXT("M    ")):FString())+lang(TEXT("Map"),TEXT("Carte")),mapX+16,y+142,19,mapTint,0,138);
+    arrow(t-8,y+142,u.actChart?1:-1,mapTint,6);
+    if(u.actChart)marchChart(mapX,mapY,goal);
+    // Use a ground-plane vector for distant targets that may be behind the camera.
+    if(dist>10.f){
+        auto destination=flight::SitesAct[site].p;
+        const XY vector(destination.y-r.p.y,r.p.x-destination.x);
+        const auto dir=vector.GetSafeNormal();
+        const XY perp(-dir.Y,dir.X);
+        const auto at=XY(800,450)+dir*235;
+        tri(at+dir*14,at-dir*8+perp*12,at-dir*8-perp*12,ink);
+        tri(at+dir*10,at-dir*5+perp*8,at-dir*5-perp*8,tone);
+        diamond(at.X-dir.X*13,at.Y-dir.Y*13,3.5f,tone);
+    }
+    if(!optional&&s.hints&&r.seconds<8&&!a.started&&u.noticeUntil<=u.time&&u.callTime<=0){
+        tablet(557,b-206,486,65,opacity(ink,.88f),brass);
+        label(actTitle(),800,b-186,22,amber,.5f,456);
+        label(lang(TEXT("Light three beacons to reach the guardian"),TEXT("Allumez trois relais pour atteindre le gardien")),
+            800,b-159,20,pearl,.5f,456);
+    }
+}
+
+// Show a piece's exact roll and effect without mutating the profile.
+// The item's key is the encounter id, not its position in the pickup list.
+uint16 marchFind(int site,int& index)const{
+    return flight::actPiece(r.seed,site,r.act.seat,index,r.route.tier,flight::actSource(site));
+}
+void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
+    int index=0;
+    const auto piece=marchFind(site,index);
+    const int grade=flight::grade(piece),slot=index/flight::Houses;
+    const Color hue=rarityColor(grade);
+    const bool carried=(r.act.taken&(1<<site))!=0;
+    const auto* state=resultsPage?(r.act.won()?lang(TEXT("Secured"),TEXT("Acquis")):lang(TEXT("Lost"),TEXT("Perdu"))):
+        carried?lang(TEXT("Pending   •   Finish this act"),TEXT("En attente   •   Terminez l’acte")):
+            lang(TEXT("Move closer to collect"),TEXT("Approchez pour le ramasser"));
+    const float x=cx-244,y=bottom-183;
+    tablet(x,y,488,183,opacity(ink,.98f),hue);
+    fade(x+10,y+6,442,55,opacity(hue,.12f),opacity(hue,0));
+    slotBadge(x+38,y+36,19,slot,hue);
+    label(pieceName(index),x+72,y+24,24,hue,0,234);
+    label(rarity(grade),x+463,y+24,20,hue,1,147);
+    label(FString(gearSlot(slot))+TEXT("    •    ")+gearBonus(slot,flight::roll(piece)),x+72,y+54,21,pearl,0,392);
+    box(x+22,y+75,444,1,opacity(hue,.43f));
+    paragraph(pieceEffect(index,grade==4),x+23,y+99,20,445,pearl);
+    label(state,cx,y+158,20,resultsPage&&!r.act.won()?ember:amber,.5f,444);
+}
+void actPouch(float b){
+    const auto& a=r.act;
+    const float x=682,y=b-53;
+    tablet(x,y,492,63,opacity(ink,.87f),opacity(brass,.88f));
+    // Two hexagons are temporary passives. The eight circles are the satchel.
+    int hoveredPassive=0;
+    for(int i=0;i<2;++i){
+        const float px=x+34+i*47;
+        const int id=r.resonance.passives[i];
+        const auto tone=id?jade:steel;
+        ring(px,y+32,19,tone,6,PI/6,1.7f);
+        if(id){
+            star(px,y+32,12,jade);
+            for(int n=0;n<id;++n){
+                const float theta=UE_TWO_PI*n/6;
+                diamond(px+15*FMath::Cos(theta),y+32+15*FMath::Sin(theta),1.9f,pearl);
+            }
+            if(over(px-22,y+8,44,48))hoveredPassive=id;
+        }
+    }
+    box(x+117,y+9,1,45,brass);
+    int hovered=0,count=0;
+    for(int i=1;i<flight::SiteCount;++i){
+        if(!(a.taken&(1<<i)))continue;
+        const float px=x+147+45*count++;
+        int index=0;
+        const auto piece=marchFind(i,index);
+        const Color hue=rarityColor(flight::grade(piece));
+        slotBadge(px,y+30,17,index/flight::Houses,hue);
+        for(int j=0;j<=flight::grade(piece);++j)diamond(px+6*(j-flight::grade(piece)*.5f),y+53,2,hue);
+        if(over(px-21,y+3,42,57))hovered=i;
+    }
+    for(int i=count;i<8;++i)ring(x+147+45*i,y+30,13,steel,20,0,1.25f);
+    if(u.actSeed!=r.seed||(a.taken&u.actSeen)!=u.actSeen){
+        u.actSeen=0;u.actSeed=r.seed;u.actFindUntil=0;
+    }
+    const int added=a.taken&~u.actSeen;
+    u.actSeen=a.taken;
+    if(added){
+        for(int i=1;i<flight::SiteCount;++i)if(added&(1<<i))u.actFind=i;
+        u.actFindUntil=u.time+3.8f;
+    }
+    int nearby=0;
+    float nearest=13;
+    for(int i=5;i<flight::SiteCount;++i)if(a.loot&(1<<i)){
+        const auto point=a.cache[i];
+        const float d=marchDistance(point);
+        if(d<nearest){nearest=d;nearby=i;}
+        if(d<19){
+            const auto mark=hud.Project(FVector(point.x*100,point.y*100,248));
+            const float left=float(mark.X/scale-x0)-78,topY=float(mark.Y/scale-y0)-14;
+            if(left<25||left>1410||topY<121||topY>695)continue;
+            const auto tone=rarityColor(a.quality[i]);
+            tablet(left,topY,156,31,opacity(ink,.88f),tone);
+            label(rarity(a.quality[i]),left+78,topY+16,20,tone,.5f,138);
+            if(over(left,topY,156,31))hovered=i;
+        }
+    }
+    if(hovered)inspectFind(hovered,x+246,y-10);
+    else if(hoveredPassive){
+        tablet(x,y-129,492,117,opacity(ink,.96f),jade);
+        label(passiveName(hoveredPassive),x+23,y-104,23,jade,0,444);
+        paragraph(passiveEffect(hoveredPassive),x+23,y-70,20,444,pearl);
+    }else if(over(x,y,492,63)){
+        tablet(x,y-85,492,74,opacity(ink,.96f),brass);
+        label(lang(TEXT("Passives     /     Gear in your satchel"),TEXT("Passifs     /     Équipement dans la besace")),x+246,y-62,22,jade,.5f,450);
+        label(lang(TEXT("Finish the act to keep your finds"),TEXT("Terminez l’acte pour garder vos trouvailles")),x+246,y-32,20,amber,.5f,450);
+    }else if((nearby||u.time<u.actFindUntil)&&!u.aiming&&u.noticeUntil<=u.time&&u.callTime<=0){
+        const int site=nearby?nearby:u.actFind;
+        int index=0;
+        auto piece=marchFind(site,index);
+        const auto tone=rarityColor(flight::grade(piece));
+        tablet(x,y-83,492,73,opacity(ink,.94f),tone);
+        slotBadge(x+37,y-47,20,index/flight::Houses,tone);
+        label(pieceName(index),x+76,y-61,23,tone,0,242);
+        label(rarity(flight::grade(piece)),x+471,y-61,20,tone,1,143);
+        const FString hint=nearby?FString(lang(TEXT("Walk to the chest   •   "),TEXT("Rejoignez le coffre   •   ")))+num(FMath::CeilToInt(nearest))+TEXT(" m"):
+            FString(lang(TEXT("Pending   •   Finish the act to keep it"),TEXT("En attente   •   Terminez l’acte pour la garder")));
+        label(hint,x+76,y-31,20,pearl,0,395);
     }
 }

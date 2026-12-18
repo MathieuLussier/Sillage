@@ -1,7 +1,7 @@
 // Commands are complete, repeated input samples. Edge counters make a
 // retransmitted dodge or spell idempotent. No position or damage from clients.
 void mark(int seat,flight::V p,double now){
-    if(now-lastPing[seat]<1.25||p.x*p.x+p.y*p.y>625)return;
+    if(now-lastPing[seat]<1.25||p.x*p.x+p.y*p.y>8100)return;
     lastPing[seat]=now;
     state.marker=p;state.pingOwner=seat;state.pingTime=3.5f;
 }
@@ -42,7 +42,7 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         if(c.epoch!=state.epoch){
             c.round=0;c.flags=0;c.move={};
         }
-        if(deadline>now){
+        if(team.world.act.active||deadline>now){
             if(team.world.route.choosing)team.vote(seat,c.round,c.choice);
             else team.pick(seat,c.round,c.choice,(c.flags&32)!=0);
         }
@@ -159,8 +159,9 @@ void populate(){
     }
     state.visible=directory.listed?1:0;
     state.online=mask;state.playing=int(playing);
-    state.round=team.turn;state.answered=team.answered;state.automatic=team.automatic;
-    state.selected=team.turn?team.votes[0]:-1;
+    state.answered=team.answered;state.automatic=team.automatic;
+    state.round=team.world.act.active?uint32(team.heroes[0].act.offered):team.turn;
+    state.selected=state.round?team.votes[0]:-1;
     state.secondsLeft=deadline>0?FMath::Clamp(FMath::CeilToInt(deadline-FPlatformTime::Seconds()),0,flight::PickSeconds):0;
     for(int i=0;i<4;++i){
         auto& h=state.members[i];
@@ -191,7 +192,8 @@ void publish(){
         state.seat=i;state.packet=++peers[i].frames;
         state.ack=peers[i].seq; // Also acknowledge the lobby's ready state.
         if(playing){
-            state.selected=team.turn?team.votes[i]:-1;
+            state.round=team.world.act.active?uint32(team.heroes[i].act.offered):team.turn;
+            state.selected=state.round?team.votes[i]:-1;
             auto& r=state.run;
             team.view(i,r);
             r.nFx=retain+queued;
@@ -210,7 +212,8 @@ void publish(){
     previousFx=queued;
     FMemory::Memcpy(recent,effects,queued*sizeof(effects[0]));
     queued=0;
-    state.seat=0;state.selected=team.turn?team.votes[0]:-1;
+    state.seat=0;state.round=team.world.act.active?uint32(team.heroes[0].act.offered):team.turn;
+    state.selected=state.round?team.votes[0]:-1;
 }
 void simulate(double now,float dt,flight::Input input){
     for(int i=1;i<4;++i)if(mask&(1<<i)){

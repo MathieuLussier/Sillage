@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=60000, Version=1110;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=2005;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -264,7 +264,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="1.11.0";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.5";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -395,7 +395,13 @@ struct FWire
                     target.uid=j+1;target.warn=15;target.hp=target.maxHp=5000;
                 }
             }
-            if(state.mode==1){
+            if(state.mode==1&&!(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
+               (FParse::Param(FCommandLine::Get(),TEXT("StoryRun"))||FParse::Param(FCommandLine::Get(),TEXT("FateTrial"))||FParse::Param(FCommandLine::Get(),TEXT("VaultTrial"))))){
+                state.tier=state.challenge=0;
+                team.enterAct();
+                if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("MarchPeers")))
+                    team.world.need=3.f;
+            }else if(state.mode==1){
                 if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("VaultTrial")))
                     team.world.wave=2;
                 flight::embark(team.world,state.tier);

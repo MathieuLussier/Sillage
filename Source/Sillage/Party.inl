@@ -54,6 +54,9 @@ bool PartyAction(Action a){
         FFileHelper::SaveStringToFile(c.nick,*(Book.Folder/TEXT("Name.txt")));
         c.saveRun=(d.networkPrefs&4)!=0;c.gear=d.collection.worn();c.charm=d.charm;
         c.refreshTraining(d.Profile);
+        if(!QA&&(a==Action::Host||a==Action::Local)){
+            c.campaign=true;ui.challenge=ui.tier=0;
+        }
         if(a==Action::Host||a==Action::Local)c.challenge=ui.challenge;
         if(a==Action::Host||a==Action::Local)c.tier=c.campaign?FMath::Min(ui.tier,flight::unlocked(d.collection)):0;
         Net.Open(c,Book.Folder,a==Action::Host||a==Action::Local,a==Action::Local,d.Options.french!=0,peerTest!=0,a==Action::Browse);
@@ -84,7 +87,12 @@ void CreditParty(){
     }
     // Only validated cumulative increments are credited. The watermark
     // and the progression are in the same checksummed, alternating save.
+    const int beforeReceipt=d.granted[entry-d.sessions];
     Grant(v,ui.lobby.seat,d.granted[entry-d.sessions]);
+    if(v.act.won()&&beforeReceipt!=d.granted[entry-d.sessions]){
+        p.bosses=FMath::Min(1000000000,p.bosses+1);
+        p.runs=FMath::Min(1000000000,p.runs+1);
+    }
     if(v.route.ending){
         const auto before=d.collection.endings;
         flight::recordVictory(d.collection,v);ui.collection=d.collection;
@@ -110,7 +118,8 @@ void LeaveParty(bool silent=false){
     c.camp=c.table=false;ui.practice.Reset();
     c.help=false;c.confirm=0;c.unreadySeq=0;
     if(ui.back==Page::Lobby)ui.back=Page::Home;
-    c.pending=c.playing=c.ready=c.stale=c.wantPublic=c.resume=c.finished=c.again=false;
+    c.pending=c.playing=c.ready=c.stale=c.resume=c.finished=c.again=false;
+    c.wantPublic=true;ui.pickOpen=false;
     Net.FindSave(c,Book.Folder);
     ui.page=Page::Home;ui.suspended=d.Active!=0;ui.pilot=d.Pilot;
     InFlight=cast=dash=skill=false;acc=hold=ui.callTime=0;Stage.streaks.Reset();
@@ -121,6 +130,9 @@ void PartyTick(float dt){
     flight::Input input;
     if(playing&&!c.help&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
         input=Sample();input.cast=cast;input.dash=dash;input.skill=skill;
+    }
+    if(playing&&!c.help&&ui.pickOpen&&ui.page==Page::Draft&&FSlateApplication::Get().IsActive()){
+        input.move=Sample().move;
     }
     if(peerTest&&playing&&!c.help){
         input=flight::autopilot(Net.view,c.seat);
@@ -155,7 +167,8 @@ void PartyTick(float dt){
         return;
     }
     if(!c.playing)return;
-    if(c.finished||Net.view.reward||Net.view.route.choosing){c.help=false;}
+    if(!playing||c.finished||!Net.view.reward||oldRound!=c.round)ui.pickOpen=false;
+    if(c.finished||(!Net.view.act.active&&Net.view.reward)||Net.view.route.choosing)c.help=false;
     if(c.finished){
         if(!wasFinished){
             CreditParty();Save();InFlight=false;ui.noticeUntil=0;
@@ -174,7 +187,7 @@ void PartyTick(float dt){
     if(choosing&&!Net.view.reward&&(c.automatic&(1<<c.seat))){
         Notice(d.Options.french?TEXT("Délai écoulé • Choix automatique"):TEXT("Time up • Upgrade selected automatically"));
     }
-    ui.page=Net.view.route.choosing?Page::Roads:Net.view.reward?Page::Draft:Page::Play;
+    ui.page=Net.view.route.choosing?Page::Roads:(Net.view.reward&&(!Net.view.act.active||ui.pickOpen))?Page::Draft:Page::Play;
     checkpoint+=dt;
     if(!Net.changed)return;
     CreditParty();

@@ -38,6 +38,13 @@ struct FWindStage
     void Animate(const sail::Avatar& hero,Motion& pose,float dt,float effects,bool remote);
     void Hero(const Motion& pose,int id,FVector pos,float scale,FLinearColor light,bool dodge,int weapon=0,int armour=0,flight::Loadout gear={});
     FSilk batch[Count];
+    // The same ribbons and shards used for spell effects also make up the paving
+    // and river. Their static copy is built once, independently of combat.
+    static constexpr int MarchesSector=-6;
+    FSilk terrain[Count-Sky-1];
+    bool buildingTerrain=false;
+    void Marches(const flight::Run& r);
+    void Beacons(const flight::Run& r,float effects);
     TArray<FWavelet> streaks;
     float rumble=0, time=0, direction=0;
     int marker=0, loaded=0;

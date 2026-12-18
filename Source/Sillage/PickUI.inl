@@ -44,6 +44,8 @@ FString rankEffect(int id)const{
     case 43:return lang(TEXT("After taking damage, attack 65% faster."),TEXT("Après avoir subi des dégâts, attaquez 65 % plus vite."));
     case 44:return lang(TEXT("Killing an elite restores HP and 3 shield. Cooldown 4 s."),TEXT("Tuer une élite rend des PV et 3 de bouclier. Délai de 4 s."));
     case 47:return lang(TEXT("Raise your maximum HP and heal fully."),TEXT("Augmentez vos PV maximum et retrouvez toute votre vie."));
+    case 50:return lang(TEXT("When a beacon lights, gain shield."),TEXT("À chaque relais allumé, gagnez du bouclier."));
+    case 51:return lang(TEXT("Move and attack faster near the edge of the path."),TEXT("Courez et attaquez plus vite près du bord du chemin."));
     case 52:return lang(TEXT("Stand still to attack faster."),TEXT("Restez immobile pour attaquer plus vite."));
     case 53:return lang(TEXT("Below this health threshold, every attack is a critical hit."),TEXT("Sous ce seuil de vie, chaque attaque est critique."));
     case 54:return lang(TEXT("Choosing a spell restores health."),TEXT("Choisir un sort vous rend des PV."));
@@ -142,6 +144,128 @@ FString rankLine(int id,int rank,bool next)const{
         result+=amount(rank+1)+unit;
     }
     return result;
+}
+bool tabFree()const{
+    for(int i=0;i<BindCount;++i)if(s.key(i)==EKeys::Tab)return false;
+    return true;
+}
+void pendingPick(){
+    if(!r.act.active||!r.reward||r.dead)return;
+    const float x=31-x0,y=337;
+    const bool hot=over(x,y,342,70);
+    const Color edge=hot?jade:amber;
+    tablet(x,y,342,70,opacity(ink,.95f),edge);
+    const float wave=.5f+.5f*FMath::Cos(u.time*3);
+    fade(x+10,y+5,302,60,opacity(edge,.09f+wave*.07f),opacity(edge,0));
+    ring(x+35,y+35,20,edge,4,0,1.8f);
+    star(x+35,y+35,11+2*wave,edge);
+    const bool keyboard=tabFree();
+    const int levels=FMath::Max(1,r.level-r.act.offered+1);
+    label(levels==1?FString(lang(TEXT("Upgrade ready"),TEXT("Amélioration disponible"))):
+        num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),x+70,y+22,23,gilding,0,255);
+    label(keyboard?lang(TEXT("Tab   •   Choose when safe"),TEXT("Tab   •   Choisir à l’abri")):
+        lang(TEXT("Click when safe"),TEXT("Cliquez une fois à l’abri")),x+70,y+49,20,jade,0,255);
+    if((hot&&click)||(keyboard&&u.key==EKeys::Tab)){
+        u.pickOpen=true;
+        set(Page::Draft);
+    }
+}
+// A side panel keeps the local player, allies, attack warnings and HP in view.
+// The host owns the offer until an explicit confirmation. Closing only folds the panel.
+void actDraft(){
+    const bool online=u.lobby.playing;
+    const bool passive=r.gift==flight::Attunement;
+    const bool regular=r.gift==flight::Normal&&!flight::overdrive(r);
+    if(online){
+        play();combatExtras();companyHUD();
+    }else{
+        backdrop();
+        crest(454,311,87,amber);
+        title(lang(TEXT("Resonance"),TEXT("Résonance")),454,464,62,pearl,.5f,688);
+        flourish(454,514,305,brass);
+        paragraph(lang(TEXT("Take one passive for this run. Its effect combines automatically with compatible abilities."),
+            TEXT("Choisissez un passif pour cette partie. Son effet se combine automatiquement aux capacités compatibles.")),
+            454,563,26,602,fog,.5f,true);
+        const int previous=r.resonance.passives[0];
+        if(previous)label(FString(lang(TEXT("Already active   /   "),TEXT("Déjà actif   /   ")))+passiveName(previous),454,674,25,jade,.5f,624);
+    }
+    const float x=online?968.f+x0:892.f,ww=600.f;
+    const int count=r.choice[0]==r.choice[1]?1:r.choice[0]==r.choice[2]?2:3;
+    const auto* head=passive?lang(TEXT("Choose a passive"),TEXT("Choisir un passif")):
+        r.gift==flight::Calling?lang(TEXT("Specialization"),TEXT("Spécialisation")):
+        r.gift==flight::Evolution?lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir")):
+        r.gift==flight::Legendary?lang(TEXT("Choose a relic"),TEXT("Choisir une relique")):
+        regular?lang(TEXT("Choose a spell"),TEXT("Choisir un sort")):lang(TEXT("Take an oath"),TEXT("Prêter serment"));
+    box(x-7,15,ww+14,868,opacity(ink,.44f));
+    tablet(x,20,ww,856,opacity(ink,.985f),brass);
+    trim(x+7,27,ww-14,842,brass,18);
+    title(head,x+28,64,34,pearl,0,430);
+    label(passive?FString(r.resonance.passives[0]?TEXT("2 / 2"):TEXT("1 / 2")):
+        FString(lang(TEXT("Lv. "),TEXT("Niv. ")))+num(r.act.offered),x+ww-32,64,23,jade,1,100);
+    label(online?lang(TEXT("Combat continues   •   You can choose later"),TEXT("Le combat continue   •   Choix reportable")):
+        lang(TEXT("Two passive slots   •   Active until the run ends"),TEXT("Deux emplacements   •   Actif jusqu’à la fin de la partie")),
+        x+30,106,22,online?amber:fog,0,538);
+    if(dx||dy)focus((u.focus+count+dx+dy)%count);
+    const int key=digit(u.key);
+    if(key>0&&key<=count)focus(key-1);
+    const int pending=preview();
+    const float left=x+21,w=ww-42;
+    for(int i=0;i<count;++i){
+        const float y=137+187.f*i+(3-count)*93;
+        const bool hot=selected(i,left,y,w,177);
+        const int id=r.choice[i];
+        const bool marked=i==pending;
+        const Color tone=marked?jade:hot?amber:brass;
+        const Color effect=passive||marked?jade:regular&&flight::rareCard(id)?gilding:amber;
+        tablet(left,y,w,177,hot||marked?azure:deep,tone);
+        if(hot||marked){
+            box(left+4,y+18,3,141,tone);
+            fade(left+9,y+5,w-18,77,opacity(tone,.12f),opacity(tone,0),true);
+        }
+        ring(left+37,y+36,18,tone,4,0,2);
+        label(num(i+1),left+37,y+36,21,marked?jade:gilding,.5f);
+        if(marked){
+            ring(left+w-32,y+36,13,jade,20,0,2);
+            line({left+w-39,y+36},{left+w-34,y+41},jade,2.5f);
+            line({left+w-34,y+41},{left+w-25,y+31},jade,2.5f);
+        }
+        FString name,explanation,extra;
+        if(passive){
+            name=passiveName(id);explanation=passiveEffect(id);
+            extra=lang(TEXT("Passive   •   This run only"),TEXT("Passif   •   Pour cette partie"));
+            ring(left+37,y+110,22,effect,6,0,2);star(left+37,y+110,15,effect);
+        }else{
+            const auto& card=flight::offering(r,i);
+            name=fr(card.name);explanation=regular?rankEffect(id):fr(card.desc);
+            if(regular){
+                const int rank=r.stack(id);
+                extra=num(rank+1)+TEXT("/3    •    ")+rankLine(id,rank,true);
+                if(id<flight::NPerks)emblem(left+37,y+110,22,id,effect);
+                else weapon(left+37,y+110,21,r.pilot,effect);
+            }else{
+                extra=lang(TEXT("This run only"),TEXT("Pour cette partie"));
+                weapon(left+37,y+110,21,r.pilot,effect);
+            }
+        }
+        title(name,left+77,y+35,27,pearl,0,w-143);
+        label(extra,left+77,y+70,21,effect,0,w-97);
+        paragraph(explanation,left+77,y+101,20,w-97,pearl,0,true);
+        if(over(left,y,w,177))inspectArea(left,y,w,177,name,regular?cardTerms(id):terms(explanation));
+        if(age>0&&((hot&&accept&&pending<0)||(age>.16f&&hit(left,y,w,177))||key==i+1))previewChoice(i);
+    }
+    const bool valid=pending>=0&&pending<count;
+    label(lang(TEXT("1 / 2 / 3   •   Select or clear"),TEXT("1 / 2 / 3   •   Choisir ou retirer")),x+ww/2,723,22,fog,.5f,530);
+    const float ay=755;
+    actionFace(left,ay,238,63,online?lang(TEXT("Esc    Later"),TEXT("Échap    Plus tard")):
+        lang(TEXT("Esc    Pause"),TEXT("Échap    Pause")),over(left,ay,238,63),amber);
+    actionFace(left+253,ay,w-253,63,lang(TEXT("Enter    Confirm"),TEXT("Entrée    Confirmer")),valid,jade);
+    if(!valid)box(left+253,ay,w-253,63,opacity(ink,.45f));
+    if(esc||hit(left,ay,238,63)||(online&&tabFree()&&u.key==EKeys::Tab)){
+        u.pickOpen=false;set(online?Page::Play:Page::Pause);
+    }else if(valid&&age>0&&(accept||hit(left+253,ay,w-253,63))){
+        request(Action::Choose,pending);u.pickOpen=false;u.last=Page::Play;
+    }
+    if(online&&u.lobby.stale)label(lang(TEXT("Reconnecting…"),TEXT("Reconnexion…")),x+ww/2,844,22,ember,.5f);
 }
 void confirmBar(int count){
     auto& c=u.lobby;

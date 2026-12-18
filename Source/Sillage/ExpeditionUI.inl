@@ -1,10 +1,9 @@
-// Cartography is drawn at the HUD's output resolution, independently of the 3D scale.
-const TCHAR* modeName(bool campaign) const{
-    return campaign?lang(TEXT("Campaign"),TEXT("Campagne")):lang(TEXT("Survival"),TEXT("Survie"));
-}
-const TCHAR* modeText(bool campaign) const{
-    return campaign?lang(TEXT("Choose your path across 10 chapters"),TEXT("Choisissez votre route sur 10 chapitres")):
-        lang(TEXT("Endless waves. Beat your record."),TEXT("Vagues sans fin. Battez votre record."));
+// One adventure. Solo and co-op use the same act.
+const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
+const TCHAR* actTitle()const{return lang(TEXT("The Amber Marches"),TEXT("Les Marches d’Ambre"));}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.5");}
+const TCHAR* runAction()const{
+    return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }
 void soloBadge(){
     tablet(944,118,426,54,opacity(ink,.92f),brass);
@@ -39,67 +38,68 @@ void modeIcon(float x,float y,int i,Color col){
         diamond(x,y+14,7,col);star(x,y-15,9,col);
     }
 }
-void homeModes(const TCHAR* const* secondary,const TCHAR* resume,const TCHAR* start){
+void homeModes(const TCHAR* const* secondary){
     if(dy){
         int i=u.focus;
-        if(i<5)focus(i==0&&dy<0?8:i+dy);
-        else if(dy<0)focus(i<8?4:i-3);
-        else focus(i<8?i+3:0);
+        if(i<4)focus(i==0&&dy<0?7:i+dy);
+        else if(dy<0)focus(i<7?3:i-3);
+        else focus(i<7?i+3:0);
     }
-    if(dx)focus(u.focus<5?(u.focus<2?1-u.focus:5):5+((u.focus-5+dx+6)%6));
-    if(u.key==EKeys::M)focus(u.focus==0?1:0);
+    if(dx)focus(u.focus<4?4:4+((u.focus-4+dx+6)%6));
     u.back=Page::Home;
     int chosen=-1;
-    for(int i=0;i<5;++i){
-        const float y=303+94.f*i;
-        const bool on=selected(i,89,y,542,84);
-        const Color accent=on?ink:(i==1?jade:amber);
-        tablet(89,y,542,84,on?gilding:opacity(deep,.94f),on?amber:opacity(brass,.78f));
-        if(on)fade(98,y+6,524,72,opacity(amber,.76f),opacity(gilding,.6f));
-        modeIcon(139,y+42,i,accent);
-        const auto* name=i<2?modeName(i==1):i==2?lang(TEXT("Co-op"),TEXT("Coopération")):
-            i==3?lang(TEXT("Armory"),TEXT("Armurerie")):lang(TEXT("Talents"),TEXT("Talents"));
-        FString detail,tag;
-        if(i<2){
-            const int wave=u.savedWave[i];
-            tag=wave?resume:start;
-            detail=wave?FString(TEXT("Solo   •   "))+fr(flight::Pilots[u.savedHero[i]].name)+TEXT("   •   ")+
-                (i?lang(TEXT("Chapter "),TEXT("Chapitre ")):lang(TEXT("Wave "),TEXT("Vague ")))+num(wave)+(i?TEXT(" / 10"):TEXT("")):
-                FString(TEXT("Solo   •   "))+modeText(i==1);
-        }else if(i==2){
-            tag=TEXT("C");
-            detail=lang(TEXT("Host or join a party   •   2–4 players"),TEXT("Héberger ou rejoindre   •   2 à 4 joueurs"));
-        }else if(i==3){
-            tag=TEXT("I");
-            detail=lang(TEXT("Compare, equip and upgrade your gear"),TEXT("Comparer, équiper et renforcer les objets"));
+    for(int i=0;i<4;++i){
+        const float y=i?397+94.f*i:303.f;
+        const float h=i?84.f:178.f;
+        const bool on=selected(i,89,y,542,h);
+        const Color accent=on?ink:i==1?jade:amber;
+        tablet(89,y,542,h,on?gilding:opacity(deep,.94f),on||!i?amber:opacity(brass,.78f));
+        if(on)fade(98,y+6,524,h-12,opacity(amber,.76f),opacity(gilding,.6f));
+        if(!i){
+            trim(96,y+7,528,h-14,opacity(accent,.62f),21);
+            crest(150,y+75,34,accent);
+            label(FString(modeName(true))+TEXT("    /    ")+actTitle(),208,y+39,22,accent,0,389);
+            title(runAction(),206,y+84,40,on?ink:pearl,0,392);
+            line({120,y+116},{600,y+116},opacity(accent,.45f));
+            FString detail=u.savedWave[1]?FString(TEXT("Solo    •    "))+fr(flight::Pilots[u.savedHero[1]].name):
+                FString(lang(TEXT("Solo    •    Choose your hero"),TEXT("Solo    •    Choisir son héros")));
+            label(detail,123,y+141,22,on?ink:fog,0,355);
+            arrow(591,y+141,1,accent,9);
+            label(lang(TEXT("Enter"),TEXT("Entrée")),565,y+141,21,accent,1);
         }else{
-            tag=TEXT("T");
-            int ready=0;
-            for(int j=0;j<flight::NPilots;++j)if(flight::canTrain(p,j)&&flight::points(p,j)>0)++ready;
-            detail=ready?FString(lang(TEXT("Heroes with points to spend   •   "),TEXT("Héros avec des points à dépenser   •   ")))+num(ready):
-                FString(lang(TEXT("View mastery and train your heroes"),TEXT("Maîtrise et talents de chaque héros")));
-            if(ready){diamond(559,y+27,6,on?ink:jade);}
+            modeIcon(139,y+42,i+1,accent);
+            const auto* name=i==1?lang(TEXT("Co-op"),TEXT("Coopération")):
+                i==2?lang(TEXT("Armory"),TEXT("Armurerie")):TEXT("Talents");
+            const auto* tag=i==1?TEXT("C"):i==2?TEXT("I"):TEXT("T");
+            FString detail;
+            if(i==1)detail=lang(TEXT("Host or join a party   •   2–4 players"),TEXT("Héberger ou rejoindre   •   2 à 4 joueurs"));
+            else if(i==2)detail=lang(TEXT("Compare, equip and upgrade your gear"),TEXT("Comparer, équiper et renforcer les objets"));
+            else{
+                int ready=0;
+                for(int j=0;j<flight::NPilots;++j)if(flight::canTrain(p,j)&&flight::points(p,j)>0)++ready;
+                detail=ready?FString(lang(TEXT("Heroes with points to spend   •   "),TEXT("Héros avec des points à dépenser   •   ")))+num(ready):
+                    FString(lang(TEXT("View mastery and train your heroes"),TEXT("Maîtrise et talents de chaque héros")));
+                if(ready)diamond(559,y+27,6,on?ink:jade);
+            }
+            title(name,188,y+27,29,on?ink:pearl,0,328);
+            label(tag,600,y+27,20,accent,1,50);
+            label(detail,188,y+59,21,on?ink:fog,0,409);
         }
-        title(name,188,y+27,29,on?ink:pearl,0,230);
-        label(tag,600,y+27,20,accent,1,177);
-        label(detail,188,y+59,21,on?ink:fog,0,409);
-        if((on&&accept)||hit(89,y,542,84)||(i==2&&u.key==EKeys::C)||(i==3&&u.key==EKeys::I)||(i==4&&u.key==EKeys::T)){
-            chosen=i;
-        }
+        if((on&&accept)||hit(89,y,542,h)||(i==1&&u.key==EKeys::C)||(i==2&&u.key==EKeys::I)||(i==3&&u.key==EKeys::T))chosen=i;
     }
     const Page dest[]={Page::Workshop,Page::Log,Page::Guide,Page::Options,Page::Credits,Page::Exit};
     for(int j=0;j<6;++j){
         float x=739.f+266*(j%3),y=688.f+67*(j/3);
-        bool on=selected(5+j,x,y,253,55);
+        bool on=selected(4+j,x,y,253,55);
         tablet(x,y,253,55,on?gilding:opacity(ink,.91f),on?amber:brass);
         label(secondary[j],x+126,y+28,25,on?ink:pearl,.5f,226);
-        if((on&&accept)||hit(x,y,253,55)||(j==2&&u.key==EKeys::G))chosen=5+j;
+        if((on&&accept)||hit(x,y,253,55)||(j==2&&u.key==EKeys::G))chosen=4+j;
     }
     if(chosen<0)return;
-    if(chosen<2)request(Action::PlaySolo,chosen);
-    else if(chosen<4)set(chosen==2?Page::Company:Page::Armory);
-    else if(chosen==4)openTalents(Page::Home);
-    else set(dest[chosen-5]);
+    if(chosen==0)request(Action::PlaySolo,1);
+    else if(chosen<3)set(chosen==1?Page::Company:Page::Armory);
+    else if(chosen==3)openTalents(Page::Home);
+    else set(dest[chosen-4]);
 }
 void settingsLink(){
     if(link(1094,214,412,lang(TEXT("N    Co-op options"),TEXT("N    Options coop")))||u.key==EKeys::N)set(Page::Network);
@@ -263,8 +263,6 @@ void armory(){
         lang(TEXT("+14% damage against bosses"),TEXT("+14 % de dégâts aux boss")),lang(TEXT("+18% damage to marked targets"),TEXT("+18 % sur les cibles marquées")),
         lang(TEXT("+10% movement speed"),TEXT("+10 % de vitesse de marche")),lang(TEXT("+3 shield per dodge"),TEXT("+3 de bouclier par esquive")),
         lang(TEXT("+3 HP every 10 kills"),TEXT("+3 PV toutes les 10 victimes")),lang(TEXT("9% shorter power cooldown"),TEXT("Recharge du pouvoir réduite de 9 %"))};
-    Color colors[]={pearl,hex(0x5dcfff),hex(0xc28aff),amber};
-    const TCHAR* tiers[]={lang(TEXT("Common"),TEXT("Commun")),lang(TEXT("Rare"),TEXT("Rare")),lang(TEXT("Epic"),TEXT("Épique")),lang(TEXT("Legendary"),TEXT("Légendaire"))};
     auto bonus=[&](int i){
         return FString(TEXT("+"))+num(flight::roll(bankItems.items[i]))+
             (i<4?lang(TEXT("% damage"),TEXT(" % de dégâts")):lang(TEXT("% defense"),TEXT(" % de défense")));
@@ -291,22 +289,22 @@ void armory(){
         if(hot&&click)focus(i);
         const uint16 gear=bankItems.items[i];
         const bool worn=equipped[i/4]==i;
-        const Color tone=gear?colors[flight::grade(gear)]:fog;
+        const Color tone=gear?rarityColor(flight::grade(gear)):fog;
         tablet(x,y,422,84,i==u.focus?azure:deep,i==u.focus?amber:hot?jade:brass);
         if(i==u.focus)box(x+5,y+14,3,56,amber);
         relic(x+49,y+42,24,i<4?i+1:i+2,tone);
         label(gearName(i),x+92,y+27,24,tone,0,291);
-        label(!gear?lang(TEXT("Undiscovered"),TEXT("À découvrir")):worn?lang(TEXT("Equipped"),TEXT("Équipé")):tiers[flight::grade(gear)],x+92,y+59,20,worn?jade:fog);
+        label(!gear?lang(TEXT("Undiscovered"),TEXT("À découvrir")):worn?lang(TEXT("Equipped"),TEXT("Équipé")):rarity(flight::grade(gear)),x+92,y+59,20,worn?jade:fog);
         if(gear)label(bonus(i),x+399,y+59,19,fog,1,171);
     }
     const int id=u.focus,current=equipped[id/4];
     const uint16 item=bankItems.items[id];
-    const Color color=item?colors[flight::grade(item)]:fog;
+    const Color color=item?rarityColor(flight::grade(item)):fog;
     tablet(984,240,526,521,deep,brass);
     ring(1247,326,58,brass);relic(1247,326,38,id<4?id+1:id+2,color);
     title(gearName(id),1247,431,35,color,.5f,476);
     label(id<4?lang(TEXT("Weapon enchantment"),TEXT("Enchantement d’arme")):lang(TEXT("Cloak"),TEXT("Cape")),1247,480,22,fog,.5f);
-    if(item)label(FString(tiers[flight::grade(item)])+TEXT("    •    ")+bonus(id),1247,529,24,color,.5f,468);
+    if(item)label(FString(rarity(flight::grade(item)))+TEXT("    •    ")+bonus(id),1247,529,24,color,.5f,468);
     else label(lang(TEXT("Not yet found"),TEXT("À découvrir")),1247,529,23,amber,.5f);
     label(passive[id],1247,578,24,pearl,.5f,469);
     if(item){
@@ -314,7 +312,7 @@ void armory(){
         const FString action=worn?lang(TEXT("Remove"),TEXT("Retirer")):lang(TEXT("Equip"),TEXT("Équiper"));
         if(!worn&&current>=0)label(FString(lang(TEXT("Replaces   "),TEXT("Remplace   ")))+gearName(current),1247,632,22,amber,.5f,463);
         if(link(1024,676,445,FString(lang(TEXT("Enter    /    "),TEXT("Entrée    /    ")))+action)||accept)request(Action::Equip,id);
-    }else paragraph(lang(TEXT("Find gear in dungeons and on bosses. Your first item in each slot is equipped automatically."),TEXT("Trouvez du butin dans les donjons et sur les boss. Le premier objet de chaque type s’équipe automatiquement.")),1247,646,22,444,fog,.5f);
+    }else paragraph(lang(TEXT("Defeat the guardian to find an enchantment or cloak. Equip it before starting a new run."),TEXT("Battez le gardien pour obtenir un enchantement ou une cape. Équipez-le avant une nouvelle partie.")),1247,646,22,444,fog,.5f);
     label(lang(TEXT("Select an item to inspect it. Best rolls are kept. Other copies give 5 shards."),TEXT("Sélectionnez un objet pour l’examiner. Le meilleur exemplaire est conservé. Les autres rapportent 5 éclats.")),1505,835,22,amber,1,1165);
     preparationNote();
     if(back()||u.key==EKeys::I)set(u.back);

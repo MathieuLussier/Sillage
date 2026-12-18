@@ -1,4 +1,100 @@
+// Four seats share the score table. The satchel is always personal.
+void actResults(){
+    auto& c=u.lobby;
+    const bool coop=c.playing;
+    const bool won=r.act.won();
+    const Color accent=won?jade:ember;
+    backdrop();
+    top(won?lang(TEXT("Act I complete"),TEXT("Acte I terminé")):lang(TEXT("The last stand"),TEXT("La dernière bataille")),false);
+    title(actTitle(),1500,68,26,amber,1,656);
+    label(clockLabel(r.seconds)+TEXT("    /    ")+lang(TEXT("Level  "),TEXT("Niveau  "))+num(r.level),1500,154,24,fog,1,466);
+    const int finds=FMath::CountBits(uint32(r.act.taken));
+    const FString lineText=won?
+        lang(TEXT("One by one the beacons answer. Across the water, a distant horn replies."),
+             TEXT("Les relais se rallument un à un. Par-delà les eaux, un cor répond.")):
+        lang(TEXT("The watchfires fade. Return to camp to prepare another attempt."),
+             TEXT("Les feux de guet s’éteignent. Revenez au camp préparer une autre tentative."));
+    label(lineText,96,251,25,amber,0,1163);
+    label(FString(TEXT("+ "))+num(r.coins)+lang(TEXT(" shards"),TEXT(" éclats")),1500,251,24,jade,1,209);
+    const TCHAR* stats[]={lang(TEXT("Damage"),TEXT("Dégâts")),lang(TEXT("Kills"),TEXT("Victimes")),
+        lang(TEXT("Healing"),TEXT("Soins")),lang(TEXT("Bosses"),TEXT("Boss")),lang(TEXT("Revives"),TEXT("Secours")),lang(TEXT("Best hit"),TEXT("Record"))};
+    label(lang(TEXT("Hero"),TEXT("Héros")),124,305,21,fog);
+    for(int j=0;j<6;++j)label(stats[j],560+j*164,305,21,fog,.5f,147);
+    int rows=0;
+    for(int i=0;i<(coop?4:1);++i){
+        if(coop&&!(c.partyMask&(1<<i)))continue;
+        const float y=326+57.f*rows++;
+        const bool self=!coop||i==c.seat;
+        const int pilot=coop?c.party[i].pilot:r.pilot;
+        tablet(88,y,1422,50,self?azure:deep,self?amber:steel);
+        weapon(131,y+25,17,pilot,self?amber:jade);
+        label(coop?c.party[i].name:fr(flight::Pilots[pilot].name),172,y+25,25,pearl,0,288);
+        const auto score=coop?c.scores[i]:flight::Score{r.dealt,r.healing,r.bestHit,r.kills,r.bosses,0};
+        const FString values[]={decimal(score.damage,0),num(score.kills),decimal(score.heals,0),
+            num(score.bosses),num(score.rescues),decimal(score.best,0)};
+        for(int j=0;j<6;++j)label(values[j],560+j*164,y+25,24,j==2?jade:j==5?amber:pearl,.5f,149);
+    }
+    if(rows<=2){
+        const float yy=rows==1?453:492;
+        const auto* hero=flight::Pilots[r.pilot].name;
+        FString build=r.spec?fr(flight::Calls[r.pilot][r.spec-1].name):fr(hero);
+        if(r.path)build+=TEXT("   /   ")+fr(flight::Paths[r.pilot][r.path-1].name);
+        for(int id:r.resonance.passives)if(id)build+=TEXT("   /   ")+passiveName(id);
+        tablet(88,yy-31,1422,62,opacity(ink,.88f),brass);
+        star(126,yy,13,amber);
+        label(lang(TEXT("Your build"),TEXT("Votre voie")),156,yy,22,amber,0,238);
+        label(build,1471,yy,24,pearl,1,1047);
+    }
+    label(FString(won?lang(TEXT("Gear recovered"),TEXT("Butin ramené")):
+        lang(TEXT("Gear lost"),TEXT("Butin perdu")))+TEXT("    /    ")+num(finds),100,582,25,accent,0,475);
+    if(won){
+        const auto charm=flight::treasure(r.seed,4,r.act.seat,r.route.tier,3);
+        label(FString(lang(TEXT("Guardian bonus   •   "),TEXT("Bonus du gardien   •   ")))+
+            gearName(flight::design(charm)-1)+TEXT("    /    ")+rarity(flight::grade(charm)),
+            1498,582,23,rarityColor(flight::grade(charm)),1,767);
+    }
+    int hover=0,position=0;
+    float hoverX=0;
+    for(int i=1;i<flight::SiteCount;++i){
+        if(!(r.act.taken&(1<<i)))continue;
+        const float left=88+position++*179.f;
+        int index=0;
+        const auto item=marchFind(i,index);
+        const int grade=flight::grade(item);
+        const Color hue=rarityColor(grade);
+        const bool hot=over(left,612,168,97);
+        tablet(left,612,168,97,hot?azure:deep,hue);
+        slotBadge(left+84,638,15,index/flight::Houses,hue);
+        label(pieceName(index),left+84,669,20,hue,.5f,150);
+        label(rarity(grade),left+84,693,18,fog,.5f,150);
+        if(hot){hover=i;hoverX=left+84;}
+    }
+    if(!finds){
+        tablet(88,612,1422,97,opacity(ink,.9f),steel);
+        label(lang(TEXT("No gear collected on this run"),TEXT("Aucune pièce ramassée pendant cette partie")),800,660,25,fog,.5f);
+    }
+    label(won?lang(TEXT("Inspect your finds here. The Armory keeps the best roll. Weaker duplicates give 5 shards."),
+        TEXT("Survolez vos trouvailles. L’armurerie conserve le meilleur exemplaire. Un doublon moins fort rapporte 5 éclats.")):
+        lang(TEXT("Finish the act to keep its finds. Your starting equipment is safe."),TEXT("Terminez l’acte pour garder le butin. Votre équipement de départ est conservé.")),
+        100,744,22,fog,0,1395);
+    if(hover)inspectFind(hover,FMath::Clamp(hoverX,345.f,1255.f),600,true);
+    if(age<.24f){accept=false;click=false;}
+    nav(2);
+    if(dx)focus(1-u.focus);
+    if(coop){
+        int votes=0,total=0;
+        for(int i=0;i<4;++i)if(c.mask&(1<<i)){++total;if(c.readyAgain&(1<<i))++votes;}
+        if(button(0,FString(c.again?lang(TEXT("Cancel"),TEXT("Annuler")):lang(TEXT("Play again"),TEXT("Rejouer")))+TEXT("   •   ")+num(votes)+TEXT(" / ")+num(total),89,783,627,65,total>1)&&total>1)request(Action::Rematch);
+        if(button(1,lang(TEXT("Leave party"),TEXT("Quitter le groupe")),959,783,550,65))request(Action::Leave);
+    }else{
+        if(button(0,lang(TEXT("Return home"),TEXT("Retour au menu")),89,783,627,65)||esc)set(Page::Home);
+        if(button(1,lang(TEXT("I   Armory"),TEXT("I   Armurerie")),959,783,550,65,true,jade)||u.key==EKeys::I){
+            u.back=Page::Home;set(Page::Armory);
+        }
+    }
+}
 void results(){
+    if(r.act.active){actResults();return;}
     auto& c=u.lobby;
     bool coop=c.playing;
     int ending=r.route.ending;
@@ -68,7 +164,7 @@ void partyHelp(){
 }
 void combatExtras(){
     auto& c=u.lobby;
-    if(r.route.active)label((r.route.tier?FString(TEXT("Ascension "))+num(r.route.tier)+TEXT("    /    "):FString(lang(TEXT("Journey   "),TEXT("Campagne   "))))+num(r.wave)+TEXT(" / 10"),1510,185,20,amber,1);
+    if(!r.act.active&&r.route.active)label((r.route.tier?FString(TEXT("Ascension "))+num(r.route.tier)+TEXT("    /    "):FString(lang(TEXT("Journey   "),TEXT("Campagne   "))))+num(r.wave)+TEXT(" / 10"),1510,185,20,amber,1);
     if(r.ritual.phase==1){
         auto& rite=r.ritual;
         tablet(464,167,672,60,opacity(ink,.94f),amber);

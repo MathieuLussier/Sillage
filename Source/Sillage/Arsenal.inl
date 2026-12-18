@@ -1,10 +1,43 @@
 // Six slots with three houses each. The slot is implied by the loadout index.
+const Text& passiveInfo(int id,bool english){
+    static constexpr Text fr[]={
+        {"",""},
+        {"Feu follet","Les critiques embrasent 3 s. Une victime en feu propage la brûlure sur 3 m."},
+        {"Glace noire","Le pouvoir givre sur 5 m. Toucher une cible givrée la marque 2 s."},
+        {"Haie d’épines","Esquive +4 de bouclier. Absorber des dégâts riposte pour 32 dégâts sur 4 m."},
+        {"Âmes jumelles","Maj invoque un squelette de 4 s. Double toutes les invocations. Limite de cinq."},
+        {"Derniers rites","Un squelette de 4 s toutes les 6 victimes. À leur mort, les squelettes explosent pour 36 sur 3 m."},
+        {"Sillage écarlate","L’esquive frappe sur 4 m pour 18 dégâts. Sous 50 % de PV, 36 dégâts et 1 s de hâte."}
+    };
+    static constexpr Text en[]={
+        {"",""},
+        {"Wispfire","Critical hits ignite for 3s. Burning foes spread fire within 3 m on death."},
+        {"Black Ice","Your power chills within 5 m. Hit a chilled enemy to mark it for 2s."},
+        {"Thorn Hedge","Dodge grants 4 shield. Absorbing damage strikes back for 32 damage within 4 m."},
+        {"Twin Souls","Shift summons a skeleton for 4s. Double all summons. Five skeletons max."},
+        {"Last Rites","Every sixth kill raises a skeleton for 4s. Dying skeletons explode for 36 damage within 3 m."},
+        {"Crimson Wake","Dodge deals 18 damage within 4 m. Below half HP, deal 36 instead and gain 1s of haste."}
+    };
+    return (english?en:fr)[id>=1&&id<=RedWake?id:0];
+}
 static bool validPiece(uint16_t item){
     int house=design(item),n=roll(item);
-    return house>=1&&house<=Houses&&n>=3&&n<=21&&grade(item)==lower(3,(n-3)/4);
+    return house>=1&&house<=Houses&&n>=3&&n<=22&&item==packGear(house,n);
 }
 static uint16_t makePiece(int house,int n){
-    return uint16_t(house+lower(3,(n-3)/4)*16+n*64);
+    return packGear(house,n);
+}
+// Independent of combat RNG. Preserve every input across a checkpoint.
+uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source){
+    static constexpr int weaponChance[]={4,9,28,45};
+    source=lower(3,higher(0,source));
+    const uint32_t token=scramble(seed^uint32_t(number)*0xd1b54a35u^uint32_t(seat+1)*0x85ebca6bu);
+    const int slot=int(token%100)<weaponChance[source]?0:1+int((token/100)%5);
+    const uint32_t shape=scramble(token^0x6ee2a579u);
+    const int house=int(shape%Houses);
+    const int rarity=findQuality(scramble(token^0xc2975a4du),tier,source);
+    index=slot*Houses+house;
+    return makePiece(house+1,3+4*rarity+int(shape>>30));
 }
 uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier,int challenge){
     const uint32_t x=scramble(seed^uint32_t(number)*0xd1b54a35u^uint32_t(seat+1)*0x85ebca6bu);
@@ -19,12 +52,11 @@ uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier,int challe
 int setCount(const Loadout& g,int house){
     int n=0;for(auto p:g.pieces)n+=design(p)==house;return n;
 }
-bool legendary(const Loadout& g,int slot){return grade(g.pieces[slot])==3;}
+bool legendary(const Loadout& g,int slot){return grade(g.pieces[slot])==4;}
 bool Arsenal::usable(int index)const{return index>=0&&index<Slots*Houses&&vault[index]!=0;}
 bool Arsenal::receive(int index,uint16_t piece){
     if(index<0||index>=Slots*Houses||!validPiece(piece)||design(piece)!=1+index%Houses||roll(vault[index])>=roll(piece))return false;
     vault[index]=piece;last=uint8_t(index+1);
-    if(!worn[index/Houses])worn[index/Houses]=uint8_t(design(piece));
     return true;
 }
 bool Arsenal::sound()const{
@@ -34,7 +66,10 @@ bool Arsenal::sound()const{
     return true;
 }
 int Arsenal::salvage(int index)const{return usable(index)?4+grade(vault[index])*6:0;}
-int Arsenal::price(int index)const{return usable(index)&&roll(vault[index])<18?6+2*roll(vault[index]):0;}
+int Arsenal::price(int index)const{
+    if(!usable(index)||roll(vault[index])==6+4*grade(vault[index]))return 0;
+    return 6+2*roll(vault[index]);
+}
 int merchantFee(int slot){return 14+slot*2;}
 void unlock(Arsenal& a,int bosses,int wave){
     if(wave>=3)a.buildings|=1;
@@ -45,7 +80,7 @@ bool Arsenal::change(int index,int action,int& coins){
     int slot=index/Houses,house=1+index%Houses;
     auto& pos=worn[slot];
     if(action==Trade){
-        if(usable(index)||coins<merchantFee(slot))return false;
+        if(!slot||usable(index)||coins<merchantFee(slot))return false;
         coins-=merchantFee(slot);
         return receive(index,makePiece(house,(buildings&2)?7:4));
     }

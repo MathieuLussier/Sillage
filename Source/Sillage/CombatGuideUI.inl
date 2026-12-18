@@ -56,71 +56,71 @@ void guideEntry(int index,const FString& name,const FString& help,int symbol,Col
     u.guideWrap=FMath::Max(rows,u.guideWrap);
 }
 void guideArena(){
-    guideEntry(0,lang(TEXT("Finish the wave"),TEXT("Terminer la vague")),
-        lang(TEXT("Defeat every enemy. The counter includes reinforcements still on the way. A guardian joins the fight every fifth wave."),
-             TEXT("Éliminez tous les ennemis. Le compteur inclut les renforts à venir. Un gardien se joint au combat toutes les cinq vagues.")),0,amber);
-    guideEntry(1,lang(TEXT("Silence    /    Why did my weapon stop?"),TEXT("Silence    /    Pourquoi mon arme s’arrête-t-elle ?")),
-        lang(TEXT("The purple timer blocks normal attacks, even when aiming. Your main power deals double damage. You can still dodge and use Shift."),
-             TEXT("Le compte à rebours violet bloque les attaques normales, même en visant. Les dégâts du pouvoir doublent. L’esquive et Maj restent disponibles.")),5,hex(0xd8aaff));
-    guideEntry(2,lang(TEXT("Runestones and shrines"),TEXT("Abris runiques et autels")),
-        lang(TEXT("Runestones block shots. Step close for a bonus once every 12 s. Walk onto a golden shrine to heal and collect XP and shards."),
-             TEXT("Les abris bloquent les tirs. Approchez-vous pour un bonus toutes les 12 s. Marchez sur un autel doré pour gagner des PV, de l’XP et des éclats.")),7,jade);
-    guideEntry(3,lang(TEXT("Break the guardian’s ritual"),TEXT("Briser le rituel du gardien")),
-        lang(TEXT("Hold a gold circle for 1.25 s to stun the guardian. With two or more living heroes, hold both circles at once. You have 10 s."),
-             TEXT("En 10 s, tenez un cercle doré pendant 1,25 s pour étourdir le gardien. Si plusieurs héros sont en vie, tenez les deux cercles à la fois.")),6,amber);
+    guideEntry(0,lang(TEXT("Three beacons, one guardian"),TEXT("Trois relais, un gardien")),
+        lang(TEXT("Follow the golden arrow. Light three beacons in order, then approach the crown at the end of the road to fight the guardian."),
+             TEXT("Suivez la flèche dorée. Allumez les trois relais dans l’ordre puis approchez de la couronne en bout de route pour affronter le gardien.")),0,amber);
+    guideEntry(1,lang(TEXT("Hold the circle"),TEXT("Tenir le cercle")),
+        lang(TEXT("Keep one hero in the circle to fill the bar. Leave if you need to recover. Progress is saved. Clear the defenders to finish."),
+             TEXT("Gardez un héros dans le cercle pour remplir la jauge. Vous pouvez sortir sans perdre votre avancée. Éliminez les défenseurs pour finir.")),8,jade);
+    guideEntry(2,lang(TEXT("Signals on the ground"),TEXT("Signaux au sol")),
+        lang(TEXT("Step out of red circles before they burst. The nearest threat appears above your hero. Save a dodge for a way through the crowd."),
+             TEXT("Quittez les cercles rouges avant l’explosion. Un avertissement apparaît sur votre héros. Gardez une esquive pour traverser la foule.")),9,ember);
+    guideEntry(3,lang(TEXT("Silence    /    Why did my weapon stop?"),TEXT("Silence    /    Pourquoi mon arme s’arrête-t-elle ?")),
+        lang(TEXT("A purple Silence warning blocks normal attacks, even when aiming. Your main power deals double damage. Dodge and Shift still work."),
+             TEXT("L’alerte violette de silence bloque les tirs, même en visant. Les dégâts du pouvoir doublent. L’esquive et Maj restent disponibles.")),5,hex(0xd8aaff));
 }
 void guideGrowth(){
-    guideEntry(0,lang(TEXT("Level up    /    Pick one card"),TEXT("Gain de niveau    /    Choisir une carte")),
-        lang(TEXT("Combat and kills grant XP. Press 1–3 to select or clear, Enter to confirm. Each spell has three ranks. Specialize at level 5."),
-             TEXT("Combat et éliminations donnent de l’XP. 1–3 pour choisir ou retirer, Entrée pour confirmer. Trois rangs par sort. Spécialisation au niveau 5.")),7,jade);
-    guideEntry(1,lang(TEXT("After wave 2    /    Evolve your power"),TEXT("Après la vague 2    /    Évolution du pouvoir")),
-        lang(TEXT("Choose one of three paths for your main power. It lasts for this run. Open Power Details and press D to see its effects."),
-             TEXT("Choisissez une des trois évolutions de votre pouvoir pour cette partie. Ouvrez la fiche des pouvoirs et appuyez sur D pour voir ses effets.")),4,amber);
-    guideEntry(2,lang(TEXT("After wave 3    /    Relics"),TEXT("Après la vague 3    /    Reliques")),
-        lang(TEXT("Equip a weapon or armor for this run, or recover 25 HP. A new relic replaces the old one in that slot. Your Armory stays intact."),
-             TEXT("Choisissez une arme, une armure ou 25 PV. Une relique remplace celle du même type pour cette partie. Votre armurerie reste intacte.")),3,amber);
-    guideEntry(3,lang(TEXT("Oaths    /    One at a time"),TEXT("Serments    /    Un seul à la fois")),
-        lang(TEXT("Later on, some cards offer a powerful bonus with a drawback. Read both effects before choosing. A new oath replaces the previous one."),
-             TEXT("Plus tard, certaines cartes proposent un bonus avec une contrepartie. Lisez les deux effets avant de choisir. Un serment remplace le précédent.")),8,jade);
+    guideEntry(0,lang(TEXT("Level up    /    Choose your card"),TEXT("Gain de niveau    /    Choisir une carte")),
+        lang(TEXT("Combat and kills grant XP. Click or press 1–3 to select or clear a card. Press Enter to confirm. Spells stop appearing at rank III."),
+             TEXT("Combat et éliminations donnent de l’XP. Clic ou 1 à 3 pour choisir ou retirer une carte. Entrée pour confirmer. Au rang III, le sort ne revient plus.")),7,jade);
+    guideEntry(1,lang(TEXT("Levels 3 and 7    /    Resonance"),TEXT("Niveaux 3 et 7    /    Résonance")),
+        lang(TEXT("Choose one passive for each of the two hexagons. Effects combine automatically. Hover over a hexagon to review your choice."),
+             TEXT("Choisissez un passif pour chaque hexagone. Les effets compatibles se combinent automatiquement. Survolez un hexagone pour relire son effet.")),8,amber);
+    guideEntry(2,lang(TEXT("Level 5    /    Specialization"),TEXT("Niveau 5    /    Spécialisation")),
+        lang(TEXT("Take one of two paths for your hero. Specializations and passives last until this run ends. You can try another path next time."),
+             TEXT("Prenez une des deux voies de votre héros. La spécialisation et les passifs durent jusqu’à la fin de la partie. Vous pourrez changer à la suivante.")),4,amber);
+    guideEntry(3,lang(TEXT("Level 9    /    Evolve your power"),TEXT("Niveau 9    /    Faire évoluer le pouvoir")),
+        lang(TEXT("Choose one of three evolutions for your main power. Open Power Details and press D to see its effects."),
+             TEXT("Choisissez une des trois évolutions de votre pouvoir principal. Ouvrez la fiche des pouvoirs et appuyez sur D pour voir ses effets.")),6,jade);
 }
 void guideDepths(){
-    guideEntry(0,lang(TEXT("Campaign    /    The descent"),TEXT("Campagne    /    La descente")),
-        lang(TEXT("Look for a gold glint near a wall. Stand beside it to find a chest. Red circles warn of spikes. Clear every foe to reveal the puzzle."),
-             TEXT("Un reflet doré près du mur cache un coffre. Approche-toi. Évite les cercles rouges et élimine les ennemis pour révéler les dalles.")),7,amber);
-    guideEntry(1,lang(TEXT("Open the gate"),TEXT("Ouvrir la porte")),
-        lang(TEXT("Match the central shape. Hold one matching tile alone or two together for 1 s. Walk to the gate to extract or risk your haul."),
-             TEXT("Repère le signe central. Tiens une dalle identique 1 s, ou deux ensemble en groupe. À la porte, extrais le butin ou risque-le.")),1,jade);
-    guideEntry(2,lang(TEXT("Guardian trophies"),TEXT("Trophées des gardiens")),
-        lang(TEXT("Dodge through a pillar for 8 shield and a mark on the guardian. Defeat it to unlock a trophy. Equip one in the Armory before a run."),
-             TEXT("Esquive à travers un pilier pour 8 de bouclier et une marque sur le gardien. Vaincs-le et équipe son trophée à l’armurerie.")),3,amber);
+    guideEntry(0,lang(TEXT("Side roads"),TEXT("Chemins de traverse")),
+        lang(TEXT("Dotted paths lead to optional encounters. Crossed blades indicate a mini-boss. Walk close to the chest symbol to claim its loot."),
+             TEXT("Les pointillés mènent à des rencontres facultatives. Les lames croisées indiquent un mini-boss. Rejoignez le symbole de coffre pour récupérer le butin.")),1,jade);
+    guideEntry(1,lang(TEXT("The sunken crypt"),TEXT("La crypte engloutie")),
+        lang(TEXT("The hexagon marks the crypt. Hold its circle while dodging traps. Finish the fight and walk to the chest to collect your piece."),
+             TEXT("L’hexagone indique la crypte. Tenez le cercle en évitant les pièges. Terminez le combat puis rejoignez le coffre pour obtenir votre pièce.")),8,amber);
+    guideEntry(2,lang(TEXT("Personal finds"),TEXT("Trouvailles personnelles")),
+        lang(TEXT("On a detour each hero must approach their own drop. Beacons and the guardian send gear to the entire party. Defeat the guardian to keep it."),
+             TEXT("En détour, rejoignez chacun votre butin. Les relais et le gardien donnent une pièce à tout le groupe. Battez le gardien pour les garder.")),3,amber);
     guideEntry(3,lang(TEXT("Class combinations"),TEXT("Combinaisons de classes")),
         lang(TEXT("Axes shatter chilled targets. A Paladin’s Shift empowers nearby skeletons for 8 s. Try mixing fire with frost or striking marked foes."),
-             TEXT("Les haches brisent le gel. Maj du paladin renforce les squelettes proches 8 s. Combine feu et gel ou frappe une cible marquée.")),4,jade);
+             TEXT("Les haches brisent le gel. Maj du paladin renforce les squelettes proches 8 s. Combinez feu et gel ou frappez une cible marquée.")),4,jade);
 }
 void guideModes(){
-    guideEntry(0,lang(TEXT("Survival    /    Endless waves"),TEXT("Survie    /    Vagues sans fin")),
-        lang(TEXT("Survive as long as you can and beat your best wave. Both Survival and Campaign are available solo or with 2–4 players."),
-             TEXT("Tenez le plus longtemps possible pour battre votre record de vagues. Survie et Campagne se jouent en solo ou à 2–4 joueurs.")),0,amber);
-    guideEntry(1,lang(TEXT("Campaign    /    10 chapters"),TEXT("Campagne    /    10 chapitres")),
-        lang(TEXT("Click a path or press its number. J shows your decisions. After victory, choose a new difficulty in solo or as host."),
-             TEXT("Clic ou numéro pour choisir. J ouvre le journal. Après une victoire, choisis la difficulté en solo ou comme hôte.")),1,jade);
-    guideEntry(2,lang(TEXT("Co-op routes    /    Every vote counts"),TEXT("Routes en coop    /    Chaque vote compte")),
-        lang(TEXT("After everyone votes or 20 s pass, one vote is drawn at random. With two votes against one, the leading route has a 2 in 3 chance."),
-             TEXT("Dès le dernier vote ou après 20 s, le jeu tire une voix au hasard. Avec deux voix contre une, la route favorite a deux chances sur trois.")),2,amber);
-    guideEntry(3,lang(TEXT("Save and resume"),TEXT("Sauvegarder et reprendre")),
-        lang(TEXT("In solo, save from Esc. Each mode has its own slot. For co-op, enable Host checkpoints before hosting and resume with the original party."),
-             TEXT("En solo, sauvegardez via Échap. Chaque mode a son emplacement. En coop, activez la sauvegarde de l’hôte avant de créer le salon. Reprenez avec le même groupe.")),6,jade);
+    guideEntry(0,lang(TEXT("Act I    /    The Amber Marches"),TEXT("Acte I    /    Les Marches d’Ambre")),
+        lang(TEXT("Start a solo run or choose Co-op for 2–4 players. Explore side roads for extra XP and gear or head straight to the beacons."),
+             TEXT("Lancez une partie solo ou choisissez la coop à 2–4 joueurs. Explorez les détours pour gagner XP et butin ou filez vers les relais.")),0,amber);
+    guideEntry(1,lang(TEXT("M    /    Field map"),TEXT("M    /    Carte du terrain")),
+        lang(TEXT("Your marker is white. Follow the solid gold road or try a dotted path. Hover over a landmark to see its name and distance."),
+             TEXT("Votre marqueur est blanc. Suivez la route dorée ou les pointillés d’un détour. Survolez un lieu pour voir son nom et sa distance.")),1,jade);
+    guideEntry(2,lang(TEXT("Save and resume"),TEXT("Sauvegarder et reprendre")),
+        lang(TEXT("In solo, save from Esc. In co-op, enable Host checkpoints in Settings before you host. Resume privately with the original party."),
+             TEXT("En solo, sauvegardez via Échap. En coop, activez la sauvegarde de l’hôte dans Réglages avant de créer le salon. Reprenez en privé avec le même groupe.")),2,amber);
+    guideEntry(3,lang(TEXT("Equipment stays locked during a run"),TEXT("Équipement fixe pendant la partie")),
+        lang(TEXT("Choose equipment in the Armory before starting. A saved run keeps your original gear, even if you change it at camp."),
+             TEXT("Préparez votre équipement dans l’armurerie avant le départ. Une reprise conserve les pièces de départ même si vous en changez au camp.")),6,jade);
 }
 void guideParty(){
     guideEntry(0,lang(TEXT("C    /    Host or join"),TEXT("C    /    Héberger ou rejoindre")),
-        lang(TEXT("Paste the host’s code for a private room. B switches between camp and lobby. Walk up and press E or click a sign. Enter to ready up."),
-             TEXT("En privé, collez le code de l’hôte. B alterne entre camp et salon. Approchez et appuyez sur E ou cliquez sur une enseigne. Entrée pour valider.")),2,amber);
+        lang(TEXT("New online parties are public. Press V before hosting or in the lobby to switch to private. Choose Join for the list or paste a code."),
+             TEXT("Les nouveaux salons sont publics. V passe en privé avant la création ou au salon. Rejoindre ouvre la liste ou permet de coller un code.")),2,amber);
     guideEntry(1,lang(TEXT("Shared XP, individual upgrades"),TEXT("XP partagée, améliorations personnelles")),
-        lang(TEXT("Confirm or change your card until all agree. After 45 s your current card is kept, or one is picked if empty. H sets difficulty in camp."),
-             TEXT("Modifie ta carte avant la dernière confirmation. À 45 s, ta sélection est gardée ou le jeu choisit si elle est vide. H règle la difficulté au camp.")),4,jade);
+        lang(TEXT("Tab or click the upgrade alert. Esc folds the panel and keeps the same cards. Combat continues. Later choices wait in line."),
+             TEXT("Tab ou clic sur l’alerte de montée de niveau. Échap replie le panneau et garde les mêmes cartes. Le combat continue et les choix suivants attendent.")),4,jade);
     guideEntry(2,lang(TEXT("E    /    Revive an ally"),TEXT("E    /    Ranimer un allié")),
-        lang(TEXT("Within 30 s, stand beside your ally and hold E for 2 s without dodging. They return with 40% HP. Survivors bring allies back between waves."),
-             TEXT("Vous avez 30 s pour aider. Restez près de l’allié et maintenez E pendant 2 s sans esquiver. Il revient avec 40 % de ses PV. Sinon, terminez la vague pour le relever.")),7,amber);
+        lang(TEXT("Within 30 s, stand beside your ally and hold E for 2 s without dodging. They return with 40% HP. Lighting a beacon also revives fallen allies."),
+             TEXT("Vous avez 30 s pour aider. Près de l’allié, maintenez E pendant 2 s sans esquiver. Il revient avec 40 % de ses PV. Allumer un relais le relève aussi.")),7,amber);
     guideEntry(3,lang(TEXT("Esc    /    Combat continues online"),TEXT("Échap    /    Le combat continue en ligne")),
         lang(TEXT("Find cover before opening the menu. In Settings, open Co-op options to enable party markers, then middle-click to mark a spot."),
              TEXT("Abritez-vous avant d’ouvrir le menu. Activez les marqueurs de groupe dans Réglages puis Options coop. Cliquez sur la molette pour indiquer une position.")),8,jade);
@@ -129,9 +129,9 @@ void guideLoadout(){
     guideEntry(0,lang(TEXT("I    /    Armory"),TEXT("I    /    Armurerie")),
         lang(TEXT("Fill six slots. Tab opens cloaks, enchantments and the merchant. U improves an item. X twice dismantles it. Saved runs keep their gear."),
              TEXT("Équipez six pièces. Tab ouvre capes, enchantements et marchand. U renforce, deux fois X démantèle. Une reprise garde le matériel initial.")),3,amber);
-    guideEntry(1,lang(TEXT("Find better gear"),TEXT("Améliorer son équipement")),
-        lang(TEXT("Find gear every fourth wave, in dungeons and on guardians. Duplicates give 5 shards. See Armory > Trophies for milestones."),
-             TEXT("Butin toutes les quatre vagues, en donjon et sur les gardiens. Doublon = 5 éclats. Paliers dans Armurerie > Trophées.")),6,jade);
+    guideEntry(1,lang(TEXT("Keep your finds"),TEXT("Conserver ses trouvailles")),
+        lang(TEXT("Hover over your satchel to inspect pending gear. Finish the act to keep it. Each weaker duplicate yields 5 shards. A defeat or abandonment loses pending gear."),
+             TEXT("Survolez la besace pour examiner le butin. Finissez l’acte pour le garder. Un doublon moins fort donne 5 éclats. Défaite ou abandon font perdre le butin en attente.")),6,jade);
     guideEntry(2,lang(TEXT("T    /    Hero talents"),TEXT("T    /    Talents des héros")),
         lang(TEXT("Open Talents at home or in the lobby. Kills earn points. Learn a top talent before the one below it. Press R to refund that hero’s points for free."),
              TEXT("Chaque héros gagne des points par ses éliminations. Apprenez le talent du haut avant celui du bas. Appuyez sur R pour récupérer ses points.")),4,amber);
@@ -162,12 +162,12 @@ void guide(){
 
     const TCHAR* topics[]={
         lang(TEXT("Controls"),TEXT("Commandes")),
-        lang(TEXT("Arena hazards"),TEXT("Dangers de l’arène")),
+        lang(TEXT("Objectives"),TEXT("Objectifs")),
         lang(TEXT("Upgrades"),TEXT("Améliorations")),
-        lang(TEXT("Modes and saves"),TEXT("Modes et sauvegardes")),
+        lang(TEXT("Map and saves"),TEXT("Carte et sauvegardes")),
         lang(TEXT("Co-op"),TEXT("Coopération")),
         lang(TEXT("Gear and talents"),TEXT("Butin et talents")),
-        lang(TEXT("Deep chambers"),TEXT("Profondeurs"))
+        lang(TEXT("Exploration"),TEXT("Exploration"))
     };
     constexpr int total=UE_ARRAY_COUNT(topics);
     int section=(u.guideSection+total+dy+int(u.key==EKeys::Tab))%total;

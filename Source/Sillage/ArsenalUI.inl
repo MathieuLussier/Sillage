@@ -8,8 +8,60 @@ const TCHAR* houseName(int i)const{
     return names[i];
 }
 const TCHAR* rarity(int n)const{
-    const TCHAR* tiers[]={lang(TEXT("Common"),TEXT("Commun")),lang(TEXT("Rare"),TEXT("Rare")),lang(TEXT("Epic"),TEXT("Épique")),lang(TEXT("Legendary"),TEXT("Légendaire"))};
-    return tiers[n];
+    const TCHAR* tiers[]={lang(TEXT("Common"),TEXT("Commun")),lang(TEXT("Uncommon"),TEXT("Inhabituel")),lang(TEXT("Rare"),TEXT("Rare")),lang(TEXT("Epic"),TEXT("Épique")),lang(TEXT("Legendary"),TEXT("Légendaire"))};
+    return tiers[FMath::Clamp(n,0,4)];
+}
+Color rarityColor(int n)const{
+    const Color tones[]={pearl,jade,hex(0x63caff),hex(0xc18aff),amber};
+    return tones[FMath::Clamp(n,0,4)];
+}
+FString passiveName(int id)const{
+    const auto& item=flight::passiveInfo(id,useEnglish);
+    return FString(UTF8_TO_TCHAR(item.name));
+}
+FString passiveEffect(int id)const{
+    const auto& item=flight::passiveInfo(id,useEnglish);
+    return FString(UTF8_TO_TCHAR(item.desc));
+}
+FString pieceName(int id)const{
+    const TCHAR* names[]={
+        lang(TEXT("Cinderwake"),TEXT("Sillage de braise")),lang(TEXT("Rimebreaker"),TEXT("Brise-givre")),lang(TEXT("Gravecall"),TEXT("Appel des tombes")),
+        lang(TEXT("Stormcrest"),TEXT("Cimier d’orage")),lang(TEXT("Iron Vigil"),TEXT("Veille de fer")),lang(TEXT("The Far Eye"),TEXT("L’Œil lointain")),
+        lang(TEXT("Ashen Heart"),TEXT("Cœur de cendre")),lang(TEXT("The Fourth Wall"),TEXT("Le quatrième mur")),lang(TEXT("Shroud of Ink"),TEXT("Suaire d’encre")),
+        lang(TEXT("Firewalk"),TEXT("Pas de feu")),lang(TEXT("Winterstride"),TEXT("Foulée d’hiver")),lang(TEXT("Undertow"),TEXT("Ressac noir")),
+        lang(TEXT("Votive Band"),TEXT("Anneau votif")),lang(TEXT("Glacier’s Seal"),TEXT("Sceau du glacier")),lang(TEXT("Hunter’s Moon"),TEXT("Lune de chasse")),
+        lang(TEXT("Sun Brand"),TEXT("Fer solaire")),lang(TEXT("Saint’s Knot"),TEXT("Nœud du saint")),lang(TEXT("Bell of Storms"),TEXT("Cloche des tempêtes"))
+    };
+    static_assert(UE_ARRAY_COUNT(names)==flight::Slots*flight::Houses);
+    return FString(names[FMath::Clamp(id,0,flight::Slots*flight::Houses-1)]);
+}
+FString pieceEffect(int id,bool leg=false)const{
+    const TCHAR* lines[]={
+        lang(TEXT("Every 4th projectile hit ignites foes within {n} m for 3s."),TEXT("Chaque 4e impact de tir embrase sur {n} m pendant 3 s.")),
+        lang(TEXT("Every 4th projectile hit chills foes within {n} m for 2s."),TEXT("Chaque 4e impact de tir givre sur {n} m pendant 2 s.")),
+        lang(TEXT("Every 7th projectile hit raises {n} for 4s. Cooldown 2s. Limit 5."),TEXT("Chaque 7e impact de tir invoque {n} pour 4 s. Délai 2 s. Limite 5.")),
+        lang(TEXT("Critical shots call {n} for 23 damage each. Cooldown 1.5s."),TEXT("Un tir critique lance {n} de 23 dégâts. Délai 1,5 s.")),
+        lang(TEXT("Critical shots grant {n} shield. Cooldown 2s."),TEXT("Un tir critique donne {n} de bouclier. Délai 2 s.")),
+        lang(TEXT("Beyond 7 m, your projectiles mark foes for {n}s."),TEXT("Au-delà de 7 m, vos tirs marquent les ennemis pendant {n} s.")),
+        lang(TEXT("Taking a hit ignites foes within {n} m for 4s."),TEXT("Encaisser un coup embrase les ennemis sur {n} m pendant 4 s.")),
+        lang(TEXT("Every 4th kill grants {n} shield."),TEXT("Chaque 4e victime vous donne {n} de bouclier.")),
+        lang(TEXT("Taking a hit marks foes within {n} m for 3s."),TEXT("Encaisser un coup marque les ennemis sur {n} m pendant 3 s.")),
+        lang(TEXT("Dodge ignites foes within {n} m for 3s."),TEXT("L’esquive embrase les ennemis sur {n} m pendant 3 s.")),
+        lang(TEXT("Dodge chills foes within {n} m for 2s."),TEXT("L’esquive givre les ennemis sur {n} m pendant 2 s.")),
+        lang(TEXT("Dodge pulls ordinary foes within {n} m and marks them for 2s."),TEXT("L’esquive attire les ennemis ordinaires sur {n} m et les marque 2 s.")),
+        lang(TEXT("Shift fires {n} seeking sparks for 18 base damage each."),TEXT("Maj lance {n} étincelles guidées de 18 dégâts de base chacune.")),
+        lang(TEXT("Your power chills foes within {n} m for 2s and deals 29 damage."),TEXT("Le pouvoir givre sur {n} m pendant 2 s et inflige 29 dégâts.")),
+        lang(TEXT("A kill within 4 m grants {n}s of haste. Cooldown 4s."),TEXT("Une victime à moins de 4 m donne {n} s de hâte. Délai 4 s.")),
+        lang(TEXT("Your power marks burning foes within {n} m for 4s."),TEXT("Le pouvoir marque les ennemis en feu sur {n} m pendant 4 s.")),
+        lang(TEXT("Shift grants {n} shield."),TEXT("Maj donne {n} de bouclier.")),
+        lang(TEXT("Shift calls {n} bolts of lightning for 26 damage each."),TEXT("Maj lance {n} éclairs de 26 dégâts chacun."))
+    };
+    static_assert(UE_ARRAY_COUNT(lines)==flight::Slots*flight::Houses);
+    if(id<0||id>=flight::Slots*flight::Houses)return {};
+    FString countText=num(flight::pieceMagnitude(id,leg));
+    if(id==2)countText+=leg?lang(TEXT(" skeletons"),TEXT(" squelettes")):lang(TEXT(" skeleton"),TEXT(" squelette"));
+    if(id==3)countText+=leg?lang(TEXT(" lightning bolts"),TEXT(" éclairs")):lang(TEXT(" lightning bolt"),TEXT(" éclair"));
+    return FString(lines[id]).Replace(TEXT("{n}"),*countText);
 }
 FString gearBonus(int slot,int value){
     const TCHAR* bonus[]={lang(TEXT("% damage"),TEXT(" % de dégâts")),lang(TEXT("% critical chance"),TEXT(" % de critique")),lang(TEXT("% defense"),TEXT(" % de défense")),
@@ -87,16 +139,15 @@ void arsenal(){
     const int prior=u.selectedItem;
     if(dy)slot=(slot+dy+6)%6;
     if(dx)house=(house+dx+3)%3;
-    const Color tones[]={pearl,hex(0x63caff),hex(0xc18aff),amber};
     const Color banners[]={hex(0xff9669),jade,hex(0xc59eff)};
     for(int j=0;j<6;++j){
         float y=244+j*87.f;auto item=worn.pieces[j];
         if(hit(88,y,363,79)){slot=j;house=item?design(item)-1:house;}
         bool on=slot==j;
         tablet(88,y,363,79,on?azure:deep,on?jade:over(88,y,363,79)?amber:brass);
-        slotBadge(129,y+40,23,j,item?tones[grade(item)]:fog);
+        slotBadge(129,y+40,23,j,item?rarityColor(grade(item)):fog);
         label(gearSlot(j),171,y+24,24,on?jade:pearl,0,214);
-        label(item?FString(houseName(design(item)-1))+TEXT("   •   ")+num(roll(item)):lang(TEXT("Empty"),TEXT("Vide")),171,y+55,20,item?tones[grade(item)]:fog,0,255);
+        label(item?pieceName(j*Houses+design(item)-1):FString(lang(TEXT("Empty"),TEXT("Vide"))),171,y+55,20,item?rarityColor(grade(item)):fog,0,255);
     }
     for(int j=0;j<3;++j){
         float y=244+j*130.f;
@@ -104,11 +155,12 @@ void arsenal(){
         if(hit(468,y,432,119))house=j;
         tablet(468,y,432,119,j==house?azure:deep,j==house?amber:over(468,y,432,119)?jade:brass);
         slotBadge(519,y+59,29,slot,banners[j]);
-        title(houseName(j),573,y+27,25,banners[j],0,194);
+        title(pieceName(i),573,y+27,24,banners[j],0,bag.worn[slot]==j+1?192:301);
         if(bag.worn[slot]==j+1)label(lang(TEXT("Equipped"),TEXT("Équipé")),882,y+26,19,jade,1,104);
-        label(piece?rarity(grade(piece)):lang(TEXT("Not owned"),TEXT("Non acquis")),573,y+59,20,piece?tones[grade(piece)]:fog);
+        label(FString(houseName(j))+TEXT("   •   ")+(piece?rarity(grade(piece)):lang(TEXT("Not owned"),TEXT("Non acquis"))),573,y+59,20,piece?rarityColor(grade(piece)):fog,0,301);
         if(piece)label(gearBonus(slot,roll(piece)),573,y+90,21,pearl,0,301);
-        else label(num(merchantFee(slot))+lang(TEXT(" shards"),TEXT(" éclats")),573,y+90,21,amber);
+        else if(slot)label(num(merchantFee(slot))+lang(TEXT(" shards"),TEXT(" éclats")),573,y+90,21,amber);
+        else label(lang(TEXT("Loot only"),TEXT("Butin uniquement")),573,y+90,20,amber);
     }
     int id=u.selectedItem=slot*3+house;
     if(id!=prior||u.time>u.confirmUntil)u.salvage=-1;
@@ -123,23 +175,29 @@ void arsenal(){
     uint16 item=bag.vault[id],current=worn.pieces[slot];
     int strength=item?roll(item):(bag.buildings&2?7:4);
     bool equipped=item&&current==item;
-    title(FString(gearSlot(slot))+TEXT("   •   ")+houseName(house),1215,293,33,banners[house],.5f,534);
-    label(gearBonus(slot,strength),1215,347,29,pearl,.5f,537);
-    if(equipped)label(lang(TEXT("Equipped"),TEXT("Équipé")),1215,393,22,jade,.5f);
-    else if(current){
+    const bool leg=item&&grade(item)==4;
+    const auto hue=item?rarityColor(grade(item)):banners[house];
+    fade(931,255,568,102,opacity(hue,.13f),opacity(hue,0),true);
+    title(pieceName(id),1215,282,33,hue,.5f,514);
+    label(FString(gearSlot(slot))+TEXT("   •   ")+houseName(house)+TEXT("   •   ")+(item?rarity(grade(item)):
+        slot?lang(TEXT("Merchant stock"),TEXT("Stock du marchand")):lang(TEXT("Loot only"),TEXT("Butin uniquement"))),1215,318,21,fog,.5f,526);
+    label(!slot&&!item?lang(TEXT("Bonus damage varies by rarity"),TEXT("Dégâts variables selon la rareté")):gearBonus(slot,strength),1215,353,25,pearl,.5f,523);
+    if(equipped)label(lang(TEXT("Equipped"),TEXT("Équipé")),1215,386,21,jade,.5f);
+    else if(current&&(slot||item)){
         const int delta=strength-roll(current);
-        label(FString(lang(TEXT("Equipped    "),TEXT("Équipé    ")))+gearBonus(slot,roll(current))+TEXT("    /    ")+(delta>0?TEXT("+"):TEXT(""))+(slot==1?decimal(.5f*delta):num(delta))+TEXT(" %"),1215,393,21,delta>=0?jade:ember,.5f,530);
-    }else label(item?rarity(grade(item)):lang(TEXT("Merchant stock"),TEXT("Stock du marchand")),1215,393,22,amber,.5f);
+        label(FString(lang(TEXT("Equipped    "),TEXT("Équipé    ")))+gearBonus(slot,roll(current))+TEXT("    /    ")+(delta>0?TEXT("+"):TEXT(""))+(slot==1?decimal(.5f*delta):num(delta))+TEXT(" %"),1215,386,20,delta>=0?jade:ember,.5f,525);
+    }
     const TCHAR* effects[]={lang(TEXT("+25% damage against foes below 30% HP"),TEXT("+25 % de dégâts sur les cibles sous 30 % de PV")),
         lang(TEXT("+25% critical damage"),TEXT("+25 % de dégâts critiques")),lang(TEXT("Dodge grants 3 shield"),TEXT("L’esquive donne 3 de bouclier")),
         lang(TEXT("Dodge cooldown −25%"),TEXT("Recharge de l’esquive −25 %")),lang(TEXT("+25% attack speed at half HP or less"),TEXT("+25 % de cadence à mi-vie ou moins")),
         lang(TEXT("Shift restores 6 HP"),TEXT("Maj rend 6 PV"))};
-    const bool leg=item&&grade(item)==3;
-    label(leg?lang(TEXT("LEGENDARY   •   ACTIVE WHEN EQUIPPED"),TEXT("LÉGENDAIRE   •   ACTIF SI ÉQUIPÉ")):
-        lang(TEXT("UNLOCKS AT LEGENDARY"),TEXT("DÉBLOCAGE AU RANG LÉGENDAIRE")),1215,451,19,leg?amber:fog,.5f,527);
-    illuminated(effects[slot],1215,484,22,530,leg?pearl:fog,.5f);
-    const auto note=FString(leg?lang(TEXT("Legendary effect   "),TEXT("Effet légendaire   ")):lang(TEXT("At legendary rank   "),TEXT("Au rang légendaire   ")))+effects[slot];
-    inspectArea(918,244,594,271,gearSlot(slot),terms(effects[slot])|terms(gearBonus(slot,strength)),note);
+    const FString special=pieceEffect(id,leg);
+    paragraph(special,1215,422,21,531,pearl,.5f,true);
+    const auto note=FString(leg?lang(TEXT("Legendary   •   "),TEXT("Légendaire   •   ")):lang(TEXT("At legendary rank   •   "),TEXT("Au rang légendaire   •   ")))+effects[slot];
+    label(note,1215,496,20,leg?amber:fog,.5f,531);
+    const bool replacing=current&&current!=item;
+    const FString tooltip=replacing?FString(lang(TEXT("Replaces   "),TEXT("Remplace   ")))+pieceName(slot*Houses+design(current)-1)+TEXT("   •   ")+pieceEffect(slot*Houses+design(current)-1,grade(current)==4):special;
+    inspectArea(918,244,594,271,pieceName(id),terms(tooltip)|terms(special)|terms(gearBonus(slot,strength)),tooltip);
     if(over(468,635,432,123))inspectArea(468,635,432,123,houseName(house),terms(two)|terms(four),FString(TEXT("2   "))+two+TEXT("    /    4   ")+four);
     auto option=[&](int n,FString name,bool can,FKey key,int op){
         float y=531.f+n*67;
@@ -154,17 +212,20 @@ void arsenal(){
         option(0,equipped?lang(TEXT("Enter   Remove"),TEXT("Entrée   Retirer")):lang(TEXT("Enter   Equip"),TEXT("Entrée   Équiper")),true,EKeys::Enter,Wear);
         int fee=bag.price(id);
         option(1,fee?FString(lang(TEXT("U   Improve    •    "),TEXT("U   Renforcer    •    ")))+num(fee)+lang(TEXT(" shards    →    "),TEXT(" éclats    →    "))+gearBonus(slot,strength+1):
-            lang(TEXT("Maximum rank"),TEXT("Rang maximum")),fee>0&&p.coins>=fee,EKeys::U,Temper);
+            lang(TEXT("Maximum for this rarity"),TEXT("Maximum pour cette rareté")),fee>0&&p.coins>=fee,EKeys::U,Temper);
         option(2,equipped?lang(TEXT("Remove before dismantling"),TEXT("Retirez l’objet avant de le démanteler")):u.salvage==id?
             FString(lang(TEXT("X   Confirm destruction"),TEXT("X   Confirmer la destruction"))):
             FString(lang(TEXT("X   Dismantle    •    +"),TEXT("X   Démanteler    •    +")))+num(bag.salvage(id))+lang(TEXT(" shards"),TEXT(" éclats")),!equipped,EKeys::X,Salvage);
+    }else if(!slot){
+        paragraph(lang(TEXT("Weapons are found in the wild. Hunt a mini-boss or an act boss for better odds."),TEXT("Les armes se trouvent en aventure. Affrontez les mini-boss et les boss d’acte pour augmenter vos chances.")),1215,559,22,489,pearl,.5f);
+        label(lang(TEXT("Finish the act to keep your finds."),TEXT("Terminez l’acte pour conserver vos trouvailles.")),1215,697,22,jade,.5f,502);
     }else if(page==2){
         const int fee=merchantFee(slot);
         option(0,FString(lang(TEXT("Enter   Buy    •    "),TEXT("Entrée   Acheter    •    ")))+num(fee)+lang(TEXT(" shards"),TEXT(" éclats")),p.coins>=fee,EKeys::Enter,Trade);
-        label(p.coins<fee?lang(TEXT("Not enough shards"),TEXT("Éclats insuffisants")):lang(TEXT("Auto-equipped if the slot is empty."),TEXT("Équipé si l’emplacement est vide.")),1215,639,22,fog,.5f,491);
+        label(p.coins<fee?lang(TEXT("Not enough shards"),TEXT("Éclats insuffisants")):lang(TEXT("Equip it here before your next run."),TEXT("Équipez-le ici avant votre prochaine partie.")),1215,639,22,fog,.5f,491);
     }else{
         if(link(960,534,509,stationLabel(haven::Vendor))||accept)u.vaultTab=2;
-        paragraph(lang(TEXT("Find gear in dungeons, from guardians and every fourth wave. Keep the best copy."),TEXT("Butin en donjon, sur les gardiens et toutes les quatre vagues. Gardez le meilleur exemplaire.")),1215,628,22,488,fog,.5f);
+        paragraph(lang(TEXT("Finish the act to keep your finds. The best copy stays here for your next run."),TEXT("Terminez l’acte pour garder vos trouvailles. Le meilleur exemplaire reste ici pour la prochaine partie.")),1215,628,22,488,fog,.5f);
     }
     preparationNote();
     label(lang(TEXT("Up / Down   Slot      Left / Right   Set      I   Close"),TEXT("Haut / Bas   Emplacement      Gauche / Droite   Ensemble      I   Fermer")),1504,837,22,fog,1,1124);

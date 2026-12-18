@@ -1,0 +1,126 @@
+// Per-seat triggers. No allocation, no new combat RNG stream and no extra
+// entities beyond the existing pools. A full legion never loses a minion to
+// a lesser summon. Only an explicit class cast can renew the main formation.
+int equippedEffect(const Run& r,int slot){
+    const int house=design(r.gear.pieces[slot]);
+    return house?pieceMagnitude(slot*Houses+house-1,legendary(r.gear,slot)):0;
+}
+void rime(Run& r,V centre,float radius){
+    // Status only. Avoid a zero-damage hit overwriting kill credit or a
+    // short, weak frost cancelling the Oracle's longer-lasting chill.
+    emit(r,PowerWave,centre,radius);
+    for(int i=0;i<r.nEnemies;++i){
+        auto& target=r.enemies[i];
+        if(target.hp>0&&len2(target.p-centre)<=sq(radius+target.r))target.chill=higher(target.chill,2.f);
+    }
+}
+void raiseEchoes(Run& r,V at,int countPets){
+    int slots=broodSize(r,countPets);
+    int raised=0;
+    for(auto& pet:r.skill.minions){
+        if(pet.life>0)continue;
+        const V offset=angle((raised+.5f)*Tau/slots);
+        pet={constrainRoom(r,at+offset*.65f,.3f),r.dir,4,0};
+        emit(r,PowerWave,pet.p,1.2f);
+        if(r.pilot==8&&(r.art(0)||r.art(1)))traceAt(r,pet.p,8);
+        if(++raised==slots)break;
+    }
+    if(raised&&r.pilot==8&&r.art(2)){
+        markRing(r,r.p,9,3);
+        protect(r,float(r.art(2)*raised));
+    }
+}
+void funeral(Run& r,V where){
+    if(r.resonance.has(LastRites))pulse(r,where,3,36,false,false,BoneBurst,2);
+}
+void relicHit(Run& r,Enemy& e,float&,bool critical,bool direct){
+    if(r.dead)return;
+    auto& b=r.resonance;
+    if(critical&&b.has(Firefly))ignite(r,e,3);
+    // Only a direct projectile can advance the weapon or helm counters.
+    // Area bursts, burns, summons and secondary lightning cannot feed them.
+    if(direct){
+        const int weapon=design(r.gear.pieces[0]);
+        if(weapon&&!b.weapon&&++b.strikes>=(weapon==3?7:4)){
+            b.strikes=0;
+            const int magnitude=equippedEffect(r,0);
+            if(weapon==1)blaze(r,e.p,float(magnitude),3);
+            if(weapon==2)rime(r,e.p,float(magnitude));
+            if(weapon==3){
+                raiseEchoes(r,e.p,magnitude);
+                b.weapon=2;
+            }
+        }
+        const int helm=design(r.gear.pieces[1]);
+        if(helm==3&&len2(e.p-r.p)>49)e.mark=higher(e.mark,float(equippedEffect(r,1)));
+        if(critical&&!b.helm){
+            if(helm==1){
+                b.helm=1.5f;
+                // lightning excludes its previous two targets. Limit this
+                // proc to two jumps so it cannot kill the pending hit's victim.
+                lightning(r,e.p,lower(2,equippedEffect(r,1)),23,e.uid);
+            }else if(helm==2){
+                b.helm=2;
+                protect(r,float(equippedEffect(r,1)));
+            }
+        }
+    }
+    if(b.has(BlackIce)&&e.chill>0)e.mark=higher(e.mark,2.f);
+}
+void relicHurt(Run& r,float absorbed){
+    const int plate=design(r.gear.pieces[2]);
+    const float radius=float(equippedEffect(r,2));
+    if(plate==1)blaze(r,r.p,radius,4);
+    if(plate==3)markRing(r,r.p,radius,3);
+    if(absorbed>0&&r.resonance.has(Thornward))pulse(r,r.p,4,32,false,true);
+}
+void relicKill(Run& r,const Enemy& e){
+    if(r.dead)return;
+    auto& b=r.resonance;
+    if(b.has(Firefly)&&e.burn>0)blaze(r,e.p,3,3);
+    if(b.has(LastRites)&&++b.fallen==6){
+        b.fallen=0;
+        raiseEchoes(r,e.p,1);
+    }
+    if(design(r.gear.pieces[2])==2&&++b.rampart==4){
+        b.rampart=0;
+        protect(r,float(equippedEffect(r,2)));
+    }
+    if(design(r.gear.pieces[4])==3&&!b.ring&&len2(e.p-r.p)<=16){
+        r.frenzy=higher(r.frenzy,float(equippedEffect(r,4)));
+        b.ring=4;
+    }
+}
+void relicDash(Run& r){
+    const int boots=design(r.gear.pieces[3]);
+    const float radius=float(equippedEffect(r,3));
+    if(boots==1)blaze(r,r.p,radius,3);
+    if(boots==2)rime(r,r.p,radius);
+    if(boots==3)markRing(r,r.p,radius,2,true);
+    if(r.resonance.has(Thornward))protect(r,4);
+    if(r.resonance.has(RedWake)){
+        const bool low=r.hp<r.maxHp*.5f;
+        pulse(r,r.p,4,low?36.f:18.f);
+        if(low)r.frenzy=higher(r.frenzy,1.f);
+    }
+}
+void relicCast(Run& r){
+    if(r.resonance.has(BlackIce))rime(r,r.p,5);
+    if(design(r.gear.pieces[4])==2)pulse(r,r.p,float(equippedEffect(r,4)),29,true);
+    if(design(r.gear.pieces[5])==1){
+        const float reach=float(equippedEffect(r,5));
+        for(int i=0;i<r.nEnemies;++i){
+            auto& e=r.enemies[i];
+            if(e.hp>0&&e.burn>0&&len2(e.p-r.p)<=sq(reach)){
+                e.mark=higher(e.mark,4.f);
+                emit(r,Spark,e.p);
+            }
+        }
+    }
+}
+void relicShift(Run& r){
+    if(design(r.gear.pieces[4])==1)spread(r,r.p,equippedEffect(r,4),26,18,-1,0,1);
+    const int amulet=design(r.gear.pieces[5]);
+    if(amulet==2)protect(r,float(equippedEffect(r,5)));
+    if(amulet==3)lightning(r,r.p,equippedEffect(r,5),26);
+}

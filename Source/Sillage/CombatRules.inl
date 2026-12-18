@@ -11,7 +11,8 @@ inline int focusRanks(const Run& r){
 }
 inline float techniqueDelay(const Run& r){return Skills[r.pilot].cooldown/(1+.055f*focusRanks(r));}
 inline bool conductor(const Run& r){
-    return r.pilot==3||(r.pilot==0&&(r.spec==2||r.art(3)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57];
+    return r.pilot==3||(r.pilot==0&&(r.spec==2||r.art(3)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
+        design(r.gear.pieces[5])==3||design(r.gear.pieces[1])==1;
 }
 inline int elements(const Run& r){
     auto u=r.perks;
@@ -22,6 +23,10 @@ inline int elements(const Run& r){
     flame|=r.charm==8;
     cold|=(r.pilot==2&&r.art(2));
     mark|=(r.pilot==0&&r.art(2))||(r.pilot==3&&r.art(3))||(r.pilot==4&&r.art(2))||(r.pilot==8&&r.art(2));
+    const auto& gear=r.gear.pieces;
+    flame|=r.resonance.has(Firefly)||design(gear[0])==1||design(gear[2])==1||design(gear[3])==1;
+    cold|=r.resonance.has(BlackIce)||design(gear[0])==2||design(gear[3])==2||design(gear[4])==2;
+    mark|=r.resonance.has(BlackIce)||design(gear[1])==3||design(gear[2])==3||design(gear[3])==3||(flame&&design(gear[5])==1);
     return flame+2*cold+4*mark;
 }
 inline int needs(int i){return i==35?1:i==36?2:i==37?3:i==39?5:0;}
@@ -44,8 +49,12 @@ inline void queueFx(Fx* list,int& used,const Fx& f){
 }
 inline int cue(int k){return k==BoneBurst||k==Detonate?Pulse:k==PetStrike?Chain:k>=PowerWave?-1:k;}
 struct Legion {int size;float blast,hp,empty,radius;bool keep;};
+inline int broodSize(const Run& r,int count){
+    const int n=count*(r.resonance.has(TwinSouls)?2:1);
+    return n<5?n:5;
+}
 inline Legion legion(const Run& r){
-    return {r.charm==6?(r.spec==1?3:2):r.spec==1?5:3,r.spec==1?75.f:r.spec==2?260.f:155.f,r.spec==1?0.f:r.spec==2?9.f:5.f,
+    return {broodSize(r,r.charm==6?(r.spec==1?3:2):r.spec==1?5:3),r.spec==1?75.f:r.spec==2?260.f:155.f,r.spec==1?0.f:r.spec==2?9.f:5.f,
         r.spec==2?160.f:80.f,4.f*(1+.01f*r.rankValue(25)),r.spec==1};
 }
 inline float auraRadius(const Run& r){return r.pilot==4?4.f:r.perks[45]?3.5f:0.f;}

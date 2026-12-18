@@ -335,8 +335,6 @@ S I L L A G E	S I L L A G E
 Échap    Retour	Esc    Back
 Sillage	Sillage
 L E   S E R M E N T   D E S   C E N D R E S	T H E   O A T H   O F   A S H E S
-Continuer la partie	Continue
-Nouvelle partie	New Game
 Forge	Forge
 Coop   •   Groupe, sans cumul	Co-op   •   Shared, does not stack
 Coop   •   Votre héros uniquement	Co-op   •   Your hero only
@@ -347,7 +345,6 @@ Réglages	Settings
 Crédits	Credits
 Quitter	Quit
 Flèches    Parcourir    /    Entrée    Valider	Arrows    Navigate    /    Enter    Select
-Record     •     Vague 	Best     •     Wave\s
 La veillée	The Vigil
 CHOISISSEZ VOTRE HÉROS	CHOOSE YOUR HERO
 Graine	Seed
@@ -415,7 +412,6 @@ Débloqué	Unlocked
 Quitter le jeu ?	Quit the game?
 Abandonner la partie ?	Abandon this run?
 Vos progrès sont enregistrés sur cet appareil.	Your progress is saved on this device.
-Vos éclats seront conservés. Cette bataille sera terminée.	You will keep your shards. This battle will end.
 Annuler	Cancel
 Abandonner	Abandon
 Volume général	Master volume
@@ -466,7 +462,6 @@ Il manque 1 éclat	Need 1 more shard
 Il manque 	Need\s
 Flèches    Choisir          /          Entrée    Acquérir	Arrows    Select          /          Enter    Purchase
 Batailles menées	Battles fought
-Meilleure vague	Best wave
 Plus longue survie	Longest survival
 Record d’éliminations	Most kills
 Gardiens majeurs vaincus	Major guardians defeated
@@ -665,7 +660,6 @@ Renvoi des tirs pendant toute la danse.	Shots are reflected throughout the dance
 Chaque éruption dissipe les tirs dans son rayon.	Each eruption clears shots in its radius.
 Chaque volée dissipe les tirs dans sa zone.	Each volley clears shots in its area.
 ÉVOLUTION	EVOLUTION
-Choisissez une évolution après la deuxième vague.	Choose an evolution after wave two.
 Le cumul suppose que tous les impacts touchent une cible, avant effets secondaires, marques et défenses.	Assumes every hit lands on one target, before secondary effects, marks and defenses.
 Offensive	Offense
 Défense	Defense
@@ -713,12 +707,10 @@ SECONDE PHASE	SECOND PHASE
 BESTIAIRE	BESTIARY
 Vie de base	Base health
 Vaincus	Defeated
-La vie augmente avec la vague.	Health scales with the wave.
 Précédent	Previous
 Suivant	Next
 Un point à 80, 400, 1 200 et 3 000 éliminations avec ce héros.	Earn a point at 80, 400, 1,200 and 3,000 kills with this hero.
 Contact de base	Base contact damage
-Les abris runiques bloquent les tirs. Traversez-les pour un bonus.	Rune shelters block shots. Step inside for a bonus.
 Échap à nouveau pour quitter le groupe	Press Esc again to leave the party
 Qualité graphique	Graphics quality
 Erreur d’écriture des réglages	Cannot save graphics settings

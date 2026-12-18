@@ -59,7 +59,7 @@ void advancePower(Run& r){
         break;
     case 1: // Six eruptions travel along the original bearing even after turning.
         if(t%8==0 && t<=40){
-            center=clip(p.focus+angle(p.yaw)*(1.8f+2.55f*(t/8)),Arena-.3f);
+            center=constrainRoom(r,p.focus+angle(p.yaw)*(1.8f+2.55f*(t/8)),.3f);
             if(t==40)radius*=1.52f;
             strength=t==40?stats.finish:stats.damage;
             if(t==40&&r.art(1))strength+=r.art(1)+6*r.line.ember;

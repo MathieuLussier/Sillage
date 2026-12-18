@@ -88,7 +88,7 @@ void glossary(int slot){
             +lang(TEXT("     Cooldown  "),TEXT("     Recharge  "))+measure(now.delay)+TEXT(" → ")+measure(next.delay)+TEXT(" s     ")+shiftKey()+TEXT("   ")+measure(techniqueDelay(r))+TEXT(" → ")+measure(techniqueDelay(preview))+TEXT(" s");
         if(trigger.IsEmpty())trigger=lang(TEXT("Power upgrades also increase power damage and shorten both cooldowns. The bonus does not affect weapon damage."),TEXT("Ces choix augmentent aussi les dégâts du pouvoir et réduisent les deux recharges. Les dégâts de l’arme restent identiques."));
     }else if(id==22||id==44||id==48||id==50){
-        detail=lang(TEXT("Shield   •   Absorbs damage up to a total of 60. Later Survival waves pierce part of it."),TEXT("Bouclier   •   Absorbe les dégâts jusqu’à 60 points. En Survie, les vagues avancées le percent en partie."));
+        detail=lang(TEXT("Shield   •   Absorbs up to 60 damage."),TEXT("Bouclier   •   Absorbe jusqu’à 60 points de dégâts."));
         if(trigger.IsEmpty())trigger=lang(TEXT("Invulnerability avoids the entire hit, including the portion that pierces shields."),TEXT("L’invulnérabilité évite tout le coup, y compris la part qui traverse le bouclier."));
     }else if(id<15||id==53||id==55){
         detail=FString(lang(TEXT("Current weapon   •   Attacks/s   "),TEXT("Arme actuelle   •   Attaques/s   ")))+measure(attackRate(r))

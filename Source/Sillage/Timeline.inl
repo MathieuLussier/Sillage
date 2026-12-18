@@ -19,7 +19,7 @@ struct Playback {
             const auto& tail=at(size-1);
             const double gap=stamp(s)-stamp(tail);
             if(gap>0&&gap<.4)jitter+=.08*(FMath::Min(.15,FMath::Abs(now-arrival-gap))-jitter);
-            if(s.run.route.choosing||s.run.route.ending||tail.run.route.choosing||s.run.reward||s.round!=tail.round||tail.run.reward||s.run.wave!=tail.run.wave||s.run.vault.room!=tail.run.vault.room||
+            if(s.run.route.choosing||s.run.route.ending||tail.run.route.choosing||(!s.run.act.active&&(s.run.reward||s.round!=tail.round||tail.run.reward))||s.run.wave!=tail.run.wave||s.run.vault.room!=tail.run.vault.room||
                gap<0||gap>.35||now-arrival>.45||s.online!=tail.online)size=0;
             else if(gap==0)--size;
         }
@@ -46,7 +46,7 @@ struct Playback {
     }
     void predict(const State& s,flight::Run& out,uint32 seq,V axis,float dt,bool fresh,double now){
         const auto& r=s.run;
-        if(r.dead||r.reward||now-arrival>.23||r.dashTime>0){
+        if(r.dead||(r.reward&&!r.act.active)||now-arrival>.23||r.dashTime>0){
             out.p=r.p;reset=true;return;
         }
         if(reset){last=0;correction={};previous=r.p;}
@@ -66,17 +66,17 @@ struct Playback {
             carry+=m.dt;
             while(carry>=flight::Dt){
                 v=mix(v,add({},limit(m.axis,1),speed),.35f);
-                pos=limit(add(pos,v,flight::Dt),flight::Arena-.4f);
+                pos=flight::constrainRoom(r,add(pos,v,flight::Dt),.4f);
                 carry-=flight::Dt;
             }
         }
-        pos=limit(add(pos,v,carry),flight::Arena-.4f);
+        pos=flight::constrainRoom(r,add(pos,v,carry),.4f);
         if(fresh&&!reset){
             V diff=sub(add(previous,v,dt),pos);
             correction=length2(diff)<3.f?diff:V{};
         }
         correction=add({},correction,FMath::Exp(-dt*21.f));
-        previous=out.p=limit(add(pos,correction,1),flight::Arena-.4f);
+        previous=out.p=flight::constrainRoom(r,add(pos,correction,1),.4f);
         out.velocity=v;reset=false;
     }
     void render(const State& latest,sail::Cabin& c,flight::Run& out,uint32 seq,V axis,float dt,bool fresh,double now){
@@ -89,6 +89,16 @@ struct Playback {
         const float span=float(stamp(b)-stamp(a));
         const float t=span>0?FMath::Clamp(float(playAt-stamp(a))/span,0.f,1.f):0;
         out=a.run;
+        // The hand is authoritative as of the latest ack. Never preview an
+        // old card with a new round id while the scene is interpolating.
+        if(latest.run.act.active){
+            const auto& hand=latest.run;
+            out.act=hand.act;out.reward=hand.reward;out.gift=hand.gift;
+            out.heat=hand.heat;out.premium=hand.premium;out.level=hand.level;
+            out.line=hand.line;out.resonance=hand.resonance;
+            for(int i=0;i<3;++i)out.choice[i]=hand.choice[i];
+            for(int i=0;i<flight::NPerks;++i)out.perks[i]=hand.perks[i];
+        }
         if(t>0)++blended;
         for(int i=0;i<4;++i){
             auto& p=c.party[i].pose;

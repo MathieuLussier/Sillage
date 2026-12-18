@@ -102,7 +102,7 @@ struct Cabin
     int offset=0;
     int scans=0,ignored=0,selfRooms=0,fullRooms=0;
     bool indexVerified=false,indexLate=false,indexFallback=false;
-    bool wantPublic=false,open=false,listing=false,searching=false,local=false;
+    bool wantPublic=true,open=false,listing=false,searching=false,local=false;
     bool host=false,pending=false,playing=false,ready=false,editing=false,stale=false;
     int mask=0,seat=0,pilot=0;
     uint32 round=0;
@@ -123,7 +123,7 @@ struct UI
     uint32 networkPrefs=0;
     flight::Collection collection;
     int tier=0,challenge=0,previewCard=-1,records[2][4]{};
-    bool showDifficulty=false;
+    bool showDifficulty=false, pickOpen=false;
     int savedFocus=0;
     Action vigil=Action::None;
     bool journalOpen=false;
@@ -157,6 +157,10 @@ struct UI
     uint32 eventSeed=0,boneUses=0;
     int eventWave=0,lastEvent=-1,endedEvent=-1,eventStartCount=0;
     int glossaryMask=0;
+    int actFind=0,actSeen=0;
+    uint32 actSeed=0;
+    float actFindUntil=0;
+    bool actChart=true;
     int hoverSkill=-1,boneCount=0,boneBefore=0;
     float eventUntil=0,hoverSince=0,boneTime=0;
     float silenceLifted=0; // transient feedback, never advances in menus

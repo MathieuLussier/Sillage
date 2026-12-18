@@ -3,24 +3,38 @@ static uint32_t scramble(uint32_t x){
     x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);
 }
 int design(uint16_t item){return item&15;}
-int grade(uint16_t item){return (item>>4)&3;}
-int roll(uint16_t item){return item>>6;}
+// Bits 0..3 are the house/design, 4..5 retain the four ordinary grades.
+// Bit 15 denotes a legendary drop. Reject non-canonical encodings on input.
+int grade(uint16_t item){return item&0x8000?4:(item>>4)&3;}
+int roll(uint16_t item){return (item&0x7fff)>>6;}
+static uint16_t packGear(int house,int n){
+    const int quality=(n-3)/4;
+    return uint16_t(house|(quality==4?0x8000:quality<<4)|(n<<6));
+}
+static int findQuality(uint32_t entropy,int tier,int source){
+    // Upper tails in basis points. Each Curse independently improves each
+    // tail, without guaranteeing either a weapon or a specific set.
+    static constexpr int tails[4][4]={
+        {5000,2000, 500, 50}, {6700,3500,1000,200},
+        {8100,5100,1900,300}, {9200,7000,3100,600}
+    };
+    static constexpr int slope[]={60,110,80,25};
+    const int ticket=int(entropy%10000);
+    for(int i=3;i>=0;--i)
+        if(ticket<tails[source][i]+slope[i]*lower(12,higher(tier,0)))return i+1;
+    return 0;
+}
 #include "Fates.inl"
 uint16_t treasure(uint32_t seed,int number,int seat,int tier,int challenge){
-    auto x=scramble(seed+uint32_t(number)*0x9e3779b9u+uint32_t(seat)*997u);
-    int chance=int((x>>8)%100);
-    int rank=chance<7?3:chance<26?2:chance<62?1:0;
-    rank=ascendedRarity(rank,tier,chance,challenge);
-    if(number%3==0)rank=higher(2,rank);
-    rank=journeyGrade(rank,number,chance,tier,challenge);
-    int value=3+rank*4+int((x>>20)%4);
-    return uint16_t(1+(x%8)+rank*16+value*64);
+    const auto x=scramble(seed+uint32_t(number)*0x9e3779b9u+uint32_t(seat)*997u);
+    const int rank=findQuality(scramble(x^0x97e11b1bu),tier,lower(3,higher(0,challenge)));
+    return packGear(1+int(x%8),3+rank*4+int(x>>30));
 }
 #include "Arsenal.inl"
 bool valid(Loadout gear){
     for(auto item:gear.pieces)if(item&&!validPiece(item))return false;
     auto ok=[](uint16_t item,int min){
-        return !item||(design(item)>=min&&design(item)<min+4&&roll(item)>=3+4*grade(item)&&roll(item)<=6+4*grade(item));
+        return !item||(design(item)>=min&&design(item)<min+4&&roll(item)>=3&&roll(item)<=22&&item==packGear(design(item),roll(item)));
     };
     return ok(gear.blade,1)&&ok(gear.cloak,5);
 }
@@ -41,8 +55,6 @@ bool Collection::collect(uint16_t item){
     int i=design(item)-1;
     if(i<0||i>=8||roll(item)<=roll(items[i]))return false;
     items[i]=item;latest=i;
-    int& slot=i<4?blade:cloak;
-    if(slot<0)slot=i;
     return true;
 }
 int destination(const Run& r,int slot){
@@ -92,7 +104,7 @@ void takeRoad(Run& r,int slot){
 }
 static bool routeValid(const Run& r){
     if(!(r.skill.cooldown>=0&&r.skill.cooldown<=15&&r.skill.active>=0&&r.skill.active<=4))return false;
-    for(auto& pet:r.skill.minions)if(!(pet.life>=0&&pet.life<=16&&pet.wait>=0&&pet.wait<=1&&len2(pet.p)<=441&&len2(pet.dir)<=4))return false;
+    for(auto& pet:r.skill.minions)if(!(pet.life>=0&&pet.life<=16&&pet.wait>=0&&pet.wait<=1&&len2(pet.p)<=(r.act.active?8100:441)&&len2(pet.dir)<=4))return false;
     if(!vaultValid(r))return false;
     const Journey& j=r.route;
     if(!valid(r.gear)||r.drops<0||r.drops>100000||j.active>1||!fatesValid(r)||

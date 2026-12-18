@@ -1,4 +1,4 @@
-param([string]$Root='Local\Coop1110\Windows',[ValidateSet('2','4','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
+param([string]$Root='Livraison\ActI-Alpha5\Windows',[ValidateSet('2','4','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -28,7 +28,7 @@ function Start-PartyPeer([int]$Id){
     if($LegacyCheckpoint -and $Mode -eq 'Restore'){$flags+=' -LegacyCheckpoint'}
     if($Mode -notin 'Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview'}
     if($Mode -in 'Epic','Directory'){$flags+=' -EpicProbe'}
-    if($Mode -in '2','4'){$flags+=' -DraftProbe'}
+    if($Mode -in '2','4'){$flags+=' -MarchPeers'}
     if($Mode -eq 'Pair'){$flags+=" -DirectoryPair=$pair"}
     if($Mode -eq 'Directory'){$flags+=' -DirectoryProbe'}
     if($Mode -eq 'Reload'){$flags+=' -CheckQuality'}
@@ -50,6 +50,11 @@ function Wait-Party([string]$Message){
                 Start-Sleep -Milliseconds 100
                 return
             }
+        }elseif($Message -eq '^BATTLE' -and $Mode -eq '4'){
+            # A fresh host checkpoint is written once the run is active.
+            # Poll file metadata instead of holding the UE append log open.
+            $stamp=Get-Item -LiteralPath "$bench\Peer1\Company.sav" -ErrorAction SilentlyContinue
+            if($stamp -and $stamp.LastWriteTimeUtc -ge $start -and $stamp.Length -gt 0){return}
         }elseif((Read-PartyLog 1) -match $Message){return}
         if($processes[1].HasExited){break}
         Start-Sleep -Milliseconds 250

@@ -87,7 +87,7 @@ void FCompanyNet::Choose(int slot,bool confirm){
     if(!wire||!wire->playing||(!view.reward&&!view.route.choosing)||slot< -1||slot>2)return;
     auto& w=*wire;
     if(w.server){
-        if(FPlatformTime::Seconds()<w.deadline){
+        if(w.team.world.act.active||FPlatformTime::Seconds()<w.deadline){
             if(view.route.choosing)w.team.vote(0,w.state.round,slot);
             else w.team.pick(0,w.state.round,slot,confirm);
         }

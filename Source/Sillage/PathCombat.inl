@@ -25,11 +25,13 @@ void blaze(Run& r,V p,float radius,float duration){
         if(e.hp>0&&len2(e.p-p)<=sq(radius+e.r))ignite(r,e,duration);
     }
 }
+#include "ResonantCombat.inl"
 void riposte(Run& r){
     if(r.pilot!=0||!r.art(0)||r.line.guard>0)return;
     r.line.guard=1;pulse(r,r.p,4,float(r.art(0)),false,true);
 }
 void advanceArts(Run& r){
+    decay(r.resonance.weapon);decay(r.resonance.helm);decay(r.resonance.ring);
     auto& l=r.line;
     decay(l.guard);decay(l.tempo);
     if(r.pilot==5&&decay(l.ember)==0)l.streak=0;
@@ -59,6 +61,7 @@ void advanceArts(Run& r){
     }
 }
 void dashArts(Run& r){
+    relicDash(r);
     if((r.pilot==0&&r.art(1))||(r.pilot==4&&r.art(1))||(r.pilot==6&&r.art(3))){
         for(int i=0;i<3;++i)traceAt(r,r.p+r.dashDir*(2.7f*i),.6f,r.pilot==6);
     }
@@ -69,6 +72,7 @@ void dashArts(Run& r){
     if(r.pilot==7&&r.art(3)){markRing(r,r.p,6,2);traceAt(r,r.p,.6f);}
 }
 void castArts(Run& r,V startPoint,V target){
+    relicCast(r);
     if(r.charm==6&&r.pilot!=8)pulse(r,startPoint,6,96,false,true);
     if(r.charm==7&&r.pilot!=8)spread(r,startPoint,6,27,30,-1,0,1);
     switch(r.pilot){
@@ -94,6 +98,7 @@ void castArts(Run& r,V startPoint,V target){
     }
 }
 void shiftArts(Run& r,const Input& input){
+    relicShift(r);
     if(r.charm==8&&r.pilot!=8)blaze(r,r.p,8,5);
     switch(r.pilot){
     case 0:riposte(r);if(r.art(3))lightning(r,r.p,r.art(3),45);break;
@@ -109,7 +114,7 @@ void shiftArts(Run& r,const Input& input){
         if(r.art(1)){
             auto* foe=nearest(r,r.p);
             V aim=input.hasTarget?input.target:foe?foe->p:r.p+r.dir;
-            V end=clip(r.p+normal(aim-r.p,r.dir)*15,Arena);
+            V end=constrainRoom(r,r.p+normal(aim-r.p,r.dir)*15);
             for(int j=1;j<=5;++j)emit(r,PowerWave,r.p+(end-r.p)*(j*.2f),1.65f,end,{0,1});
             for(int j=0;j<r.nEnemies;++j){
                 auto& e=r.enemies[j];

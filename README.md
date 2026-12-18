@@ -1,51 +1,40 @@
 # Sillage
 
-Sillage est un roguelite médiéval fantastique pour Windows, en solo et en coopération de deux à quatre joueurs. Cette copie publique présente le code de la version **1.11.0** pour la revue technique.
+**2.0.0-alpha.5** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-## Points d’entrée
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5).
 
-| Sujet | Fichiers dans [Source/Sillage](Source/Sillage) |
+## Suivre une partie dans le code
+
+| Question | Points d’entrée |
 | --- | --- |
-| Simulation C++20 à 60 Hz | [Flight.h](Source/Sillage/Flight.h), [Flight.cpp](Source/Sillage/Flight.cpp), Powers.inl, Techniques.inl |
-| Campagne et progression | Expedition.inl, Fates.inl, Chambers.inl, Arsenal.inl |
-| Équipe et votes | [Team.inl](Source/Sillage/Team.inl), Session.inl |
-| Recherche des salons Epic | [Directory.inl](Source/Sillage/Directory.inl), [CompanyNet.inl](Source/Sillage/CompanyNet.inl), CompanyUI.inl |
-| Transport et réplication | Company.cpp, Party.inl, Timeline.inl |
-| Sauvegardes | Ledger.h, Checkpoint.inl |
-| Intégration Unreal Engine 5.9 | SkyMode.cpp, FlightUI.cpp, WindStage.cpp |
+| Où peut-on marcher et comment les détours sont-ils dessinés ? | [Act.h](Source/Sillage/Act.h), [Trail.inl](Source/Sillage/Trail.inl), [Marches.inl](Source/Sillage/Marches.inl) |
+| Qui déclenche les rencontres et applique les dégâts ? | [MarchCombat.inl](Source/Sillage/MarchCombat.inl), [Flight.cpp](Source/Sillage/Flight.cpp), [Flight.h](Source/Sillage/Flight.h) |
+| Comment les équipements et passifs interagissent-ils ? | [Arsenal.inl](Source/Sillage/Arsenal.inl), [Resonance.inl](Source/Sillage/Resonance.inl), [ResonantCombat.inl](Source/Sillage/ResonantCombat.inl) |
+| Pourquoi une offre individuelle ne bloque-t-elle pas l’équipe ? | [Team.inl](Source/Sillage/Team.inl), [Session.inl](Source/Sillage/Session.inl), [PickUI.inl](Source/Sillage/PickUI.inl) |
+| Comment les salons, la réplication et la reconnexion fonctionnent-ils ? | [Directory.inl](Source/Sillage/Directory.inl), [CompanyNet.inl](Source/Sillage/CompanyNet.inl), [Party.inl](Source/Sillage/Party.inl), [Timeline.inl](Source/Sillage/Timeline.inl) |
+| Quand le butin est-il acquis et comment reprendre une partie ? | [SkyMode.cpp](Source/Sillage/SkyMode.cpp), [Ledger.h](Source/Sillage/Ledger.h), [Checkpoint.inl](Source/Sillage/Checkpoint.inl) |
 
-## Relire les évolutions du jeu
+L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
-Le code des difficultés, du rythme de progression et des trois rangs de la 1.9.2 est inclus. Voir Ranks.inl, PickUI.inl, Team.inl et QA/Ranks.cpp.
+Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau et la reprise de groupe utilisent la version 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
 
-La 1.11 ajoute quatre arts à trois rangs par héros. [Lineages.inl](Source/Sillage/Lineages.inl) définit les cartes et [PathCombat.inl](Source/Sillage/PathCombat.inl) leur comportement. Dans la fiche des pouvoirs, C ouvre les quatre descriptions. Les tirages ordinaires et bonifiés gardent des historiques séparés. Le carnet v12 et le point de reprise 1110 migrent les sauvegardes de la 1.10. Tous les joueurs doivent adopter le protocole 1110.
+## Tester la simulation sans Unreal Engine
 
-Les scénarios [Arts](QA/Arts.cpp), [Hands](QA/Hands.cpp) et [Builds](QA/Builds.cpp) vérifient les effets et mesurent les répétitions et les combats à nombre de choix égal. Utiliser `./QA/CombatCheck.ps1 -Suite Arts`, puis remplacer Arts par Hands ou Builds. Le scénario Survival mesure la fréquence du premier gain rare avec et sans trophée. L’option `-ArgsTest trace` de Hands détaille les cartes proposées, leurs rangs et le choix par place et par niveau. Les trajectoires simulées suivent des décisions programmées.
-
-La 1.10 partage les définitions des effets entre les écrans dans [Lexicon.inl](Source/Sillage/Lexicon.inl). [FieldUI.inl](Source/Sillage/FieldUI.inl) affiche les alertes en combat. Les scénarios Showcase et Effects couvrent respectivement la lecture des cartes et les effets en réseau. La simulation, le protocole 192 et le format de sauvegarde v11 restent compatibles avec la 1.9.2.
-
-## Revue des salons publics
-
-Le premier commit contient la version 1.9.0. La 1.9.1 conserve le protocole 190. Dans [Directory.inl](Source/Sillage/Directory.inl), suivre les appels à `publish`, `find`, `done` et `poll`. L’hôte relit sa propre annonce. Le navigateur lance une seconde recherche par attribut public si la recherche par compartiment ne donne aucune partie utilisable. Le ticket public devient invalide quand l’hôte repasse en privé ou lance la partie.
-
-Le test `Pair` de [QA/Coop.ps1](QA/Coop.ps1) utilise deux processus, un compartiment de test aléatoire et la même identité Epic sur un seul compte Windows. [PartyTest.inl](Source/Sillage/PartyTest.inl) vérifie la découverte, la recherche de secours et le retrait. Il reste à contrôler la visibilité entre comptes sur deux réseaux.
-
-## Tester la simulation
-
-Depuis la racine, avec PowerShell 7 et Visual Studio 2022 équipé des outils C++ x64, exécuter les commandes suivantes.
+Depuis la racine sous Windows, utiliser PowerShell 7, Visual Studio 2022 avec les outils C++ x64 et Python 3. Les tests C++ écrivent dans le dossier local ignoré par Git.
 
 ~~~powershell
-./QA/Sim.ps1 -LongSeconds 0
-./QA/CombatCheck.ps1 -Suite Ranks
-./QA/CombatCheck.ps1 -Suite Destiny
-./QA/CombatCheck.ps1 -Suite Ossuary
+./QA/CombatCheck.ps1 -Suite Marches
+./QA/CombatCheck.ps1 -Suite Resonance
+./QA/CombatCheck.ps1 -Suite FirstAct
 python QA/Locale.py
 ~~~
 
-Les tests C++ de simulation sont indépendants du moteur. Les tests Windows et réseau demandent le jeu compilé et des profils de test isolés.
+- [Marches](QA/Marches.cpp) vérifie les chemins, les choix individuels, la reprise et le ramassage.
+- [Resonance](QA/Resonance.cpp) teste les effets, les raretés et les associations entre héros et passifs.
+- [FirstAct](QA/FirstAct.cpp) simule des parcours solo et des groupes de deux à quatre joueurs. Ces parcours ne mesurent pas la latence Internet.
+- [Locale](QA/Locale.py) contrôle les traductions et la cohérence des versions du salon, du client Epic et du lanceur.
 
-## Périmètre
+## Périmètre de la copie publique
 
-Ce dépôt contient les sources, les tests, les scripts de production et la table de traduction. Les ressources binaires, le moteur, les SDK, la configuration Epic, les profils, les résultats privés et les exécutables restent hors du dépôt. Ce seul instantané ne permet donc pas de lancer le jeu complet ou de se connecter au service en ligne du jeu.
-
-Le code décrit les secrets et les fins de campagne.
+Les sources, les tests, les scripts de production et la table de traduction sont disponibles ici. Le jeu complet nécessite aussi les ressources binaires, le moteur, les SDK et la configuration Epic. Ces éléments, les profils, les résultats privés et les exécutables restent hors du dépôt. Les essais Windows de [QA/ActOne.ps1](QA/ActOne.ps1) demandent une installation du jeu et des profils de test isolés.

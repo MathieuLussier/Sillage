@@ -31,7 +31,7 @@ void serverBrowser(){
     }else if(!total){
         label(!c.scans?lang(TEXT("Searching…"),TEXT("Recherche en cours…")):lang(TEXT("No open parties yet"),TEXT("Aucun salon ouvert pour le moment")),800,458,35,pearl,.5f);
         if(c.scans){
-            label(lang(TEXT("The host must choose Public and wait in camp or the lobby."),TEXT("L’hôte doit choisir Public et rester au camp ou dans le salon.")),800,529,25,fog,.5f,1360);
+            label(lang(TEXT("Public parties appear while their host is in camp or the lobby."),TEXT("Les parties publiques apparaissent tant que l’hôte est au camp ou dans le salon.")),800,529,25,fog,.5f,1360);
             const auto* status=c.ignored?lang(TEXT("Epic returned incomplete listings. Retrying…"),TEXT("Annonces Epic incomplètes. Nouvelle recherche…")):
                 c.fullRooms?lang(TEXT("Full rooms are hidden."),TEXT("Les salons pleins sont masqués.")):
                 c.selfRooms?lang(TEXT("Your own rooms are hidden."),TEXT("Tes propres salons sont masqués.")):
@@ -47,7 +47,7 @@ void serverBrowser(){
             tablet(90,y,1417,70,opacity(ink,.92f),brass);
             crest(147,y+35,19,amber);
             label(row.host,206,y+35,29,pearl,0,365);
-            label(row.mode<0?lang(TEXT("Mode in lobby"),TEXT("Mode dans le salon")):modeName(row.mode==1),620,y+35,24,amber,0,290);
+            label(actTitle(),620,y+35,24,amber,0,290);
             label(num(row.seats)+TEXT(" / 4"),1000,y+35,27,jade,.5f);
             if(button(i,lang(TEXT("Join"),TEXT("Rejoindre")),1159,y+7,322,56))request(Action::SelectRoom,c.offset+i);
         }
@@ -57,7 +57,7 @@ void serverBrowser(){
             label(num(1+c.offset/5)+TEXT(" / ")+num((total+4)/5),800,788,23,pearl,.5f);
         }
     }
-    label(lang(TEXT("Online parties   •   1.11.0"),TEXT("Salons compatibles   •   1.11.0")),1500,843,21,fog,1);
+    label(FString(lang(TEXT("Online parties   •   "),TEXT("Salons compatibles   •   ")))+actVersion(),1500,843,21,fog,1);
 }
 void preparationNote(){
     if(u.back!=Page::Lobby&&u.back!=Page::Company)return;
@@ -144,33 +144,33 @@ void companyMenu()
     slot(123,gear.blade,lang(TEXT("No enchantment"),TEXT("Sans enchantement")));
     slot(340,gear.cloak,lang(TEXT("No cloak"),TEXT("Sans cape")));
     if(!room){
-        if(!c.resume)difficultyLink(878,122,629,false);
+        label(actTitle(),1505,146,29,jade,1,597);
         label(lang(TEXT("2–4 players   •   Shared XP"),TEXT("2 à 4 joueurs   •   XP partagée")),333,647,24,jade,.5f,438);
-        label(lang(TEXT("Personal upgrades   •   45 s to choose"),TEXT("Choix individuels   •   45 s pour décider")),333,687,21,pearl,.5f,442);
+        label(lang(TEXT("Choose your upgrades at your own pace"),TEXT("Choisis tes améliorations à ton rythme")),333,687,21,pearl,.5f,442);
         label(lang(TEXT("Enemy health scales with party size."),TEXT("Les PV adverses suivent la taille du groupe.")),333,726,21,fog,.5f,438);
         const bool ok=!c.nick.IsEmpty();
         const bool saved=c.canResume&&(u.networkPrefs&4);
-        const int count=saved?3:2;
-        int choice=c.resume&&saved?2:int(c.campaign);
-        if(!c.editing&&u.key==EKeys::M)choice=(choice+1)%count;
+        const bool previous=c.resume;
+        c.campaign=true;
+        if(!saved)c.resume=false;
+        if(saved&&!c.editing&&u.key==EKeys::M)c.resume=!c.resume;
         tablet(620,244,890,360,opacity(deep,.85f),brass);
         label(lang(TEXT("HOST A GAME"),TEXT("HÉBERGER UNE PARTIE")),650,280,24,amber);
-        label(lang(TEXT("M    Choose mode"),TEXT("M    Choisir le mode")),1476,280,21,fog,1);
-        float w=(842.f-14*(count-1))/count;
-        for(int i=0;i<count;++i){
-            float x=644+i*(w+14);
-            if(hit(x,310,w,106)){choice=i;u.sound=1;}
-            bool current=choice==i;
-            tablet(x,310,w,106,current?azure:ink,current?jade:over(x,310,w,106)?amber:brass);
+        if(saved)label(lang(TEXT("M    Change run"),TEXT("M    Changer de partie")),1476,280,21,fog,1);
+        const float cardWidth=saved?414.f:842.f;
+        for(int i=0;i<(saved?2:1);++i){
+            const float x=644+i*(cardWidth+14);
+            if(hit(x,310,cardWidth,106)){c.resume=i!=0;u.sound=1;}
+            const bool current=c.resume==(i!=0);
+            tablet(x,310,cardWidth,106,current?azure:ink,current?jade:over(x,310,cardWidth,106)?amber:brass);
             if(current)diamond(x+24,343,7,jade);
             else ring(x+24,343,6,brass,4,0,2);
-            title(i==2?lang(TEXT("Resume"),TEXT("Reprendre")):modeName(i==1),x+46,345,27,current?jade:pearl,0,w-62);
-            FString note=i==2?FString(modeName(c.checkpointCampaign))+TEXT("   •   ")+num(c.checkpointWave):
-                i==1?lang(TEXT("10 chapters   •   Vote for routes"),TEXT("10 chapitres   •   Vote de route")):
-                    lang(TEXT("Endless waves"),TEXT("Vagues sans fin"));
-            label(note,x+19,386,21,fog,0,w-35);
+            title(i?lang(TEXT("Resume"),TEXT("Reprendre")):lang(TEXT("New run"),TEXT("Nouvelle partie")),x+46,345,27,current?jade:pearl,0,cardWidth-62);
+            const auto* note=i?lang(TEXT("With your original party"),TEXT("Avec le groupe d’origine")):
+                lang(TEXT("Act I    •    Explore together or split up"),TEXT("Acte I    •    À explorer ensemble ou séparément"));
+            label(note,x+19,386,21,fog,0,cardWidth-35);
         }
-        c.resume=choice==2;c.campaign=choice==1;
+        if(previous&&!c.resume)c.wantPublic=true;
         if(c.resume){
             c.wantPublic=false;
             label(lang(TEXT("Private   •   Original party required"),TEXT("Privée   •   Groupe d’origine requis")),1065,462,24,jade,.5f);
@@ -178,24 +178,22 @@ void companyMenu()
             lang(TEXT("V   Private   •   Invitation code only   /   Change"),TEXT("V   Privée   •   Par code uniquement   /   Modifier")))||(!c.editing&&u.key==EKeys::V))request(Action::Visibility);
         nav(3);
         const auto* host=c.resume?lang(TEXT("Resume online"),TEXT("Reprendre en ligne")):lang(TEXT("Host online"),TEXT("Héberger en ligne"));
-        if(button(0,host,644,513,415,63,ok)&&ok)offerVigil(Action::Host,c.campaign&&!c.resume);
-        if(button(1,lang(TEXT("Host on LAN"),TEXT("Héberger en local")),1073,513,412,63,ok)&&ok)offerVigil(Action::Local,c.campaign&&!c.resume);
+        if(button(0,host,644,513,415,63,ok)&&ok)request(Action::Host);
+        if(button(1,lang(TEXT("Host on LAN"),TEXT("Héberger en local")),1073,513,412,63,ok)&&ok)request(Action::Local);
         tablet(620,624,890,138,opacity(deep,.85f),brass);
         label(lang(TEXT("JOIN A GAME"),TEXT("REJOINDRE UNE PARTIE")),650,667,24,amber);
         label(lang(TEXT("Browse public rooms or paste a code."),TEXT("Salons publics ou invitation par code.")),650,714,23,fog,0,458);
         if(button(2,lang(TEXT("Join"),TEXT("Rejoindre")),1134,660,350,65,ok,jade)&&ok)request(Action::Browse);
-        label(ok?lang(TEXT("Solo saves are separate. Joining uses the host’s mode."),TEXT("Les sauvegardes solo restent à part. En rejoignant, vous jouez au mode de l’hôte.")):
+        label(ok?lang(TEXT("Your solo run is saved separately."),TEXT("Votre partie solo reste sauvegardée séparément.")):
                  lang(TEXT("Enter your name to continue."),TEXT("Entrez votre pseudo pour continuer.")),1504,836,22,ok?fog:amber,1,1136);
         return;
     }
-    FString roomMode=modeName(c.campaign);
-    if(c.campaign&&c.tier)roomMode+=TEXT("    /    Ascension ")+num(c.tier);
+    FString roomMode=FString(modeName(true))+TEXT("    /    ")+actTitle();
     if(c.resume){
         roomMode=c.host?FString(modeName(c.checkpointCampaign))+TEXT("    /    "):FString();
         roomMode+=lang(TEXT("Resume with the original party"),TEXT("Reprise avec le groupe d’origine"));
     }
     label(roomMode,1498,149,28,jade,1,638);
-    difficultyLink(625,187,887,true);
     nav(c.host?2:1);
     const auto* readyLabel=c.unreadySeq?lang(TEXT("Updating…"),TEXT("Mise à jour…")):
         c.ready?lang(TEXT("Ready   •   Cancel"),TEXT("Prêt   •   Annuler")):lang(TEXT("Ready up"),TEXT("Je suis prêt"));
@@ -251,7 +249,7 @@ void companyHUD()
         if(down)runeIcon(Life,48,y,.67f);else diamond(48,y,4,color);
         label(m.name,64,y,20,pearl,0,119);
         FString value=on?num(FMath::CeilToInt(m.pose.hp))+TEXT(" / ")+num(FMath::CeilToInt(m.pose.max))+lang(TEXT(" HP"),TEXT(" PV")):FString(lang(TEXT("Offline"),TEXT("Hors ligne")));
-        if(down)value=revive.time>0?FString(lang(TEXT("Revive   "),TEXT("Secours   ")))+num(FMath::CeilToInt(revive.time))+TEXT(" s"):FString(lang(TEXT("Next wave"),TEXT("Vague suivante")));
+        if(down)value=revive.time>0?FString(lang(TEXT("Revive   "),TEXT("Secours   ")))+num(FMath::CeilToInt(revive.time))+TEXT(" s"):FString(lang(TEXT("Next beacon"),TEXT("Prochain relais")));
         label(value,356,y,20,color,1,161);
         if(on)gauge(49,y+14,301,2,down?revive.time:m.pose.hp,down?30.f:FMath::Max(1.f,m.pose.max),color);
         if(!on||down)continue;
@@ -270,6 +268,6 @@ void companyHUD()
         box(x-60,z+12,120*m.pose.hp/FMath::Max(1.f,m.pose.max),3,jade);
     }
     const TCHAR* msg=c.stale?lang(TEXT("Reconnecting…"),TEXT("Reconnexion…")):
-        r.dead&&c.rescues[c.seat].time<=0?lang(TEXT("Return at the next wave"),TEXT("Retour à la prochaine vague")):nullptr;
+        r.dead&&c.rescues[c.seat].time<=0?lang(TEXT("Return at the next beacon"),TEXT("Retour au prochain relais")):nullptr;
     if(msg){tablet(500,605,600,50,ink,brass);label(msg,800,630,24,amber,.5f,560);}
 }

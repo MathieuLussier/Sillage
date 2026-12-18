@@ -54,23 +54,27 @@ void FWindStage::Init(UWorld* world)
         FString name=i<Foe?FString::Printf(TEXT("%s%d"),parts[i/9],i%9):i<Court?FString::Printf(TEXT("foe%d"),i-Foe):FString(names[i-Court]);
         auto* asset=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Fleet/")+name+TEXT(".")+name));
         if(!asset) continue;
-        auto* m=NewObject<UInstancedStaticMeshComponent>(scene);
-        m->SetMobility(EComponentMobility::Movable);
-        m->SetStaticMesh(asset);
-        m->SetCastShadow(false);
-        m->SetCanEverAffectNavigation(false);
-        m->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        m->SetNumCustomDataFloats(6);
-        scene->AddInstanceComponent(m);
-        m->RegisterComponent();
-        batch[i].Mesh=m;
+        auto instance=[&](){
+            auto* m=NewObject<UInstancedStaticMeshComponent>(scene);
+            m->SetMobility(EComponentMobility::Movable);
+            m->SetStaticMesh(asset);
+            m->SetCastShadow(false);
+            m->SetCanEverAffectNavigation(false);
+            m->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            m->SetNumCustomDataFloats(6);
+            scene->AddInstanceComponent(m);
+            m->RegisterComponent();
+            return m;
+        };
+        batch[i].Mesh=instance();
+        if(i>Sky)terrain[i-Sky-1].Mesh=instance();
         ++loaded;
     }
 }
 void FWindStage::Show(int i,FVector p,FVector s,C dye,C bias,FRotator rot)
 {
     if(i>=Court && i<=Sky && !BuildDecor) return;
-    auto& b=batch[i];
+    auto& b=buildingTerrain&&i>Sky?terrain[i-Sky-1]:batch[i];
     if(!b.Mesh) return;
     b.Poses.Emplace(rot,p*100,s);
     b.Dye.Append({dye.R,dye.G,dye.B,bias.R,bias.G,bias.B});
@@ -95,34 +99,62 @@ void FWindStage::View(FMinimalViewInfo& v)
 }
 #include "CampWorld.inl"
 #include "VaultWorld.inl"
+#include "Marches.inl"
 void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& o,float dt,float aspect,bool game)
 {
-    if(!game || ui.page==sail::Page::Play) time=FMath::Fmod(time+dt,1200.f);
+    // Online offers and menus belong to the owner. The world underneath
+    // them keeps advancing, including locally reconstructed pose and FX.
+    const bool advancing=ui.page==sail::Page::Play||(ui.lobby.playing&&r.act.active);
+    if(!game || advancing) time=FMath::Fmod(time+dt,1200.f);
     rumble=FMath::Max(0.f,rumble-dt*2.6f);
+    const bool act=game&&r.act.active&&!ui.inCamp();
+    if(!act&&LastBiome==MarchesSector)for(auto& layer:terrain)layer.Flush();
     if(ui.inCamp()){Village(ui,dt,aspect);return;}
-    const bool cellar=game&&r.vault.room;
-    const bool throne=game&&flight::guardianFloor(r);
+    const bool cellar=game&&!act&&r.vault.room;
+    const bool throne=game&&!act&&flight::guardianFloor(r);
     const float opening=throne&&r.nEnemies?FMath::SmoothStep(0.f,.68f,r.vault.entrance):0.f;
     const float dist=game?32.f:6.25f;
-    const float height=(game?(cellar?19.5f:17.75f-6.5f*opening):3.92f)*FMath::Max(1.f,1.62f/aspect);
+    const float height=(game?(act?19.f:cellar?19.5f:17.75f-6.5f*opening):3.92f)*FMath::Max(1.f,1.62f/aspect);
     Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
     FVector2D target=game?FVector2D(r.p.x*.92,r.p.y*.84):FVector2D::ZeroVector;
     if(cellar)target=FVector2D(r.p.x*.48,r.p.y*.28);
     if(opening>0)target=target*(1-opening)+FVector2D(r.enemies[0].p.x,r.enemies[0].p.y)*opening;
-    Focus=game?FMath::Vector2DInterpTo(Focus,target,dt,11):target;
+    // World-space tracking. The old arena camera recentred the hero towards
+    // the origin, which puts a hero at the edge of an extended map off-screen.
+    if(act){
+        target=FVector2D(r.p.x+.65,r.p.y);
+        // Let a nearby guardian clear the nameplate without taking the camera
+        // away from its owner. Players exploring a side path are unaffected.
+        for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].type>=20){
+            const auto& boss=r.enemies[i].p;
+            const FVector2D delta(boss.x-r.p.x,boss.y-r.p.y);
+            const double weight=1.-FMath::SmoothStep(11.,17.,delta.Size());
+            target+=delta*(.18*weight);
+            break;
+        }
+    }
+    const bool snap=act&&(LastBiome!=MarchesSector || LastSeed!=r.seed || (Focus-target).SizeSquared()>100);
+    Focus=game&&!snap?FMath::Vector2DInterpTo(Focus,target,dt,11):target;
     float j=rumble*o.shake*.008f;
     Pitch=FRotator(game?(cellar?-59.f:-55.f+23*opening):-3.5f,0,0);
     FVector focal=game?FVector(Focus.X+j*FMath::Sin(145*time),Focus.Y+j*FMath::Cos(103*time),.52+1.6*opening):FVector(0,-height*FMath::Min(1.778f,aspect)*.21f,1.12);
     Camera=(focal-Pitch.Vector()*dist)*100;
-    const int sector=cellar?-4:throne?-5:game?r.biome:-1;
+    const int sector=act?MarchesSector:cellar?-4:throne?-5:game?r.biome:-1;
     BuildDecor=quality!=ui.quality || LastBiome!=sector || LastSeed!=r.seed;
-    if(LastBiome!=sector)streaks.Reset();
+    if(LastBiome!=sector||snap)streaks.Reset();
     quality=ui.quality;
     LastBiome=sector;
     LastSeed=r.seed;
-    if(!cellar&&!throne)Scenery(game?r.biome:0,game?r.seed:1167,game);
+    if(act){
+        if(BuildDecor){
+            buildingTerrain=true;
+            Marches(r);
+            buildingTerrain=false;
+            for(auto& layer:terrain)layer.Flush();
+        }
+    }else if(!cellar&&!throne)Scenery(game?r.biome:0,game?r.seed:1167,game);
     if(game){
-        const float step=ui.page==sail::Page::Play?dt:0.f;
+        const float step=advancing?dt:0.f;
         const float effects=o.intensity*.01f*(quality==0?.3f:quality==1?.65f:1.f);
         Combat(r,step,effects,ui.lobby);
         if(ui.lobby.playing&&(ui.networkPrefs&2)&&ui.lobby.pingTime>0){
@@ -388,7 +420,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         }
     }
     for(int i=0;i<5;++i){
-        if(r.hp>0&&r.pilot==8&&r.skill.minions[i].life>0)Skeleton(r,walkers[i],i,dt);
+        if(r.hp>0&&r.skill.minions[i].life>0)Skeleton(r,walkers[i],i,dt);
         else walkers[i].life=0;
     }
     if(r.hp>0)Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*.36f:black,r.dash>0,r.weapon,r.armour,r.gear);
@@ -397,7 +429,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
 {
     const bool coop=lobby.playing;
     using namespace flight;
-    Depths(r,effects);
+    if(r.act.active)Beacons(r,effects);
+    else Depths(r,effects);
     // Own ground markers stay readable independently of the effects slider.
     for(const auto& node:r.line.nodes)if(node.life>0){
         const bool bones=r.pilot==8;
@@ -424,7 +457,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     // Low silhouettes let the player see through every projectile barrier.
     const auto* sites=fields(r.biome);
     constexpr int hues[]={0x63e9aa,0xffbc57,0xba8cff,0x68e5ff,0xff7048};
-    for(int j=0;j<4&&!r.vault.room&&!guardianFloor(r);++j){
+    for(int j=0;j<4&&!r.act.active&&!r.vault.room&&!guardianFloor(r);++j){
         const auto& f=sites[j];
         const C glow=ink(hues[r.biome],r.attune>0?.59f:1.75f);
         const float radius=f.radius;
@@ -527,7 +560,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             for(float dist=e.r*1.36f+.25f;dist<=reach;dist+=1.57f)
             {
                 V tip{e.p.x+e.dir.x*dist,e.p.y+e.dir.y*dist};
-                if(tip.x*tip.x+tip.y*tip.y>Arena*Arena) break;
+                if(r.act.active?!onTrail(tip):tip.x*tip.x+tip.y*tip.y>Arena*Arena)break;
                 for(float side:{-1.f,1.f})
                 {
                     V tail{tip.x-e.dir.x*.52f+side*e.dir.y*.33f,tip.y-e.dir.y*.52f-side*e.dir.x*.33f};
@@ -626,7 +659,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const bool detail=!remote&&quality>0&&r.nShots<180;
             const auto shape=snow?FVector(2.68,.60,.81):hero==2?FVector(3.06,.41,.42):hero==3||hero==8?FVector(1.25,1,1):FVector(1.98,.81,.68);
             Show(Bolt,center,shape*size,snow?ink(0x75dcff,1.25f*gain):col,black,rot);
-            if(detail&&snow)Show(Bolt,center+axis*size*.42,FVector(2.1,.21,.36)*size,silk*1.72,black,rot);
+            if(detail&&snow)Show(Bolt,center+axis*size*.42,FVector(2.1,.21,.36)*size,silk*1.72f,black,rot);
             if(detail&&(hero==3||hero==8))Show(Ring,center,size*1.54,col);
             if(detail&&(hero==5||hero==7))Show(Slash,center,size*1.7,col,black,spin(time*620));
             if(fire&&!remote)Show(Bolt,center-axis*size*1.52,FVector(1.74,.83,.81)*size,ink(0xff761f,2.7f),black,rot);

@@ -64,7 +64,7 @@ FString decimal(float value,int precision=1) const
             paragraph(fr(trait.desc),666,638,23,825,pearl);
         }else{
             label(SKY_TEXT("ÉVOLUTION"),666,589,22,amber);
-            label(SKY_TEXT("Choisissez une évolution après la deuxième vague."),666,633,24,pearl,0,820);
+            label(lang(TEXT("Choose an evolution at level 9."),TEXT("Choisissez une évolution au niveau 9.")),666,633,24,pearl,0,820);
         }
         paragraph(SKY_TEXT("Le cumul suppose que tous les impacts touchent une cible, avant effets secondaires, marques et défenses."),666,711,21,824,fog);
     }
@@ -250,7 +250,7 @@ FString decimal(float value,int precision=1) const
         brief(100,467,517,SKY_TEXT("Vaincus"),num(p.slain[id]));
         title(fr(entry.name),96,548,36,jade,0,543);
         paragraph(fr(entry.desc),101,615,26,532,pearl);
-        label(SKY_TEXT("La vie augmente avec la vague."),101,734,21,fog);
+        label(lang(TEXT("Health scales with progress and party size."),TEXT("Les PV suivent votre progression et la taille du groupe.")),101,734,21,fog);
         int delta=dx+dy;
         if(link(906,792,222,SKY_TEXT("Précédent")))delta=-1;
         if(link(1140,792,222,SKY_TEXT("Suivant")))delta=1;

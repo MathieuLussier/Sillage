@@ -103,7 +103,7 @@ struct Grimoire
             if(u.page==Page::Guide){u.guideHero=u.back==Page::Pause?r.pilot:u.pilot;u.guideSection=0;}
             u.last=u.page;
             u.entered=u.time;
-            u.focus=u.page==Page::Abilities?u.pilot:u.page==Page::Home&&u.campaign?1:0;
+            u.focus=u.page==Page::Abilities?u.pilot:0;
             u.binding=-1;
             u.section=restore?2:0;
             if(restore)u.focus=u.beast;
@@ -458,6 +458,7 @@ struct Grimoire
     void set(Page page)
     {
         if (u.page==page) return;
+        if (page==Page::Company&&u.page==Page::Home) {u.lobby.wantPublic=true;u.lobby.resume=false;}
         u.page=page;
         u.sound=2;
     }
@@ -642,12 +643,12 @@ struct Grimoire
         label(SKY_TEXT("L E   S E R M E N T   D E S   C E N D R E S"),360,254,23,amber,.5f,499);
         flourish(360,284,218,brass);
         const TCHAR* secondary[]={SKY_TEXT("Forge"),SKY_TEXT("Chroniques"),SKY_TEXT("Art du combat"),SKY_TEXT("Réglages"),SKY_TEXT("Crédits"),SKY_TEXT("Quitter")};
-        homeModes(secondary,SKY_TEXT("Continuer la partie"),SKY_TEXT("Nouvelle partie"));
+        homeModes(secondary);
         homeCamp();
         if(esc)set(Page::Exit);
         flourish(360,792,220,brass);
         label(SKY_TEXT("Flèches    Parcourir    /    Entrée    Valider"),360,831,20,fog,.5f,406);
-        if (p.bestWave>0) label(SKY_TEXT("Record     •     Vague ")+num(p.bestWave),1510,850,23,pearl,1);
+        label(actVersion(),1510,850,20,fog,1);
     }
     #include "Atlas.inl"
     void pilots()
@@ -693,11 +694,11 @@ struct Grimoire
             label(SKY_TEXT("Graine"),132,617,24,fog);
             label(u.seed ? FString::Printf(TEXT("%u"),u.seed) : SKY_TEXT("Aléatoire"),250,617,26,pearl);
             if (u.seed) label(SKY_TEXT("Effacer"),594,617,23,amber,1);
-            difficultyLink(103,655,521,false);
+            if(link(103,655,521,lang(TEXT("I    Armory    /    Prepare your gear"),TEXT("I    Armurerie    /    Préparer son équipement")))||u.key==EKeys::I){u.back=Page::Pilots;set(Page::Armory);}
         }
         if (button(0,open?SKY_TEXT("Au combat"):SKY_TEXT("Héros verrouillé"),103,720,521,64,open))
         {
-            if (open) offerVigil(Action::Start,u.campaign);
+            if (open) request(Action::Start);
             else u.sound=3;
         }
         skillLink(Page::Pilots);
@@ -825,8 +826,10 @@ struct Grimoire
                     line(end-axis*8+perp*7,end,amber,2);
                     line(end-axis*8-perp*7,end,amber,2);
                 }
-                float d=FMath::Max(1.f,FMath::Sqrt(target.x*target.x+target.y*target.y)/19.7f);
-                target.x/=d; target.y/=d;
+                if(!r.act.active){
+                    float d=FMath::Max(1.f,FMath::Sqrt(target.x*target.x+target.y*target.y)/19.7f);
+                    target.x/=d;target.y/=d;
+                }
             }
             auto point=project(target);
             ring(point.X,point.Y,11,opacity(ink,.82f),4,0,4.f);
@@ -885,7 +888,7 @@ struct Grimoire
             for(int j=0;j<4 && (origin-pointer).Size()>65+j*14;++j)
                 line(origin+d*(43+j*14),origin+d*(51+j*14),opacity(jade,.87f),2);
         }
-        if (u.callTime>0)
+        if (u.callTime>0&&u.noticeUntil<=u.time)
         {
             float a=FMath::Min(1.f,u.callTime*4);
             float cy=700+FMath::Min(.33f,u.callTime-.22f)*28;
@@ -931,6 +934,9 @@ struct Grimoire
             box(x-6,y+84,399,30,opacity(ink,.88f));
             label(status,x+8,y+99,Type::key,danger?ember:jade,0,371);
         }
+        if(r.act.active){
+            if(u.page==Page::Play)actNavigation(t,y,b);
+        }else{
         tablet(t-349,y-10,362,91,opacity(ink,.75f),opacity(amber,.67f));
         label(clockLabel(r.seconds),t-322,y+17,24,fog,0,121);
         title(SKY_TEXT("Vague  ")+num(r.wave),t-14,y+17,30,pearl,1,173);
@@ -942,12 +948,15 @@ struct Grimoire
         if(!r.waiting && r.nEnemies<=5)
             for(int i=0;i<r.nEnemies;++i)
                 if(r.enemies[i].type<15) bearing(r.enemies[i].p,ember);
+        }
         float centerY=y+23;
         const flight::Enemy* boss=nullptr;
         for (int i=0;i<r.nEnemies;++i)
         {
             const auto& e=r.enemies[i];
-            if (e.type>=15 && e.hp>0 && (!boss || e.type>boss->type)) boss=&e;
+            if(e.type<15||e.hp<=0)continue;
+            if(r.act.active&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
+            if(!boss||e.type>boss->type)boss=&e;
         }
         if (boss&&r.vault.entrance<=0)
         {
@@ -967,11 +976,11 @@ struct Grimoire
             centerY+=83;
         }
         eventTransition(centerY);
-        if (r.rest>0)
+        if (!r.act.active&&r.rest>0)
         {
             tablet(620,centerY-20,360,43,opacity(ink,.78f),brass);
             label(SKY_TEXT("Accalmie    •    ")+num(FMath::CeilToInt(r.rest))+SKY_TEXT(" s"),800,centerY,27,jade,.5f);
-            if (!r.route.active&&(r.wave%5==0 || r.wave%5==4))
+            if (!r.act.active&&!r.route.active&&(r.wave%5==0 || r.wave%5==4))
             {
                 const bool crossing=r.wave%5==0;
                 float a=FMath::Clamp(FMath::Min(4.f-r.rest,r.rest)*2.8f,0.f,1.f);
@@ -986,7 +995,7 @@ struct Grimoire
         }
         else if (silent) silenceBanner(centerY,lilac);
         else if(r.event>=0)eventPanel(centerY);
-        vaultHUD(centerY,b,silent);
+        if(!r.act.active)vaultHUD(centerY,b,silent);
         for (int i=0;i<r.nZones;++i) if (r.zones[i].kind==flight::Shrine) bearing(r.zones[i].a,amber);
 
         bool ready=r.dashCD<=0;
@@ -1025,15 +1034,16 @@ struct Grimoire
         tablet(t-298,b-52,312,62,opacity(ink,.74f),opacity(amber,.64f));
         label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-274,b-21,23,pearl,0,137);
         label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,125);
+        if(r.act.active&&u.page==Page::Play)actPouch(b);
         if (r.pending>0)
         {
             fade(t-280,b-100,293,43,opacity(ink,.09f),opacity(ink,.78f));
             label(fr(flight::stance(r).name),t,b-79,23,amber,1,243);
         }
-        if(s.hints && r.rest<=0 && !silent && r.attune>10.f){
+        if(!r.act.active&&s.hints && r.rest<=0 && !silent && r.attune>10.f){
             tablet(672,b-123,490,44,opacity(ink,.9f),jade);
             label(fr(flight::Sites[r.biome].name)+TEXT("    /    ")+fr(flight::Sites[r.biome].desc),917,b-101,22,jade,.5f,458);
-        }else if(s.hints && r.rest>0 && r.rest<2.7f){
+        }else if(!r.act.active&&s.hints && r.rest>0 && r.rest<2.7f){
             tablet(672,b-119,522,42,opacity(ink,.85f),brass);
             label(u.lobby.playing?teamHint():FString(SKY_TEXT("Tab   Statistiques et pouvoir")),933,b-98,22,jade,.5f,492);
         }
@@ -1054,7 +1064,7 @@ struct Grimoire
             aim,
             bind(Power)+((r.pilot>=1&&r.pilot<=3)||r.pilot==6||r.pilot==7?SKY_TEXT("    /    Visez avec la souris"):SKY_TEXT("    /    Lancez votre pouvoir")),
             bind(Dash)+SKY_TEXT("    Esquivez pour traverser les ennemis"),
-            SKY_TEXT("Les abris runiques bloquent les tirs. Traversez-les pour un bonus."),
+            lang(TEXT("M    Field map    /    Hover a symbol to inspect it"),TEXT("M    Carte    /    Survolez un symbole pour l’examiner")),
             SKY_TEXT("Rejoignez les autels dorés pour gagner des éclats."),
             SKY_TEXT("Échap    Pause, sorts et art du combat")};
         const int tip=s.hints?int((u.time-u.entered)/6)%(u.lobby.playing?5:6):0;
@@ -1066,6 +1076,7 @@ struct Grimoire
     void draft()
     {
         if(r.gift==flight::Caravan){caravan();return;}
+        if(r.act.active&&(u.lobby.playing||r.gift==flight::Attunement)){actDraft();return;}
         backdrop();
         bool peak=flight::overdrive(r);
         const bool evolve=r.gift==flight::Evolution,loot=r.gift==flight::Legendary;
@@ -1214,7 +1225,13 @@ struct Grimoire
         backdrop();
         top(dead ? (r.dead ? SKY_TEXT("Dernier souffle") : SKY_TEXT("Fin du combat")) : SKY_TEXT("Répit"),dead);
         title(fr(flight::Pilots[r.pilot].name),801,291,48,pearl,0,444);
-        label(SKY_TEXT("Vague  ")+num(r.wave)+TEXT("    /    ")+fr(flight::Regions[r.biome]),1498,289,24,jade,1,274);
+        label(r.act.active?FString(actTitle()):SKY_TEXT("Vague  ")+num(r.wave)+TEXT("    /    ")+fr(flight::Regions[r.biome]),1498,289,24,jade,1,274);
+        if(r.act.active){
+            const FString carried=num(FMath::CountBits(uint32(r.act.taken)));
+            const auto* detail=dead?lang(TEXT("Gear lost   •   Act unfinished"),TEXT("Butin perdu   •   Acte inachevé")):
+                lang(TEXT("Pending gear   •   Finish Act I to keep it"),TEXT("Butin en attente   •   Terminez l’acte I pour le garder"));
+            label(carried+TEXT("    /    ")+detail,1500,149,23,dead?ember:jade,1,695);
+        }
         brief(805,dead?375:349,692,SKY_TEXT("Durée du combat"),clockLabel(r.seconds));
         brief(805,dead?432:394,692,SKY_TEXT("Ennemis vaincus"),num(r.kills));
         brief(805,dead?489:439,692,SKY_TEXT("Pouvoirs lancés"),num(r.casts));
@@ -1280,7 +1297,8 @@ struct Grimoire
         backdrop();
         crest(800,250,65,amber);
         title(quit ? SKY_TEXT("Quitter le jeu ?") : SKY_TEXT("Abandonner la partie ?"),800,368,59,pearl,.5f);
-        label(quit ? SKY_TEXT("Vos progrès sont enregistrés sur cet appareil.") : SKY_TEXT("Vos éclats seront conservés. Cette bataille sera terminée."),800,450,27,fog,.5f);
+        label(quit ? SKY_TEXT("Vos progrès sont enregistrés sur cet appareil.") : lang(TEXT("Your shards are safe. Unsecured gear from this act will be lost."),
+            TEXT("Vos éclats sont conservés. Vous perdrez le butin en attente de cet acte.")),800,450,27,fog,.5f,1372);
         if (dx || dy) focus(1-u.focus);
         if (button(0,SKY_TEXT("Annuler"),442,545,343,65) || esc) set(quit ? Page::Home : Page::Pause);
         if (button(1,quit ? SKY_TEXT("Quitter") : SKY_TEXT("Abandonner"),816,545,343,65,true,ember))
@@ -1487,7 +1505,12 @@ struct Grimoire
         bool owned=p.meta[id]!=0, canBuy=!owned && p.coins>=cost;
         emblem(1288,351,81,100+id,owned?jade:amber);
         title(fr(item.name),1288,491,39,pearl,.5f,451);
-        paragraph(fr(item.desc),1288,555,25,408,fog,.5f);
+        const FString effect=id==8?lang(TEXT("Gain 1 s of protection when a beacon or crypt encounter starts nearby."),TEXT("Gagnez 1 s de protection au début d’un combat de relais ou de crypte à proximité.")):
+            id==9?lang(TEXT("Gain 3 s of rapid fire when a beacon or crypt encounter starts nearby."),TEXT("Gagnez 3 s de tir rapide au début d’un combat de relais ou de crypte à proximité.")):
+            id==10?lang(TEXT("Restore 5 more HP when a beacon lights."),TEXT("Chaque relais allumé rend 5 PV supplémentaires.")):
+            id==13?lang(TEXT("An extra shrine appears at each beacon and in the crypt."),TEXT("Un autel supplémentaire apparaît à chaque relais et dans la crypte.")):
+            fr(item.desc);
+        paragraph(effect,1288,548,23,424,fog,.5f);
         const bool shared=id==6||id==7||id==13||id==14;
         label(shared?SKY_TEXT("Coop   •   Groupe, sans cumul"):
             SKY_TEXT("Coop   •   Votre héros uniquement"),1288,656,21,jade,.5f,421);
@@ -1504,22 +1527,24 @@ struct Grimoire
         if (back()||((u.back==Page::Lobby||u.back==Page::Company)&&u.key==EKeys::F)) set(u.back);
         label(SKY_TEXT("Flèches    Choisir          /          Entrée    Acquérir"),1510,838,23,fog,1);
     }
+    // Keep the original bit positions. Hide goals that require later acts.
+    static constexpr uint32 actGoals=((1u<<flight::NGoals)-1)&~((1u<<6)|(1u<<7)|(1u<<8)|(1u<<23));
     void records()
     {
-        int goals=FMath::CountBits(p.goals);
-        int regions=FMath::CountBits(p.regions);
+        int goals=FMath::CountBits(p.goals&actGoals);
+        int regions=FMath::CountBits(p.regions&1u);
         int foes=FMath::CountBits(p.seenEnemies);
         int found=FMath::CountBits64(p.found);
         int secrets=FMath::CountBits(p.secrets);
         brief(100,386,624,SKY_TEXT("Batailles menées"),num(p.runs));
-        brief(100,449,624,SKY_TEXT("Meilleure vague"),num(p.bestWave),amber);
+        brief(100,449,624,lang(TEXT("Most beacons lit"),TEXT("Relais franchis")),num(FMath::Clamp(p.bestWave-1,0,3))+TEXT(" / 3"),amber);
         brief(100,512,624,SKY_TEXT("Plus longue survie"),clockLabel(p.bestSeconds),amber);
         brief(100,575,624,SKY_TEXT("Record d’éliminations"),num(p.bestKills),amber);
         brief(100,638,624,SKY_TEXT("Ennemis vaincus"),num(p.kills));
         brief(100,701,624,SKY_TEXT("Pouvoirs lancés"),num(p.casts));
         brief(842,386,654,SKY_TEXT("Gardiens majeurs vaincus"),num(p.bosses));
-        brief(842,449,654,SKY_TEXT("Succès"),num(goals)+TEXT(" / 25"),jade);
-        brief(842,512,654,SKY_TEXT("Régions"),num(regions)+TEXT(" / 5"));
+        brief(842,449,654,SKY_TEXT("Succès"),num(goals)+TEXT(" / ")+num(FMath::CountBits(actGoals)),jade);
+        brief(842,512,654,SKY_TEXT("Régions"),num(regions)+TEXT(" / 1"));
         brief(842,575,654,SKY_TEXT("Créatures"),num(foes)+TEXT(" / 25"));
         brief(842,638,654,SKY_TEXT("Sorts"),num(found)+TEXT(" / 60"));
         brief(842,701,654,SKY_TEXT("Secrets"),num(secrets));
@@ -1564,7 +1589,7 @@ struct Grimoire
         bool powers=inventory || u.section==3, goals=u.section==1 && !inventory;
         int ids[flight::CardCount],count=0;
         for (int i=0;i<(inventory?flight::CardCount:powers?flight::NPerks:flight::NGoals);++i)
-            if (!inventory || r.stack(i)) ids[count++]=i;
+            if ((!inventory||r.stack(i))&&(!goals||(actGoals&(1u<<i)))) ids[count++]=i;
         if (!count)
         {
             label(SKY_TEXT("Montez de niveau pour obtenir votre premier sort."),800,482,29,fog,.5f);
@@ -1624,7 +1649,9 @@ struct Grimoire
         {
             const auto& item=goals ? flight::Goals[id] : cardInfo(id);
             title(fr(item.name),1293,621,32,pearl,.5f,397);
-            paragraph(inventory?rankEffect(id):fr(item.desc),1293,680,24,396,fog,.5f,true);
+            const FString details=goals&&id==5?FString(lang(TEXT("Light the first beacon."),TEXT("Allumez le premier relais."))):
+                inventory||id==50?rankEffect(id):fr(item.desc);
+            paragraph(details,1293,680,24,396,fog,.5f,true);
             if(inventory){
                 const int cell=u.focus%25;
                 const float cx=88+195.f*(cell%5),cy=278+83.f*(cell/5);
@@ -1660,9 +1687,7 @@ struct Grimoire
             u.goalsBefore=p.goals;
             u.pilotsBefore=p.pilots;
         }
-        if(u.showDifficulty)difficultyMenu();
-        else if(u.vigil!=Action::None)coronation();
-        else if(u.inspectPowers && (u.page!=Page::Play||u.lobby.help))inspectPage();
+        if(u.inspectPowers && (u.page!=Page::Play||u.lobby.help))inspectPage();
         else switch (u.page)
         {
         case Page::Roads: roads(); break;
@@ -1682,7 +1707,7 @@ struct Grimoire
                 if(u.partyGuide)guide();
                 else partyHelp();
             }
-            else{play();combatExtras();if(u.lobby.playing)companyHUD();}
+            else{play();combatExtras();if(u.lobby.playing){companyHUD();pendingPick();}}
             break;
         case Page::Draft: draft(); break;
         case Page::Pause: case Page::Dead: report(); break;

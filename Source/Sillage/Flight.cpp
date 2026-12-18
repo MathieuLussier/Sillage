@@ -248,7 +248,16 @@ void experience(Run& r,float value){
     r.rules.bank=lower(16.f,r.rules.bank+value*.14f/(1+.65f*difficulty(r)));
 }
 void advanceXP(Run& r){
-    if(r.rest>0||r.vault.cleared||(!r.nEnemies&&!r.waiting))return;
+    if(r.rest>0||r.vault.cleared||(!r.nEnemies&&!r.waiting&&!(r.act.active&&(r.act.started&~r.act.done&142))))return;
+    if(r.act.active&&!r.nEnemies){
+        bool holding=false;
+        for(int i:{1,2,3,7})if((r.act.started&~r.act.done&(1<<i))&&r.act.progress[i]<1){
+            if(!group)holding|=len2(r.p-SitesAct[i].p)<=sq(actRadius(i));
+            else for(int j=0;j<4;++j)if((group->connected&(1<<j))&&!group->heroes[j].dead)
+                holding|=len2(group->heroes[j].p-SitesAct[i].p)<=sq(actRadius(i));
+        }
+        if(!holding)return;
+    }
     const float bonus=lower(r.rules.bank,.72f*Dt);
     r.rules.bank-=bonus;
     r.xp+=.81f*Dt+bonus;
@@ -308,8 +317,10 @@ void combo(Run& r,int kind,V point){
     r.vault.combo=kind;r.vault.flare=1.65f;r.vault.flashAt=point;
     emit(r,Spark,point,2.7f);
 }
+#include "RelicHooks.inl"
 void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false){
     if(e.hp<=0)return;
+    if(n>=5)relicHit(r,e,n,crit,direct);
     if(e.mark>0)n*=1.5f;
     if(r.route.flags){
         if(r.route.trail[5]==2)n*=1.16f;
@@ -400,6 +411,7 @@ void hurt(Run& r,float n,int source){
     // Late Survival hits can pierce a fraction of stacked guard. A dodge still negates the full hit.
     const float absorbed=lower(r.shield,n*(1-.32f*stress));
     r.blocked+=absorbed;
+    relicHurt(r,absorbed);
     if(r.armour==Frostmail)pulse(r,r.p,6,25,true);
     if(r.armour==Briars)pulse(r,r.p,5,90);
     r.streak=0;
@@ -516,7 +528,7 @@ void swing(Run& r,V aim,V arc,bool manual){
 }
 void fire(Run& r,Input input){
     if(r.event==SilenceEvent)return;
-    Enemy* e=nearest(r,r.p);
+    Enemy* e=nearest(r,r.p,-1,r.act.active?19.f:100.f);
     bool manual=input.manual&&len2(input.aim)>.0001f;
     if(!e&&!manual)return;
     static constexpr V arcs[]={{2.45f,1.23f},{2.1f,1.62f},{},{},{2.3f,1.3f},{2.5f,1.47f},{},{3.2f,1.65f},{}};
@@ -577,7 +589,8 @@ void projectiles(Run& r,float dt){
         s.p=s.p+s.vel*delta;
         s.life-=delta;
         if(r.vault.room&&len2(s.p-constrainRoom(r,s.p))>.36f)s.life=0;
-        if(len2(s.p)>sq(Arena+.6f)){
+        if(r.act.active){if(!onTrail(s.p,-.6f))s.life=0;}
+        else if(len2(s.p)>sq(Arena+.6f)){
             if(r.event==13){
                 V n=normal(s.p);
                 s.vel=s.vel-n*(2*dot(s.vel,n));s.p=n*Arena;
@@ -589,7 +602,7 @@ void projectiles(Run& r,float dt){
                 if(!(r.vault.broken&(1<<j))&&segment(pillar(j),prev,s.p)<sq(1.15f+s.r)){
                     emit(r,Spark,s.p);s.life=0;break;
                 }
-            for(int j=0;j<4&&!r.vault.room&&!guardianFloor(r);++j)if(segment(cover[j].point,prev,s.p)<sq(cover[j].radius+s.r)){
+            for(int j=0;j<4&&!r.act.active&&!r.vault.room&&!guardianFloor(r);++j)if(segment(cover[j].point,prev,s.p)<sq(cover[j].radius+s.r)){
                 emit(r,Spark,s.p);s.life=0;break;
             }
             targetHero(r,prev,s.p,true);
@@ -647,7 +660,7 @@ void pilot(Run& r,Input input){
     V move=clip(input.move,1.f);
     decay(r.blessed);
     advanceArts(r);
-    if(decay(r.attune)==0&&!r.vault.room&&!guardianFloor(r)&&nearSite(r)){
+    if(decay(r.attune)==0&&!r.vault.room&&!guardianFloor(r)&&!r.act.active&&nearSite(r)){
         r.attune=12;
         if(r.biome==0)heal(r,4);
         if(r.biome==1)protect(r,8);
@@ -677,7 +690,7 @@ void pilot(Run& r,Input input){
         if(setCount(r.gear,2)>=4)protect(r,5);
         if(legendary(r.gear,2))protect(r,3);
         r.dashDir=normal(move,normal(input.aim,r.dir));
-        if(len2(r.p)>sq(17.f)&&dot(r.p,r.dashDir)>9)r.dashDir=normal(r.p)*-1;
+        if(!r.act.active&&len2(r.p)>sq(17.f)&&dot(r.p,r.dashDir)>9)r.dashDir=normal(r.p)*-1;
         dashArts(r);
         if(u[24])decay(r.power.cooldown,.1f*r.rankValue(24));
         r.dashTime=u[21]?.2f:.15f;
@@ -688,7 +701,7 @@ void pilot(Run& r,Input input){
         if(r.pilot==2&&r.talent(4))protect(r,3);
         if(u[15])spread(r,r.p,r.rankValue(15),28,24);
         if(r.pending==7)for(int i=0;i<4;++i){
-            V p=clip(r.p+r.dashDir*(1.65f*i),Arena);
+            V p=constrainRoom(r,r.p+r.dashDir*(1.65f*i));
             shoot(r,p,{},46,4,-1,3);
         }
         if(u[17]){
@@ -699,10 +712,10 @@ void pilot(Run& r,Input input){
         if(u[23]||r.pilot==0)r.frenzy=higher(r.frenzy,u[23]?.1f*r.rankValue(23):1.f);
         if(r.pilot==0)r.fire=0;
         if(u[57])lightning(r,r.p,r.rankValue(57),50);
-        emit(r,Dash,r.p,0,clip(r.p+r.dashDir*(42*r.dashTime),Arena-.4f));
+        emit(r,Dash,r.p,0,constrainRoom(r,r.p+r.dashDir*(42*r.dashTime),.4f));
     }
     if(r.dashTime>0){
-        r.p=clip(r.p+r.dashDir*(42*lower(Dt,r.dashTime)),Arena-.4f);
+        r.p=constrainRoom(r,r.p+r.dashDir*(42*lower(Dt,r.dashTime)),.4f);
         if(u[16]){
             for(int i=0;i<r.nEnemies;++i){
                 Enemy& e=r.enemies[i];
@@ -713,7 +726,7 @@ void pilot(Run& r,Input input){
     }else{
         float speed=stride(r);
         r.velocity=r.velocity*.65f+move*(speed*.35f);
-        r.p=clip(r.p+r.velocity*Dt,Arena-.4f);
+        r.p=constrainRoom(r,r.p+r.velocity*Dt,.4f);
         if(len2(move)>.05f)r.dir=normal(move);
     }
     if(r.vault.room)r.p=constrainRoom(r,r.p,.4f);
@@ -782,10 +795,11 @@ void spawn(Run& r,int type,V p,int elite=-1){
         if(r.route.event==3)e.hp*=r.vault.room?1.f+.15f*r.vault.room:1.33f;
         if(r.vault.room==3&&type>=15)e.hp*=1.5f;
     }
-    if(type>=20&&(group||r.route.active)){r.ritual={};r.ritual.uid=e.uid;}
+    if(!r.act.active&&type>=20&&(group||r.route.active)){r.ritual={};r.ritual.uid=e.uid;}
     e.maxHp=e.hp;
     r.seen|=1u<<type;
 }
+#include "MarchCombat.inl"
 void defeat(Run& r){
     auto u=r.perks;
     for(int i=r.nEnemies-1;i>=0;--i){
@@ -794,6 +808,7 @@ void defeat(Run& r){
         if(group)group->select(group->attacker[i]);
         int type=e.type;
         V p=e.p;
+        relicKill(r,e);
         bool lord=type>=15;
         if(group){
             count(group->scores[group->current].kills);
@@ -812,7 +827,7 @@ void defeat(Run& r){
         if(r.pilot==7&&r.spec==1)heal(r,1);
         if(r.pilot==6&&r.spec==2)decay(r.skill.cooldown,.3f);
         if(setCount(r.gear,1)>=4)decay(r.power.cooldown,.15f);
-        if(type>=20&&!r.vault.room)++r.drops;
+        if(type>=20&&!r.vault.room&&!r.act.active)++r.drops;
         if(type>=20){
             r.vault.earned|=1<<(type-20);r.vault.entrance=0;
             r.ritual={};
@@ -861,6 +876,12 @@ void defeat(Run& r){
         if(u[40]&&r.kills%8==0)spread(r,p,r.rankValue(40),22,26,-1,0,1);
         if(u[41]&&r.streak%r.rankValue(41)==0)r.dashCD=0;
         if(r.event==11)spread(r,p,4,19,13);
+        if(r.act.active){
+            const int site=r.act.origins[i];
+            if(site&&--r.act.live[site]==0&&(site==4||site==5||site==8))
+                secureMarch(r,site,e.p);
+            r.act.origins[i]=r.act.origins[r.nEnemies-1];
+        }
         e=r.enemies[--r.nEnemies];
         if(group){
             group->attacker[i]=group->attacker[r.nEnemies];
@@ -1087,6 +1108,11 @@ void foes(Run& r,float dt){
                 if(len2(away)<rr*rr)e.p=e.p+normal(away,side(d))*(delta*2.7f);
             }
         }
+        // Guardians stay with their objective. Ranged foes cannot strand a relay on a side road.
+        if(r.act.active&&r.act.origins[i]){
+            const auto& site=SitesAct[r.act.origins[i]];
+            e.p=site.p+clip(e.p-site.p,site.radius-1);
+        }
         e.p=constrainRoom(r,e.p,r.vault.room?.3f:0.f);
         if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)){
             hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type);
@@ -1225,6 +1251,7 @@ void openingBuffs(Run& h){
 }
 #include "Chambers.inl"
 void wave(Run& r){
+    if(r.act.active){marchStep(r);return;}
     decay(r.vault.flare);
     if(r.rest>0){
         if(decay(r.rest)>0)return;
@@ -1397,8 +1424,35 @@ void wave(Run& r){
     }
 }
 void dealCards(Run& r,const int* seen=nullptr,int allies=0);
+// Draw only when the owner is ready for the next hand. The PRNG belongs
+// to that seat, so deferring a choice never rerolls a pending hand.
+void actHand(Run& r,int allies=0){
+    r.reward=true;r.gift=Normal;r.heat=0;r.premium=false;
+    if(r.level==3||r.level==7){
+        r.gift=Attunement;
+        int bag[RedWake]{},n=0;
+        for(int i=1;i<=RedWake;++i)if(!r.resonance.has(i))bag[n++]=i;
+        for(int& card:r.choice){int k=toss(r,n);card=bag[k];bag[k]=bag[--n];}
+    }else if(r.level==5||r.level==9){
+        r.gift=r.level==5?Calling:Evolution;
+        r.choice[0]=0;r.choice[1]=1;r.choice[2]=r.level==5?0:2;
+    }else{
+        r.premium=(r.level==2&&r.meta[19])||r.level%6==0;
+        dealCards(r,nullptr,allies);
+    }
+}
 void draft(Run& r){
     if(r.dead||r.reward)return;
+    if(r.act.active){
+        if(r.route.ending)return;
+        advanceXP(r);
+        if(r.xp<r.need)return;
+        r.xp-=r.need;
+        count(r.level);
+        r.need=42.f+lower(20,r.level)*2.f;
+        if(!group){r.act.offered=r.level;actHand(r);emit(r,Level,r.p);}
+        return;
+    }
     advanceXP(r);
     if(r.xp<r.need)return;
     r.xp=lower(5.f,r.xp-r.need);
@@ -1478,6 +1532,7 @@ void dealCards(Run& r,const int* seen,int allies){
 
 #include "Ranks.inl"
 #include "Progression.inl"
+#include "Trail.inl"
 #include "Catacombs.inl"
 #include "Expedition.inl"
 #include "Team.inl"
@@ -1548,7 +1603,10 @@ void choose(Run& r,int slot){
     if(!r.reward||slot<0||slot>=3||r.dead)return;
     if(r.gift!=Normal){
         const int id=r.choice[slot];
-        if(r.gift==Caravan){
+        if(r.gift==Attunement){
+            if(id<1||id>RedWake||r.resonance.has(id)||r.resonance.passives[1])return;
+            r.resonance.passives[r.resonance.passives[0]?1:0]=uint8_t(id);
+        }else if(r.gift==Caravan){
             // With no vouchers left the same three slots carry free supplies.
             if(slot==2)heal(r,28);
             else if(vouchers(r.route)>0)r.route.sigils|=uint8_t(1<<((r.wave/3-1)*2+slot));
@@ -1600,6 +1658,7 @@ bool overdrive(const Run& r){
 }
 const Text& stance(const Run& r){return Winds[r.pending];}
 const Text& offering(const Run& r,int slot){
+    if(r.gift==Attunement)return passiveInfo(r.choice[slot]);
     if(r.gift==Calling)return Calls[r.pilot][r.choice[slot]];
     if(r.gift==Evolution)return Paths[r.pilot][r.choice[slot]];
     if(r.gift==Legendary)return Gear[r.choice[slot]];
@@ -1655,6 +1714,21 @@ bool valid(const Profile& p){
 }
 bool valid(const Run& r){
     auto finite=[](V v){return len2(v)<=1000000;};
+    if(!r.resonance.valid())return false;
+    if(r.act.active){
+        const Act& a=r.act;
+        if(!r.route.active||r.route.choosing||r.route.tier||r.rules.challenge||r.wave>5||
+           a.offered<1||a.offered>r.level||a.seat<0||a.seat>3||a.lane<0||a.lane>2||
+           (a.started&~510)||(a.done&~a.started)||((a.taken|a.loot)&~a.done)||
+           (a.won()&&((a.done&14)!=14||!(a.taken&16)))||a.won()!=bool(r.route.ending))return false;
+        for(int j=0;j<SiteCount;++j)if(!(a.progress[j]>=0&&a.progress[j]<=1&&
+            a.live[j]>=0&&a.live[j]<=MaxEnemies&&a.quality[j]>=0&&a.quality[j]<=4&&
+            a.next[j]>=0&&a.next[j]<=120&&a.beat[j]>=0&&a.beat[j]<128&&finite(a.cache[j])))return false;
+    }
+    if(r.gift==Attunement){
+        if(!r.act.active||r.resonance.passives[1])return false;
+        for(int id:r.choice)if(id<1||id>RedWake||r.resonance.has(id))return false;
+    }
     if(!routeValid(r)||!r.seed||!r.rng||r.biome<0||r.biome>=5||r.pilot<0||r.pilot>=NPilots||r.wave<1||r.level<1||
         r.power.ticks>Powers[r.pilot].ticks||!(r.power.cooldown>=0&&r.power.cooldown<=14)||
         !(r.power.yaw>=-3.142f&&r.power.yaw<=3.142f)||r.nEnemies<0||r.nEnemies>MaxEnemies||r.nZones<0||r.nZones>MaxZones||
@@ -1662,7 +1736,7 @@ bool valid(const Run& r){
         r.event< -1||r.event>=NEvents||r.tick<0||r.tick>=60||r.secrets>=8||r.seen>=(1u<<NTypes)||r.regions>=32)return false;
     if(r.talents<0||r.talents>63||((r.talents>>3)&~r.talents)||bits(r.talents)>4||r.path<0||r.path>3||
         r.weapon<0||r.weapon>Aegis-1||(r.armour&&(r.armour<Aegis||r.armour>=Mend))||
-        r.gift<Normal||r.gift>Caravan||r.spec<0||r.spec>2||r.criticals<0||r.criticals>MaxCounter)return false;
+        r.gift<Normal||r.gift>Attunement||r.spec<0||r.spec>2||r.criticals<0||r.criticals>MaxCounter)return false;
     for(int n:r.slain)if(n<0||n>MaxCounter)return false;
     for(float n:{r.healing,r.blocked,r.powerDamage,r.bestHit,r.attune})if(!(n>=0&&n<1.e30f))return false;
     if(r.rules.challenge<0||r.rules.challenge>3||r.rules.spent<0||r.rules.spent>r.perks[58]||
@@ -1673,7 +1747,7 @@ bool valid(const Run& r){
     for(auto rank:r.line.ranks)if(rank>MaxRank)return false;
     if(r.line.cursor>=4||r.line.known>15||r.line.streak<0||r.line.streak>3||r.line.target<0)return false;
     for(float t:{r.line.guard,r.line.tempo,r.line.ember})if(!(t>=0&&t<=20))return false;
-    for(const auto& node:r.line.nodes)if(!(node.life>=0&&node.life<=9&&len2(node.p)<1024))return false;
+    for(const auto& node:r.line.nodes)if(!(node.life>=0&&node.life<=9&&len2(node.p)<(r.act.active?8100:1024)))return false;
     if(r.gift && (!r.reward||r.heat!=0||r.premium))return false;
     if(r.gift==Calling&&(r.spec||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=0))return false;
     if(r.gift==Evolution&&(r.path||r.choice[0]!=0||r.choice[1]!=1||r.choice[2]!=2))return false;
@@ -1685,13 +1759,14 @@ bool valid(const Run& r){
     for(int k:r.meta)if(k<0||k>1)return false;
     for(int n:{r.seconds,r.kills,r.bosses,r.casts,r.coins,r.wave,r.level,r.serial,int(r.stage),r.pending,r.queued,r.streak,
         r.maxStreak,r.eliteKills,r.shrines,r.bestPower,r.parries})if(n<0||n>MaxCounter)return false;
-    if(!(len2(r.p)<=sq(Arena)&&r.hp>=0&&r.maxHp>0&&r.hp<=r.maxHp&&r.maxHp<1000&&r.need>=1&&r.shield>=0&&r.shield<=60))return false;
+    if(!(len2(r.p)<=sq(r.act.active?74.f:Arena)&&r.hp>=0&&r.maxHp>0&&r.hp<=r.maxHp&&r.maxHp<1000&&r.need>=1&&r.shield>=0&&r.shield<=60))return false;
     for(V v:{r.velocity,r.dir,r.power.focus,r.dashDir})if(!finite(v))return false;
     for(float f:{r.waveTime,r.rest,r.eventTime,r.xp,r.need,r.dashCD,r.dashMax,r.dashTime,r.invuln,r.flash,
         r.spawn,r.fire,r.slow,r.frenzy,r.special,r.pulse,r.ward,r.delay,r.grace,r.heat,r.incoming,r.dealt})
         if(!(f>=-1&&f<1.e30f))return false;
     for(int i=0;i<r.nEnemies;++i){
         const auto& e=r.enemies[i];
+        if(r.act.active&&r.act.origins[i]>=SiteCount)return false;
         if(e.type<0||e.type>=NTypes||e.elite< -1||e.elite>=8||!finite(e.p)||!finite(e.dir)||!finite(e.vel)||
            !(e.maxHp>0&&e.maxHp<1.e6f&&e.hp<=e.maxHp&&e.hp>=-1.e6f&&e.r>0&&e.r<5&&e.age>=0&&e.age<7201)
            ||e.phase<0||e.phase>1||e.powerHit>1||e.action<0||e.action>MaxCounter)return false;
@@ -1711,6 +1786,30 @@ bool valid(const Run& r){
 }
 Input autopilot(const Run& r,int seat){
     Input input;
+    if(r.act.active){
+        int site=1;
+        while(site<4&&(r.act.done&(1<<site)))++site;
+        const float seconds=r.seconds+r.tick*Dt;
+        const V focus=SitesAct[site].p;
+        const V orbit=angle(seconds*1.32f+seat*1.57f);
+        V goal=focus+orbit*4.1f;
+        if(len2(r.p-focus)>sq(8.f))goal=focus;
+        float closest=1.e6f;
+        for(int i=0;i<r.nEnemies;++i){
+            V diff=r.enemies[i].p-r.p;
+            if(len2(diff)<closest){
+                closest=len2(diff);input.target=r.enemies[i].p;input.hasTarget=true;
+            }
+        }
+        if(site!=4&&r.act.progress[site]>=1&&input.hasTarget)goal=input.target;
+        if(site==4&&closest<20&&closest>1)goal=r.p+side(normal(input.target-r.p))*4.f;
+        input.move=normal(goal-r.p);
+        input.revive=true;
+        input.dash=(closest<3.f||len2(r.p-focus)>sq(14.f))&&r.dashCD<=0;
+        input.cast=closest<100&&r.power.cooldown<=0&&!r.power.ticks;
+        input.skill=closest<81&&r.skill.cooldown<=0;
+        return input;
+    }
     if(r.vault.room&&r.vault.cleared){
         const int pad=vaultKey(r)^((seat%2)*3);
         V target=r.vault.solved?vaultGate(r):vaultPad(pad);

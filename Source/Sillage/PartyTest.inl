@@ -46,7 +46,7 @@ void ValidateParty(){
     Check(attacked,TEXT("teammate attack replicated"));
     Check(castSeen,TEXT("teammate cast replicated"));
     Check(verifiedPick,TEXT("individual upgrade received"));
-    if(partySize==4)Check(timedOut,TEXT("automatic choice after 45s"));
+    if(partySize==4&&!Net.view.act.active)Check(timedOut,TEXT("automatic choice after 45s"));
 }
 void TestEnd(){
     if(done)return;
@@ -73,7 +73,7 @@ void TestEnd(){
             saved.Profile.mastery[confirmed.pilot]==profile.mastery[confirmed.pilot]&&
             saved.sessions[0].match==Net.match&&saved.sessions[0].kills==confirmed.kills&&
             saved.sessions[0].coins==confirmed.coins,TEXT("final progression and watermark on disk"));
-        if(partySize==4)Check(Net.view.wave>=2,TEXT("client next wave"));
+        if(partySize==4)Check(Net.view.act.active?Net.view.act.progress[1]>0:Net.view.wave>=2,TEXT("client progress"));
         if(partySize==2){
             Check(returned&&Net.view.pilot==1,TEXT("rejoined with same hero"));
             Check(matchesKit(flight::training(d.Profile,1),true)&&matchesKit(flight::training(Net.view)),TEXT("rejoin ignores profile edits"));
@@ -104,7 +104,7 @@ void DirectoryPairTrial(){
     if(frame<20)return;
     if(host){
         if(!directoryPhase&&ui.inCamp()&&seen(TEXT(".empty"))){
-            Check(!c.open&&!c.local&&c.host,TEXT("online camp private by default"));
+            Check(!c.open&&!c.local&&c.host,TEXT("explicit private online camp"));
             Key(EKeys::V);directoryPhase=1;
         }else if(directoryPhase==1&&c.open&&c.indexVerified){
             Check(true,TEXT("public ticket verified against Epic index"));
@@ -256,7 +256,7 @@ void PartyTest(){
             d.Profile.talents[c.pilot]=1;
             d.Options.french=peerTest==2;
         }
-        if(epicProbe)c.campaign=true;
+        if(epicProbe||FParse::Param(FCommandLine::Get(),TEXT("MarchPeers")))c.campaign=true;
         if(peerTest==1)Handle(epicProbe?Action::Host:Action::Local);
         else{
             if(!FFileHelper::LoadFileToString(c.code,*LobbyFile())||c.code.IsEmpty())return;
@@ -283,7 +283,7 @@ void PartyTest(){
                 Log(TEXT("DIRECTORY ")+c.listingError+FString::FromInt(directoryPhase));
                 Check(false,TEXT("directory"));LeaveParty();done=true;return;
             }
-            if(directoryPhase==0){Handle(Action::Visibility);++directoryPhase;return;}
+            if(directoryPhase==0){Check(c.wantPublic,TEXT("Public by default"));++directoryPhase;return;}
             if(directoryPhase==1){
                 if(c.open){
                     Check(c.wantPublic,TEXT("public room"));Net.Probe(0);
@@ -393,6 +393,38 @@ void PartyTest(){
         const auto& avatar=c.party[i].pose;
         moved|=avatar.velocity.x*avatar.velocity.x+avatar.velocity.y*avatar.velocity.y>1;
         attacked|=avatar.shots>0;castSeen|=avatar.casts>0;
+    }
+    if(Net.view.act.active){
+        const auto& currentRun=Net.view;
+        if(currentRun.reward&&c.round==2){
+            if(!lastDraft){
+                lastDraft=c.round;voteStarted=now;
+                firstSlot=c.seat%3;savedPick=currentRun.choice[firstSlot];
+                ui.pickOpen=true;
+            }
+            const double elapsed=now-voteStarted;
+            if(elapsed<.25)Net.Choose(firstSlot,false);
+            else if(elapsed<.5)Net.Choose(-1,false);
+            else if(elapsed<(c.host?.8:3.2))Net.Choose(firstSlot,false);
+            else Net.Choose(firstSlot);
+        }
+        if(lastDraft&&!currentRun.reward&&savedPick>=0&&currentRun.stack(savedPick))
+            verifiedPick=true;
+        if(peerTest==2&&partySize==2&&verifiedPick&&!droppedAt&&now-combatAt>7){
+            Check(currentRun.kills>0,TEXT("credit before reconnect"));
+            Log(TEXT("DROP"));droppedAt=now;LeaveParty(true);return;
+        }
+        if(peerTest==1){
+            if(!(c.mask&2))missing=true;
+            if(now-combatAt>(partySize==4?15:20)){
+                ValidateParty();
+                Check(currentRun.act.progress[1]>0,TEXT("shared objective active"));
+                Check(c.mask==(1<<partySize)-1&&(partySize!=2||missing),TEXT("roster and reconnect"));
+                Check(currentRun.kills>0&&currentRun.casts>0&&d.Profile.kills-initialKills==currentRun.kills,TEXT("host combat and exact credit"));
+                LeaveParty(partySize==4);done=true;
+            }
+        }
+        return;
     }
     if(Net.view.reward){
         if(lastDraft!=c.round){

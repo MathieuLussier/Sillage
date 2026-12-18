@@ -169,13 +169,20 @@ struct FSky
     void Grant(const flight::Run& run,int seat,int& awarded){
         d.Record(run);
         FMemory::Memcpy(ui.records,d.records,sizeof(d.records));
-        const int fresh=(run.vault.earned|flight::legacyTrophies(run))&~d.trophies;
+        const int fresh=(run.vault.earned|(run.act.active?0:flight::legacyTrophies(run)))&~d.trophies;
         if(fresh){d.trophies|=fresh;ui.trophies=d.trophies;}
         auto old=d.collection.rack.buildings;
         flight::unlock(d.collection.rack,d.Profile.bosses+run.bosses,FMath::Max(run.wave,d.Profile.bestWave));
         if(old!=d.collection.rack.buildings){
             ui.collection=d.collection;
             Notice(d.Options.french?TEXT("Fort-Braise s’agrandit !"):TEXT("Emberhold has grown!"));
+        }
+        if(run.act.active){
+            if(flight::bankAct(run,d.collection,d.Profile,awarded)){
+                ui.collection=d.collection;
+                ui.lobby.newItem=d.collection.latest;
+            }
+            return; // The caller persists the receipt and result together.
         }
         if(awarded>=run.drops){
             if(fresh){Save();Notice(d.Options.french?TEXT("Nouveau trophée   •   Armurerie"):TEXT("New trophy   •   Armory"));}
@@ -188,8 +195,8 @@ struct FSky
             if(d.collection.rack.receive(slot,piece)){
                 const TCHAR* en[]={TEXT("Weapon"),TEXT("Helm"),TEXT("Armor"),TEXT("Boots"),TEXT("Ring"),TEXT("Amulet")};
                 const TCHAR* fr[]={TEXT("Arme"),TEXT("Casque"),TEXT("Armure"),TEXT("Bottes"),TEXT("Anneau"),TEXT("Amulette")};
-                const TCHAR* tier[]={TEXT("Common"),TEXT("Rare"),TEXT("Epic"),TEXT("Legendary")};
-                const TCHAR* rang[]={TEXT("Commun"),TEXT("Rare"),TEXT("Épique"),TEXT("Légendaire")};
+                const TCHAR* tier[]={TEXT("Common"),TEXT("Uncommon"),TEXT("Rare"),TEXT("Epic"),TEXT("Legendary")};
+                const TCHAR* rang[]={TEXT("Commun"),TEXT("Inhabituel"),TEXT("Rare"),TEXT("Épique"),TEXT("Légendaire")};
                 int grade=flight::grade(piece);
                 Notice(FString(d.Options.french?fr[slot/3]:en[slot/3])+TEXT("   •   ")+(d.Options.french?rang[grade]:tier[grade]));
             }else d.Profile.coins=FMath::Min(d.Profile.coins+5,1000000000);
@@ -284,7 +291,7 @@ struct FSky
                 r.rules.challenge=ui.challenge;
                 d.soloGranted=0;ui.lobby.newItem=-1;
                 r.gear=d.collection.worn();r.charm=d.charm;
-                if(ui.campaign)flight::embark(r,FMath::Min(ui.tier,flight::unlocked(d.collection)));
+                if(!QA||ui.campaign)flight::beginAct(r);
                 d.Active=1;
                 Save();
             }
@@ -343,6 +350,9 @@ struct FSky
     {
         if(ui.journalOpen&&ui.page==Page::Roads&&key==EKeys::Escape){ui.key=key;return;}
         if(Net.wire&&ui.lobby.playing&&key==EKeys::Escape){
+            if(ui.page==Page::Draft&&ui.pickOpen){
+                ui.pickOpen=false;ui.page=Page::Play;ui.key=FKey();return;
+            }
             if(ui.lobby.help&&(ui.inspectPowers||ui.partyGuide)){ui.key=key;return;}
             if(ui.page==Page::Play){
                 ui.lobby.help=!ui.lobby.help;
@@ -408,7 +418,7 @@ struct FSky
             if(Marathon) r.hp=r.maxHp;
             const bool wasSilent=r.event==flight::SilenceEvent;
             flight::step(r,in);
-            if(!QA||peerTest)Grant(r,0,d.soloGranted);
+            if(r.act.active||!QA||peerTest)Grant(r,0,d.soloGranted);
             if(r.route.ending){
                 flight::recordVictory(d.collection,r);ui.collection=d.collection;
                 flight::finish(d.Profile,r);d.Active=0;InFlight=false;ui.suspended=false;
@@ -456,6 +466,7 @@ struct FSky
     #include "Trial.inl"
     #include "Party.inl"
     #include "PartyTest.inl"
+    #include "ActTrial.inl"
     void Tick(float delta)
     {
         ++frame;
@@ -483,7 +494,8 @@ struct FSky
         }
         const bool hadPointer=ui.combatCursor();
         if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
-        if(peerTest)PartyTest();
+        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))ActTour();
+        else if(peerTest)PartyTest();
         else if(QA) Test();
         if(!Net.wire && !QA && ui.page==Page::Play && !FSlateApplication::Get().IsActive()) ui.page=Page::Pause;
         ui.aiming=ui.combatCursor() && Controller->IsInputKeyDown(d.Options.key(sail::Aim));
@@ -505,7 +517,7 @@ struct FSky
             Sim(Marathon?6.f*flight::Dt:dt);
         }
         else {dash=cast=skill=false;}
-        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play,dt);
+        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play&&!(ui.lobby.playing&&ui.pickOpen),dt);
         int x=0,y=0;
         Controller->GetViewportSize(x,y);
         Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight);

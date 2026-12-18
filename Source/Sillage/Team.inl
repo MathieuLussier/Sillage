@@ -4,6 +4,7 @@ static void personal(Run& to,const Run& from){
     for(int k=0;k<NPerks;++k)to.perks[k]=from.perks[k];
     for(int i=0;i<NMeta;++i)to.meta[i]=from.meta[i];
     to.talents=from.talents;
+    to.resonance=from.resonance;
     to.rules.spent=from.rules.spent;
     to.line=from.line;to.rules.reserved[0]=from.rules.reserved[0];
     for(int k=0;k<6;++k)to.rules.recent[k]=from.rules.recent[k];
@@ -39,7 +40,19 @@ void Team::begin(uint32_t seed,const int* classes,const Training* kits){
 void Team::view(int seat,Run& dest) const{
     dest=world;
     personal(dest,heroes[seat]);
-    if(world.reward){
+    if(world.act.active){
+        const auto& h=heroes[seat];
+        dest.act.seat=seat;
+        dest.act.offered=h.act.offered;
+        dest.act.taken=h.act.taken;
+        dest.act.loot&=~h.act.taken;
+        for(int j=0;j<SiteCount;++j)dest.act.quality[j]=h.act.quality[j];
+        dest.reward=h.reward&&!world.route.ending;
+        dest.gift=dest.reward?h.gift:Normal;
+        dest.heat=dest.reward?h.heat:0;
+        dest.premium=dest.reward&&h.premium;
+        for(int j=0;j<3;++j)dest.choice[j]=dest.reward?h.choice[j]:0;
+    }else if(world.reward){
         for(int j=0;j<3;++j)dest.choice[j]=heroes[seat].choice[j];
         dest.heat=heroes[seat].heat;
         dest.premium=world.premium||heroes[seat].premium;
@@ -76,6 +89,27 @@ void Team::deal(bool firstLevel){
         votes[i]=-1;
     }
 }
+void Team::enterAct(){
+    beginAct(world);
+    for(int i=0;i<4;++i){
+        beginAct(heroes[i],i);
+        votes[i]=-1;
+    }
+    turn=1;
+    personal(world,heroes[0]);
+}
+void Team::dealPersonal(int seat){
+    auto& h=heroes[seat];
+    if(h.reward||h.act.offered>=world.level||world.route.ending)return;
+    h.level=++h.act.offered;
+    h.wave=world.wave;
+    int allies=0;
+    for(int i=0;i<4;++i)if(i!=seat&&(connected&(1<<i)))allies|=elements(heroes[i]);
+    h.nFx=0;
+    actHand(h,allies);
+    votes[seat]=-1;
+    emit(world,Level,h.p);
+}
 int Team::options(int seat)const{
     if(world.route.choosing)return roadCount(world);
     const auto& h=heroes[seat];
@@ -88,6 +122,19 @@ bool Team::vote(int seat,uint32_t round,int slot){
     return true;
 }
 bool Team::pick(int seat,uint32_t round,int slot,bool confirm){
+    if(world.act.active){
+        if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending)return false;
+        Run& h=heroes[seat];
+        if(!h.reward||h.dead||round!=uint32_t(h.act.offered)||slot< -1||slot>=options(seat)||(confirm&&slot<0))return false;
+        votes[seat]=slot;
+        if(!confirm)return true;
+        choose(h,slot);
+        if(h.reward)return false;
+        votes[seat]=-1;
+        dealPersonal(seat);
+        if(seat==current)personal(world,h);
+        return true;
+    }
     if(!world.reward||world.route.choosing||round!=turn||seat<0||seat>=4||
        slot< -1||slot>=options(seat)||(slot<0&&confirm))return false;
     votes[seat]=slot;
@@ -222,5 +269,7 @@ void Team::tick(int mask){
     for(int i=0;i<4;++i)if(aliveBefore[i]&&heroes[i].dead)rescues[i]={30,0,-1};
     rescue(mask);
     personal(world,heroes[0]);
-    if(world.reward||world.route.choosing)deal(levelBefore==1&&r.level==2);
+    if(world.act.active){
+        for(int i=0;i<4;++i)dealPersonal(i);
+    }else if(world.reward||world.route.choosing)deal(levelBefore==1&&r.level==2);
 }

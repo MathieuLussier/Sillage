@@ -6,15 +6,15 @@ root = Path(__file__).resolve().parents[1]
 def source(name):
     return (root / 'Source/Sillage' / name).read_text(encoding='utf-8-sig')
 
-version = re.search(r'(?m)^ProjectVersion=(\d+\.\d+\.\d+)$',
+version = re.search(r'(?m)^ProjectVersion=(\d+\.\d+\.\d+(?:-alpha\.\d+)?)$',
                     (root / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig'))[1]
-for caption in ('Online parties', 'Salons compatibles'):
-    if f'{caption}   •   {version}"' not in source('CompanyUI.inl'):
-        raise ValueError(f'Wrong version for {caption}')
+resource_version = version.replace('-alpha.', '.') if '-alpha.' in version else version + '.0'
+if f'"{version}"' not in source('ExpeditionUI.inl') or 'actVersion()' not in source('CompanyUI.inl'):
+    raise ValueError('Wrong lobby version')
 launcher = (root / 'Tools/PortableLauncher.rc').read_text(encoding='utf-8-sig')
 if (f'init.ProductVersion="{version}"' not in source('Company.cpp')
         or f'"ProductVersion", "{version}"' not in launcher
-        or f"PRODUCTVERSION {version.replace('.',',')},0" not in launcher):
+        or f"PRODUCTVERSION {resource_version.replace('.',',')}" not in launcher):
     raise ValueError('Check the Epic and Windows version numbers')
 print(f'Matching lobby, Epic and launcher versions {version}')
 

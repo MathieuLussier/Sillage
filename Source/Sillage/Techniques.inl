@@ -107,7 +107,7 @@ void technique(Run& r,const Input& input){
         V delta=goal-pet.p;
         pet.dir=normal(delta,pet.dir);
         float reach=target?target->r+1.1f*(1+.01f*r.rankValue(25)):.1f;
-        if(len2(delta)>sq(reach))pet.p=constrainRoom(r,pet.p+pet.dir*lower(12*Dt,std::sqrt(len2(delta))-.04f),.3f);
+        if(len2(delta)>sq(reach))pet.p=walkRoom(r,pet.p,pet.p+pet.dir*lower(12*Dt,std::sqrt(len2(delta))-.04f),.3f);
         else if(target&&pet.wait<=.0001f){
             pet.wait=.75f;
             if(r.pilot!=8){

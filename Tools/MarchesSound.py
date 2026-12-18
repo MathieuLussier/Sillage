@@ -81,11 +81,17 @@ for j in range(12):
 tone(.003,.38,473,69,24,.7)
 tone(.02,.62,0,0,5,.41,grain=12,attack=.041)
 write(43)
-voice(2.92)
-for f,a in [(193,.6),(389,.82),(469,.21),(585,.42),(798,.23),(1141,.12)]:
-    for p in [.22,.78]:tone(0,2.86,f+p*1.4,f,.82+f/900,a,p,attack=.004)
-tone(0,.23,0,0,19,.59,grain=37)
-write(44)
+# Local offer. Three clean plucked harmonics above the melee; no alarm rhythm.
+voice(1.18)
+for j,hz in enumerate([587.33,880,1174.66]):
+    start=.026+j*.117
+    for h,amp in [(1,.83),(2,.32),(3,.075)]:
+        tone(start,.89,hz*h,hz*h,5+j*.28,amp,.31+j*.19,attack=.006)
+    tone(start+.046,.73,hz/2,hz/2,4,.32,.66-j*.12,attack=.02)
+tone(.014,.27,245,493,10,.28,attack=.036)
+write(44,.84)
+# Preserve the random stream used by the later foot and cloth recordings.
+noise(round(.23*sr),37)
 voice(.85)
 tone(0,.77,192,56,3,.87,attack=.1)
 tone(0,.7,384,177,3.8,.37,attack=.12)
@@ -100,3 +106,16 @@ voice(.16)
 tone(0,.155,0,0,9,.71,grain=29,attack=.062)
 tone(.008,.14,406,85,12,.35,attack=.052)
 write(47)
+
+# The final audience. Low horn swell, bowed fifths, then a weighty landing.
+voice(3.08)
+for f,pan in [(73.42,.37),(110,.64),(146.84,.43),(174.61,.57)]:
+    for i in range(1,5):
+        tone(.024,2.82,i*f*.962,i*f,.61,.6/i,pan,attack=.48)
+        tone(.81,1.87,i*f*1.004,i*f,1.35,.3/i,1-pan,attack=.29)
+tone(.012,1.48,0,0,1.64,.21,grain=49,attack=.4)
+tone(1.47,.72,94,36,4.7,1.22)
+tone(1.47,.91,0,0,5.34,.5,grain=25)
+for i in range(8):
+    tone(1.48,1.49,(i+1)*146.83,(i+1)*146.83,1.93,.53/(i+1),.21 if i%2 else .79,attack=.003)
+write(48,.85)

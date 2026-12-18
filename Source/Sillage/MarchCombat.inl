@@ -13,8 +13,10 @@ static bool enlist(Run& r,int site,int type,V p,int elite=-1){
     if(type>=15){
         // Signature first. Give co-op bursts room to land without a health gate.
         foe.clock=type==20?1.05f:.56f;
-        const float factor=type>=20?2.25f:type==15?1.08f:2.2f;
-        foe.maxHp=foe.hp=foe.hp*factor;
+        const float factor=type>=20?2.65f:type==15?1.08f:4.55f;
+        // A first-wave detour should also live through one opening combo.
+        const float floor=(site==5||site==8)?1480.f*groupHealth(group?group->count:1,true,type):0;
+        foe.maxHp=foe.hp=higher(floor,foe.hp*factor);
     }else if(site==2&&type==11){
         foe.age=3;foe.r=.89f;
         foe.maxHp=foe.hp=foe.hp*3.6f;
@@ -65,7 +67,7 @@ static void secureMarch(Run& r,int site,V point){
     a.cache[site]=constrainRoom(r,point,.6f);
     a.loot|=flag;
     emit(r,Secret,a.cache[site],2.4f);
-    if(site<=3){a.next[site]=1.35f;emit(r,Pulse,point,6.f);}
+    if(site<=3){a.next[site]=GateLift;emit(r,Pulse,point,6.f);}
     earn(r,site==4?24:site==6?3:8);
     if(site<4){
         r.wave=site+1;
@@ -114,13 +116,14 @@ static void marchStep(Run& r){
             bool defending=false;
             for(int k=1;k<SiteCount;++k)if((a.started&~a.done&(1<<k))&&len2(hero.p-SitesAct[k].p)<196)defending=true;
             if(defending)continue;
-            V p=constrainRoom(r,hero.p+randomPos(r,11),.6f);
+            V p=walkRoom(r,hero.p,hero.p+randomPos(r,11),.6f);
             if(!nearMarch(r,p,5))enlist(r,0,toss(r,3),p);
         }
     }
     for(int i=1;i<SiteCount;++i){
         const int bit=1<<i;
         if(a.done&bit){if(i<4)decay(a.next[i]);continue;}
+        if(i==4&&!gateOpen(a))continue;
         if(i>=2&&i<=4&&!(a.done&(bit>>1)))continue;
         V centre=SitesAct[i].p;
         const int local=marchParty(r,centre,marchReach(i));
@@ -150,15 +153,7 @@ static void marchStep(Run& r){
                     a.started&=~bit;continue;
                 }
                 if(i==4){
-                    // Crossed lanes lock on the approach immediately. The hero
-                    // keeps control and can damage the guardian throughout.
-                    a.next[4]=5.8f;
-                    const V axis=normal(centre-origin);
-                    for(int j:{-1,1}){
-                        const V d=rot(axis,.29f*j);
-                        zone(r,Beam,centre-d*15,.88f,1.85f,20,centre+d*15);
-                    }
-                    zone(r,Blast,origin,4.8f,2.32f,20);
+                    a.next[4]=Entrance+5.8f;
                 }
                 emit(r,Pulse,origin,7);
                 continue;

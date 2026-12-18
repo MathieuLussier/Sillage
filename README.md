@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.5.1** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.5.2** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.1).
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.5.2).
 
 ## Suivre une partie dans le code
 
@@ -17,7 +17,13 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
-Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20051. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
+Cette alpha couvre le premier acte jusqu’au bilan. Le protocole réseau est 20052. La reprise de groupe conserve le format 2005. Le profil Carnet2 est distinct du profil 1.11. Les fichiers conservés pour les anciens modes et les anciens tests ne décrivent pas tous le parcours actuel.
+
+## Vérifier les changements de l’alpha.5.2
+
+[Différence depuis l’alpha.5.1](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.1...v2.0.0-alpha.5.2). La simulation et la prédiction utilisent la même muraille. Les voies pavées suivent le réseau des chemins. Les offres coop restent personnelles. Seul le gardien final déclenche une cinématique.
+
+Les tests [Marches](QA/Marches.cpp) couvrent les esquives et les téléportations à la herse, ainsi que la séparation du groupe. [Pressure](QA/Pressure.cpp) vérifie le délai des premières attaques et la vie des mini-boss après reconnexion. [FirstAct](QA/FirstAct.cpp) parcourt aussi les détours hors carte.
 
 ## Tester la simulation sans Unreal Engine
 

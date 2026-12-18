@@ -125,6 +125,8 @@ struct UI
     flight::Collection collection;
     int tier=0,challenge=0,previewCard=-1,records[2][4]{};
     bool showDifficulty=false, pickOpen=false;
+    int announcedOffer=0;
+    float offerAt=-10.f;
     int savedFocus=0;
     Action vigil=Action::None;
     bool journalOpen=false;

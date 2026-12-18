@@ -4,7 +4,7 @@
 int peerTest=0,partySize=2,initialKills=0,prevMask=-1;
 double startedAt=0,combatAt=0,droppedAt=0;
 bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
-bool guardianTrial=false,entranceSeen=false,shatterSeen=false;
+bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
 bool effectsTrial=false,burstShot=false,iceShot=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
@@ -53,7 +53,7 @@ void TestEnd(){
     if(done)return;
     Log(TEXT("NETWORK ")+Net.error);
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
-    else if(guardianTrial)Check(entranceSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
+    else if(guardianTrial)Check(entranceSeen&&lanesSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
     else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
     else if(lobbyProbe)Check(combatAt>0&&Net.error.Contains(TEXT("L’hôte est parti")),TEXT("lobby trial host exit"));
@@ -399,12 +399,13 @@ void PartyTest(){
         for(int i=0;i<w.nZones;++i)if(w.zones[i].kind==flight::Beam)++beams;
         for(int i=0;i<w.nEnemies;++i){
             const auto& foe=w.enemies[i];
-            if(foe.type==20&&foe.age>.32f&&foe.age<1.35f&&beams>=2&&!entranceSeen){
+            if(foe.type==20&&foe.age>=flight::Entrance&&beams>=2)lanesSeen=true;
+            if(foe.type==20&&flight::guardianShot(w)>1.2f&&foe.age<1.98f&&beams==0&&!entranceSeen){
                 entranceSeen=true;Shot(TEXT("march-guardian"));
             }
         }
-        if(c.host&&now-combatAt>6){
-            Check(entranceSeen&&shatterSeen,TEXT("host guardian entrance and frost contact"));
+        if(c.host&&now-combatAt>8.5){
+            Check(entranceSeen&&lanesSeen&&shatterSeen,TEXT("host guardian entrance and frost contact"));
             LeaveParty();done=true;
         }
         return;
@@ -425,12 +426,20 @@ void PartyTest(){
             if(!lastDraft){
                 lastDraft=c.round;voteStarted=now;
                 firstSlot=c.seat%3;savedPick=currentRun.choice[firstSlot];
-                ui.pickOpen=true;
+                Check(ui.announcedOffer==2,TEXT("local offer signalled"));
             }
             const double elapsed=now-voteStarted;
-            if(elapsed<.25)Net.Choose(firstSlot,false);
-            else if(elapsed<.5)Net.Choose(-1,false);
-            else if(elapsed<(c.host?.8:3.2))Net.Choose(firstSlot,false);
+            if(!offerSnap&&elapsed>.36){
+                Check(ui.time-ui.offerAt>.32f,TEXT("local offer not replayed"));
+                offerSnap=true;
+                if(FParse::Param(FCommandLine::Get(),TEXT("PartyPreview")))Shot(TEXT("offer"));
+            }
+            if(elapsed<.5)return;
+            if(elapsed<.7)ui.pickOpen=true;
+            const double pickTime=elapsed-.5;
+            if(pickTime<.25)Net.Choose(firstSlot,false);
+            else if(pickTime<.5)Net.Choose(-1,false);
+            else if(pickTime<(c.host?.8:3.2))Net.Choose(firstSlot,false);
             else Net.Choose(firstSlot);
         }
         if(lastDraft&&!currentRun.reward&&savedPick>=0&&currentRun.stack(savedPick))

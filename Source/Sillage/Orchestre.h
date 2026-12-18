@@ -7,7 +7,7 @@
 // One stereo stream with bounded polyphony and per-cue cooldowns.
 struct FOrchestre
 {
-    static constexpr int FileCount=48;
+    static constexpr int FileCount=49;
     struct FVoice { int id; float cursor,pitch,gain,pan; };
     // Offline capture uses the same sample mixer and avoids device timing.
     bool capture=false;
@@ -46,17 +46,17 @@ struct FOrchestre
     {
         if((!Bus&&!capture)||id<0||id>=FileCount||Cool[id]>0||gain<=0||Files!=FileCount)return;
         // Reserve headroom for danger signals, even in a group of four.
-        const bool alert=id==4||id==11||id==45||id==29;
+        const bool alert=id==4||id==11||id==45||id==29||id==44||id==48;
         const bool bed=(id>=35&&id<=42)||id==46;
-        if(Voices.Num()>=(alert?25:bed?13:21))return;
+        if(Voices.Num()>=(id==44||id==48?26:alert?24:bed?13:21))return;
         constexpr float volume[]={.12f,.21f,.23f,.22f,.7f,.57f,.8f,.3f,.42f,.56f,.8f,.19f,.49f,.57f,.21f,.35f,.22f,.35f,.42f,.72f,0,0,0,0,0,.225f,.32f,.29f,.39f,.69f,.62f,.72f,.57f,.57f,.60f,
-            .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.40f,.41f,.11f,.082f};
+            .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.78f,.41f,.11f,.082f,.88f};
         static_assert(UE_ARRAY_COUNT(volume)==FileCount);
         // The fastest runs sound every other landing. All cues still start on
         // actual contacts. Keep room for the warning and frost transients.
-        constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,2.85f,.53f,.224f,.12f};
+        constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,.041f,.53f,.224f,.12f,3.05f};
         Cool[id]=id>=35?delays[id-35]:id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1||id==2?.065f:.042f;
-        Voices.Add({id,0,float(pitch*Tape.FRandRange(.932f,1.074f)),volume[id]*gain,FMath::Clamp(pan,-.7f,.7f)});
+        Voices.Add({id,0,float(pitch*((id==44||id==48)?1.f:Tape.FRandRange(.932f,1.074f))),volume[id]*gain,FMath::Clamp(pan,-.7f,.7f)});
     }
     void Effect(const flight::Fx& event,const flight::Run& listener){
         const float dx=event.p.x-listener.p.x,dy=event.p.y-listener.p.y;

@@ -138,7 +138,7 @@ void PartyTick(float dt){
         input=flight::autopilot(Net.view,c.seat);
         // The normal bot waits for nearby enemies. Exercise a real cast on
         // each QA peer even if allies clear everything outside melee range.
-        if(!storyProbe&&Net.view.seconds>=1&&!c.party[c.seat].pose.casts)input.cast=true;
+        if(!storyProbe&&(!guardianTrial||Net.view.seconds>=4)&&Net.view.seconds>=1&&!c.party[c.seat].pose.casts)input.cast=true;
         if(storyProbe&&!vaultProbe&&!Net.view.route.choosing){
             input.skill=Net.view.seconds==2&&!Net.view.skill.uses;
             if(c.host&&!Net.view.casts)input.cast=true;
@@ -182,6 +182,15 @@ void PartyTick(float dt){
         ui.lobby.again=false;
         InFlight=true;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
+        ui.announcedOffer=0;ui.offerAt=-10;
+    }
+    // Announce each hand exactly once, even if the same snapshot arrives
+    // again or the player dismisses the panel and returns later.
+    if(Net.view.act.active&&Net.view.reward&&!Net.view.dead&&!ui.pickOpen&&!c.help&&
+       flight::guardianShot(Net.view)<0&&Net.view.act.offered>ui.announcedOffer){
+        ui.announcedOffer=Net.view.act.offered;
+        ui.offerAt=ui.time;
+        Music.Fire(44);
     }
     if(Net.view.reward&&oldRound!=c.round)ui.last=Page::Play;
     if(choosing&&!Net.view.reward&&(c.automatic&(1<<c.seat))){

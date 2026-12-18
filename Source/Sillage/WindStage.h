@@ -55,7 +55,7 @@ struct FWindStage
     TMap<int,StepPair> tracks;
     float gust=0,insect=0,ambience=0;
     int region=-1;
-    bool bellRang=false,buzzed=false;
+    bool heralded=false,buzzed=false;
     void MarchLife(const flight::Run& r,float dt,float effects);
     struct Motion{
         float yaw=0,gait=0,stride=0,swing=0,gesture=0,turn=0;

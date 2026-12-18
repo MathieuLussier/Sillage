@@ -303,6 +303,7 @@ Enemy* nearest(Run& r,V p,int skip=-1,float range=100,int skip2=-1){
     float d=range*range;
     for(int i=0;i<r.nEnemies;++i){
         Enemy& e=r.enemies[i];
+        if(r.act.active&&((e.type==20&&e.age<Entrance)||crossesWall(r.act,p,e.p,.05f)))continue;
         float dst=len2(e.p-p);
         if(e.hp>0&&e.uid!=skip&&e.uid!=skip2&&dst<d){d=dst;target=&e;}
     }
@@ -319,7 +320,7 @@ void combo(Run& r,int kind,V point){
 }
 #include "RelicHooks.inl"
 void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false){
-    if(e.hp<=0)return;
+    if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance))return;
     if(n>=5)relicHit(r,e,n,crit,direct);
     if(e.mark>0)n*=1.5f;
     if(r.route.flags){
@@ -401,7 +402,7 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
     }
 }
 void hurt(Run& r,float n,int source){
-    if(r.invuln>0||r.dead)return;
+    if(r.invuln>0||r.dead||guardianShot(r)>=0)return;
     n*=1+higher(0.f,difficulty(r)-1.8f)*.135f;
     const float stress=pressure(r);
     n*=1+stress*.34f;
@@ -659,7 +660,10 @@ void projectiles(Run& r,float dt){
         s.p=s.p+s.vel*delta;
         s.life-=delta;
         if(r.vault.room&&len2(s.p-constrainRoom(r,s.p))>.36f)s.life=0;
-        if(r.act.active){if(!onTrail(s.p,-.6f))s.life=0;}
+        if(r.act.active){
+            if(crossesWall(r.act,prev,s.p,s.r)){s=r.shots[--r.nShots];continue;}
+            if(!onTrail(s.p,-.6f))s.life=0;
+        }
         else if(len2(s.p)>sq(Arena+.6f)){
             if(r.event==13){
                 V n=normal(s.p);
@@ -726,6 +730,9 @@ void projectiles(Run& r,float dt){
 #include "Techniques.inl"
 #include "Powers.inl"
 void pilot(Run& r,Input input){
+    // Preserve steering, but never spend a manual cooldown while the
+    // guardian is immune and the local action bar is off camera.
+    if(guardianShot(r)>=0)input.cast=input.skill=input.dash=false;
     auto u=r.perks;
     decay(r.invuln);decay(r.flash);decay(r.frenzy);
     decay(r.dashCD);decay(r.slow);decay(r.pulse);decay(r.ward);decay(r.grace);
@@ -773,7 +780,7 @@ void pilot(Run& r,Input input){
         if(r.pilot==2&&r.talent(4))protect(r,3);
         if(u[15])spread(r,r.p,r.rankValue(15),28,24);
         if(r.pending==7)for(int i=0;i<4;++i){
-            V p=constrainRoom(r,r.p+r.dashDir*(1.65f*i));
+            V p=walkRoom(r,r.p,r.p+r.dashDir*(1.65f*i),.4f);
             shoot(r,p,{},46,4,-1,3);
         }
         if(u[17]){
@@ -784,10 +791,10 @@ void pilot(Run& r,Input input){
         if(u[23]||r.pilot==0)r.frenzy=higher(r.frenzy,u[23]?.1f*r.rankValue(23):1.f);
         if(r.pilot==0)r.fire=0;
         if(u[57])lightning(r,r.p,r.rankValue(57),50);
-        emit(r,Dash,r.p,0,constrainRoom(r,r.p+r.dashDir*(42*r.dashTime),.4f));
+        emit(r,Dash,r.p,0,walkRoom(r,r.p,r.p+r.dashDir*(42*r.dashTime),.4f));
     }
     if(r.dashTime>0){
-        r.p=constrainRoom(r,r.p+r.dashDir*(42*lower(Dt,r.dashTime)),.4f);
+        r.p=walkRoom(r,r.p,r.p+r.dashDir*(42*lower(Dt,r.dashTime)),.4f);
         if(u[16]){
             for(int i=0;i<r.nEnemies;++i){
                 Enemy& e=r.enemies[i];
@@ -798,7 +805,7 @@ void pilot(Run& r,Input input){
     }else{
         float speed=stride(r);
         r.velocity=r.velocity*.65f+move*(speed*.35f);
-        r.p=constrainRoom(r,r.p+r.velocity*Dt,.4f);
+        r.p=walkRoom(r,r.p,r.p+r.velocity*Dt,.4f);
         if(len2(move)>.05f)r.dir=normal(move);
     }
     if(r.vault.room)r.p=constrainRoom(r,r.p,.4f);
@@ -1014,7 +1021,16 @@ void ruler(Run& r,Enemy& e){
         else rush(e,.7f);
         break;
     case 16:
-        if(mode==0)rush(e,.76f);
+        // A fault opens behind the charge. Its second arm leaves a
+        // generous escape on either side of the original warning.
+        if(r.act.active&&mode==0){
+            rush(e,.91f);
+            for(int j=1;j<=4;++j)zone(r,Blast,p+d*(j*2.6f),1.56f,1.26f+.2f*j,k);
+        }else if(r.act.active&&mode==1){
+            const V anchor=r.p+clip(r.velocity*.26f,1.75f);
+            zone(r,Blast,anchor,2.68f,1.2f,k);
+            for(int hand:{-1,1})zone(r,Blast,anchor+side(d)*(hand*4.3f),2.25f,1.94f,k);
+        }else if(mode==0)rush(e,.76f);
         else if(mode==1)zone(r,Blast,r.p,3,.92f,k);
         else for(int i=1;i<6;++i)zone(r,Mine,p+d*(i*3.f),2,.7f+i*.23f,k);
         break;
@@ -1024,7 +1040,14 @@ void ruler(Run& r,Enemy& e){
         else zone(r,Vortex,r.p,8,2.5f,k);
         break;
     case 18:
-        if(mode==0){zone(r,Blast,p,8,1.4f,k);for(int i=0;i<5;++i)spawn(r,6,p+randomPos(r,1.8f));}
+        // Sweep inwards. Leave the centre clear after the first strike.
+        if(r.act.active&&mode==1){
+            const V aim=r.p-d*12;
+            for(int j=-2;j<=2;++j){
+                const V line=aim+side(d)*(3.4f*j);
+                zone(r,Beam,line,.85f,1.15f+.42f*std::abs(j),k,line+d*24);
+            }
+        }else if(mode==0){zone(r,Blast,p,8,1.4f,k);for(int i=0;i<5;++i)spawn(r,6,p+randomPos(r,1.8f));}
         else if(mode==1)beam(r,p,d,1.3f,1.18f,k);
         else for(int i=0;i<4;++i)zone(r,Blast,r.p+angle(i*Tau/4)*3.f,2.4f,1,k);
         break;
@@ -1070,7 +1093,22 @@ void foes(Run& r,float dt){
     for(int i=0;i<total;++i){
         Enemy& e=r.enemies[i];
         if(e.hp<=0)continue;
+        const V before=e.p;
         targetHero(r,e.p,{},false);
+        if(r.act.active&&e.type==20&&e.age<Entrance){
+            e.age+=Dt;e.dir=normal(r.p-e.p);e.vel={};
+            e.burn=e.chill=e.mark=0;
+            if(e.age>=Entrance){
+                const V centre=SitesAct[4].p;
+                for(int j:{-1,1}){
+                    const V d=angle(.29f*j);
+                    zone(r,Beam,centre-d*15,.88f,1.85f,20,centre+d*15);
+                }
+                zone(r,Blast,e.p,4.8f,2.32f,20);
+                emit(r,Alarm,e.p,e.r);
+            }
+            continue;
+        }
         if(e.type>=20&&e.uid>0&&e.uid==r.ritual.uid){
             ritual(r,e);
             if(r.ritual.phase==1||decay(r.ritual.stun)>0){e.vel={};decay(e.flash);continue;}
@@ -1120,9 +1158,7 @@ void foes(Run& r,float dt){
         }
         float d2=len2(r.p-e.p);
         V d=normal(r.p-e.p);
-        if(r.act.active&&type==20&&e.age<1.05f&&!e.phase){
-            e.dir=d;e.vel={};e.clock=.02f;
-        }else if(type>=20&&e.phase&&e.action==0){
+        if(type>=20&&e.phase&&e.action==0){
             e.dir=d;
             if(decay(e.clock,delta)==0){count(e.action);ruler(r,e);}
         }else if(r.pilot==2 && r.power.ticks && (e.powerHit&heroBit()) && type<15){
@@ -1169,7 +1205,7 @@ void foes(Run& r,float dt){
             const auto& site=SitesAct[r.act.origins[i]];
             e.p=site.p+clip(e.p-site.p,site.radius-1);
         }
-        e.p=constrainRoom(r,e.p,r.vault.room?.3f:0.f);
+        e.p=walkRoom(r,before,e.p,r.act.active?.35f:r.vault.room?.3f:0.f);
         if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)){
             hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type);
             e.vel=d*-12.f;
@@ -1229,7 +1265,7 @@ void areas(Run& r,float dt){
     // Resolve all fields together so the result cannot pin a walking player.
     for(int i=0;i<(group?4:1);++i)if(len2(pull[i])>0){
         if(group)group->select(i);
-        r.p=constrainRoom(r,r.p+clip(pull[i],4.25f)*dt,.4f);
+        r.p=walkRoom(r,r.p,r.p+clip(pull[i],4.25f)*dt,.4f);
     }
 }
 
@@ -1611,7 +1647,7 @@ V powerTarget(const Run& r,V cursor){
     V d=cursor-r.p;
     if(r.pilot==1)return r.p+normal(d,r.dir)*14.55f;
     if(r.pilot==2||r.pilot==6||r.pilot==7)return constrainRoom(r,cursor,.3f);
-    if(r.pilot==3)return constrainRoom(r,r.p+clip(d,r.talent(5)?15.f:11.f),.4f);
+    if(r.pilot==3)return walkRoom(r,r.p,r.p+clip(d,r.talent(5)?15.f:11.f),.4f);
     return r.p;
 }
 
@@ -1864,6 +1900,8 @@ Input autopilot(const Run& r,int seat){
             }
         }
         if(site==4&&closest<20&&closest>1)goal=r.p+side(normal(input.target-r.p))*4.f;
+        if(site==4&&r.p.x<Portcullis.x+1.25f)goal=Portcullis+V{1.5f,0};
+        if(guardianShot(r)>=0)return {};
         input.move=normal(goal-r.p);
         input.revive=true;
         input.dash=(closest<3.f||len2(r.p-focus)>sq(14.f))&&r.dashCD<=0;

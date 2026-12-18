@@ -76,6 +76,11 @@ void ActTour(){
         Handle(Action::Resume);
         r.p=flight::SitesAct[1].p;
     }
+    if(frame==49){r.p={-30,-1};ui.quality=0;}
+    if(frame==51)Shot(TEXT("fork-low"));
+    if(frame==53){r.p={-30,6};ui.quality=2;}
+    if(frame==55)Shot(TEXT("fork-return"));
+    if(frame==57)r.p=flight::SitesAct[1].p;
     if(frame==62)Shot(TEXT("relay"));
     if(frame==71)r.xp=r.need;
     if(frame==84){
@@ -86,22 +91,36 @@ void ActTour(){
     if(frame==106)Shot(TEXT("passives"));
     if(frame==116){ui.index=0;Handle(Action::Choose);r.p=flight::SitesAct[7].p;}
     if(frame==139)Shot(TEXT("crypt"));
+    if(frame==142){
+        r.p=flight::SitesAct[2].p;r.act.started=r.act.done=r.act.taken=2;
+        Shot(TEXT("crossing"));
+    }
     if(frame==150){
+        flight::start(r,d.Profile,91321,5);flight::beginAct(r);
+        r.act.started=r.act.done=r.act.taken=6;
+        r.p={32.5f,-1.5f};Shot(TEXT("wall"));
+    }
+    if(frame==159){r.p=flight::Backwater[1];Shot(TEXT("ford"));}
+    if(frame==168){
         flight::start(r,d.Profile,91321,5);flight::beginAct(r);
         r.act.started=r.act.done=r.act.taken=494;
         r.p=flight::SitesAct[4].p;
     }
-    if(frame==170){
-        Check(flight::valid(r)&&r.act.live[4]==1,TEXT("Act I guardian"));
+    if(frame==259){
+        Check(flight::valid(r)&&r.act.live[4]==1&&flight::guardianShot(r)>1&&r.nZones==0,TEXT("Act I guardian"));
         Shot(TEXT("guardian"));
     }
-    if(frame==178)for(int i=0;i<r.nEnemies;++i)r.enemies[i].hp=0;
-    if(frame==186){
+    if(frame==370){
+        Check(flight::guardianShot(r)<0&&r.nZones>=3,TEXT("Act I warnings follow the cinematic"));
+        Shot(TEXT("lanes"));
+    }
+    if(frame==384)for(int i=0;i<r.nEnemies;++i)r.enemies[i].hp=0;
+    if(frame==392){
         Check(ui.page==Page::Results&&r.act.won()&&!d.Active&&d.soloGranted==510,TEXT("Act I sealed the four rewards"));
         int coins=d.Profile.coins;
         Grant(r,0,d.soloGranted);
         Check(d.Profile.coins==coins,TEXT("Act I receipt is idempotent"));
         Shot(TEXT("results"));
     }
-    if(frame==195)StopQA();
+    if(frame==404)StopQA();
 }

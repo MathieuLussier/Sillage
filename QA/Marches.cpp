@@ -75,6 +75,41 @@ int main(){
     for(int n=2;n<=4;++n)foundation(n);
     start(view,{},43,0);beginAct(view);
     assert(valid(view)&&!onTrail({80,0}));
+    Run gate{};beginAct(gate);
+    for(int dy=-12;dy<=12;++dy){
+        const auto start=Portcullis+V{-4,float(dy)},end=Portcullis+V{8,float(dy)};
+        gate.act.done=0;
+        assert(walkRoom(gate,start,end,.4f).x<Portcullis.x-1);
+        gate.act.done=14;gate.act.next[3]=.1f;
+        assert(walkRoom(gate,start,end,.4f).x<Portcullis.x-1);
+        gate.act.next[3]=0;
+        assert((walkRoom(gate,start,end,.4f).x>Portcullis.x)==(std::abs(dy)<=2));
+        assert((walkRoom(gate,end,start,.4f).x<Portcullis.x)==(std::abs(dy)<=2));
+    }
+    assert(crossesWall(gate.act,Portcullis+V{-3,6},Portcullis+V{3,0},.4f));
+    assert(!onTrail({-5,-13})&&!onTrail({-20,-18})&&!onTrail({8,-29}));
+    for(int i=1;i<4;++i)for(int j=0;j<=20;++j)
+        assert(onTrail(Backwater[i-1]+(Backwater[i]-Backwater[i-1])*(j*.05f),.4f));
+    // Exercise actual player inputs as well as the geometry helper.
+    for(int hero:{3,7})for(int flank:{-4,0,4})for(int open=0;open<2;++open){
+        start(view,{},3012031168u,hero);beginAct(view);
+        view.act.started=view.act.taken=view.act.done=open?14:2;
+        view.p=Portcullis+V{-3.f,float(flank)};
+        Input in;in.move={1,0};in.target=view.p+V{10,0};in.hasTarget=true;
+        for(int tick=0;tick<60;++tick){
+            in.cast=hero==3&&!tick;in.dash=hero==7&&!tick;
+            step(view,in);
+            if(!open||flank){
+                assert(view.p.x<Portcullis.x-1&&!(view.act.started&16));
+            }
+        }
+        assert((view.p.x>Portcullis.x)==(open&&!flank));
+    }
+    start(view,{},43,0);beginAct(view);
+    view.p=SitesAct[4].p;step(view,{});
+    assert(view.p.x<Portcullis.x-1&&view.act.live[4]==0);
+    printf("OK 12 dash/blink approaches and recovery from an invalid position\n");
+    printf("OK wall sweep, closed/lifting/open centre, return and hidden ford\n");
     for(auto road:PathsAct){
         auto p=SitesAct[road.a].p,q=SitesAct[road.b].p;
         for(int j=0;j<=100;++j){
@@ -93,5 +128,19 @@ int main(){
     team.tick(3);
     assert((team.world.act.started&34)==34);
     assert(team.world.act.live[1]&&team.world.act.live[5]);
-    printf("phase2: 12 roads, 15617 projections, simultaneous separated encounters OK\n");
+    team.begin(91321,pilots);team.enterAct();
+    team.world.act.done=team.world.act.started=14;
+    team.heroes[0].p=team.world.p=SitesAct[4].p;
+    team.heroes[1].p=SitesAct[5].p;
+    team.controls[1].move={0,1};
+    for(int j=0;j<30;++j)team.tick(3);
+    team.view(0,view);
+    assert(guardianShot(view)>0&&view.act.live[4]&&view.act.live[5]);
+    team.view(1,view);
+    assert(guardianShot(view)<0&&view.p.y>SitesAct[5].p.y+1);
+    const float life=view.hp;
+    hurt(view,20,16);
+    assert(view.hp<life);
+    printf("OK split party, local guardian shot, remote mini-boss mobile and vulnerable\n");
+    printf("phase2: 9 mapped roads + ford, 15617 projections, simultaneous separated encounters OK\n");
 }

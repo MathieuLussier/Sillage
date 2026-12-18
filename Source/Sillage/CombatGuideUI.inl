@@ -57,8 +57,8 @@ void guideEntry(int index,const FString& name,const FString& help,int symbol,Col
 }
 void guideArena(){
     guideEntry(0,lang(TEXT("Open the road"),TEXT("Ouvrir la voie")),
-        lang(TEXT("Follow the gold road. Defend the bell, kill the rootbinders at the Crossroads and defeat the captains to open the gate."),
-             TEXT("Suivez la voie dorée. Défendez le beffroi, éliminez les lieuses au Carrefour puis les capitaines pour ouvrir la herse.")),0,amber);
+        lang(TEXT("Follow the gold road. Survive the assaults, kill the wardens at the Crossroads and defeat the captains to open the gate."),
+             TEXT("Suivez la voie dorée. Repoussez les assauts, tuez les sentinelles au Carrefour puis les capitaines pour ouvrir la herse.")),0,amber);
     guideEntry(1,lang(TEXT("Break the siege"),TEXT("Briser le siège")),
         lang(TEXT("Fight anywhere on the island. The counter tracks incoming packs. Clear the last defenders to advance. The crypt alone needs a hero inside the seal."),
              TEXT("Combattez sur toute l’île. Le compteur suit les assauts. Battez les derniers défenseurs pour avancer. Seule la crypte exige de rester dans le sceau.")),8,jade);
@@ -88,8 +88,8 @@ void guideDepths(){
         lang(TEXT("Dotted paths lead to optional encounters. Crossed blades indicate a mini-boss. Walk close to the chest symbol to claim its loot."),
              TEXT("Les pointillés mènent à des rencontres facultatives. Les lames croisées indiquent un mini-boss. Rejoignez le symbole de coffre pour récupérer le butin.")),1,jade);
     guideEntry(1,lang(TEXT("The sunken crypt"),TEXT("La crypte engloutie")),
-        lang(TEXT("Hold the crypt seal for 12 s and clear the room. Its chest restores 24 HP. The reliquary grants 22 shield. Mini-bosses grant 14 s of haste."),
-             TEXT("Tenez le sceau de la crypte 12 s et videz la salle. Son coffre rend 24 PV. Le reliquaire donne 22 de bouclier, les mini-boss 14 s de hâte.")),8,amber);
+        lang(TEXT("Hold the crypt seal for 12 s and clear the room. Its chest restores 24 HP. Mini-bosses grant 14 s of haste."),
+             TEXT("Tenez le sceau de la crypte 12 s et videz la salle. Son coffre rend 24 PV. Les mini-boss 14 s de hâte.")),8,amber);
     guideEntry(2,lang(TEXT("Personal finds"),TEXT("Trouvailles personnelles")),
         lang(TEXT("On a detour each hero must approach their own drop. Beacons and the guardian send gear to the entire party. Defeat the guardian to keep it."),
              TEXT("En détour, rejoignez chacun votre butin. Les relais et le gardien donnent une pièce à tout le groupe. Battez le gardien pour les garder.")),3,amber);

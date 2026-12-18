@@ -116,16 +116,20 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     const bool throne=game&&!act&&flight::guardianFloor(r);
     const float opening=throne&&r.nEnemies?FMath::SmoothStep(0.f,.68f,r.vault.entrance):0.f;
     const float dist=game?32.f:6.25f;
-    float reveal=0,approach=0;
+    float approach=0;
+    const float age=act?flight::guardianShot(r):-1.f;
+    const float reveal=FMath::SmoothStep(.02f,.89f,age)*(1-FMath::SmoothStep(2.03f,flight::Entrance-.04f,age));
+    const float arc=FMath::SmoothStep(.27f,2.81f,age);
+    FVector throneFocus=FVector::ZeroVector;
     if(act)for(int j=0;j<r.nEnemies;++j)if(r.enemies[j].type==20){
         const auto& guardian=r.enemies[j];
         // At the western threshold the crown would sit under the health bar.
         // Widen only for the approach, retaining the close reveal for melee.
         approach=FMath::SmoothStep(4.f,10.f,guardian.p.x-r.p.x)*(1-FMath::SmoothStep(16.f,21.f,guardian.p.x-r.p.x));
-        const float proximity=1-FMath::SmoothStep(15.f,21.f,float((pt(guardian.p)-pt(r.p)).Size()));
-        reveal=proximity*FMath::SmoothStep(0.f,.36f,guardian.age)*(1-FMath::SmoothStep(.48f,1.4f,guardian.age));
+        throneFocus=pt(guardian.p,2.35f+.78f*(1-arc));
     }
-    const float height=closeup?7.f:(game?(act?19.f+approach*(3.f+6.f*reveal)-reveal*1.52f:cellar?19.5f:17.75f-6.5f*opening):3.92f)*FMath::Max(1.f,1.62f/aspect);
+    const float playingHeight=act?19.f+approach*3.f:cellar?19.5f:17.75f-6.5f*opening;
+    const float height=closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
     Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
     FVector2D target=game?FVector2D(r.p.x*.92,r.p.y*.84):FVector2D::ZeroVector;
     if(cellar)target=FVector2D(r.p.x*.48,r.p.y*.28);
@@ -140,15 +144,19 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             const auto& boss=r.enemies[i].p;
             const FVector2D delta(boss.x-r.p.x,boss.y-r.p.y);
             const double weight=1.-FMath::SmoothStep(14.,20.,delta.Size());
-            target+=delta*((.22+.18*reveal+.13*approach)*weight);
+            target+=delta*((.22+.13*approach)*weight);
             break;
         }
     }
     const bool snap=act&&(LastBiome!=MarchesSector || LastSeed!=r.seed || (Focus-target).SizeSquared()>100);
     Focus=game&&!snap?FMath::Vector2DInterpTo(Focus,target,dt,11):target;
     float j=rumble*o.shake*.008f;
-    Pitch=FRotator(game?(cellar?-59.f:-55.f+23*opening+reveal*6.f):-3.5f,0,0);
+    // Keep the follow camera current underneath the travelling shot. No
+    // catch-up or snap when we hand the view back to the player.
+    Pitch=FRotator(game?(cellar?-59.f:-55.f+23*opening+reveal*(34.f+arc*10.f)):-3.5f,
+        reveal*(21.f-33.f*arc),0);
     FVector focal=game?FVector(Focus.X+j*FMath::Sin(145*time),Focus.Y+j*FMath::Cos(103*time),.52+1.6*opening):FVector(0,-height*FMath::Min(1.778f,aspect)*.21f,1.12);
+    focal=FMath::Lerp(focal,throneFocus,double(reveal));
     Camera=(focal-Pitch.Vector()*dist)*100;
     const int sector=act?MarchesSector:cellar?-4:throne?-5:game?r.biome:-1;
     BuildDecor=quality!=ui.quality || LastBiome!=sector || LastSeed!=r.seed;
@@ -161,7 +169,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         listener=pt(r.p);
         mix=1.f/(1.f+.045f*r.nEnemies);
         if(BuildDecor){
-            region=-1;buzzed=false;bellRang=(r.act.done&2)!=0;
+            region=-1;buzzed=false;heralded=false;
             buildingTerrain=true;
             Marches(r);
             buildingTerrain=false;
@@ -177,7 +185,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             Show(Ring,pt(ui.lobby.marker,.16f),.85+.19*FMath::Sin(9*time),ice);
             Show(Bolt,pt(ui.lobby.marker,1),FVector(.09,.09,2),ice);
         }
-        if(ui.lobby.playing){
+        if(ui.lobby.playing&&reveal<.92f){
             for(int i=0;i<4;++i)if(ui.lobby.mask&(1<<i)){
                 auto actor=ui.lobby.party[i].pose;
                 if(i==ui.lobby.seat)actor.p=r.p;
@@ -697,10 +705,19 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
         if(e.type>=20){
             const auto color=ink(hues[e.type-20],1.7f);
-            if(r.act.active&&e.age<1.2f){
-                const float arise=1-FMath::SmoothStep(.05f,1.03f,e.age);
-                lift+=arise*1.5f;tilt-=arise*16;
-                Show(Diadem,p+FVector(0,0,lift+4.56),1.66,silk,gold*.39f,spin(e.age*156));
+            if(r.act.active&&e.type==20&&e.age<Entrance){
+                const float arise=1-FMath::SmoothStep(.29f,1.64f,e.age);
+                lift+=arise*1.69f;tilt-=arise*12;
+                const float reign=FMath::SmoothStep(.46f,1.53f,e.age)*(1-FMath::SmoothStep(2.26f,2.86f,e.age));
+                const auto halo=p+FVector(2.2,0,lift+3.02);
+                Show(Edge,halo,3.02*reign,gold*.91f,black,FRotator(90,0,0));
+                Show(Arc,halo,3.24*reign,gold*.78f,black,FRotator(90,0,33*e.age));
+                for(int k=0;k<17;++k){
+                    const float a=(k-8)*.21f;
+                    const FVector rayDir(0,FMath::Sin(a),FMath::Cos(a));
+                    Show(Bolt,halo+rayDir*(3.54*reign),FVector(.08,.075,k%2?.23:.51)*reign,
+                        gold,black,FRotator(0,0,57.29578f*a));
+                }
             }
             if(r.vault.entrance>0){
                 const float rise=FMath::Clamp(r.vault.entrance/1.85f,0.f,1.f);
@@ -722,7 +739,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         auto& pose=tracks.FindOrAdd(e.uid);
         const float hip=rig>=0?MarchRig::rigs[rig].hip:.6f;
         const auto base=pt(e.p);
-        float facing=deg(e.dir);
+        float facing=r.act.active&&e.type==20&&e.age<2.19f?180.f:deg(e.dir);
         if(pose.planted&&!e.warn&&!e.rush)
             facing=FMath::UnwindDegrees(pose.yaw+FMath::FindDeltaAngleDegrees(pose.yaw,facing)*FMath::Min(1.f,dt*20));
         const bool bones=e.type==0||e.type==2;
@@ -784,7 +801,10 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
     }
     for(auto it=tracks.CreateIterator();it;++it)if(!it.Value().seen)it.RemoveCurrent();
-    if(!coop)Animate(sail::Avatar::read(r),solo,dt,effects,false);
+    if(!coop){
+        const float shot=guardianShot(r);
+        if(shot<.75f||shot>2.22f)Animate(sail::Avatar::read(r),solo,dt,effects,false);
+    }
     for(int i=0;i<r.nShots;++i)
     {
         const auto& s=r.shots[i];

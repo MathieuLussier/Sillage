@@ -40,6 +40,20 @@ static void contracts(){
         team.tick(mask);
         assert(std::abs(e.hp/full-.45f)<.0001f&&std::abs(e.maxHp-full)<.001f);
     }
+    for(int site:{5,8})for(int n=2;n<=4;++n){
+        team.begin(54321,ids);team.enterAct();
+        team.world.p=team.heroes[0].p=SitesAct[site].p;
+        const int mask=(1<<n)-1;
+        team.tick(mask);
+        const auto& mini=team.world.enemies[0];
+        const float scaled=mini.maxHp;
+        assert(scaled>1480&&guardianShot(team.world)<0);
+        team.tick(1);
+        assert(std::abs(mini.maxHp-1480)<.01f);
+        team.tick(mask);
+        assert(std::abs(mini.maxHp-scaled)<.01f);
+    }
+    puts("OK both mini-bosses scale at 2/3/4 and restore HP capacity across reconnect");
     start(view,{},54321,0);beginAct(view);
     view.p=SitesAct[6].p;
     step(view,{});
@@ -51,7 +65,32 @@ static void contracts(){
     view.act.done=view.act.started=view.act.taken=14;
     view.p=SitesAct[4].p;
     step(view,{});
-    assert(view.act.live[4]==1&&view.nZones>=3);
+    assert(view.act.live[4]==1&&guardianShot(view)>=0&&view.nZones==0);
+    const float full=view.enemies[0].hp;
+    for(int j=0;j<160;++j){
+        hit(view,view.enemies[0],999);hurt(view,999,20);
+        step(view,{});
+        assert(view.nZones==0&&view.hp==view.maxHp&&view.enemies[0].hp==full);
+    }
+    for(int j=0;j<40;++j)step(view,{});
+    assert(guardianShot(view)<0&&view.nZones>=3);
+    for(int id:{5,8}){
+        for(int wave:{1,4}){
+            start(view,{},3012031168u,7);beginAct(view);
+            view.p=SitesAct[id].p;view.wave=wave;
+            step(view,{});
+            assert(guardianShot(view)<0&&view.act.live[id]==1&&view.enemies[0].maxHp>=1480);
+            const float hp=view.enemies[0].maxHp;
+            int frames=0;
+            for(;frames<2400&&view.act.live[id]&&!view.dead;++frames){
+                Input in=autopilot(view);in.move=normal(side(view.p-SitesAct[id].p)+V{.1f,.05f});
+                if(len2(view.p-SitesAct[id].p)>25)in.move=normal(SitesAct[id].p-view.p);
+                step(view,in);
+            }
+            printf("mini site=%d wave=%d hp=%.0f duration=%.2f heroAlive=%d defeated=%d\n",id,wave,hp,frames*Dt,!view.dead,!view.act.live[id]);
+            assert(frames>120);
+        }
+    }
     printf("OK opening density 5/8/10/12, reconnect HP, single pickup, guardian opening\n");
 }
 static bool journey(int n,int id,int seed){

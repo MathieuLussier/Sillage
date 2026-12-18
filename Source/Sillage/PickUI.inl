@@ -151,20 +151,41 @@ bool tabFree()const{
 }
 void pendingPick(){
     if(!r.act.active||!r.reward||r.dead)return;
-    const float x=31-x0,y=337;
-    const bool hot=over(x,y,342,70);
-    const Color edge=hot?jade:amber;
-    tablet(x,y,342,70,opacity(ink,.95f),edge);
-    const float wave=.5f+.5f*FMath::Cos(u.time*3);
-    fade(x+10,y+5,302,60,opacity(edge,.09f+wave*.07f),opacity(edge,0));
-    ring(x+35,y+35,20,edge,4,0,1.8f);
-    star(x+35,y+35,11+2*wave,edge);
+    // One continuous clickable surface, from the notification to its
+    // resting place under the roster. No duplicate banner or idle timer.
+    const float elapsed=u.time-u.offerAt;
+    const float enter=FMath::SmoothStep(0.f,.26f,elapsed);
+    const float emphasis=1.f-FMath::SmoothStep(2.18f,2.84f,elapsed);
+    const float cx=FMath::Lerp(202-x0,800.f,emphasis);
+    const float cy=FMath::Lerp(372.f,165.f-25.f*(1-enter),emphasis);
+    const float w=342+120*emphasis,h=70+20*emphasis;
+    const float x=cx-w*.5f,y=cy-h*.5f;
+    const bool hot=over(x,y,w,h);
     const bool keyboard=tabFree();
     const int levels=FMath::Max(1,r.level-r.act.offered+1);
+    const float wave=.5f+.5f*FMath::Cos(u.time*3);
+    const auto edge=hot?jade:gilding;
+    tablet(x,y,w,h,opacity(ink,.96f),edge);
+    fade(x+10,y+5,w-20,h-10,opacity(edge,.09f+wave*.07f),opacity(edge,0));
+    const float badge=x+35+14*emphasis;
+    ring(badge,cy,20+6*emphasis,edge,4,.7854f*emphasis*(1-enter),1.8f);
+    star(badge,cy,11+2*wave+5*emphasis,edge);
+    const float inset=70+17*emphasis;
+    const float left=x+inset+(w-inset-18)*.5f*emphasis;
     label(levels==1?FString(lang(TEXT("Upgrade ready"),TEXT("Amélioration disponible"))):
-        num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),x+70,y+22,23,gilding,0,255);
+        num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),
+        left,cy-13-3*emphasis,23+9*emphasis,edge,.5f*emphasis,w-inset-18);
     label(keyboard?lang(TEXT("Tab   •   Choose when safe"),TEXT("Tab   •   Choisir à l’abri")):
-        lang(TEXT("Click when safe"),TEXT("Cliquez une fois à l’abri")),x+70,y+49,20,jade,0,255);
+        lang(TEXT("Click when safe"),TEXT("Cliquez une fois à l’abri")),
+        left,cy+14+4*emphasis,20+3*emphasis,jade,.5f*emphasis,w-inset-18);
+    if(emphasis>.01f){
+        const float sweep=FMath::SmoothStep(0.f,.61f,elapsed)*emphasis;
+        for(int hand:{-1,1}){
+            const float tip=cx+hand*(w*.5f+56*sweep);
+            line({cx+hand*w*.5,cy},{tip,cy},opacity(edge,emphasis),1.8f);
+            diamond(tip,cy,4*emphasis,edge);
+        }
+    }
     if((hot&&click)||(keyboard&&u.key==EKeys::Tab)){
         u.pickOpen=true;
         set(Page::Draft);

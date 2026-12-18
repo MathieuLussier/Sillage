@@ -47,7 +47,7 @@ static bool play(int count,int pilot,unsigned seed){
 static bool solo(int pilot,bool explore){
     start(view,{},11367+pilot,pilot);beginAct(view);
     constexpr int stops[]={1,5,1,6,2,7,3,8,3,4};
-    int index=0;
+    int index=0,ford=0;
     for(int frame=0;frame<60*750&&!view.dead&&!view.route.ending;++frame){
         if(view.reward)choose(view,0);
         Input in=autopilot(view);
@@ -64,6 +64,15 @@ static bool solo(int pilot,bool explore){
                 else if((view.act.started&(1<<site))&&!(view.act.done&(1<<site))){
                     target=target+angle(phase)*4.1f;
                     if(view.act.progress[site]>=1&&in.hasTarget)target=in.target;
+                }
+                // Walk the uncharted bend both ways. No test-only teleport.
+                if(index==3||index==4){
+                    const int offset=index==3?0:3;
+                    if(ford<offset+3){
+                        target=Backwater[index==3?ford:5-ford];
+                        if(len2(target-view.p)<.64f)++ford;
+                    }
+                    in.dash=false;
                 }
                 in.move=normal(target-view.p);
                 if(len2(delta)<196)in.dash=false;

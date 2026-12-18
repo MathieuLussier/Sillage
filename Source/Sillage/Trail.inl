@@ -5,6 +5,7 @@ static V closestTrail(V point,float margin,bool& inside){
     float bestGap=1.e20f;
     auto testBank=[&](V centre,float radius){
         radius-=margin;
+        if(radius<=0)return false;
         const V d=point-centre;
         const float d2=len2(d);
         if(d2<=radius*radius){inside=true;return true;}
@@ -21,12 +22,68 @@ static V closestTrail(V point,float margin,bool& inside){
         const float t=lower(1.f,higher(0.f,dot(point-a,d)/len2(d)));
         if(testBank(a+d*t,road.radius))return point;
     }
+    for(int i=1;i<4;++i){
+        const V a=Backwater[i-1],d=Backwater[i]-a;
+        const float t=lower(1.f,higher(0.f,dot(point-a,d)/len2(d)));
+        if(testBank(a+d*t,FordRadius))return point;
+    }
     return best;
 }
 bool onTrail(V point,float margin){
     bool inside=false;
     closestTrail(point,margin,inside);
     return inside;
+}
+// Intersect with the full thickness of the curtain wall, not just the
+// destination. A blink and a 60 Hz step must agree at either door jamb.
+bool crossesWall(const Act& act,V from,V to,float margin){
+    V a=from-Portcullis,b=to-Portcullis;
+    if(a.x>b.x){const auto tmp=a;a=b;b=tmp;}
+    const float thick=WallDepth+margin-.0001f;
+    if(b.x<=-thick||a.x>=thick)return false;
+    const float slope=b.x-a.x>.00001f?(b.y-a.y)/(b.x-a.x):0;
+    const float y0=a.y+slope*higher(0.f,-thick-a.x);
+    const float y1=b.y-slope*higher(0.f,b.x-thick);
+    if(lower(y0,y1)>WallSpan+margin||higher(y0,y1)<-WallSpan-margin)return false;
+    return !gateOpen(act)||higher(std::abs(y0),std::abs(y1))>GateHalfWidth-margin+.0001f;
+}
+V walkRoom(const Run& r,V from,V point,float margin){
+    V to=constrainRoom(r,point,margin);
+    if(!r.act.active)return to;
+    const float depth=WallDepth+margin,gap=GateHalfWidth-margin;
+    if(!gateOpen(r.act)&&to.x>Portcullis.x-depth&&to.y>-17.5f){
+        // Also recover early-alpha saves made beyond the locked gate.
+        to.x=Portcullis.x-depth;
+    }else if(crossesWall(r.act,from,to,margin)){
+        const float start=from.x-Portcullis.x;
+        if(std::abs(start)>=depth-.0002f)
+            to.x=Portcullis.x+(start<0?-depth:depth);
+        else if(gateOpen(r.act)&&std::abs(from.y-Portcullis.y)<=gap+.0001f)
+            to.y=Portcullis.y+lower(gap,higher(-gap,to.y-Portcullis.y));
+        else to.x=Portcullis.x-depth;
+    }else return to;
+    // Slide along THIS face if it ends on the bank. Nearest-point projection
+    // here can silently choose the opposite island and tunnel around a wall.
+    if(!onTrail(to,margin)){
+        float good=Portcullis.y,bad=to.y;
+        for(int i=0;i<12;++i){
+            const float mid=.5f*(good+bad);
+            if(onTrail({to.x,mid},margin))good=mid;
+            else bad=mid;
+        }
+        to.y=good;
+    }
+    return to;
+}
+// Camera, HUD and protection share the authoritative clock. Never select
+// a mini-boss, or take over an explorer's camera elsewhere in the act.
+float guardianShot(const Run& r){
+    if(!r.act.active||!(r.act.started&16)||(r.act.done&16)||len2(r.p-SitesAct[4].p)>sq(17.f))return -1;
+    for(int j=0;j<r.nEnemies;++j){
+        const auto& e=r.enemies[j];
+        if(e.type==20&&e.age<Entrance)return e.age;
+    }
+    return -1;
 }
 V cryptTrap(int lane){
     return SitesAct[7].p+angle(Tau*lane/3.f)*4.65f;

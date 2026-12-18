@@ -152,6 +152,7 @@ void marchChart(float x,float y,int goal){
     }
     int hover=-1;
     for(int i=0;i<flight::SiteCount;++i){
+        if(i==6&&!(a.taken&64))continue;
         const auto point=place(flight::SitesAct[i].p);
         const float xx=point.X,yy=point.Y;
         const bool clear=i==0||(a.done&(1<<i));
@@ -212,6 +213,7 @@ void actNavigation(float t,float y,float b){
     int site=goal;
     float nearest=17;
     for(int i=5;i<flight::SiteCount;++i){
+        if(i==6)continue;
         float d=marchDistance(flight::SitesAct[i].p);
         if((a.done&(1<<i))||d>=nearest||d>flight::actRadius(i)+3.f)continue;
         site=i;nearest=d;
@@ -237,12 +239,11 @@ void actNavigation(float t,float y,float b){
     title(landmark(site),x+19,y+47,25,pearl,0,287);
     label(num(FMath::RoundToInt(dist))+TEXT(" m"),t-9,y+47,22,tone,1,67);
     FString task;
-    if(site==6)task=lang(TEXT("Open the chest   •   +22 shield"),TEXT("Ouvrez le coffre   •   +22 bouclier"));
-    else if(holding){
+    if(holding){
         if(!started||dist>flight::marchReach(site)){
             task=site==7?lang(TEXT("Enter the crypt   •   +24 HP"),TEXT("Entrez dans la crypte   •   +24 PV")):
-                site==1?lang(TEXT("Reach the watch bell"),TEXT("Rejoignez le beffroi")):
-                site==2?lang(TEXT("Follow the blighted roots"),TEXT("Suivez les racines corrompues")):
+                site==1?lang(TEXT("Rally at the Watch"),TEXT("Rejoignez le Guet")):
+                site==2?lang(TEXT("Reach the Crossroads"),TEXT("Rejoignez le Carrefour")):
                 lang(TEXT("Reach the barred gate"),TEXT("Rejoignez la herse"));
         }else if(site==7&&percent<1.f){
             task=FString(lang(TEXT("Hold the seal   •   "),TEXT("Tenez le sceau   •   ")))+
@@ -255,10 +256,10 @@ void actNavigation(float t,float y,float b){
             for(int j=0;j<r.nEnemies;++j)if(a.origins[j]==site&&flight::watchLeader(site,r.enemies[j].type)){
                 leader=true;bearing(r.enemies[j].p,jade);
             }
-            const auto* action=site==1?lang(TEXT("Defend the bell"),TEXT("Défendez le beffroi")):
-                site==2&&leader?lang(TEXT("Slay the rootbinder"),TEXT("Tuez la lieuse de ronces")):
+            const auto* action=site==1?lang(TEXT("Survive the assaults"),TEXT("Repoussez les assauts")):
+                site==2&&leader?lang(TEXT("Slay the warden"),TEXT("Tuez la sentinelle")):
                 site==3&&leader?lang(TEXT("Slay the captain"),TEXT("Terrassez le capitaine")):
-                site==2?lang(TEXT("Cleanse the grove"),TEXT("Purifiez le bosquet")):
+                site==2?lang(TEXT("Clear the crossing"),TEXT("Libérez le Carrefour")):
                 lang(TEXT("Repel the siege"),TEXT("Repoussez le siège"));
             task=FString(action)+TEXT("   •   ")+num(a.beat[site])+TEXT("/")+num(flight::marchPacks(site));
         }
@@ -280,6 +281,7 @@ void actNavigation(float t,float y,float b){
     // Use a ground-plane vector for distant targets that may be behind the camera.
     if(dist>10.f){
         auto destination=flight::SitesAct[site].p;
+        if(site==4&&r.p.x<flight::Portcullis.x-1.f)destination=flight::Portcullis;
         const XY vector(destination.y-r.p.y,r.p.x-destination.x);
         const auto dir=vector.GetSafeNormal();
         const XY perp(-dir.Y,dir.X);
@@ -291,7 +293,7 @@ void actNavigation(float t,float y,float b){
     if(!optional&&s.hints&&r.seconds<8&&!a.started&&u.noticeUntil<=u.time&&u.callTime<=0){
         tablet(557,b-206,486,65,opacity(ink,.88f),brass);
         label(actTitle(),800,b-186,22,amber,.5f,456);
-        label(lang(TEXT("Follow the gold road to the watch bell"),TEXT("Suivez la voie dorée jusqu’au beffroi")),
+        label(lang(TEXT("Follow the gold road to the Watch"),TEXT("Suivez la voie dorée jusqu’au Guet")),
             800,b-159,20,pearl,.5f,456);
     }
 }
@@ -367,6 +369,7 @@ void actPouch(float b){
     float nearest=13;
     for(int i=5;i<flight::SiteCount;++i)if(a.loot&(1<<i)){
         const auto point=a.cache[i];
+        if(i==6&&marchDistance(point)>8.f)continue;
         const float d=marchDistance(point);
         if(d<nearest){nearest=d;nearby=i;}
         if(d<19){

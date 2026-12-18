@@ -955,7 +955,7 @@ struct Grimoire
         {
             const auto& e=r.enemies[i];
             if(e.type<15||e.hp<=0)continue;
-            if(r.act.active&&!(e.type==20&&e.age<2.4f)&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
+            if(r.act.active&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
             if(!boss||e.type>boss->type)boss=&e;
         }
         if (boss&&r.vault.entrance<=0)
@@ -1679,6 +1679,26 @@ struct Grimoire
     #include "MemorySky.inl"
     #include "ExpeditionUI.inl"
     #include "ResultsUI.inl"
+    void guardianTitle(float seconds)
+    {
+        const float blend=FMath::SmoothStep(0.f,.49f,seconds)*(1-FMath::SmoothStep(2.39f,flight::Entrance,seconds));
+        const float words=FMath::SmoothStep(.44f,.92f,seconds)*(1-FMath::SmoothStep(2.15f,2.65f,seconds));
+        const float widthAll=1600+2*x0,band=(98+y0)*blend;
+        const Color night=hex(0x060911);
+        box(-x0,-y0,widthAll,band,night);
+        box(-x0,900+y0-band,widthAll,band,night);
+        fade(-x0,900+y0-band-195,widthAll,196,opacity(night,0),opacity(night,.92f*blend),true);
+        if(words<=0)return;
+        const float y=774+17*(1-words);
+        const auto gold=opacity(gilding,words);
+        title(fr(flight::Types[20]).ToUpper(),800,y-18,63,opacity(pearl,words),.5f,780);
+        label(landmark(4),800,y+46,25,gold,.5f,465);
+        for(int sign:{-1,1}){
+            diamond(800+sign*152,y+46,5,gold);
+            line({800.+sign*163,y+46.},{800.+sign*(163+151*words),y+46.},gold,1.55f);
+            diamond(800+sign*(169+151*words),y+46,2.55f,gold);
+        }
+    }
     void route()
     {
         begin();
@@ -1686,6 +1706,10 @@ struct Grimoire
         {
             u.goalsBefore=p.goals;
             u.pilotsBefore=p.pilots;
+        }
+        if(u.page==Page::Play&&!u.lobby.help){
+            const float shot=flight::guardianShot(r);
+            if(shot>=0){guardianTitle(shot);flush();return;}
         }
         if(u.inspectPowers && (u.page!=Page::Play||u.lobby.help))inspectPage();
         else switch (u.page)

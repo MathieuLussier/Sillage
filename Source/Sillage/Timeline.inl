@@ -66,17 +66,17 @@ struct Playback {
             carry+=m.dt;
             while(carry>=flight::Dt){
                 v=mix(v,add({},limit(m.axis,1),speed),.35f);
-                pos=flight::constrainRoom(r,add(pos,v,flight::Dt),.4f);
+                pos=flight::walkRoom(r,pos,add(pos,v,flight::Dt),.4f);
                 carry-=flight::Dt;
             }
         }
-        pos=flight::constrainRoom(r,add(pos,v,carry),.4f);
+        pos=flight::walkRoom(r,pos,add(pos,v,carry),.4f);
         if(fresh&&!reset){
             V diff=sub(add(previous,v,dt),pos);
             correction=length2(diff)<3.f?diff:V{};
         }
         correction=add({},correction,FMath::Exp(-dt*21.f));
-        previous=out.p=flight::constrainRoom(r,add(pos,correction,1),.4f);
+        previous=out.p=flight::walkRoom(r,pos,add(pos,correction,1),.4f);
         out.velocity=v;reset=false;
     }
     void render(const State& latest,sail::Cabin& c,flight::Run& out,uint32 seq,V axis,float dt,bool fresh,double now){
@@ -108,7 +108,9 @@ struct Playback {
             if(i==c.seat){p=latest.members[i].pose;continue;}
             if(t<=0||p.hp<=0)continue;
             const auto& next=b.members[i].pose;
-            p.p=curve(p.p,next.p,p.velocity,next.velocity,t,span);
+            const V halfway=curve(p.p,next.p,p.velocity,next.velocity,t,span);
+            p.p=out.act.active&&length2(sub(p.p,next.p))<9?
+                flight::walkRoom(out,p.p,halfway,.4f):halfway;
             for(int k=0;k<5;++k){
                 auto& m=p.skill.minions[k];const auto& n=next.skill.minions[k];
                 if(m.life>0&&n.life>0&&n.life<=m.life){
@@ -134,7 +136,8 @@ struct Playback {
                 if(j==b.run.nEnemies)continue;
                 ++monsterBlends;
                 const auto& n=b.run.enemies[j];
-                e.p=curve(e.p,n.p,e.vel,n.vel,t,span);
+                const V halfway=curve(e.p,n.p,e.vel,n.vel,t,span);
+                e.p=out.act.active?flight::walkRoom(out,e.p,halfway,.35f):halfway;
                 e.dir=mix(e.dir,n.dir,t);
                 e.age=FMath::Lerp(e.age,n.age,t);
                 if(n.warn<=e.warn)e.warn=FMath::Lerp(e.warn,n.warn,t);

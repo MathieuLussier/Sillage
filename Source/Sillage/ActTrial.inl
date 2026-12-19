@@ -602,5 +602,27 @@ void ActTour(){
             Shot(*FString::Printf(TEXT("tree-%d"),hero));
         }
     }
-    if(frame==1072+flight::NPilots*12)StopQA();
+    const int extra=frame-(1072+flight::NPilots*12);
+    if(extra==0){
+        flight::start(r,{},891,2);flight::beginAct(r);
+        ui.page=Page::Play;InFlight=true;ui.pickOpen=false;ui.previewCard=-1;
+        ui.announcedOffer=0;ui.compareHand=false;ui.actChart=false;
+        r.act.done=r.act.started=r.act.loot=128;r.act.progress[7]=1;r.act.cache[7]=r.p;
+        flight::step(r,{});
+        Check(r.reward&&flight::discovery(r.act)==flight::Discovery::Vault&&flight::valid(r),TEXT("Vault bonus from a collected chest"));
+    }
+    if(extra==6){
+        Check(ui.announcedOffer==2&&ui.pickOpen&&r.level==1&&r.xp==0,TEXT("Bonus announced once without XP"));
+        Shot(TEXT("discovery"));
+    }
+    if(extra==8)Key(EKeys::One);
+    if(extra==10)Key(EKeys::Enter);
+    if(extra==13){
+        Check(!r.reward&&r.stack(r.choice[0])==1&&!flight::outstanding(r.act),TEXT("Single discovery confirmation"));
+        r.xp=r.need;
+    }
+    if(extra==19){
+        Check(ui.announcedOffer==3&&r.reward&&r.act.offered==2&&r.level==2,TEXT("Normal choice follows bonus"));
+        StopQA();
+    }
 }

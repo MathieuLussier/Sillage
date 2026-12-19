@@ -43,7 +43,7 @@ static void bench(int size,int id,int seed){
         alive=false;
         for(int j=0;j<size;++j){
             t.view(j,r);if(!r.dead)alive=true;
-            if(!r.dead&&r.reward)t.pick(j,r.act.offered,0,true);
+            if(!r.dead&&r.reward)t.pick(j,handNumber(r.act),0,true);
             t.controls[j]=autopilot(r,j);
         }
         t.tick((1<<size)-1);

@@ -18,7 +18,7 @@ int main(int argc,char**){
                 team.view(i,view);
                 if(frame%120==0)assert(valid(view));
                 if(!view.dead){up[i]=true;alive=true;active[i^swap]+=Dt;}
-                if(view.reward&&!view.dead)assert(team.pick(i,view.act.offered,0,true));
+                if(view.reward&&!view.dead)assert(team.pick(i,handNumber(view.act),0,true));
                 team.controls[i]=autopilot(view,i);
             }
             if(!alive)break;

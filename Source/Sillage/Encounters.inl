@@ -27,6 +27,8 @@ static void talePrize(Run& r,V at,int flag,int kind,float radius,int owner=-1){
         const auto& h=group&&seat!=group->current?group->heroes[seat]:r;
         if(h.dead||len2(h.p-at)>sq(radius))continue;
         bag.beat[0]|=flag;
+        // The altar is a trade and a side chamber is a cache, not a quest.
+        if(kind!=TaleCount&&kind!=BloodAltar)earnDiscovery(bag,Discovery::Tale);
         if(group)group->select(seat);
         switch(kind){
             case DrownedBell:protect(r,22);break;

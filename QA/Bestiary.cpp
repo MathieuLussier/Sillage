@@ -267,7 +267,7 @@ static void fieldSample(){
                 if(!(frame%120))assert(valid(world));
                 if(!world.dead){
                     awake=true;
-                    if(world.reward)assert(party.pick(i,world.act.offered,0,true));
+                    if(world.reward)assert(party.pick(i,handNumber(world.act),0,true));
                 }
                 party.controls[i]=autopilot(world,i);
             }

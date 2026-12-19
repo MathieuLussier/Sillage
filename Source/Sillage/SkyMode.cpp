@@ -560,8 +560,8 @@ struct FSky
         else {dash=cast=skill=false;}
 
         if(!Net.wire&&ui.page==Page::Play&&r.act.active&&r.reward&&!r.dead&&
-            flight::guardianShot(r)<0&&r.act.offered>ui.announcedOffer){
-            ui.announcedOffer=r.act.offered;ui.offerAt=ui.time;ui.pickOpen=true;ui.compareHand=false;
+            flight::guardianShot(r)<0&&flight::handNumber(r.act)>ui.announcedOffer){
+            ui.announcedOffer=flight::handNumber(r.act);ui.offerAt=ui.time;ui.pickOpen=true;ui.compareHand=false;
             ui.previewCard=-1;Music.Fire(44);
         }
         if(InFlight&&Current().act.active){

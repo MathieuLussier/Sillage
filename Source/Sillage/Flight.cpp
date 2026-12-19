@@ -1843,6 +1843,7 @@ void dealCards(Run& r,const int* seen=nullptr,int allies=0,const Run* scene=null
 static void milestoneDeal(Run& r,int (&ids)[4],bool signature);
 void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
     if(!handLevel)handLevel=r.level;
+    const auto bonus=discovery(r.act);
     // Combat, loot and the time spent looking at a hand must not consume
     // the next roll. The actual build and health still affect eligibility.
     struct PreserveRandom {
@@ -1852,11 +1853,14 @@ void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
     if(wideFen(r.act)){
         uint32_t key=r.seed^(uint32_t(r.act.seat+1)*0x9e3779b9u)^
             (uint32_t(r.pilot+1)*0x85ebca6bu)^(uint32_t(handLevel)*0xc2b2ae35u);
+        key^=uint32_t(bonus)*0x27d4eb2du;
         key^=key>>16;key*=0x7feb352du;key^=key>>15;key*=0x846ca68bu;key^=key>>16;
         r.rng=key?key:1;
     }
     r.reward=true;r.gift=Normal;r.heat=0;r.premium=false;
-    if(handLevel==3||handLevel==7){
+    if(bonus!=Discovery::None){
+        dealCards(r,nullptr,allies,scene);
+    }else if(handLevel==3||handLevel==7){
         r.gift=Attunement;
         if(wideFen(r.act)){
             // Separate pools at the two milestones. Neither the ally nor a
@@ -1904,6 +1908,24 @@ void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
         dealCards(r,nullptr,allies,scene);
     }
 }
+// One owner, one open hand. Level milestones keep their order. An optional
+// reward never advances XP, monster scaling, or a specialization milestone.
+static bool dealActChoice(Run& r,int level,int allies,const Run* scene){
+    if(r.reward||r.dead)return false;
+    auto& a=r.act;
+    if(a.offered<level){
+        ++a.offered;
+        if(scene)r.level=a.offered;
+        actHand(r,allies,a.offered,scene);
+        return true;
+    }
+    const auto bonus=nextDiscovery(a);
+    if(bonus==Discovery::None)return false;
+    a.beat[0]|=(discoveryBit(bonus)<<17)|(int(bonus)<<20);
+    if(scene)r.level=level;
+    actHand(r,allies,a.offered,scene);
+    return true;
+}
 void draft(Run& r){
     if(r.dead)return;
     if(r.act.active){
@@ -1916,11 +1938,7 @@ void draft(Run& r){
             if(wideFen(r.act))r.need/=1.12f;
         }
         // Pending hands are stable. Deal them in level order, just like Team::dealPersonal.
-        if(!group&&!r.reward&&r.act.offered<r.level){
-            ++r.act.offered;
-            actHand(r,0,r.act.offered);
-            emit(r,Level,r.p);
-        }
+        if(!group&&dealActChoice(r,r.level,0,nullptr))emit(r,Level,r.p);
         return;
     }
     if(r.reward)return;
@@ -1946,10 +1964,15 @@ static bool readyForHand(const Run& h,const Run& scene,int id,int own,int allies
     if(h.stack(id)>=cardCap(id)||(id==29&&h.pilot==8))return false;
     if(id==DeepReserve)return h.pending!=9;
     if(id==QuickReprieve)return true;
-    if(wildFen(h.act)){
-        if(h.pending==9&&(id==32||id==22||id==50||
-            (h.pilot==8&&(id==NPerks||id==NPerks+11))||
-            (h.pilot==0&&(id==NPerks+4||id==NPerks+6))))return false;
+    if(wildFen(h.act)&&h.pending==9){
+        // Keep mixed effects such as Iron Step's knockback, Cinders' chill
+        // on pets and Mobile Bastion's mark. Only pure guard effects go.
+        if(id==22||id==32||id==50)return false;
+        if(classArt(id)){
+            constexpr int shieldOnly[NPilots]={4,7,-1,10,0,0,2,8,0};
+            const int a=id-NPerks;
+            if(a==shieldOnly[h.pilot]||(h.pilot==1&&a==10)||(h.pilot==8&&a==11))return false;
+        }
     }
     if(!h.act.active||id>=NPerks)return true;
     if(wideFen(h.act)&&!travellerCard(h,id))return false;
@@ -2208,6 +2231,7 @@ void choose(Run& r,int slot){
         grant(id);
     }
     if(r.perks[54])heal(r,float(r.rankValue(54)));
+    if(r.act.active)r.act.beat[0]&=~(3<<20);
     r.reward=false;r.premium=false;
     r.invuln=higher(r.invuln,.52f);
 }
@@ -2277,6 +2301,7 @@ bool valid(const Run& r){
     if(r.act.active){
         const Act& a=r.act;
         if(!r.route.active||r.route.choosing||r.route.tier||r.rules.challenge||r.wave>5||
+           !soundDiscoveries(a)||(discovery(a)!=Discovery::None&&r.gift!=Normal)||
            a.quality[0]>1||a.offered<1||a.offered>r.level||a.seat<0||a.seat>3||a.lane<0||a.lane>2||
            (a.started&~510)||(a.done&~a.started)||((a.taken|a.loot)&~a.done)||
            (a.won()&&((a.done&14)!=14||!(a.taken&16)))||a.won()!=bool(r.route.ending))return false;

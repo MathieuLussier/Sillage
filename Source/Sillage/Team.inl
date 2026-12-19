@@ -101,13 +101,12 @@ void Team::enterAct(){
 }
 void Team::dealPersonal(int seat){
     auto& h=heroes[seat];
-    if(h.reward||h.act.offered>=world.level||world.route.ending)return;
-    h.level=++h.act.offered;
+    if(h.reward||world.route.ending||(h.act.offered>=world.level&&!outstanding(h.act)))return;
     h.wave=world.wave;
     int allies=0;
     for(int i=0;i<4;++i)if(i!=seat&&(connected&(1<<i)))allies|=elements(heroes[i]);
     h.nFx=0;
-    actHand(h,allies,0,&world);
+    if(!dealActChoice(h,world.level,allies,&world))return;
     votes[seat]=-1;
     emit(world,Level,h.p);
 }
@@ -126,7 +125,7 @@ bool Team::pick(int seat,uint32_t round,int slot,bool confirm){
     if(world.act.active){
         if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending)return false;
         Run& h=heroes[seat];
-        if(!h.reward||h.dead||round!=uint32_t(h.act.offered)||slot< -1||slot>=options(seat)||(confirm&&slot<0))return false;
+        if(!h.reward||h.dead||round!=uint32_t(handNumber(h.act))||slot< -1||slot>=options(seat)||(confirm&&slot<0))return false;
         votes[seat]=slot;
         if(!confirm)return true;
         choose(h,slot);

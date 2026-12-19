@@ -12,7 +12,7 @@ inline int focusRanks(const Run& r){
 inline float techniqueDelay(const Run& r){return Skills[r.pilot].cooldown/(1+.055f*focusRanks(r));}
 inline int reaperGuard(const Run& r){return r.talent(7)?8:5;}
 inline bool conductor(const Run& r){
-    return r.pilot==3||(r.pilot==1&&r.spec==4)||(r.pilot==0&&(r.spec==2||r.art(3)||r.talent(8)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
+    return r.pilot==3||(r.pilot==2&&r.art(9))||(r.pilot==1&&r.spec==4)||(r.pilot==0&&(r.spec==2||r.art(3)||r.talent(8)))||r.weapon==Stormbow||r.perks[7]||r.perks[30]||r.perks[57]||
         design(r.gear.pieces[5])==3||design(r.gear.pieces[1])==1;
 }
 inline bool burningShots(const Run& r){
@@ -47,7 +47,7 @@ inline int elements(const Run& r){
            (k==3&&r.art(5))||(k==5&&r.art(7))||(k==6&&(r.art(6)||r.art(9)))||(k==8&&r.art(9));
     cold|=(k==0&&r.art(11))||((k==1||k==2||k==5)&&r.art(6))||(k==4&&r.art(8))||(k==8&&r.art(7));
     mark|=(k==0&&(r.art(5)||r.art(11)))||(k==3&&(r.art(6)||r.art(8)))||(k==4&&r.art(6))||
-          (k==5&&(r.art(5)||r.art(11)))||(k==6&&(r.art(5)||r.art(8)))||(k==8&&(r.art(5)||r.art(6)));
+          (k==5&&(r.art(5)||r.art(7)||r.art(10)||r.art(11)))||(k==6&&(r.art(5)||r.art(8)))||(k==8&&(r.art(5)||r.art(6)));
     mark|=cold&&k==5;
     return flame+2*cold+4*mark;
 }

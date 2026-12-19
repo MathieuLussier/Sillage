@@ -38,7 +38,7 @@ static bool play(int count,int pilot,unsigned seed){
                 assert(false);
             }
             if(!view.dead)alive=true;
-            if(view.reward&&!view.dead)assert(test.pick(i,view.act.offered,0,true));
+            if(view.reward&&!view.dead)assert(test.pick(i,handNumber(view.act),0,true));
             test.controls[i]=autopilot(view,i);
         }
         if(!alive||test.world.route.ending)break;
@@ -114,7 +114,7 @@ static bool raid(unsigned seed,int swap){
             if(!(tick%60))assert(valid(view));
             if(view.dead)continue;
             ++alive;
-            if(view.reward)assert(test.pick(i,view.act.offered,0,true));
+            if(view.reward)assert(test.pick(i,handNumber(view.act),0,true));
             if(view.act.taken&128){
                 if(!picked[i])picked[i]=tick;
                 test.controls[i]={};

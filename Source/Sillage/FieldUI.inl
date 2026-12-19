@@ -268,7 +268,8 @@ void marchChart(float x,float y,int goal,bool large=false){
               x+w-15,y+h+31,20,paid?gilding:jade,1,w+34);
     }else if(hover>=0){
         const int bit=1<<hover;
-        const auto* hint=(a.loot&bit)?lang(TEXT("Unclaimed gear"),TEXT("Butin à ramasser")):
+        const bool bonus=!(a.taken&bit)&&flight::awaitsDiscovery(a,flight::siteDiscovery(a,hover));
+        const auto* hint=bonus?lang(TEXT("Gear + skill"),TEXT("Butin + compétence")):(a.loot&bit)?lang(TEXT("Unclaimed gear"),TEXT("Butin à ramasser")):
             (!hover||(a.done&bit))?lang(TEXT("Cleared"),TEXT("Terminé")):
             hover==4?lang(TEXT("Guardian"),TEXT("Gardien")):
             hover==6&&flight::drownedVault(a)?lang(TEXT("Dungeon"),TEXT("Donjon")):

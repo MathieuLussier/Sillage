@@ -179,7 +179,7 @@ static bool journey(int n,int id,int seed){
         for(int i=0;i<n;++i){
             team.view(i,view);
             if(!view.dead)up=true;
-            if(view.reward&&!view.dead)assert(team.pick(i,view.act.offered,0,true));
+            if(view.reward&&!view.dead)assert(team.pick(i,handNumber(view.act),0,true));
             team.controls[i]=autopilot(view,i);
         }
         if(!up)break;

@@ -106,6 +106,45 @@ static void paths(){
     }
     std::puts("PASS 45 mixed sets, with and without an amulet, 90 simulated openings");
 }
+// Five arts absent from the original example trios. Follow normal draws
+// until a variant can actually be played, then require its specific effect.
+static void variants(){
+    constexpr int heroes[]={1,3,5,6,7},arts[]={11,7,7,10,11},links[]={3,1,3,1,0};
+    for(int row=0;row<5;++row){
+        const int key=arts[row],other=links[row];bool found=false;
+        for(unsigned seed=1;seed<512&&!found;++seed){
+            start(r,{},seed,heroes[row]);beginAct(r);
+            for(int level=2;level<=12;++level){
+                r.level=r.act.offered=level;actHand(r);
+                int pick=0;
+                if(r.gift==Normal)for(int j=0;j<3;++j){
+                    const int a=r.choice[j]-NPerks;
+                    if(a==key&&!r.art(key)){pick=j;break;}
+                    if(a==other&&!r.art(other))pick=j;
+                }
+                choose(r,pick);assert(!r.reward&&valid(r));
+                if(!r.art(key)||!r.art(other))continue;
+                auto& foe=r.enemies[0];foe={};r.nEnemies=1;
+                foe.uid=++r.serial;foe.p=r.p+V{1,0};foe.hp=foe.maxHp=10000;foe.r=.45f;
+                r.dir={1,0};r.nShots=0;
+                if(row==0){signatureShift(r);assert(foe.burn>0&&foe.hp<10000);}
+                if(row==1){
+                    const V startAt=r.p;castArts(r,r.p,foe.p);r.p.y+=3;
+                    signatureDash(r);assert(r.nShots==r.art(key)&&len2(r.shots[0].p-startAt)<.01f);
+                }
+                if(row==2){signatureDash(r);assert(foe.mark>0);}
+                if(row==3){signatureShift(r);assert(r.nShots==r.art(key));}
+                if(row==4){
+                    r.hp=20;signatureShift(r);float force=1;signatureHit(r,foe,force);
+                    assert(foe.mark>0&&r.hp>20);
+                }
+                std::printf("PASS variant hero=%d arts=%d,%d seed=%u level=%d\n",r.pilot,key,other,seed,level);
+                found=true;break;
+            }
+        }
+        assert(found);
+    }
+}
 static void guards(){
     for(int rank=1;rank<=3;++rank){
         auto& e=prepare(8);r.perks[11]=rank;
@@ -189,4 +228,4 @@ static void forks(){
     }
     assert(false);
 }
-int main(){necro();support();guards();paths();crossLinks();forks();}
+int main(){necro();support();guards();paths();variants();crossLinks();forks();}

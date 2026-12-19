@@ -189,9 +189,9 @@ void PartyTick(float dt){
     // Announce each hand exactly once, even if the same snapshot arrives
     // again or the player dismisses the panel and returns later.
     if(Net.view.act.active&&Net.view.reward&&!Net.view.dead&&!ui.pickOpen&&!c.help&&
-       flight::guardianShot(Net.view)<0&&Net.view.act.offered>ui.announcedOffer){
+       flight::guardianShot(Net.view)<0&&flight::handNumber(Net.view.act)>ui.announcedOffer){
         ui.pickOpen=true;ui.compareHand=false;
-        ui.announcedOffer=Net.view.act.offered;
+        ui.announcedOffer=flight::handNumber(Net.view.act);
         ui.offerAt=ui.time;
         Music.Fire(44);
     }

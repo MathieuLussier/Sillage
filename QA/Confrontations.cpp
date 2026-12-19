@@ -45,7 +45,7 @@ static Sample fight(int players,int pilot,int site,int trial,Style style){
         h.p=centre+angle(2.4f+seat*.42f)*4.5f;
         if(!seat)personal(w,h);
         party.dealPersonal(seat);
-        while(h.reward)assert(party.pick(seat,h.act.offered,0,true));
+        while(h.reward)assert(party.pick(seat,handNumber(h.act),0,true));
     }
     Sample out;
     int action=0;
@@ -58,7 +58,7 @@ static Sample fight(int players,int pilot,int site,int trial,Style style){
             in={};
             if(view.dead)continue;
             alive=true;
-            if(view.reward)assert(party.pick(i,view.act.offered,0,true));
+            if(view.reward)assert(party.pick(i,handNumber(view.act),0,true));
             if(guardianShot(view)>=0)continue;
             const auto* foe=nearest(view,view.p,-1,20.f);
             if(!foe)continue;

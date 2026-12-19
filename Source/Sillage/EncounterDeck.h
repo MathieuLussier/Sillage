@@ -9,14 +9,42 @@ inline int hallFamily(const Act& a,int site){
 inline bool secretHall(const Act& a,int site){
     return wideFen(a)&&dungeon(a,site)&&(a.plan+site)%3==0;
 }
-// beat[0] personal: 7 road finds, 5 tales and 2 side chambers.
+// beat[0] personal: 7 road finds, 5 tales, 2 side chambers, then
+// 3 earned bits, 3 dealt bits and the current bonus source (2 bits).
+// Old receipts keep their former value and cannot retroactively pay.
+enum class Discovery { None, Tale, Hunt, Vault };
+inline int discoveryBit(Discovery source){return source==Discovery::None?0:1<<(int(source)-1);}
+inline int earnedDiscoveries(const Act& a){return (a.beat[0]>>14)&7;}
+inline int dealtDiscoveries(const Act& a){return (a.beat[0]>>17)&7;}
+inline bool awaitsDiscovery(const Act& a,Discovery source){
+    return wideFen(a)&&source!=Discovery::None&&!(earnedDiscoveries(a)&discoveryBit(source));
+}
+inline Discovery siteDiscovery(const Act& a,int site){
+    return dungeon(a,site)?Discovery::Vault:(site==5||site==8)?Discovery::Hunt:Discovery::None;
+}
+inline int outstanding(const Act& a){return earnedDiscoveries(a)&~dealtDiscoveries(a);}
+inline int threeBits(int n){return (n&1)+((n>>1)&1)+((n>>2)&1);}
+inline int handNumber(const Act& a){return a.offered+threeBits(dealtDiscoveries(a));}
+inline Discovery discovery(const Act& a){return Discovery((a.beat[0]>>20)&3);}
+inline void earnDiscovery(Act& a,Discovery source){
+    if(wideFen(a))a.beat[0]|=discoveryBit(source)<<14;
+}
+inline Discovery nextDiscovery(const Act& a){
+    for(auto source:{Discovery::Tale,Discovery::Hunt,Discovery::Vault})
+        if(outstanding(a)&discoveryBit(source))return source;
+    return Discovery::None;
+}
+inline bool soundDiscoveries(const Act& a){
+    const int shown=dealtDiscoveries(a),active=discoveryBit(discovery(a));
+    return !(shown&~earnedDiscoveries(a))&&!(active&~shown);
+}
 // beat[5] shared: 14 road flags, 5 three-bit stages, 2 altar seat bits.
 // beat[8] shared: 7 ambush flags, then the active quarry's low 24 UID bits.
 // Stage 0 waits for consent, 1–3 track the objective, 6 and 7 are terminal.
 inline int64_t encounterBeatLimit(const Act& a,int j){
     if(wideFen(a)){
         if(j==5||j==8)return 0x80000000u;
-        if(!j)return 1u<<14;
+        if(!j)return 1u<<22;
     }
     return j==5&&wildFen(a)?16384u:128u;
 }

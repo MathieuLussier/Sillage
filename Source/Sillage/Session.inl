@@ -161,7 +161,7 @@ void populate(){
     state.visible=directory.listed?1:0;
     state.online=mask;state.playing=int(playing);
     state.answered=team.answered;state.automatic=team.automatic;
-    state.round=team.world.act.active?uint32(team.heroes[0].act.offered):team.turn;
+    state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[0].act)):team.turn;
     state.selected=state.round?team.votes[0]:-1;
     state.secondsLeft=deadline>0?FMath::Clamp(FMath::CeilToInt(deadline-FPlatformTime::Seconds()),0,flight::PickSeconds):0;
     for(int i=0;i<4;++i){
@@ -193,7 +193,7 @@ void publish(){
         state.seat=i;state.packet=++peers[i].frames;
         state.ack=peers[i].seq; // Also acknowledge the lobby's ready state.
         if(playing){
-            state.round=team.world.act.active?uint32(team.heroes[i].act.offered):team.turn;
+            state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[i].act)):team.turn;
             state.selected=state.round?team.votes[i]:-1;
             auto& r=state.run;
             team.view(i,r);
@@ -213,7 +213,7 @@ void publish(){
     previousFx=queued;
     FMemory::Memcpy(recent,effects,queued*sizeof(effects[0]));
     queued=0;
-    state.seat=0;state.round=team.world.act.active?uint32(team.heroes[0].act.offered):team.turn;
+    state.seat=0;state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[0].act)):team.turn;
     state.selected=state.round?team.votes[0]:-1;
 }
 void simulate(double now,float dt,flight::Input input){

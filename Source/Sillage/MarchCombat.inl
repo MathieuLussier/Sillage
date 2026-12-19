@@ -155,6 +155,7 @@ static void collectMarch(Run& r){
             if(!(a.loot&bit)||(bag.taken&bit))continue;
             if(i>4&&(h.dead||(group&&!(group->connected&(1<<seat)))||len2(h.p-a.cache[i])>6.25f))continue;
             bag.taken|=bit;
+            earnDiscovery(bag,siteDiscovery(a,i));
             if(i>4){
                 if(group)group->select(seat);
                 if(i==6)protect(r,22); // A cache can rescue a fragile run.

@@ -96,7 +96,10 @@ void encounterPrompt(){
         FString name=FString(clue.name)+TEXT("   •   ")+key;
         if(distance>2.65f)name+=TEXT("   ")+num(FMath::CeilToInt(distance))+TEXT(" m");
         const float fill=blood&&(marsh.beat[5]>>29)!=marsh.seat?0:timer/flight::encounterHold(kind);
-        card(name,clue.goal,blood?ember:amber,fill,distance<=2.65f?clue.reward:nullptr);
+        FString prize=clue.reward;
+        if(!blood&&flight::awaitsDiscovery(marsh,flight::Discovery::Tale))
+            prize+=lang(TEXT("   +   Bonus skill"),TEXT("   +   Compétence bonus"));
+        card(name,clue.goal,blood?ember:amber,fill,distance<=2.65f?*prize:nullptr);
         return;
     }
     FString name=clue.name;

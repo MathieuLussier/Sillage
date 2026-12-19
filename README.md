@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.11** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.12** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.11).
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.12).
 
 ## Suivre une partie dans le code
 
@@ -17,7 +17,13 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
-Cette alpha couvre le premier acte jusqu’au bilan. Protocole réseau 20110. La reprise 2010 lit aussi 2009, 2008, 2007 et 2005. Le carnet v24 utilise Carnet6. Il lit les anciennes banques v23, v22 et v21. L’import direct v20 conserve la remise à zéro des pièces de l’alpha.7.
+Cette alpha couvre le premier acte jusqu’au bilan. Protocole réseau 20120. La reprise 2010 lit aussi 2009, 2008, 2007 et 2005. Le carnet v24 utilise Carnet6. Il lit les anciennes banques v23, v22 et v21. L’import direct v20 conserve la remise à zéro des pièces de l’alpha.7.
+
+## Explorer l’alpha.12
+
+[Changements depuis l’alpha.11](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.11...v2.0.0-alpha.12). Les [reçus de découverte](Source/Sillage/EncounterDeck.h) et [les offres personnelles](Source/Sillage/Team.inl) séparent le niveau partagé de la confirmation d’un choix. Trois catégories facultatives dans l’acte I, une récompense par catégorie et par héros. Les [liens entre arts](Source/Sillage/CardLinks.inl) guident le tirage sans verrouiller de voie.
+
+Utiliser `./QA/CombatCheck.ps1 -Suite Styles` pour les 45 pistes et les comparaisons avec et sans récompenses. Le test [Styles](QA/Styles.cpp) passe par les tirages du jeu. [StyleActions](QA/StyleActions.inl) compare chaque mécanisme avec une copie sans l’art central. Les scènes de horde et de boss isolé testent un geste précis. Compléter par `SourceProof` pour les statuts, `Discovery` pour les reçus et la reprise, `Hybrids` pour les variantes et `FirstAct` pour les traversées. Les pilotes automatiques n’estiment pas un taux de victoire humain.
 
 ## Explorer l’alpha.11
 
@@ -42,11 +48,11 @@ Avec Visual Studio 2022 et PowerShell 7, lancer `./QA/CombatCheck.ps1 -Suite Hyb
 
 ## Explorer l’alpha.7
 
-[Changements depuis l’alpha.6](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.6...v2.0.0-alpha.11). Les neuf héros ont chacun 12 arts et 21 talents. [Lineages](Source/Sillage/Lineages.inl) déclare les rangs, [Signatures](Source/Sillage/Signatures.inl) applique les effets et [Team](Source/Sillage/Team.inl) isole les joueurs. [Signatures.cpp](QA/Signatures.cpp) vérifie le coffre, les points, les blessures, la reconnexion simulée et les renforts. [Disciplines](QA/Disciplines.cpp) examine les 2 097 152 masques de talents. [ClassDraft](QA/ClassDraft.cpp) teste les offres.
+[Changements depuis l’alpha.6](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.6...v2.0.0-alpha.12). Les neuf héros ont chacun 12 arts et 21 talents. [Lineages](Source/Sillage/Lineages.inl) déclare les rangs, [Signatures](Source/Sillage/Signatures.inl) applique les effets et [Team](Source/Sillage/Team.inl) isole les joueurs. [Signatures.cpp](QA/Signatures.cpp) vérifie le coffre, les points, les blessures, la reconnexion simulée et les renforts. [Disciplines](QA/Disciplines.cpp) examine les 2 097 152 masques de talents. [ClassDraft](QA/ClassDraft.cpp) teste les offres.
 
 ## Explorer l’alpha.6
 
-[Changements depuis l’alpha.5.5](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.5...v2.0.0-alpha.11). Un nouveau départ crée un marais étendu avec un ou deux donjons. [Wetlands](QA/Wetlands.cpp) compare les surfaces de collision sur 255 paires de plans. [Fen](QA/Fen.cpp) vérifie les trajets, les brasiers, les récompenses et les reconnexions. Le rendu du terrain se trouve dans [Wetlands.inl](Source/Sillage/Wetlands.inl).
+[Changements depuis l’alpha.5.5](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.5...v2.0.0-alpha.12). Un nouveau départ crée un marais étendu avec un ou deux donjons. [Wetlands](QA/Wetlands.cpp) compare les surfaces de collision sur 255 paires de plans. [Fen](QA/Fen.cpp) vérifie les trajets, les brasiers, les récompenses et les reconnexions. Le rendu du terrain se trouve dans [Wetlands.inl](Source/Sillage/Wetlands.inl).
 
 [Buildings](QA/Buildings.cpp) teste les maisons, les arches et les obstacles. [Roads](QA/Roads.cpp) vérifie sept rencontres de chemin par plan. [VaultStone](Source/Sillage/VaultStone.inl) dessine les salles souterraines. [Pressure](QA/Pressure.cpp) mesure la densité des combats et les intervalles entre les niveaux pour chaque taille de groupe.
 

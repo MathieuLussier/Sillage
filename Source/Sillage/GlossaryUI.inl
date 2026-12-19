@@ -1,9 +1,13 @@
 // These values describe the highlighted card before committing the pick.
 FString classTip(int a)const{
+    if(r.pilot==2&&(a==3||a==5))return lang(TEXT("Your volley marks for 1.45 s. With Stalk, the marking hit gains the Barbed arrows bonus."),TEXT("Votre volée marque pendant 1,45 s. Avec Traque, la flèche qui marque profite déjà de Barbelures."));
+    if(r.pilot==8&&a==3)return lang(TEXT("Use Shift before raising your army for the extra freeze and dodge recovery."),TEXT("Utilisez Maj avant de lever l’armée pour obtenir le gel et récupérer votre esquive."));
+    if(r.pilot==5&&a==10)return lang(TEXT("Strike twice during the window. The first hit marks, the next hits harder."),TEXT("Frappez deux fois pendant cet effet. Le premier coup marque, le suivant frappe plus fort."));
     if(a>=4){
         if(r.pilot==7&&a==4)return lang(TEXT("Gravecall can steal life from bleeding foes twice per second."),TEXT("Appel des tombes peut voler de la vie deux fois par seconde avec les plaies."));
-        const auto& partner=flight::Arts[r.pilot][a^1];
-        return FString(lang(TEXT("Also in this branch    /    "),TEXT("Dans cette branche    /    ")))+fr(partner.card.name);
+        const int other=flight::linkedOwned(r,a);
+        if(other>=0)return FString(lang(TEXT("Works with    /    "),TEXT("Se combine avec    /    ")))+fr(flight::Arts[r.pilot][other].card.name);
+        return lang(TEXT("Class art for this run. You can still learn other arts."),TEXT("Art de classe pour cette partie. Les autres arts restent accessibles."));
     }
     if(r.pilot==8&&a<2)return lang(TEXT("Four bones at most. With both arts, collect for shield or leave them for Shift."),TEXT("Quatre os au plus. Avec les deux arts, ramassez-les pour le bouclier ou gardez-les pour Maj."));
     if((r.pilot==0&&a==2)||(r.pilot==4&&!a)||(r.pilot==5&&!a)||(r.pilot==6&&a==2)||(r.pilot==8&&a==2)){
@@ -16,7 +20,7 @@ FString classTip(int a)const{
     if(r.pilot==3&&a==1)return lang(TEXT("Wait for enemies to close in before blinking away from the pack."),TEXT("Laissez la horde vous encercler puis téléportez-vous hors de sa portée."));
     if(r.pilot==7&&!a)return lang(TEXT("The second hit cannot spread again. Fight near two targets."),TEXT("Le deuxième impact ne se propage pas. Restez près de deux ennemis."));
     if(r.pilot==2&&!a)return lang(TEXT("Distance is checked at impact. Step back while the shot travels."),TEXT("La distance est mesurée à l’impact. Reculez pendant le trajet du projectile."));
-    return lang(TEXT("Personal effect. Both specializations can use it. Allies keep their own choices."),TEXT("Effet personnel. Les deux spécialisations peuvent en profiter. Chaque allié garde ses choix."));
+    return lang(TEXT("Personal effect. Any specialization can use it. Allies keep their own choices."),TEXT("Effet personnel. Toutes les spécialisations peuvent en profiter. Chaque allié garde ses choix."));
 }
 void glossary(int slot){
     using namespace flight;

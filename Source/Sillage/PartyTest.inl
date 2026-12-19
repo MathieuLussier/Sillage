@@ -6,7 +6,8 @@ double startedAt=0,combatAt=0,droppedAt=0;
 bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
 bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
 bool fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
-int fenSteps=0;
+int fenSteps=0,fenSkill=-1;
+bool fenLearned=false;
 bool effectsTrial=false,burstShot=false,iceShot=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
@@ -55,7 +56,7 @@ void TestEnd(){
     if(done)return;
     Log(TEXT("NETWORK ")+Net.error);
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
-    else if(fenTrial)Check(trialSeen&&fenSteps==14&&fenPaid&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
+    else if(fenTrial)Check(trialSeen&&fenSteps==14&&fenPaid&&fenLearned&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
     else if(guardianTrial)Check(entranceSeen&&lanesSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
     else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==1&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
@@ -415,8 +416,21 @@ void PartyTest(){
             Check(flight::wideFen(here)&&flight::encounterKind(here,0)==flight::DrownedBell&&Net.view.shield>0,
                   TEXT("Guest interaction on shared plan grants local protection"));
         }
+        if(fenPaid&&!fenLearned){
+            if(Net.view.reward&&flight::discovery(here)==flight::Discovery::Tale){
+                const int choice=c.seat%3;
+                if(fenSkill<0){
+                    fenSkill=Net.view.choice[choice];
+                    Check(int(c.round)==flight::handNumber(here),TEXT("Event hand token matches the seat"));
+                }
+                Net.Choose(choice);
+            }else if(fenSkill>=0&&Net.view.stack(fenSkill)==1){
+                fenLearned=true;
+                Check(flight::dealtDiscoveries(here)==1,TEXT("Personal event skill confirmed once"));
+            }else if(Net.view.reward&&fenSkill<0)Net.Choose(0);
+        }
         if(c.host&&now-combatAt>16.5){
-            Check(trialSeen&&fenSteps==14&&fenPaid,TEXT("host saw all bell phases and local receipt"));
+            Check(trialSeen&&fenSteps==14&&fenPaid&&fenLearned,TEXT("host saw all bell phases and local receipt"));
             LeaveParty();done=true;
         }
         return;

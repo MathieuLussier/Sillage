@@ -27,8 +27,12 @@ FString cardLink(int id)const{
     if(r.pilot==7&&a==4&&design(r.gear.pieces[0])==3)return lang(TEXT("Gravecall heals on bleed ticks."),TEXT("Appel des tombes soigne à chaque pulsation."));
     if(r.pilot==0&&a==3&&r.art(0))return lang(TEXT("Mirrorsteel parries also charge your blade."),TEXT("Les parades d’Acier miroir chargent la lame."));
     if(r.pilot==8&&a<2&&r.art(1-a))return lang(TEXT("Collect or detonate each bone once."),TEXT("Chaque os sert une fois, collecte ou explosion."));
-    const int other=partnerArt(r.pilot,a);
-    if(r.art(other))return FString(lang(TEXT("Pairs with "),TEXT("Se combine avec ")))+fr(Arts[r.pilot][other].card.name);
+    if(r.pilot==2&&(a==3||a==5)&&!r.art(4))
+        return lang(TEXT("Your volley marks for 1.45 s."),TEXT("Votre volée marque pendant 1,45 s."));
+    if(r.pilot==2&&(a==4||a==5)&&r.art(9-a))
+        return lang(TEXT("The marking shot gets the bonus."),TEXT("La flèche qui marque gagne le bonus."));
+    const int other=linkedOwned(r,a);
+    if(other>=0)return FString(lang(TEXT("Pairs with "),TEXT("Se combine avec ")))+fr(Arts[r.pilot][other].card.name);
     return {};
 }
 FString rankEffect(int id,bool upgrading=false)const{
@@ -221,7 +225,12 @@ void pendingPick(){
     const int count=r.choice[0]==r.choice[1]?1:r.choice[0]==r.choice[2]?2:3;
     const bool passive=r.gift==flight::Attunement;
     const bool regular=r.gift==flight::Normal&&!flight::overdrive(r);
-    const int levels=FMath::Max(1,r.level-r.act.offered+1);
+    const auto source=flight::discovery(r.act);
+    const int waiting=flight::threeBits(flight::outstanding(r.act));
+    const int levels=FMath::Max(1,r.level-r.act.offered+1+waiting);
+    const TCHAR* origin=source==flight::Discovery::Tale?lang(TEXT("Side quest"),TEXT("Quête annexe")):
+        source==flight::Discovery::Vault?lang(TEXT("Dungeon"),TEXT("Donjon")):
+        source==flight::Discovery::Hunt?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):nullptr;
     const float elapsed=u.time-u.offerAt;
     const float left=1266+x0,cy=707+y0,base=cy+59;
     const bool tab=tabFree()&&u.key==EKeys::Tab;
@@ -231,7 +240,9 @@ void pendingPick(){
         const float y=(u.time-u.completionAt<3.35f?140.f:105.f)-14*(1-FMath::SmoothStep(0.f,.28f,elapsed));
         tablet(555,y-31,490,62,opacity(ink,.94f*alpha),opacity(gilding,alpha));
         for(float x:{578.f,1022.f})star(x,y,13,opacity(gilding,alpha));
-        label(levels==1?FString(lang(TEXT("LEVEL "),TEXT("NIVEAU ")))+num(r.act.offered)+lang(TEXT("   /   New choice"),TEXT("   /   Nouveau choix")):
+        if(origin){
+            label(FString(origin)+lang(TEXT("   /   Bonus skill"),TEXT("   /   Compétence bonus")),800,y,27,opacity(jade,alpha),.5f,417);
+        }else label(levels==1?FString(lang(TEXT("LEVEL "),TEXT("NIVEAU ")))+num(r.act.offered)+lang(TEXT("   /   New choice"),TEXT("   /   Nouveau choix")):
             num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),800,y,27,opacity(gilding,alpha),.5f,417);
     }
     if(u.lobby.playing&&u.lobby.stale){
@@ -248,7 +259,7 @@ void pendingPick(){
         u.pickHover=over(left,base,310,41);
         tablet(left,base,310,41,ink,u.pickHover?jade:brass);
         label((tabFree()?FString(TEXT("Tab   ")):FString())+
-            lang(TEXT("Show upgrades"),TEXT("Voir les améliorations"))+TEXT("  (")+num(levels)+TEXT(")"),left+155,base+20,21,gilding,.5f,284);
+            (origin?origin:lang(TEXT("Show upgrades"),TEXT("Voir les améliorations")))+TEXT("  (")+num(levels)+TEXT(")"),left+155,base+20,21,gilding,.5f,284);
         if(u.pickHover&&click){u.pickOpen=true;u.compareHand=true;}
         return;
     }

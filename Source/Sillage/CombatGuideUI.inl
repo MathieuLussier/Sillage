@@ -123,8 +123,8 @@ void guideModes(){
         lang(TEXT("Only kills and completed objectives or events grant XP. Enemy HP and damage rise with team level, up to level 12."),
              TEXT("XP par élimination, objectif ou événement réussi. Les PV et dégâts ennemis suivent le niveau du groupe jusqu’au niveau 12.")),0,amber);
     guideEntry(1,lang(TEXT("M    /    Field map"),TEXT("M    /    Carte du terrain")),
-        lang(TEXT("Follow the gold trail on the map. Arches mark dungeons. Hover over a landmark for its name and distance."),
-             TEXT("Suivez le tracé doré sur la carte. Les arches indiquent les donjons. Survolez un lieu pour voir son nom et sa distance.")),1,jade);
+        lang(TEXT("Follow gold to advance. Arches mark dungeons. Claim an extra skill once each from a side quest, a mini-boss chest and a dungeon chest."),
+             TEXT("Suivez l’or. Les arches signalent les donjons. Gagnez un choix par catégorie en terminant une quête annexe et en ouvrant les coffres de mini-boss et de donjon.")),1,jade);
     guideEntry(2,lang(TEXT("Save and resume"),TEXT("Sauvegarder et reprendre")),
         lang(TEXT("In solo, save from Esc. In co-op, enable Host checkpoints in Settings before you host. Resume privately with the original party."),
              TEXT("En solo, sauvegardez via Échap. En coop, activez la sauvegarde de l’hôte dans Réglages avant de créer le salon. Reprenez en privé avec le même groupe.")),2,amber);

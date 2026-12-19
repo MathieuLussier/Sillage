@@ -34,7 +34,7 @@ static void match(Stats& stats,int hero,int players,int index,bool trained,bool 
             for(int i=0;i<players;++i){
                 party.view(i,view);
                 if(!view.dead)alive=true;
-                if(view.reward&&!view.dead)assert(party.pick(i,view.act.offered,0,true));
+                if(view.reward&&!view.dead)assert(party.pick(i,handNumber(view.act),0,true));
                 party.controls[i]=autopilot(view,i);
             }
             if(!alive)break;
@@ -61,11 +61,12 @@ static void report(const Stats& s){
     assert(!s.stalled);
 }
 int main(int argc,char** argv){
-    if(argc==2&&std::strcmp(argv[1],"ranger")==0){
+    if(argc==2&&(std::strcmp(argv[1],"ranger")==0||std::strcmp(argv[1],"legion")==0)){
+        const bool legionRun=std::strcmp(argv[1],"legion")==0;
         for(bool trained:{false,true}){
             Stats sample;
-            for(int n=0;n<54;++n)match(sample,2,1,n,trained);
-            std::printf("Ranger mastery %d ",trained?5:0);
+            for(int n=0;n<54;++n)match(sample,legionRun?8:2,1,n,trained);
+            std::printf("%s mastery %d ",legionRun?"Necromancer":"Ranger",trained?5:0);
             report(sample);
         }
         return 0;

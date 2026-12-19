@@ -163,6 +163,9 @@ extern const Text CommonTools[2];
 enum class CardRole { Attack, Defense, Mobility, Control, Support, Utility };
 CardRole cardRole(int hero,int id);
 int partnerArt(int hero,int art);
+bool linkedArts(int hero,int first,int second);
+int linkedOwned(const struct Run& hero,int art);
+int artAction(int hero,int art);
 inline bool rareCard(int id){return (id>=55&&id<NPerks)||(id>=NPerks+2&&id<NPerks+4)||(id>=NPerks+10&&id<ArtEnd)||id==QuickReprieve;}
 struct ArtDef {Text card;int amount[MaxRank];};
 extern const ArtDef Arts[NPilots][ClassCards];

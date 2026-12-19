@@ -128,7 +128,7 @@ void PartyTick(float dt){
     auto& c=ui.lobby;
     const bool playing=c.playing;
     flight::Input input;
-    if(playing&&!c.help&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
+    if(playing&&!c.help&&!c.secondsLeft&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
         input=Sample();input.cast=cast;input.dash=dash;input.skill=skill;
     }
     if(peerTest&&playing&&!c.help){
@@ -169,7 +169,13 @@ void PartyTick(float dt){
     }
     if(!c.playing)return;
     if(!playing||c.finished||!Net.view.reward||oldRound!=c.round)ui.pickOpen=false;
+    const bool council=Net.view.act.active&&Net.view.reward&&(c.participants&(1<<c.seat));
     if(c.finished||(!Net.view.act.active&&Net.view.reward)||Net.view.route.choosing)c.help=false;
+    if(council&&(!playing||ui.page!=Page::Draft||oldRound!=c.round)){
+        c.help=false;c.confirm=0;ui.inspectPowers=ui.partyGuide=false;
+        ui.termsOpen=ui.actChart=ui.trialPanel=false;
+        ui.last=Page::Play;ui.key=FKey();ui.compareHand=false;
+    }
     if(c.finished){
         if(!wasFinished){
             CreditParty();Save();InFlight=false;ui.noticeUntil=0;
@@ -199,8 +205,8 @@ void PartyTick(float dt){
     if(choosing&&!Net.view.reward&&(c.automatic&(1<<c.seat))){
         Notice(d.Options.french?TEXT("Délai écoulé • Choix automatique"):TEXT("Time up • Upgrade selected automatically"));
     }
-    if(!(c.help&&(ui.page==Page::Options||ui.page==Page::Keys)))
-        ui.page=Net.view.route.choosing?Page::Roads:(Net.view.reward&&!Net.view.act.active)?Page::Draft:Page::Play;
+    if(!(c.help&&(ui.page==Page::Options||ui.page==Page::Keys||ui.page==Page::Network)))
+        ui.page=Net.view.route.choosing?Page::Roads:(council||(Net.view.reward&&!Net.view.act.active))?Page::Draft:Page::Play;
     checkpoint+=dt;
     if(!Net.changed)return;
     CreditParty();

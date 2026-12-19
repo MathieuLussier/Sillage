@@ -11,7 +11,7 @@
 struct FOrchestre
 {
     static constexpr int SteamCue=50, PrisonCue=51, SoulCue=52;
-    static constexpr int LegacyCount=119, FileCount=225;
+    static constexpr int LegacyCount=119, FoeWarn=225, FoeFall=FoeWarn+15, FileCount=FoeFall+15;
     // Logical cue IDs drive budgets, independent of the selected recording.
     int LastTake[17]{},DarkCursor=0;
     float DarkLevel=0,Clatter=0,Room=1,Alert=0;
@@ -86,9 +86,17 @@ struct FOrchestre
     static bool Priority(int id){
         return id>=187||id==4||id==11||id==45||id==29||id==44||id==48||id==49||(id>=53&&id<=60)||id==75||id==77||id==86||id==117;
     }
+    static bool Footfall(int id){
+        return id==25||(id>=35&&id<=38)||id==46||id==82||id==116;
+    }
     void Fire(int id,float pitch=1,float gain=1,float pan=0)
     {
         if((!Bus&&!capture)||id<0||id>=FileCount||gain<=0||Files!=FileCount)return;
+        // Share the old warning and death budgets across species, but keep
+        // the timbre of the nearest speaker (including whole-wave kills).
+        const int actorSample=(id>=FoeWarn||(id>=61&&id<=68))?id:-1;
+        if(id>=FoeFall)id=2;
+        else if(id>=FoeWarn)id=118;
         constexpr float volume[]={.12f,.21f,.23f,.22f,.7f,.57f,.8f,.3f,.42f,.56f,.8f,.19f,.49f,.57f,.21f,.35f,.22f,.35f,.42f,.72f,0,0,0,0,0,.225f,.32f,.29f,.39f,.69f,.62f,.72f,.57f,.57f,.60f,
             .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.78f,.41f,.11f,.082f,.88f,.83f,
             .33f,.33f,.295f,
@@ -100,7 +108,7 @@ struct FOrchestre
         const bool extra=id>=187;
         if((id>=LegacyCount&&!extra)||id==189)return;
         const float scalar=extra?(id==187?.74f:id==188?.68f:.45f):volume[id];
-        const bool common=family>=0&&family!=14;
+        const bool common=family>=0&&family!=14&&family!=13;
         // Gate all kill timbres together. A full screen clear cannot drive
         // eight death cues, a critical, a pickup and every hit at once.
         if(family==10)id=2;
@@ -108,18 +116,19 @@ struct FOrchestre
         if(family==9)id=1;
         if(family==11)id=3;
         if(common&&gain<.075f)return;
-        const float trim=family==9?.61f:family==10?.51f:family==11?.75f:family==12?.39f:
-            family==13?.41f:family==14?.67f:family==16?.49f:id==47?.15f:
+        const float trim=family==9?.94f:family==10?.86f:family==11?.96f:family==12?.39f:
+            family==13?1.28f:family==14?.67f:family==16?.49f:id==47?.15f:
             id==35||id==46||id==82||id==116?.53f:id>=53&&id<=60?.76f:id==11?.85f:1.f;
         gain*=trim;
-        if(family>=0&&family<9){gain*=1.24f;pitch*=family==1?.89f:.96f;}
-        if(id>=98&&id<=115)gain*=1.14f;
-        if(family==10||family==9)pitch*=.89f;
+        if(family>=0&&family<9)gain*=1.47f;
+        if(family==9)pitch*=.94f;
         const bool fusion=id>=SteamCue&&id<=SoulCue;
         if(Cool[id]>0){
             // A batch of simultaneous hits can arrive farthest first. Keep the
             // nearest sound until mixing starts, then never interrupt its tail.
-            if(common||fusion||(id>=53&&id<=68))for(auto& v:Voices)if(v.id==id&&v.cursor==0&&v.gain<scalar*gain){
+            if(common||fusion||id==118||(id>=53&&id<=68))for(auto& v:Voices)if(v.id==id&&v.cursor==0&&v.gain<scalar*gain){
+                if(actorSample>=0)v.sample=actorSample;
+                else if(family==10)v.sample=Take(family);
                 v.gain=scalar*gain;v.pan=FMath::Clamp(pan,-.7f,.7f);break;
             }
             return;
@@ -128,7 +137,7 @@ struct FOrchestre
             int concurrent=0;
             for(const auto& v:Voices)concurrent+=Family(v.id)>=0&&v.id!=4;
             if(concurrent>=7||(Clatter>1.85f&&family>=9))return;
-            gain/=1+.45f*Clatter;
+            gain/=1+(family<9?.22f:.38f)*Clatter;
         }
         // Reserve headroom for danger signals, even in a group of four.
         const bool bed=(id>=35&&id<=42)||id==46||(id>=61&&id<=74)||id==116||id==118;
@@ -144,18 +153,19 @@ struct FOrchestre
         Cool[id]=extra?(id==187?4.f:.78f):id>=35?delays[id-35]:id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1||id==2?.065f:.042f;
         int sample=id;
         if(family>=0){
-            sample=Take(family);
+            sample=actorSample>=0?actorSample:Take(family);
             constexpr float gate[]={.158f,.175f,.143f,.18f,.17f,.14f,.173f,.18f,.193f,
-                                     .117f,.275f,.165f,.248f,.44f,.29f,.23f,.52f};
+                                     .102f,.35f,.165f,.248f,.32f,.29f,.23f,.52f};
             Cool[id]=gate[family];
             if(common)Clatter+=.18f;
         }
+        if(id==118&&actorSample>=0){sample=actorSample;Cool[id]=.45f;}
         if(id>=98&&id<=115)sample=194+id-98;
         if(id==47)sample=Take(15);
         // The same danger IDs and surface contacts keep their priority and
         // cooldowns even when a legacy electronic chirp is replaced.
         constexpr int accents[]={11,86,87,45,117,35,36,37,38,116,46,82};
-        static_assert(213+UE_ARRAY_COUNT(accents)==FileCount);
+        static_assert(213+UE_ARRAY_COUNT(accents)==FoeWarn);
         for(int i=0;i<int(UE_ARRAY_COUNT(accents));++i)if(id==accents[i])sample=213+i;
         if(Priority(id)&&gain>.16f)Alert=FMath::Max(Alert,id==187||id==188?.92f:.23f);
         const float drift=id==44||id==48||id==49?1.f:
@@ -166,13 +176,17 @@ struct FOrchestre
         if(sillage::probe::active)sillage::probe::Sound(id);
     }
     void Effect(const flight::Fx& event,const flight::Run& listener){
-        const float dx=event.p.x-listener.p.x,dy=event.p.y-listener.p.y;
         const int kind=event.kind;
+        // Currency flies from p to its recipient at b. Long-range kills
+        // should still give the collector audible confirmation.
+        const auto& source=kind==flight::ShardGain?event.b:event.p;
+        const float dx=source.x-listener.p.x,dy=source.y-listener.p.y;
         const bool danger=kind==flight::Alarm||kind==flight::Major;
         const float range=danger?30.f:kind==flight::Kill?20.f:17.f;
         const float gain=1.f-FMath::SmoothStep(3.f,range,FMath::Sqrt(dx*dx+dy*dy));
         int id=flight::cue(kind);
         if(kind==flight::Fire)id=89+FMath::Clamp(int(event.value),0,8);
+        if(kind==flight::Kill&&event.c.x>=1&&event.c.x<=15)id=FoeFall+int(event.c.x)-1;
         if(kind==flight::Kill&&event.c.x>=26&&event.c.x<=33)id=61+int(event.c.x)-26;
         if(kind==flight::FrostBreak)id=43;
         if(kind==flight::SteamBurst)id=SteamCue;
@@ -191,7 +205,9 @@ struct FOrchestre
         if(kind==flight::Major||(kind==flight::Pulse&&event.c.x>=15))id=87;
         if(kind==flight::ShardGain)id=88;
         const bool other=kind==flight::Fire&&(dx*dx+dy*dy>1.35f||event.value!=listener.pilot);
-        if(id>=0)Fire(id,1,gain*(other?.51f:danger?1.18f:1.f),dy/15);
+        const bool partner=(kind==flight::PowerCast||(kind==flight::PowerWave&&event.c.y<0))
+                           &&(hero!=listener.pilot||dx*dx+dy*dy>1.35f);
+        if(id>=0)Fire(id,1,gain*(other?.56f:partner?.63f:danger?1.18f:1.f),dy/15);
     }
     // Apply one gain to the complete stereo mix, including ambience and menu sounds.
     static int16 OutputSample(float sample, float gain)
@@ -204,6 +220,14 @@ struct FOrchestre
     {
         if((!Bus&&!capture)||Files!=FileCount)return;
         for(auto& t:Cool) t-=dt;
+        // During a personal draft the network still advances. Discard new
+        // landings before mixing and release any audible tails in 4 ms.
+        if(paused)for(int j=Voices.Num()-1;j>=0;--j){
+            auto& v=Voices[j];
+            if(!Footfall(v.id))continue;
+            Cool[v.id]=0;
+            if(v.cursor==0)Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
+        }
         Alert=FMath::Max(0.f,Alert-dt);
         Clatter=FMath::Max(0.f,Clatter-dt*2.05f);
         bool dark=false;
@@ -309,7 +333,8 @@ struct FOrchestre
                 const auto* data=pcm[v.sample];
                 const float frac=v.cursor-frame;
                 // Interpolation avoids the sharp edge of nearest-neighbour transposition.
-                const float level=fx*v.gain*(Priority(v.id)?1.f:Room)*
+                const bool hush=paused&&Footfall(v.id);
+                const float level=fx*v.gain*(hush?1.f-i/128.f:1.f)*(Priority(v.id)?1.f:Room)*
                     (v.id>=SteamCue&&v.id<=SoulCue?FusionGain:1.f);
                 const float left=data[phase]+frac*(data[next]-data[phase]);
                 const float right=data[phase+1]+frac*(data[next+1]-data[phase+1]);
@@ -318,7 +343,7 @@ struct FOrchestre
                 l+=v.bodyL*level*(1-v.pan);
                 rr+=v.bodyR*level*(1+v.pan);
                 v.cursor+=v.pitch;
-                if(v.cursor>=lengths[v.sample]) Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
+                if((hush&&i>=127)||v.cursor>=lengths[v.sample]) Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
             }
             // Ramp over at most 10 ms at 32 kHz to avoid a click on mute.
             MasterGain+=FMath::Clamp(target-MasterGain,-1.f/320,1.f/320);

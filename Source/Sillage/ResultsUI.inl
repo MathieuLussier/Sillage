@@ -71,12 +71,6 @@ void actResults(){
     }
     label(FString(won?lang(TEXT("Gear recovered"),TEXT("Butin ramené")):
         lang(TEXT("Gear lost"),TEXT("Butin perdu")))+TEXT("    /    ")+num(finds),100,582,25,accent,0,475);
-    if(won){
-        const auto charm=flight::treasure(r.seed,4,r.act.seat,r.route.tier,3);
-        label(FString(lang(TEXT("Guardian bonus   •   "),TEXT("Bonus du gardien   •   ")))+
-            gearName(flight::design(charm)-1)+TEXT("    /    ")+rarity(flight::grade(charm)),
-            1498,582,23,rarityColor(flight::grade(charm)),1,767);
-    }
     int hover=0,position=0;
     float hoverX=0;
     for(int i=1;i<flight::SiteCount;++i){
@@ -168,25 +162,40 @@ void results(){
 FString shiftKey()const{return lang(TEXT("SHIFT"),TEXT("MAJ"));}
 void partyHelp(){
     auto& c=u.lobby;
-    tablet(395,201,810,490,opacity(ink,.97f),brass);
-    title(lang(TEXT("Party"),TEXT("Groupe")),800,266,41,pearl,.5f);
-    label(lang(TEXT("Combat continues online"),TEXT("Le combat continue en ligne")),800,317,23,amber,.5f);
-    controlCard(454,350);
-    label(lang(TEXT("E    Hold near a fallen ally for 2 s to revive them"),TEXT("E    Maintiens 2 s près d’un allié à terre pour le ranimer")),800,540,23,jade,.5f,700);
-    inspectButton(395,713,398);
-    if(link(807,713,398,lang(TEXT("G    Combat Guide"),TEXT("G    Art du combat")))||u.key==EKeys::G){
-        u.partyGuide=true;u.guideSection=0;u.sound=2;c.confirm=0;
+    tablet(323,52,954,796,opacity(ink,.982f),brass);
+    title(lang(TEXT("Party"),TEXT("Groupe")),800,114,42,pearl,.5f);
+    label(lang(TEXT("Combat continues online"),TEXT("Le combat continue en ligne")),800,157,23,amber,.5f);
+    controlCard(454,191);
+    label(lang(TEXT("Hold E near a fallen ally for 2 s to revive them"),TEXT("Maintiens E deux secondes près d’un allié à terre pour le ranimer")),800,380,22,jade,.5f,810);
+    box(384,417,832,1,brass);
+    inspectButton(383,444,405);
+    if(link(812,444,405,lang(TEXT("G    Combat Guide"),TEXT("G    Art du combat")))||u.key==EKeys::G){
+        u.partyGuide=true;u.guideSection=0;u.sound=2;c.confirm=0;return;
     }
-    if(link(603,778,394,SKY_TEXT("Réglages"))||u.key==EKeys::O){
+    if(link(383,513,405,FString(TEXT("O    "))+SKY_TEXT("Réglages"))||u.key==EKeys::O){
         u.back=Page::Play;c.confirm=0;set(Page::Options);return;
     }
+    if(link(812,513,405,lang(TEXT("K    Key bindings"),TEXT("K    Commandes")))||u.key==EKeys::K){
+        u.back=Page::Play;c.confirm=0;set(Page::Keys);return;
+    }
+    if(r.act.active){
+        const bool help=link(383,582,405,lang(TEXT("F1    Glossary"),TEXT("F1    Lexique")))||u.key==EKeys::F1;
+        const bool debug=link(812,582,405,lang(TEXT("F8    Playtest settings"),TEXT("F8    Réglages de test")))||u.key==EKeys::F8;
+        if(help||debug){
+            c.help=false;c.confirm=0;u.termsOpen=help;u.trialPanel=debug;u.actChart=false;u.sound=1;return;
+        }
+    }
+    box(384,666,832,1,brass);
     nav(2);
-    if(button(0,lang(TEXT("Resume"),TEXT("Reprendre")),452,592,312,58)){
-        c.help=false;c.confirm=0;
+    if(button(0,lang(TEXT("Resume"),TEXT("Reprendre")),383,703,405,62)){
+        c.help=false;c.confirm=0;u.focus=0;return;
     }
     const auto* leave=c.confirm>u.time?lang(TEXT("Confirm departure"),TEXT("Confirmer le départ")):
         c.host?lang(TEXT("End session"),TEXT("Fermer la session")):lang(TEXT("Leave party"),TEXT("Quitter le groupe"));
-    if(button(1,leave,804,592,344,58,true,ember)){
+    if(c.confirm>u.time)
+        label(c.host?lang(TEXT("This ends the game for everyone."),TEXT("Le départ de l’hôte met fin à la partie pour tous.")):
+            lang(TEXT("Press Esc to stay."),TEXT("Échap pour rester.")),800,801,21,ember,.5f,812);
+    if(button(1,leave,812,703,405,62,true,ember)){
         if(c.confirm>u.time)request(Action::Leave);
         else c.confirm=u.time+3;
     }

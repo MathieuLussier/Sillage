@@ -139,6 +139,36 @@ void FWindStage::Wetlands(const flight::Run& r){
     }
 
 
+    // Broad fluted bark under the crown. The first ring disappears below
+    // the waterline and the last one ends inside the original crooked trunk.
+    // Bake this into the ground batch instead of piling spikes at the roots.
+    auto flareRoot=[&](FVector root,float yaw,float size,bool cedar,bool sick){
+        constexpr int facets=10;
+        const auto facing=spin(yaw);
+        const auto start=vertices.Num();
+        const auto tone=sick?ink(0x604139):ink(0x79513a);
+        for(int ring=0;ring<4;++ring){
+            constexpr float height[]={-.28f,.34f,1.01f,2.12f};
+            constexpr float width[]={1.05f,.84f,.59f,.26f};
+            constexpr float rise[]={.54f,.76f,1.f,.64f};
+            const auto lean=cedar?FVector(.255,-.12,0):FVector(-.22,.095,0);
+            for(int j=0;j<facets;++j){
+                const float angle=UE_TWO_PI*j/facets+.071f*ring;
+                const float radius=width[ring]*(j%2?1.f:1.28f-.055f*ring);
+                const auto radialPoint=facing.RotateVector(radial(angle,radius)+lean*(height[ring]/2.12));
+                const auto world=root+(radialPoint+up*height[ring])*size;
+                vertices.Add(world*100);
+                const float light=.77f-.24f*float(radialPoint.X)+(j%2?-.13f:.13f);
+                const auto color=ring==1&&j%3==0?ink(0x626338):tone;
+                pigments.Add((color*(rise[ring]*light)).ToFColor(false));
+                uv.Emplace(j*.21f,height[ring]*.48f);
+                if(ring){
+                    const int a=start+(ring-1)*facets+j,b=start+(ring-1)*facets+(j+1)%facets;
+                    indices.Append({a,b,a+facets,b,b+facets,a+facets});
+                }
+            }
+        }
+    };
     // Keep the projected crown outside the playable surface. A low root
     // gets the near bank, tall trees lean away from the hero on the far bank.
     const C pool=ink(0x122535),lichen=ink(0x8ea465),wood=ink(0x71514a);
@@ -162,29 +192,22 @@ void FWindStage::Wetlands(const flight::Run& r){
             const bool tall=chance(.63f);
             const C hue=orchard?ink(0xe3ab8e):chance(.36f)?ink(0xb4e6ff):ink(0x9ac2cd);
             if(wide){
-                constexpr int tones[]={0xc6b36b,0xabc16c,0x9f6e64,0xd98453,0x8f9678,0x976c8d};
+                constexpr int tones[]={0xe6cb91,0xc2df92,0xc78c78,0xdd905f,0xbcb997,0xb18a99};
                 // Blight moves in patches across the forest, thickening
                 // towards the broken crown. Its signature is three twisted
                 // thorns and a sick green seam in the bark.
                 const float rotField=noise(.063f*p.X,.071f*p.Y)+.24f*noise(.22f*p.X,.22f*p.Y);
                 const bool burnt=biome==Peat||biome==Heart||rotField>(biome==Weald?-.05f:.11f);
                 const bool sick=burnt&&chance(.84f);
-                Show(sick?Snag:tall?MarshCedar:Willow,p,scale,ink(tones[biome]),ink(0x080d0a),rot);
+                const float depth=FMath::SmoothStep(8.f,22.f,-d);
+                const auto haze=FMath::Lerp(ink(0x080d0a),ink(0x223634),depth);
+                Show(sick?Snag:tall?MarshCedar:Willow,p,scale,ink(tones[biome])*(1.f-.57f*depth),haze,rot);
                 if(d> -9.f){
-                    // Low buttress roots taper into the mud, wholly off the road.
-                    for(int j=0;j<(quality?4:2);++j){
-                        const float az=yaw*.0174533f+j*2.4f;
-                        const auto a=p+up*(.85*scale);
-                        const auto elbow=p+radial(az,.55f*scale)+up*(.24*scale);
-                        const auto toe=p+radial(az+.24f,1.16f*scale)-up*(.07*scale);
-                        auto buttress=[&](FVector start,FVector end,double width){
-                            const auto axis=end-start;
-                            Show(Bolt,(start+end)*.5,FVector(width,width*.83,axis.Size()*.69),
-                                sick?ink(0x634042):ink(0x765338),black,FRotationMatrix::MakeFromZ(axis).Rotator());
-                        };
-                        buttress(a,elbow,.266*scale);
-                        buttress(elbow,toe,.156*scale);
-                    }
+                    flareRoot(p,yaw,scale,tall&&!sick,sick);
+                    // Broken canopy shadows, aligned with the character
+                    // shadows. Never change the height or collision field.
+                    shadeBank(p+FVector(2.8,1.1,0)*scale,4.6f*scale,1.78f*scale,.3f);
+                    if(!sick)shadeBank(p+FVector(5.12,2.04,0)*scale,3.4f*scale,2.73f*scale,.27f);
                 }
                 if(sick&&d> -11.f){
                     Show(Briar,p+up*.27*scale,FVector(.77,.65,.71)*scale,ink(0x9a786c),ink(0x050f06),rot);
@@ -227,7 +250,8 @@ void FWindStage::Wetlands(const flight::Run& r){
             if(quality&&chance(.3f))Show(Needle,p+up*.077,FVector(.095,.68,1),ink(wide?0x808542:0x4b9993),black,spin(3));
         }else if(d<1.22f){
             const auto stone=foot-up*.33;
-            Show(Grave,stone,FVector(.85,.67,.53)*scale,ink(0x79817c),ink(0x0d1523),rot);
+            if(!wide||biome==Abbey||biome==Heart)
+                Show(Grave,stone,FVector(.85,.67,.53)*scale,ink(0x79817c),ink(0x0d1523),rot);
             if(wide)bankLife.Add({foot-up*.2,scale*1.19f,yaw,Reed});
             else Show(chance(.48f)?MarshRush:FenStalk,foot-up*.2,scale*1.19,silk,black,rot);
             if(chance(.42f)){
@@ -333,7 +357,7 @@ void FWindStage::Wetlands(const flight::Run& r){
         const bool open=dungeon(r.act,site);
         const auto end=pt(map.sites[site].p);
         if(!open){
-            for(int j=0;j<7;++j)Show(MarshRoot,end+radial(j*.86f,4.2f)-up*.19,1.03,silk,black,spin(j*41));
+            for(int j=0;j<7;++j)Show(MarshRush,end+radial(j*.86f,twinsDen(r.act)?12.f:4.2f)-up*.16,.84,silk,black,spin(j*41));
             continue;
         }
         portal(jamb+2,MarshGate,1.1,-.11);jamb+=4;

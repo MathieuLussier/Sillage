@@ -155,6 +155,35 @@ struct FLedger
 {
     FVoyage Data;
     FString Folder;
+    flight::TalentBuilds Builds;
+    struct Presets {
+        uint32 Format=0x314c4154; // TAL1
+        flight::TalentBuilds Trees;
+        uint32 Checksum=0;
+        uint32 Hash()const{return FCrc::MemCrc32(this,sizeof(Presets)-sizeof(Checksum));}
+    };
+    static_assert(sizeof(Presets)==8+4*flight::NPilots*flight::TalentBuilds::Count);
+    FString BuildPath()const{return Folder/TEXT("Talents.sav");}
+    void ReadBuilds(){
+        Builds={};
+        if(IFileManager::Get().FileSize(*BuildPath())!=int64(sizeof(Presets)))return;
+        TArray<uint8> raw;
+        if(!FFileHelper::LoadFileToArray(raw,*BuildPath())||raw.Num()!=int32(sizeof(Presets)))return;
+        Presets file;
+        FMemory::Memcpy(&file,raw.GetData(),sizeof(file));
+        if(file.Format==0x314c4154&&file.Checksum==file.Hash()&&file.Trees.sound())Builds=file.Trees;
+    }
+    bool StoreBuild(const flight::Profile& profile,int hero,int slot){
+        Presets file;
+        file.Trees=Builds;
+        if(!file.Trees.store(profile,hero,slot)||!file.Trees.sound())return false;
+        file.Checksum=file.Hash();
+        const FString dest=BuildPath(),tmp=dest+TEXT(".tmp");
+        auto bytes=MakeArrayView(reinterpret_cast<const uint8*>(&file),int32(sizeof(file)));
+        if(!FFileHelper::SaveArrayToFile(bytes,*tmp)||!IFileManager::Get().Move(*dest,*tmp,true,false,false,true))return false;
+        Builds=file.Trees;
+        return true;
+    }
     int32 BadCopies=0;
     FString Path(int n) const { return Folder/(n ? TEXT("A.sav"):TEXT("B.sav")); }
     bool Open(bool QA)
@@ -165,6 +194,7 @@ struct FLedger
         int32 slot=0;
         if(QA&&FParse::Value(FCommandLine::Get(),TEXT("CoopTest="),slot))Folder/=FString::Printf(TEXT("Peer%d"),slot);
         IFileManager::Get().MakeDirectory(*Folder,true);
+        ReadBuilds();
         for(int i=0;i<2;++i)
         {
             FString file=Path(i);

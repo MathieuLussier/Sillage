@@ -87,7 +87,7 @@ FString pieceEffect(int id,bool leg=false)const{
     const TCHAR* lines[]={
         lang(TEXT("Every 4th weapon hit ignites foes within {n} m for 3s."),TEXT("Chaque 4e coup embrase sur {n} m pendant 3 s.")),
         lang(TEXT("Every 4th weapon hit chills foes within {n} m for 2s."),TEXT("Chaque 4e coup givre sur {n} m pendant 2 s.")),
-        lang(TEXT("7 hits call {n} for 4s (2s CD). Bleed heals 1 HP per beat, 2 at legendary."),TEXT("7 coups appellent {n} pour 4 s (délai 2 s). Plaies : +1 PV par pulsation, 2 au rang légendaire.")),
+        lang(TEXT("7 hits summon {n} for 4s. Cooldown 2s. Reaper bleed restores 1 HP per tick, 2 at legendary."),TEXT("7 coups invoquent {n} pour 4 s. Délai 2 s. Plaies de la Faucheuse, +1 PV par pulsation, 2 au rang légendaire.")),
         lang(TEXT("Critical shots call {n} for 23 damage each. Cooldown 1.5s."),TEXT("Un tir critique lance {n} de 23 dégâts. Délai 1,5 s.")),
         lang(TEXT("Critical shots grant {n} shield. Cooldown 2s."),TEXT("Un tir critique donne {n} de bouclier. Délai 2 s.")),
         lang(TEXT("Beyond 7 m, your projectiles mark foes for {n}s."),TEXT("Au-delà de 7 m, vos tirs marquent les ennemis pendant {n} s.")),
@@ -111,10 +111,13 @@ FString pieceEffect(int id,bool leg=false)const{
     if(id==3)countText+=leg?lang(TEXT(" lightning bolts"),TEXT(" éclairs")):lang(TEXT(" lightning bolt"),TEXT(" éclair"));
     return FString(lines[id]).Replace(TEXT("{n}"),*countText);
 }
-FString gearBonus(int slot,int value){
-    const TCHAR* bonus[]={lang(TEXT("% damage"),TEXT(" % de dégâts")),lang(TEXT("% critical chance"),TEXT(" % de critique")),lang(TEXT("% defense"),TEXT(" % de défense")),
-        lang(TEXT("% speed"),TEXT(" % de vitesse")),lang(TEXT("% attack speed"),TEXT(" % de cadence")),lang(TEXT("% cooldown"),TEXT(" % de recharge"))};
-    return FString(slot==5?TEXT("−"):TEXT("+"))+(slot==1?decimal(value*.5f):num(value))+bonus[slot];
+FString gearBonus(int slot,int value,int cap=0){
+    const TCHAR* bonus[]={lang(TEXT("% damage"),TEXT(" % de dégâts")),lang(TEXT(" pts crit chance"),TEXT(" pts de chance de critique")),lang(TEXT("% damage taken"),TEXT(" % de dégâts reçus")),
+        lang(TEXT("% move speed"),TEXT(" % de vitesse de marche")),lang(TEXT("% attack speed"),TEXT(" % de cadence")),lang(TEXT("% power cooldown"),TEXT(" % de recharge du pouvoir"))};
+    const FString sign=slot==5||slot==2?TEXT("−"):TEXT("+");
+    FString result=sign+(slot==1?decimal(value*.5f):num(value))+bonus[slot];
+    if(cap)result+=FString(lang(TEXT("    •    Max "),TEXT("    •    Max. ")))+sign+(slot==1?decimal(cap*.5f)+TEXT(" pts"):num(cap)+TEXT("%"));
+    return result;
 }
 void slotBadge(float x,float y,float size,int kind,Color tone){
     ring(x,y,size,opacity(tone,.6f),32,0,1.4f);
@@ -192,43 +195,77 @@ void fitting(float x,float y,int hero){
     diamond(x,y+10,36,deep);weapon(x,y+10,25,hero,worn.pieces[0]?rarityColor(flight::grade(worn.pieces[0])):amber);
     if(worn.pieces[5])diamond(x,y-29,7,rarityColor(flight::grade(worn.pieces[5])));
 }
+void achievements(){
+    backdrop();
+    top(lang(TEXT("Achievements"),TEXT("Succès")));
+    int ids[flight::NGoals],count=0;
+    for(int i=0;i<flight::NGoals;++i)if(actGoals&(1u<<i))ids[count++]=i;
+    if(age==0||u.focus<0||u.focus>=count)focus(0);
+    nav(count,3);
+    label(FString(actTitle())+TEXT("     •     ")+num(FMath::CountBits(p.goals&actGoals))+TEXT(" / ")+num(count),1505,158,27,jade,1,730);
+    for(int i=0;i<count;++i){
+        const float x=87+314.f*(i%3),y=245+77.f*(i/3);
+        if(hit(x,y,303,67))focus(i);
+        const bool on=selected(i,x,y,303,67),earned=(p.goals&(1u<<ids[i]))!=0;
+        const Color tone=earned?jade:on?amber:fog;
+        tablet(x,y,303,67,on?azure:deep,on?amber:earned?jade:brass);
+        if(earned)star(x+30,y+33,16,tone);
+        else ring(x+30,y+33,12,brass,6);
+        label(fr(flight::Goals[ids[i]].name),x+57,y+34,23,tone,0,232);
+    }
+    const int id=ids[u.focus];
+    const bool earned=(p.goals&(1u<<id))!=0;
+    tablet(1043,245,469,279,deep,brass);
+    label(earned?SKY_TEXT("ACCOMPLI"):SKY_TEXT("OBJECTIF"),1277,284,20,earned?jade:amber,.5f);
+    title(fr(flight::Goals[id].name),1277,337,33,pearl,.5f,411);
+    paragraph(id==5?FString(lang(TEXT("Light the first beacon."),TEXT("Allumez le premier relais."))):fr(flight::Goals[id].desc),
+        1277,400,23,404,fog,.5f);
+    const bool owned=(u.trophies&1)!=0;
+    tablet(1043,543,469,231,deep,brass);
+    medallion(1098,597,29,3,owned?jade:brass);
+    title(lang(TEXT("Heartwood"),TEXT("Cœur de sève")),1149,597,28,pearl,0,319);
+    label(lang(TEXT("Each dodge restores 3 HP."),TEXT("Chaque esquive rend 3 PV.")),1277,647,22,jade,.5f,420);
+    if(owned){
+        if(link(1076,692,403,u.charm==1?lang(TEXT("Enter    Remove"),TEXT("Entrée    Retirer")):lang(TEXT("Enter    Equip"),TEXT("Entrée    Équiper")))||accept)request(Action::Charm,0);
+    }else label(lang(TEXT("Defeat the guardian to unlock"),TEXT("Battez le gardien pour le débloquer")),1277,717,21,amber,.5f,428);
+    label(SKY_TEXT("+ 5 éclats par succès"),562,838,22,amber,.5f,452);
+    label(lang(TEXT("Equipment changes apply to new runs."),TEXT("Équipement modifié pour les nouvelles parties.")),1505,838,21,fog,1,622);
+    if(back()||u.key==EKeys::H)set(Page::Home);
+}
 void arsenal(){
     using namespace flight;
     const auto& bag=u.collection.rack;
     const auto worn=u.collection.worn();
     if(age==0){
         u.salvage=u.dragCell=u.previousCell=-1;u.vaultTab=u.market?2:0;u.market=false;
-        u.selectedItem=0;u.shelfPage=0;u.shopPos=0;
+        u.selectedItem=0;u.shelfPage=0;u.shopPos=0;u.batch={};u.batching=false;
         for(int i=0;i<bag.capacity();++i)if(bag.at(i).piece&&bag.at(i).index+1==bag.last){u.selectedItem=i;u.shelfPage=i/16;}
     }
     int page=u.vaultTab;
-    if(u.key==EKeys::Tab)page=(page+1)%4;
+    if(u.key==EKeys::Tab)page=page==2?0:2;
     if(hit(417,104,315,49))page=0;
-    if(hit(743,104,165,49))page=1;
-    if(hit(921,104,267,49))page=2;
-    if(hit(1198,104,310,49))page=3;
-    if(page!=u.vaultTab){u.dragCell=-1;u.vaultTab=page;u.focus=page==3?FMath::Max(0,u.charm-1):FMath::Max(0,u.collection.latest);u.salvage=-1;}
-    if(page==1)armory();
-    else{backdrop();top(lang(TEXT("Armory"),TEXT("Armurerie")),true,page==3);}
+    if(hit(743,104,267,49))page=2;
+    if(page!=u.vaultTab){u.dragCell=-1;u.vaultTab=page;u.salvage=-1;u.batching=false;u.batch={};}
+    backdrop();top(lang(TEXT("Armory"),TEXT("Armurerie")),true,false);
     auto tab=[&](float x,float w,int j,const TCHAR* name){
         const bool sel=page==j;
         tablet(x,104,w,49,sel?azure:deep,sel||over(x,104,w,49)?jade:brass);
         label(name,x+w/2,129,23,sel?jade:pearl,.5f,w-20);
     };
     tab(417,315,0,lang(TEXT("Equipment & vault"),TEXT("Équipement et coffre")));
-    tab(743,165,1,lang(TEXT("Enchant"),TEXT("Enchant.")));
-    tab(921,267,2,stationLabel(haven::Vendor));
-    tab(1198,310,3,lang(TEXT("Trophies"),TEXT("Trophées")));
-    if(page==1)return;
-    if(page==3){trophyPage();return;}
+    tab(743,267,2,stationLabel(haven::Vendor));
     const bool shop=page==2;
+    if(!shop&&(link(1050,104,459,u.batching?lang(TEXT("B    Cancel selection"),TEXT("B    Annuler la sélection")):
+            lang(TEXT("B    Dismantle several items"),TEXT("B    Démanteler plusieurs objets")))||u.key==EKeys::B)){
+        u.batching=!u.batching;u.batch={};u.dragCell=u.previousCell=u.salvage=-1;
+    }
     const int64 stamp=FDateTime::UtcNow().ToUnixTimestamp();
     const uint32 hour=uint32(stamp/3600);
     const int atPage=u.shelfPage=FMath::Clamp(u.shelfPage,0,int(bag.pages)-1);
     int& sel=u.selectedItem;
     if(sel<0||(sel>=bag.capacity()&&sel<160)||sel>=166)sel=0;
     if(shop)u.shopPos=(u.shopPos+6+dx+2*dy)%6;
-    else if(dx||dy){int cursor=((sel>=160?sel-144:sel%16)+22+dx+4*dy)%22;sel=cursor>=16?144+cursor:atPage*16+cursor;u.salvage=-1;}
+    else if(dx||dy){const int cells=u.batching?16:22;int cursor=((sel>=160?sel-144:sel%16)+cells+dx+4*dy)%cells;sel=cursor>=16?144+cursor:atPage*16+cursor;u.salvage=-1;}
     auto go=[&](int j){
         u.shelfPage=(j+bag.pages)%bag.pages;
         if(u.dragCell<0)sel=u.shelfPage*16;
@@ -237,6 +274,10 @@ void arsenal(){
     if(!shop){
         if(u.key==EKeys::PageUp)go(atPage-1);
         if(u.key==EKeys::PageDown)go(atPage+1);
+        if(u.batching){
+            if(sel>=160)sel=u.shelfPage*16;
+            if(accept&&!u.batch.toggle(bag,sel))u.sound=3;
+        }
     }
     int hovered=-1;
     bool twice=false;
@@ -248,11 +289,16 @@ void arsenal(){
         const bool selected=stock?pos==u.shopPos:!shop&&id==sel;
         const auto hue=item.piece?rarityColor(grade(item.piece)):fog;
         const bool target=u.dragCell>=0&&id>=160&&id<166&&gearSlotOf(bag.at(u.dragCell).index)==slot;
-        tablet(x,y,w,h,selected?azure:deep,target?jade:selected?amber:hot?pearl:opacity(hue,item.piece?.55f:.24f));
+        if(u.batching&&id<160&&click&&hot){
+            sel=id;
+            if(!u.batch.toggle(bag,id))u.sound=3;
+        }
+        const bool marked=u.batching&&id<160&&u.batch.selected[id].piece;
+        tablet(x,y,w,h,marked?opacity(ember,.36f):selected?azure:deep,target||marked?jade:selected?amber:hot?pearl:opacity(hue,item.piece?.55f:.24f));
         if(hot){
             hovered=id;
             if(click&&stock)u.shopPos=pos;
-            if(click&&!stock&&!shop){
+            if(click&&!stock&&!shop&&!u.batching){
                 twice=u.previousCell==id&&u.time-u.clickedAt<.33f;
                 if(sel!=id)u.salvage=-1;
                 sel=id;u.previousCell=twice?-1:id;u.clickedAt=u.time;
@@ -262,6 +308,10 @@ void arsenal(){
         }
         const float bx=x+w*.5f,by=y+h*.5f;
         if(item.piece){
+            if(marked){
+                line({x+w-28,y+15},{x+w-21,y+22},jade,3);
+                line({x+w-21,y+22},{x+w-9,y+8},jade,3);
+            }
             fade(x+6,y+6,w-12,h-12,opacity(hue,.015f),opacity(hue,.15f),true);
             slotBadge(bx,by-(stock?14:3),stock?19:23,gearSlotOf(item.index),hue);
             const int stars=1+grade(item.piece);
@@ -277,10 +327,10 @@ void arsenal(){
     tablet(81,243,459,494,opacity(deep,.72f),brass);
     fitting(310,473,hero);
     for(int i=0;i<6;++i)tile(160+i,98+(i/3)*336,267+(i%3)*150,89,99,i);
-    label(lang(TEXT("Equipped"),TEXT("Équipé")),310,655,22,jade,.5f,220);
     int equipped=0;
     for(auto part:worn.pieces)equipped+=part!=0;
-    label(num(equipped)+TEXT(" / 6"),310,691,24,amber,.5f,210);
+    label(FString(lang(TEXT("Equipped   "),TEXT("Équipé   ")))+num(equipped)+TEXT(" / 6"),310,634,22,jade,.5f,220);
+    label(lang(TEXT("Shared gear"),TEXT("Objets partagés")),310,668,19,fog,.5f,219);
     if(shop){
         label(stationLabel(haven::Vendor),782,212,26,amber,.5f,418);
         for(int i=0;i<6;++i)tile(170+i,571+(i%2)*214,248+(i/2)*130,204,119,i);
@@ -298,7 +348,7 @@ void arsenal(){
             label(num(i+1),x+19,677,20,i==u.shelfPage?jade:fog,.5f);
             if(hot&&(click||u.dragCell>=0))go(i);
         }
-        if(bag.pagePrice()){
+        if(!u.batching&&bag.pagePrice()){
             const auto fee=FString(lang(TEXT("+16 slots    •    "),TEXT("+16 places    •    ")))+num(bag.pagePrice())+lang(TEXT(" shards"),TEXT(" éclats"));
             if(p.coins>=bag.pagePrice()){if(link(586,706,390,fee)||u.key==EKeys::N)request(Action::Smith,1);}
             else label(fee,781,730,21,fog,.5f);
@@ -308,15 +358,42 @@ void arsenal(){
         sel=16*u.shelfPage;u.salvage=-1;
     }
     const auto item=shop?Arsenal::stock(hour,u.shopPos):bag.at(sel);
+    const int synergy=item.index==Reliquary?8:item.index==2?7:item.index==5?2:-1;
+    if(item.piece&&synergy>=0){
+        const int art=synergy==8?0:synergy==7?4:3;
+        FString pairing=fr(Pilots[synergy].name)+TEXT("   •   ")+fr(Arts[synergy][art].card.name);
+        if(synergy==8)pairing+=TEXT(" / ")+fr(Arts[8][1].card.name);
+        label(pairing,310,711,20,hero==synergy?jade:amber,.5f,434);
+    }else if(item.piece&&gearSlotOf(item.index)<=1){
+        label(lang(TEXT("Only direct shots trigger this effect."),TEXT("Seuls les tirs directs déclenchent cet effet.")),310,711,20,fog,.5f,434);
+    }else label(lang(TEXT("All heroes can wear this gear."),TEXT("Tous les héros peuvent porter ces objets.")),310,711,20,fog,.5f,434);
     tablet(1020,198,498,559,deep,brass);
     auto transfer=[&](int a,int b){u.moveFrom=a;u.moveTo=b;u.salvage=-1;request(Action::Smith,0);};
-    if(item.piece){
+    if(u.batching){
+        const int n=u.batch.count(),credit=u.batch.quote(bag,p.coins);
+        title(lang(TEXT("Dismantle"),TEXT("Démanteler")),1269,250,33,amber,.5f,432);
+        label(FString(lang(TEXT("Selected    "),TEXT("Sélection    ")))+num(n),1269,306,26,pearl,.5f,440);
+        if(item.piece){
+            label(pieceName(item.index)+TEXT("    •    ")+rarity(grade(item.piece)),1269,364,22,rarityColor(grade(item.piece)),.5f,449);
+            label(gearBonus(gearSlotOf(item.index),roll(item.piece)),1269,399,22,pearl,.5f,446);
+        }
+        paragraph(lang(TEXT("Click vault items on any page to add or remove them. Equipped gear is protected."),
+            TEXT("Cliquez pour ajouter ou retirer des objets sur chaque page du coffre. Les objets portés sont protégés.")),1269,454,21,409,fog,.5f);
+        if(credit<0)label(lang(TEXT("Vault changed. Start again."),TEXT("Coffre modifié. Recommencez.")),1269,598,22,amber,.5f,436);
+        else{
+            label(FString(lang(TEXT("Total    +"),TEXT("Total    +")))+num(credit)+lang(TEXT(" shards"),TEXT(" éclats")),1269,566,27,jade,.5f,431);
+            if(n>0)label(credit?lang(TEXT("This permanently destroys the selected items."),TEXT("Les objets sélectionnés seront détruits définitivement.")):
+                lang(TEXT("Shard limit reached"),TEXT("Limite d’éclats atteinte")),1269,611,20,amber,.5f,450);
+            if(credit>0&&link(1055,664,429,lang(TEXT("Confirm dismantling"),TEXT("Confirmer le démontage"))))request(Action::Smith,5);
+        }
+    }else if(item.piece){
         const int id=item.index,slot=gearSlotOf(id),house=family(gearHouseOf(id))-1;
         const bool leg=grade(item.piece)==4;
         const auto hue=rarityColor(grade(item.piece));
         title(pieceName(id),1269,241,31,hue,.5f,449);
         label(FString(gearSlot(slot))+TEXT("   •   ")+rarity(grade(item.piece))+TEXT("   •   ")+houseName(house),1269,282,20,hue,.5f,454);
-        label(gearBonus(slot,roll(item.piece)),1269,319,24,pearl,.5f,465);
+        const int cap=6+4*grade(item.piece);
+        label(gearBonus(slot,roll(item.piece),cap),1269,319,21,pearl,.5f,465);
     const TCHAR* effects[]={lang(TEXT("+25% damage against foes below 30% HP"),TEXT("+25 % de dégâts sur les cibles sous 30 % de PV")),
         lang(TEXT("+25% critical damage"),TEXT("+25 % de dégâts critiques")),lang(TEXT("Dodge grants 3 shield"),TEXT("L’esquive donne 3 de bouclier")),
         lang(TEXT("Dodge cooldown −25%"),TEXT("Recharge de l’esquive −25 %")),lang(TEXT("+25% attack speed at half HP or less"),TEXT("+25 % de cadence à mi-vie ou moins")),
@@ -324,10 +401,11 @@ void arsenal(){
     const FString special=pieceEffect(id,leg);
     const auto* two=house==0?lang(TEXT("Damage +8%"),TEXT("Dégâts +8 %")):house==1?lang(TEXT("Damage taken −8%"),TEXT("Dégâts reçus −8 %")):lang(TEXT("Power cooldown −8%"),TEXT("Recharge du pouvoir −8 %"));
     const auto* four=house==0?lang(TEXT("Kill   •   Power −0.15 s"),TEXT("Victime   •   Pouvoir −0,15 s")):house==1?lang(TEXT("Dodge   •   +5 shield"),TEXT("Esquive   •   +5 bouclier")):lang(TEXT("Power damage +25%"),TEXT("Dégâts du pouvoir +25 %"));
-        paragraph(special,1269,355,21,438,pearl,.5f,true);
-        if(leg)label(effects[slot],1269,442,19,amber,.5f,446);
+        paragraph(special,1269,353,20,441,id==Reliquary&&hero!=8?fog:pearl,.5f,true);
+        if(leg)label(effects[slot],1269,431,19,amber,.5f,446);
         const int n=setCount(worn,house+1);
-        label(TEXT("2   ")+FString(two)+TEXT("     /     4   ")+four,1269,479,19,n>=2?jade:fog,.5f,455);
+        label(FString(houseName(house))+TEXT("    ")+num(FMath::Min(n,2))+TEXT("/2    •    ")+two,1269,458,19,n>=2?jade:fog,.5f,449);
+        label(FString(houseName(house))+TEXT("    ")+num(FMath::Min(n,4))+TEXT("/4    •    ")+four,1269,482,19,n>=4?jade:fog,.5f,449);
         auto current=bag.at(160+slot);
         if(current.piece&&(shop||sel<160))label(FString(lang(TEXT("Worn   "),TEXT("Porté   ")))+pieceName(current.index)+TEXT("   •   ")+gearBonus(slot,roll(current.piece)),1269,516,20,jade,.5f,449);
         inspectArea(1020,198,498,331,pieceName(id),terms(special),special);
@@ -349,7 +427,7 @@ void arsenal(){
                 transfer(sel,dest);
             }
             const int fee=6+2*roll(item.piece);
-            if(roll(item.piece)%4!=2){
+            if(roll(item.piece)<cap){
                 auto str=FString(lang(TEXT("U   Improve    •    "),TEXT("U   Renforcer    •    ")))+num(fee)+lang(TEXT(" shards"),TEXT(" éclats"));
                 if(p.coins>=fee){if(link(1062,616,414,str)||u.key==EKeys::U){u.salvage=-1;request(Action::Smith,3);}}
                 else label(str,1269,641,20,fog,.5f);
@@ -373,7 +451,11 @@ void arsenal(){
             u.dragCell=-1;
         }else if(u.dragMoved)slotBadge(mx,my,24,gearSlotOf(bag.at(u.dragCell).index),amber);
     }
-    label(lang(TEXT("Drag or double-click    •    Arrows + Enter    •    PgUp / PgDn    •    Tab"),TEXT("Glisser ou double-clic    •    Flèches + Entrée    •    Page préc. / suiv.    •    Tab")),1498,830,21,fog,1,1037);
+    label(u.batching?lang(TEXT("Enter    Select / deselect    •    PgUp / PgDn"),TEXT("Entrée    Cocher / décocher    •    Page préc. / suiv.")):
+        lang(TEXT("Drag or double-click    •    Arrows + Enter    •    PgUp / PgDn    •    Tab"),TEXT("Glisser ou double-clic    •    Flèches + Entrée    •    Page préc. / suiv.    •    Tab")),1498,830,21,fog,1,1037);
     preparationNote();
-    if(back()||u.key==EKeys::I)set(u.back);
+    if(back()||u.key==EKeys::I){
+        if(u.batching){u.batch={};u.batching=false;}
+        else set(u.back);
+    }
 }

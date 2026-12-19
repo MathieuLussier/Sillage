@@ -14,7 +14,7 @@ void FCompanyNet::Open(sail::Cabin& c,const FString& folder,bool server,bool loc
     w.browsing=browse;w.directory.name=c.nick;w.directory.wanted=server&&!local&&c.wantPublic;
     c.scans=c.ignored=c.selfRooms=c.fullRooms=0;c.indexVerified=c.indexLate=c.indexFallback=false;
     c.open=c.listing=false;c.local=local;c.searching=browse;c.offset=0;c.rows.Reset();c.listingError.Reset();
-    c.rulesRevision=0;c.unreadySeq=0;c.round=0;c.chosen=-1;c.again=c.finished=c.saveError=false;c.tuneSerial=0;c.tuneAction=0;c.pingId=0;c.pingTime=0;c.newItem=-1;
+    c.rulesRevision=0;c.unreadySeq=0;c.round=0;c.participants=c.answered=c.secondsLeft=0;c.chosen=-1;c.again=c.finished=c.saveError=false;c.tuneSerial=0;c.tuneAction=0;c.pingId=0;c.pingTime=0;c.newItem=-1;
     w.checkpoint=folder/TEXT("Company.sav");
     if(test&&server&&!local){
         w.directory.probe=true;w.directory.bucket=TEXT("SillageQA_")+FGuid::NewGuid().ToString();
@@ -90,7 +90,7 @@ void FCompanyNet::Choose(int slot,bool confirm){
     if(w.server){
         if(w.team.world.act.active||FPlatformTime::Seconds()<w.deadline){
             if(view.route.choosing)w.team.vote(0,w.state.round,slot);
-            else w.team.pick(0,w.state.round,slot,confirm);
+            else w.council.submit(w.team,0,w.state.round,slot,confirm,FPlatformTime::Seconds());
         }
     }else if(view.reward||w.mine.round!=w.state.round){
         w.mine.round=w.state.round;w.mine.choice=slot;
@@ -274,11 +274,11 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
                 const auto& m=w.state.members[w.state.seat];
                 c.savedPilot=c.pilot=m.pilot;c.savedKit=m.savedKit;c.savedGear=m.pose.gear;c.savedCharm=m.charm;
             }
-            c.round=w.state.round;c.answered=w.state.answered;c.secondsLeft=w.state.secondsLeft;
+            c.participants=w.state.participants;c.round=w.state.round;c.answered=w.state.answered;c.secondsLeft=w.state.secondsLeft;
             c.chosen=w.state.selected;c.automatic=w.state.automatic;
             if(w.playing&&!w.server&&(w.state.run.reward||w.state.run.route.choosing)&&w.mine.round==c.round){
                 c.chosen=w.mine.choice<3?w.mine.choice:-1;
-                if(w.state.run.reward){
+                if(w.state.run.reward&&!w.state.run.act.active){
                     const int bit=1<<w.state.seat;
                     c.answered=(c.answered&~bit)|((w.mine.flags&32)?bit:0);
                 }

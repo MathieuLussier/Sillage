@@ -2,6 +2,8 @@
 // movement, recovery, weapon handling and cooldowns. A themed card needs
 // a link to the hero's own kit. Never create a theme through a party mate.
 static bool travellerCard(const Run& r,int id){
+    // Hammer strikes cannot use projectile range, execution or bullet shockwaves.
+    if(r.pilot==4&&(id==10||id==12||id==14))return false;
     switch(id){
     case 0:case 1:case 2:case 3:case 4:case 13:case 15:
         return r.pilot==2||r.pilot==3||r.pilot==6||r.pilot==8;

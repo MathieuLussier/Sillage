@@ -135,14 +135,9 @@ void companyMenu()
         set(talents?Page::Tree:forge?Page::Workshop:Page::Armory);
     }
     const auto gear=c.resume?c.savedGear:u.collection.worn();
-    auto slot=[&](float x,uint16 item,const TCHAR* empty){
-        if(!item){label(empty,x+101,605,20,fog,.5f,202);return;}
-        const int i=flight::design(item)-1;
-        relic(x+19,605,15,i<4?i+1:i+2,amber);
-        label(gearName(i),x+45,605,21,amber,0,158);
-    };
-    slot(123,gear.blade,lang(TEXT("No enchantment"),TEXT("Sans enchantement")));
-    slot(340,gear.cloak,lang(TEXT("No cloak"),TEXT("Sans cape")));
+    int wornCount=0;
+    for(auto piece:gear.pieces)wornCount+=piece!=0;
+    label(FString(lang(TEXT("Gear equipped    "),TEXT("Objets équipés    ")))+num(wornCount)+TEXT(" / 6"),333,605,21,amber,.5f,413);
     if(!room){
         label(actTitle(),1505,146,29,jade,1,597);
         label(lang(TEXT("2–4 players   •   Shared XP"),TEXT("2 à 4 joueurs   •   XP partagée")),333,647,24,jade,.5f,438);

@@ -14,7 +14,7 @@ static int area(const Act& a){
 }
 int main(){
     start(r,profile,49,0);beginAct(r);
-    int oldTotal=0,newTotal=0,vaults=0,priorTotal=0;
+    int oldTotal=0,newTotal=0,vaults=0,priorTotal=0,windingTotal=0;
     float oldWidth=0,newWidth=0;
     auto width=[](const Act& act){
         float lo=0,hi=0;
@@ -36,7 +36,15 @@ int main(){
             assert(land(prior).costs[i+1][i]==land(legacy).costs[i+1][i]);
             assert(land(a).costs[i+1][i]>0&&land(a).costs[i+1][i]<180);
         }
-        assert(windingFen(a)&&land(a).spanCount==40&&land(prior).spanCount==34);
+        Act winding=a;winding.terrain=0x6fec;
+        assert(windingFen(winding)&&!braidedFen(winding)&&land(winding).spanCount==40&&land(prior).spanCount==34);
+        assert(braidedFen(a)&&land(a).spanCount==50);
+        for(int edge=40;edge<land(a).spanCount;++edge){
+            const auto& span=land(a).spans[edge];
+            const auto p=land(a).node[span.a];
+            assert(!crossesWall(a,p,p+span.axis,.52f));
+            for(int n=0;n<=60;++n)assert(onTrail(a,p+span.axis*(n/60.f),.52f));
+        }
         for(auto e:land(a).roads())assert(e.inverse>0&&e.inverse<100);
         for(int site:{6,7})if(dungeon(a,site)){
             ++vaults;
@@ -51,7 +59,9 @@ int main(){
                 for(int n=0;n<=32;++n)assert(onTrail(a,p+(q-p)*(n/32.f),.4f));
             }
         }
-        const int oldArea=area(legacy),newArea=area(a);
+        const int oldArea=area(legacy),newArea=area(a),windingArea=area(winding);
+        assert(newArea>windingArea&&newArea<windingArea*1.5);
+        windingTotal+=windingArea;
         priorTotal+=area(prior);
         oldWidth+=width(prior);newWidth+=width(a);
         assert(width(a)>width(prior));
@@ -61,10 +71,12 @@ int main(){
         if(ratio>high)high=ratio;
         oldTotal+=oldArea;newTotal+=newArea;
     }
-    std::printf("PASS 9.4 to 10: playable %.1f -> %.1f m2, width %.1f -> %.1f m\n",
+    std::printf("PASS 9.4 to 17: playable %.1f -> %.1f m2, width %.1f -> %.1f m\n",
         priorTotal/255.,newTotal/255.,oldWidth/255.,newWidth/255.);
-    const double avg=double(newTotal)/oldTotal;
+    const double avg=double(windingTotal)/oldTotal;
     assert(vaults==383&&avg>=1.40&&avg<=2.00);
+    std::printf("PASS previous terrain %.1f m2, 10 new road segments per plan, area gain %.1f%%\n",
+        windingTotal/255.,100.*(newTotal-windingTotal)/windingTotal);
     std::printf("PASS 255 paired maps, %d dungeons. Terrain (1 m grid) %.1f -> %.1f m2, ratio %.3f (%.3f to %.3f)\n",
-        vaults,oldTotal/255.,newTotal/255.,avg,low,high);
+        vaults,oldTotal/255.,newTotal/255.,double(newTotal)/oldTotal,low,high);
 }

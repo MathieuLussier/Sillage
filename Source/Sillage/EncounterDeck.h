@@ -83,9 +83,9 @@ struct FenInvitation {
 // detours. The eclipse is rare. A hunt and champion never share a quarry id.
 inline const FenInvitation& invitation(const Act& a,int slot){
     struct Deck {
-        FenInvitation entry[511][5]{};
+        FenInvitation entry[766][5]{};
         Deck(){
-            for(int row=1;row<=510;++row){
+            for(int row=1;row<=765;++row){
                 const int k=(row-1)%255+1;
                 uint32_t rng=uint32_t(k)*0x9e3779b9u;
                 auto draw=[&](int n){
@@ -95,7 +95,7 @@ inline const FenInvitation& invitation(const Act& a,int slot){
                 int cards[]={DrownedBell,BloodAltar,WispTrail,LastSurvivors,LostCemetery,
                     ForbiddenRite,ElderHeart,draw(2)?GreatHunt:FallenChampion,CursedChest,SilentHome};
                 int lanes[]={4,5,6,7,8,9};
-                Act sample{};sample.active=true;sample.plan=uint8_t(k);sample.terrain=row>255?0x6fec:0x6feb;
+                Act sample{};sample.active=true;sample.plan=uint8_t(k);sample.terrain=row>510?0x6fed:row>255?0x6fec:0x6feb;
                 const auto& layout=land(sample);
                 const int night=draw(9)==0?draw(encounterCount(sample)):-1;
                 for(int j=0;j<encounterCount(sample);++j){
@@ -134,9 +134,34 @@ inline const FenInvitation& invitation(const Act& a,int slot){
         }
     };
     static const Deck deck;
-    return deck.entry[a.plan+(windingFen(a)?255:0)][slot];
+    return deck.entry[a.plan+(braidedFen(a)?510:windingFen(a)?255:0)][slot];
 }
 inline int encounterKind(const Act& a,int slot){return invitation(a,slot).kind;}
+// Only one hunt can own the shared quarry token. Other cursed coffers
+// keep the three mine sequences even if another party starts a duel.
+inline bool mimicChest(const Act& a,int slot){
+    if(!braidedFen(a)||encounterKind(a,slot)!=CursedChest)return false;
+    for(int j=0;j<encounterCount(a);++j)if(encounterDuel(encounterKind(a,j)))return false;
+    return true;
+}
+inline bool mimicAwake(const Act& a){
+    if(!braidedFen(a))return false;
+    for(int j=0;j<encounterCount(a);++j)
+        if(encounterStage(a,j)==4&&encounterKind(a,j)==CursedChest)return true;
+    return false;
+}
+inline float taleInterval(const Act& a){return braidedFen(a)?5.5f:3.8f;}
+inline float taleDwell(const Act& a,int kind){
+    if(!braidedFen(a))return kind==ElderHeart?1.5f:kind==SilentHome?.72f:0;
+    switch(kind){
+        case WispTrail:return 1.25f;
+        case LostCemetery:return 1.8f;
+        case GreatHunt:return 1.6f;
+        case SilentHome:return 2.f;
+        case ElderHeart:return 3.f;
+        default:return 0;
+    }
+}
 inline V encounterPoint(const Act& a,int slot){return invitation(a,slot).centre;}
 inline V encounterGoal(const Act& a,int slot){
     const auto& card=invitation(a,slot);
@@ -144,7 +169,7 @@ inline V encounterGoal(const Act& a,int slot){
     if(step>0&&step<6)switch(card.kind){
         case WispTrail:return card.at(4.f*step,step==2?1.4f:-1.4f);
         case LostCemetery:return card.at(step==3?6.f:2.f,step==3?0:step==1?-3.f:3.f);
-        case ForbiddenRite:return card.at(step==1?5.f:1.f,step==1?-2.75f:2.75f);
+        case ForbiddenRite:return step==3?card.at(8.f,0):card.at(step==1?5.f:1.f,step==1?-2.75f:2.75f);
         case ElderHeart:return card.at(step==1?3.f:0,step==1?1.7f:0);
         case GreatHunt:return card.at(step*3.f,step==1?-1.6f:1.6f);
         case SilentHome:return card.at(step==1?2.f:step==2?5.f:0,step==1?-2.f:step==2?2.f:0);
@@ -157,5 +182,5 @@ inline float encounterRange(int kind){
     return kind==LastSurvivors?7.f:kind==DrownedBell||kind==FalseNight?6.f:kind==CursedChest?3.4f:1.45f;
 }
 inline bool quarryReleased(int kind,int stage){
-    return (kind==FallenChampion&&stage==1)||(kind==GreatHunt&&stage==3);
+    return (kind==FallenChampion&&stage==1)||(kind==GreatHunt&&stage==3)||(kind==CursedChest&&stage==4);
 }

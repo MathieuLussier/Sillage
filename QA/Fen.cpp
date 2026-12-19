@@ -59,7 +59,8 @@ int main(){
             const int bit=1<<site;
             for(int n=0;n<900&&!(r.act.done&bit);++n){
                 r.invuln=2;r.p=land(r.act).sites[site].p;
-                step(r,{});
+                Input input{};input.revive=site==6&&twinsDen(r.act);
+                step(r,input);
                 assert(guardianShot(r)<0&&valid(r));
                 if(r.reward)choose(r,0);
                 for(int j=0;j<r.nEnemies;++j){
@@ -78,10 +79,10 @@ int main(){
             if(!(r.act.done&bit))std::fprintf(stderr,"plan %d site %d started %d progress %.3f live %d beat %d\n",k,site,r.act.started,r.act.progress[site],r.act.live[site],r.act.beat[site]);
             assert((r.act.done&bit)&&(r.act.taken&bit)&&!r.act.live[site]);
         }
-        assert(guardians==2+int(cryptKeeper(r.act)));
+        assert(guardians==2+int(cryptKeeper(r.act))+2*int(twinsDen(r.act)));
         assert(locks==(drownedVault(r.act)?3:0));
     }
-    std::puts("PASS four encounter variants, 2/3 mini-bosses without cutscenes, 1/2 dungeons, lock and reward release");
+    std::puts("PASS four encounter variants, quiet cache and optional pact, 1/2 dungeons, lock and reward release");
     int ids[]={6,1,7,8};
     for(int size=2;size<=4;++size){
         team.begin(5294,ids);team.enterAct();

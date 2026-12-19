@@ -510,6 +510,18 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             const auto& post=map.solids[first];
             const auto centre=(pt(post.p)+pt(map.solids[first+1].p))*.5;
             if((centre-eye).SizeSquared()<40*40){
+                if(braidedFen(act)){
+                    // Each threshold wears the same crest as its inner
+                    // reward. Keep the centre of the arch unobstructed.
+                    const bool clear=(act.done&(1<<site))!=0;
+                    constexpr int hues[]={0x97cafa,0xc0ec80,0x66f4e9,0xff9760};
+                    const auto crest=clear?gold:ink(hues[hallFamily(act,site)],1.6f);
+                    for(int j=first;j<first+2;++j){
+                        const auto anchor=pt(map.solids[j].p,3.12f);
+                        Show(clear?Diadem:WardenMask,anchor,.85,silk,crest*.27f,spin(180));
+                        Show(Glimmer,anchor,1.95,crest*.39f);
+                    }
+                }
                 if(!hallStep(act,site)){
                     Show(MarshGate,centre-up*.11,1.23,silk,black,pt(post.axis).Rotation());
                     for(int k=first;k<first+2;++k){
@@ -623,13 +635,24 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
     for(int i=1;i<SiteCount;++i){
         const int bit=1<<i;
         const auto center=pt(land(r.act).sites[i].p);
-        if((center-eye).SizeSquared()>52*52)continue;
+        if((center-eye).SizeSquared()>(dungeon(act,i)?64*64:52*52))continue;
         const bool finished=(act.done&bit)!=0;
         const bool opened=objectiveOpen(act,i);
         const bool awake=(act.started&bit)!=0;
         const float reach=fenRadius(act,i);
         const float phase=time*1.81f+i;
         if(dungeon(act,i)){
+            if(braidedFen(act)&&finished&&act.next[i]>0){
+                const auto treasure=pt(act.cache[i],.17f);
+                const float age=5.f-act.next[i];
+                const auto flare=gold*FMath::Min(1.f,act.next[i]);
+                for(int j=1;j<7;++j){
+                    const auto stone=center+(treasure-center)*(j/7.);
+                    Show(Gem,stone+up*(.28+.14*FMath::Sin(age*5-j)),.66,flare);
+                }
+                Show(Diadem,treasure+up*(2.75+.2*FMath::Sin(age*3)),1.1,silk,flare*.38f,spin(age*44));
+                Show(Glimmer,treasure+up*2.65,3.4,flare*.44f);
+            }
             for(int hall=0;hall<2;++hall){
                 const auto lamp=pt(chamber(act,i,hall));
                 const bool raised=hallStep(act,i)>hall;
@@ -755,6 +778,17 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             if(!awake){
                 Show(Edge,center+up*.016,reach,halo);
                 Show(Diadem,center+up*(.86+.19*FMath::Sin(phase)),1.67,silk,halo*.38f,spin(20*time));
+            }
+        }else if(i==6&&twinsDen(act)&&!finished){
+            if(!awake&&(center-eye).SizeSquared()<17*17){
+                const auto aura=ink(0xf26b80,1.75f);
+                Show(Edge,center+up*.1,2.65,aura);
+                Show(Coffer,center,1.12,silk,aura*.09f);
+                for(int sign:{-1,1}){
+                    const auto mask=center+FVector(0,.81*sign,1.62+.17*FMath::Sin(phase*2+sign));
+                    Show(WardenMask,mask,.94,silk,aura*.3f,spin(180+sign*22));
+                    Show(Glimmer,mask,2.21,aura*.38f);
+                }
             }
         }else if(i==6&&!drownedVault(act)&&!finished&&(center-eye).SizeSquared()<(wildFen(act)?18.:64.)){
             Show(Coffer,center,1.22,silk,amber*.062f);

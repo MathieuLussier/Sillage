@@ -245,7 +245,7 @@ void pendingPick(){
         FString progress;
         if(u.lobby.playing){
             int total=0,ready=0;
-            for(int i=0;i<4;++i)if(u.lobby.mask&(1<<i)){++total;ready+=(u.lobby.answered>>i)&1;}
+            for(int i=0;i<4;++i)if(u.lobby.participants&(1<<i)){++total;ready+=(u.lobby.answered>>i)&1;}
             progress=TEXT("    ")+num(ready)+TEXT("/")+num(total);
         }
         tablet(537,184,526,51,opacity(ink,.94f),accent);
@@ -265,7 +265,11 @@ void pendingPick(){
     const float elapsed=u.time-u.offerAt;
     const float left=1266+x0,cy=707+y0,base=cy+59;
     const bool tab=tabFree()&&u.key==EKeys::Tab;
-    if(tab){u.pickOpen=!u.pickOpen;u.compareHand=u.pickOpen;u.sound=1;return;}
+    if(tab){
+        if(u.pickOpen&&u.compareHand)u.compareHand=false;
+        else{u.pickOpen=true;u.compareHand=true;}
+        u.sound=1;return;
+    }
     const bool newRoll=flight::redrawn(r.act)&&u.redrawToken==flight::handNumber(r.act);
     if(elapsed<3.4f){
         const float alpha=1-FMath::SmoothStep(2.8f,3.4f,elapsed);
@@ -491,16 +495,137 @@ void pendingPick(){
     if(selecting||(click&&hover>=0&&elapsed>.16f))previewChoice(selecting?key:hover);
     else if(valid&&((ok&&click)||(!bound&&u.key==EKeys::Enter)))request(Action::Choose,picked);
 }
+// Timed Act I decisions reuse the large card layout. The hand stays
+// visible after confirmation until the host seals the entire group.
+void councilDraft(){
+    auto& c=u.lobby;
+    const auto origin=flight::discovery(r.act);
+    const bool early=origin!=flight::Discovery::None;
+    const bool passive=r.gift==flight::Attunement;
+    const bool regular=r.gift==flight::Normal&&!flight::overdrive(r);
+    const int count=r.choice[0]==r.choice[1]?1:r.choice[0]==r.choice[2]?2:3;
+    const int picked=preview();
+    const bool valid=picked>=0&&picked<count;
+    const bool done=confirmed();
+    const bool enabled=!c.stale&&c.secondsLeft>0;
+    const float elapsed=u.time-u.offerAt;
+    box(-x0,-y0,1600+2*x0,900+2*y0,opacity(ink,.84f));
+    fade(-x0,0,1600+2*x0,900,opacity(ink,.05f),opacity(ink,.65f),true);
+    const auto kind=passive?lang(TEXT("Passive"),TEXT("Passif")):r.gift==flight::Calling?
+        lang(TEXT("Specialization"),TEXT("Spécialisation")):lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir"));
+    const auto source=origin==flight::Discovery::Hunt?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):
+        origin==flight::Discovery::Vault?lang(TEXT("Dungeon"),TEXT("Donjon")):lang(TEXT("Side quest"),TEXT("Quête annexe"));
+    const auto headline=early?FString(source)+lang(TEXT("   •   Bonus first"),TEXT("   •   Bonus en premier")):
+        SKY_TEXT("NIVEAU  ")+num(r.act.offered);
+    label(headline,800,28,23,gilding,.5f,430);
+    title(early?lang(TEXT("Choose your bonus"),TEXT("Choisissez votre bonus")):
+        regular?SKY_TEXT("Choisissez un sort"):FString(kind),800,82,51,pearl,.5f,963);
+    label(lang(TEXT("Combat paused"),TEXT("Combat en pause")),1395,55,21,jade,.5f,259);
+    label(c.stale?FString(lang(TEXT("Reconnecting…"),TEXT("Reconnexion…"))):num(c.secondsLeft)+TEXT(" s"),1395,88,28,c.secondsLeft<=8?ember:pearl,.5f,250);
+    const int hotkey=digit(u.key);
+    auto left=[&](int slot){return 108.f+(3-count)*235.f+slot*470.f;};
+    if(dx||dy)focus((u.focus+count+dx+dy)%count);
+    if(hotkey>0&&hotkey<=count)focus(hotkey-1);
+    else if((moved||age==0)&&!dx&&!dy){
+        for(int i=0;i<count;++i)if(over(left(i),132,444,443))focus(i);
+    }
+    if(valid&&done&&!moved&&!dx&&!dy&&hotkey<1&&!over(108,130,1384,450))focus(picked);
+    const int active=FMath::Clamp(int(u.focus),0,count-1);
+    for(int i=0;i<count;++i){
+        const int id=r.choice[i],tier=flight::powerRarity(r.gift,id);
+        const bool chosen=picked==i,hot=i==active,art=regular&&flight::classArt(id);
+        const auto& item=flight::offering(r,i);
+        const auto name=passive?passiveName(id):fr(item.name);
+        const auto info=namedAction(passive?passiveEffect(id):regular?rankEffect(id,true):fr(item.desc));
+        const auto tone=rarityColor(tier);
+        const auto edge=chosen?jade:hot?gilding:brass;
+        const float x=left(i),cx=x+222,y=142-(hot||chosen?9.f:0.f)+10*FMath::Exp(-age*16);
+        tablet(x,y,444,433,chosen?hex(0x183943):opacity(ink,.97f),edge);
+        if(hot||chosen){
+            trim(x+5,y+5,434,423,edge,29);
+            box(x+22,y+3,400,chosen?4:2,edge);
+            fade(x+8,y+8,428,210,opacity(edge,.1f),opacity(edge,0),true);
+        }
+        diamond(cx,y+433,5,edge);
+        diamond(x+43,y+46,20,opacity(edge,.2f));label(num(i+1),x+43,y+46,23,pearl,.5f);
+        label(regular?(art?FString(lang(TEXT("Class art"),TEXT("Art de classe"))):roleTag(id)):FString(kind),
+            x+417,y+31,19,gilding,1,134);
+        label(FString(rarity(tier)).ToUpper(),x+417,y+55,17,tone,1,121);
+        const int bits=regular?cardTerms(id):terms(info);
+        int k=0;
+        for(int t=1;t<=LastRune&&k<4;t*=2)if(bits&t){
+            const float tx=x+405-26*k++;
+            runeIcon(t,tx,y+82,.82f);
+            if(over(tx-12,y+68,24,28))wordFocus=t;
+        }
+        ring(cx,y+68,48,art?gilding:opacity(tone,.7f),art?6:36,0,1.7f);
+        ring(cx,y+68,43,opacity(tone,.4f),24,0,1);
+        if(art||(!regular&&!passive))weapon(cx,y+68,33,r.pilot,gilding);
+        else if(passive&&bits)runeIcon(bits&-bits,cx,y+68,2.f);
+        else emblem(cx,y+68,39,passive?100+id:id,chosen?gilding:tone);
+        const int rank=regular?r.stack(id):0;
+        const auto lineRank=regular?(rank?num(rank)+TEXT(" → "):FString())+num(rank+1)+TEXT(" / ")+num(flight::cardCap(id)):
+            FString(lang(TEXT("This run only"),TEXT("Pour cette partie")));
+        label(lineRank,cx,y+139,21,rank?jade:gilding,.5f,338);
+        title(name,cx,y+176,Type::card,pearl,.5f,398);
+        flourish(cx,y+207,169,edge);
+        label(regular?rankLine(id,rank,true):fr(flight::Pilots[r.pilot].name),cx,y+232,21,jade,.5f,398);
+        float size=21;
+        TArray<FString> words;info.ParseIntoArrayWS(words);
+        for(;size>15;size-=.5f){
+            int rows=1;FString row;
+            for(const auto& word:words){
+                FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
+                if(!row.IsEmpty()&&width(next,size)>399){row=word;++rows;}else row=next;
+            }
+            if((rows-1)*size*1.22f<=87)break;
+        }
+        paragraph(info,cx,y+260,size,399,pearl,.5f,true);
+        if((hot&&!valid)||chosen)actionFace(x+70,y+367,304,47,chosen?(done?lang(TEXT("Confirmed"),TEXT("Confirmé")):
+            lang(TEXT("Deselect"),TEXT("Retirer"))):SKY_TEXT("Choisir"),true,chosen?jade:gilding);
+        if(enabled&&age>0&&((elapsed>.18f&&hit(x,y,444,433))||hotkey==i+1||
+            (hot&&u.key==EKeys::Enter&&!valid)))previewChoice(i);
+    }
+    if(!over(left(active),130,444,450))wordFocus=0;
+    const int id=r.choice[active];
+    if(regular&&id<flight::ArtEnd)glossary(active);
+    else{
+        const auto& item=flight::offering(r,active);
+        const auto name=passive?passiveName(id):fr(item.name);
+        const auto info=namedAction(passive?passiveEffect(id):fr(item.desc));
+        const int bits=terms(info),term=(wordFocus&bits)?wordFocus:(bits&-bits);
+        tablet(143,592,1314,163,opacity(ink,.98f),brass);
+        diamond(166,619,6,jade);label(name,186,619,23,gilding,0,406);
+        label(regular?cardLink(id):FString(kind),1428,619,21,jade,1,799);
+        box(163,642,1274,1,steel);
+        if(term){
+            runeIcon(term,187,672);label(runeName(term),213,672,22,runeTone(term));
+            label(runeText(term,r),181,712,21,pearl,0,1234);
+        }else paragraph(info,800,680,22,1208,pearl,.5f,true);
+    }
+    int allies=0;
+    for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i)))allies|=c.party[i].pose.elements;
+    if(regular&&valid&&!done&&!flight::redrawn(r.act)&&flight::canRedraw(r,allies)){
+        const bool hot=over(109,39,274,62);
+        tablet(109,39,274,62,hot?azure:ink,hot?jade:brass);
+        label(FString(lang(TEXT("R   Keep "),TEXT("R   Garder ")))+num(picked+1)+lang(TEXT(" • Redraw two"),TEXT(" • Relancer 2")),246,59,19,gilding,.5f,250);
+        label(lang(TEXT("Once per run"),TEXT("Une fois par partie")),246,84,17,fog,.5f,240);
+        if(enabled&&elapsed>.18f&&((click&&hot)||u.key==EKeys::R)){
+            u.redrawToken=flight::handNumber(r.act)+1;request(Action::Choose,3+picked);return;
+        }
+    }
+    confirmBar(count);
+}
 void confirmBar(int count){
     auto& c=u.lobby;
-    const bool valid=preview()>=0&&preview()<count;
+    const bool valid=preview()>=0&&preview()<count&&(!c.playing||!r.act.active||(!c.stale&&c.secondsLeft>0));
     const bool done=confirmed();
     const float ax=c.playing?1105:907;
     const float ay=c.playing?768:784;
     const TCHAR* text=done?lang(TEXT("Enter    Change pick"),TEXT("Entrée    Modifier")):lang(TEXT("Enter    Confirm"),TEXT("Entrée    Confirmer"));
     actionFace(ax,ay,351,56,text,valid,done?amber:jade);
     if(!valid)box(ax,ay,351,56,opacity(ink,.45f));
-    if(valid&&age>0&&(accept||hit(ax,ay,351,56))){
+    if(valid&&age>0&&((r.act.active?u.key==EKeys::Enter:accept)||((!r.act.active||age>.18f)&&hit(ax,ay,351,56)))){
         request(done?Action::PreviewCard:Action::Choose,preview());
         if(!c.playing)u.last=Page::Play;
     }
@@ -510,8 +635,12 @@ void confirmBar(int count){
         for(int i=0;i<4;++i)if(c.mask&(1<<i)){
             float x=610+(column++-(players-1)*.5f)*236;
             bool ready=(c.answered&(1<<i))!=0;
+            const bool observer=r.act.active&&!(c.participants&(1<<i));
             tablet(x-111,772,222,46,deep,ready?jade:brass);
-            diamond(x-90,795,6,ready?jade:fog);
+            if(ready){
+                line({x-98,795},{x-92,801},jade,3);line({x-92,801},{x-81,788},jade,3);
+            }else if(observer)box(x-96,794,13,2,fog);
+            else diamond(x-90,795,6,fog);
             const int bits=c.party[i].pose.elements&(Flame|Frost|Brand);
             int icons=0;
             for(int t=Flame;t<=Brand;t*=2)if(bits&t)++icons;
@@ -522,6 +651,8 @@ void confirmBar(int count){
                 lang(TEXT("Effects available for your team’s combos."),TEXT("Effets disponibles pour les enchaînements du groupe.")));
         }
         const auto* msg=c.stale?lang(TEXT("Reconnecting"),TEXT("Reconnexion")):
+            r.act.active&&flight::discovery(r.act)!=flight::Discovery::None?
+                lang(TEXT("Choose this bonus first, then your level upgrade"),TEXT("Choisis ce bonus puis ton amélioration de niveau")):
             done?lang(TEXT("Confirmed   •   Waiting for allies"),TEXT("Confirmé   •   En attente des alliés")):
             valid?lang(TEXT("Click again to clear   •   Your selection applies in"),TEXT("Reclique pour désélectionner   •   Choix retenu dans")):
             lang(TEXT("1 / 2 / 3    Select   •   Automatic pick in"),TEXT("1 / 2 / 3    Sélectionner   •   Choix automatique dans"));

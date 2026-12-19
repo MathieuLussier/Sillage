@@ -4,6 +4,8 @@
 int peerTest=0,partySize=2,initialKills=0,prevMask=-1;
 double startedAt=0,combatAt=0,droppedAt=0;
 bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
+int returnProbe=0,councilProbe=0;
+bool editSnap=false;
 bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
 bool fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
 int fenSteps=0,fenSkill=-1;
@@ -433,7 +435,7 @@ void PartyTest(){
                 Check(flight::dealtDiscoveries(here)==1,TEXT("Personal event skill confirmed once"));
             }else if(Net.view.reward&&fenSkill<0)Net.Choose(0);
         }
-        if(c.host&&now-combatAt>16.5){
+        if(c.host&&now-combatAt>24.5){
             Check(trialSeen&&fenSteps==14&&fenPaid&&fenLearned,TEXT("host saw all bell phases and local receipt"));
             LeaveParty();done=true;
         }
@@ -482,16 +484,77 @@ void PartyTest(){
                 if(FParse::Param(FCommandLine::Get(),TEXT("PartyPreview")))Shot(TEXT("offer"));
             }
             if(elapsed<.5)return;
-            if(elapsed<.7)ui.pickOpen=true;
+            if(c.host&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))){
+                // Use the actual click, key and acknowledgement paths on a rendered host.
+                if(councilProbe==0){
+                    Check(ui.page==Page::Draft,TEXT("Group offer occupies the full council screen"));
+                    ui.mouse=FVector2D(ui.output.X*.5,ui.output.Y*.37);
+                    Key(EKeys::LeftMouseButton);++councilProbe;
+                }else if(councilProbe==1&&c.chosen==1){
+                    Key(EKeys::Enter);++councilProbe;
+                }else if(councilProbe==2&&(c.answered&1)){
+                    Check(!currentRun.stack(currentRun.choice[1]),TEXT("Confirmed choice is reversible"));
+                    Shot(TEXT("offer-confirmed"));++councilProbe;
+                }else if(councilProbe==3&&elapsed>1.35){
+                    Key(EKeys::Enter);++councilProbe;
+                }else if(councilProbe==4&&!(c.answered&1)&&c.chosen==1){
+                    Shot(TEXT("offer-edit"));++councilProbe;
+                }else if(councilProbe==5){
+                    Key(EKeys::Two);++councilProbe;
+                }else if(councilProbe==6&&c.chosen==-1){
+                    Key(EKeys::One);++councilProbe;
+                }else if(councilProbe==7&&c.chosen==0){
+                    Key(EKeys::Enter);++councilProbe;
+                }else if(councilProbe==8&&(c.answered&1)&&c.chosen==0){
+                    Check(true,TEXT("Revised selection through click, Enter, clear, new card and Enter"));
+                    ++councilProbe;
+                }
+                if(councilProbe<9&&elapsed>3.35){
+                    Log(FString::Printf(TEXT("COUNCIL step %d selected %d ready %d"),councilProbe,c.chosen,c.answered));
+                    Check(false,TEXT("Council input timed out"));councilProbe=10;Net.Choose(firstSlot);
+                }
+                return;
+            }
+            if(elapsed<.56)Check(ui.page==Page::Draft,TEXT("Group offer occupies the full council screen"));
             const double pickTime=elapsed-.5;
             if(pickTime<.25)Net.Choose(firstSlot,false);
             else if(pickTime<.5)Net.Choose(-1,false);
             else if(pickTime<(c.host?.8:3.2))Net.Choose(firstSlot,false);
+            else if(c.host&&pickTime<1.5){
+                Net.Choose((firstSlot+1)%3);
+                if((c.answered&1)&&!shotDraft){
+                    Check(!currentRun.stack(currentRun.choice[(firstSlot+1)%3]),TEXT("Confirmed choice is reversible"));
+                    shotDraft=true;
+                    if(FParse::Param(FCommandLine::Get(),TEXT("PartyPreview")))Shot(TEXT("offer-confirmed"));
+                }
+            }else if(c.host&&pickTime<2.2){
+                Net.Choose(-1,false);
+                if(!(c.answered&1)&&!editSnap){
+                    editSnap=true;
+                    if(FParse::Param(FCommandLine::Get(),TEXT("PartyPreview")))Shot(TEXT("offer-edit"));
+                }
+            }
             else Net.Choose(firstSlot);
         }
         if(currentRun.reward&&c.round>2)Net.Choose(0);
         if(lastDraft&&!currentRun.reward&&savedPick>=0&&currentRun.stack(savedPick))
             verifiedPick=true;
+        if(c.host&&verifiedPick&&FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))&&returnProbe<26){
+            if(currentRun.reward)returnProbe=0;
+            else switch(++returnProbe){
+            case 1:Key(EKeys::Escape);break;
+            case 3:Check(c.help,TEXT("Co-op help open"));Shot(TEXT("party-pause"));break;
+            case 5:Key(EKeys::O);break;
+            case 7:Check(ui.page==Page::Options,TEXT("Co-op settings open"));Key(EKeys::Escape);break;
+            case 10:Check(c.help&&ui.page==Page::Play,TEXT("Settings back to help"));Key(EKeys::Escape);break;
+            case 14:Check(!c.help&&!c.confirm&&c.playing&&ui.page==Page::Play,TEXT("Double escape keeps party"));Log(TEXT("HELP_RETURN_OK"));break;
+            case 15:Key(EKeys::M);break;
+            case 18:Check(ui.actChart,TEXT("Co-op map with party"));Shot(TEXT("party-map"));break;
+            case 21:Key(EKeys::Escape);break;
+            case 23:Check(!ui.actChart&&!c.help&&c.playing,TEXT("Map closes without leaving group"));break;
+            default:break;
+            }
+        }
         if(peerTest==2&&partySize==2&&verifiedPick&&!droppedAt&&now-combatAt>7){
             Check(currentRun.kills>0,TEXT("credit before reconnect"));
             Log(TEXT("DROP"));droppedAt=now;LeaveParty(true);return;

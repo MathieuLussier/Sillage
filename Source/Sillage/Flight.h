@@ -406,24 +406,57 @@ inline bool timedHand(const Run& h){
 inline int waitingSeats(const Team& t,int mask){
     int pending=0;
     if(t.world.act.active&&!t.world.route.ending&&guardianShot(t.world)<0)
-        for(int i=0;i<4;++i)if((mask&t.connected&(1<<i))&&timedHand(t.heroes[i]))pending|=1<<i;
+        for(int i=0;i<4;++i)if(mask&t.connected&(1<<i)){
+            const auto& h=t.heroes[i];
+            // A personal discovery can already be on screen when the shared
+            // level arrives. Keep its original choices, then serve the level.
+            if(timedHand(h)||(h.reward&&!h.dead&&h.act.offered<t.world.level))pending|=1<<i;
+        }
     return pending;
 }
 struct ChoiceClock {
     double end=0;
+    int ready=0;
+    // Only the live host stages confirmations. Never serialize a wall clock
+    // or apply a rank before the last player accepts the group choice.
+    bool submit(Team& t,int seat,uint32_t token,int slot,bool confirm,double now){
+        if(!t.world.act.active)return t.pick(seat,token,slot,confirm);
+        if(seat<0||seat>=4||!(t.connected&(1<<seat)))return false;
+        const auto& h=t.heroes[seat];
+        const int bit=1<<seat;
+        const bool paused=(waitingSeats(t,t.connected)&bit)!=0;
+        if(paused&&(!end||now>=end))return false;
+        if(!timedHand(h)||slot>=3){
+            if(!t.pick(seat,token,slot,confirm))return false;
+            ready&=~bit;
+            return true;
+        }
+        if((confirm&&slot<0)||!t.pick(seat,token,slot,false))return false;
+        if(confirm)ready|=bit;else ready&=~bit;
+        return true;
+    }
     bool hold(Team& t,int mask,double now){
         const int pending=waitingSeats(t,mask);
+        ready&=pending;
         if(!pending){end=0;return false;}
         if(!end){end=now+PickSeconds;t.automatic=0;}
         for(auto& in:t.controls)in={};
-        if(now>=end){
+        const bool expired=now>=end;
+        if(expired||ready==pending){
             for(int i=0;i<4;++i)if(pending&(1<<i)){
                 const auto& h=t.heroes[i];
-                const uint32_t token=uint32_t(handNumber(h.act));
-                const int slot=t.votes[i]>=0?t.votes[i]:int((h.seed+token+i)%t.options(i));
-                if(t.pick(i,token,slot,true))t.automatic|=1<<i;
+                const bool bonus=!timedHand(h);
+                // A player who went AFK with a bonus open still has exactly
+                // one shared deadline. Never consume a second normal level.
+                for(int k=0;k<(bonus?2:1);++k){
+                    if(k&&!timedHand(h))break;
+                    const uint32_t token=uint32_t(handNumber(h.act));
+                    const int slot=t.votes[i]>=0?t.votes[i]:int((h.seed+token+i)%t.options(i));
+                    if(!t.pick(i,token,slot,true))break;
+                    if(!(ready&(1<<i)))t.automatic|=1<<i;
+                }
             }
-            end=0;
+            ready=0;end=0;
         }
         return true;
     }

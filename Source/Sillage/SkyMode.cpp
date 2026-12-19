@@ -140,6 +140,7 @@ struct FSky
         PendingSave=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPendingSave"));
         Marathon=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyMarathon"));
         bool ok=Book.Open(QA);
+        ui.builds=Book.Builds;
         FString preset;
         if(FFileHelper::LoadFileToString(preset,*(Book.Folder/TEXT("Graphics.txt")))&&
            (preset==TEXT("0")||preset==TEXT("1")||preset==TEXT("2")))ui.quality=FCString::Atoi(*preset);
@@ -195,7 +196,7 @@ struct FSky
             return; // The caller persists the receipt and result together.
         }
         if(awarded>=run.drops){
-            if(fresh){Save();Notice(d.Options.french?TEXT("Nouveau trophée   •   Armurerie"):TEXT("New trophy   •   Armory"));}
+            if(fresh){Save();Notice(d.Options.french?TEXT("Nouveau succès"):TEXT("Achievement unlocked"));}
             return;
         }
         // Apply every confirmed drop once, in the same A/B record as the watermark.
@@ -216,7 +217,7 @@ struct FSky
                 if(!ui.notice.Len()||ui.noticeUntil<=ui.time)Notice(d.Options.french?TEXT("Nouvel équipement dans l’armurerie"):TEXT("New gear in the armory"));
             }else d.Profile.coins=FMath::Min(d.Profile.coins+5,1000000000);
         }
-        if(fresh)Notice(d.Options.french?TEXT("Nouveau trophée   •   Armurerie"):TEXT("New trophy   •   Armory"));
+        if(fresh)Notice(d.Options.french?TEXT("Nouveau succès"):TEXT("Achievement unlocked"));
         ui.collection=d.collection;Save();
     }
     void Handle(Action a)
@@ -249,14 +250,14 @@ struct FSky
             ui.practice->gear=c.resume?c.savedGear:d.collection.worn();
             return;
         }
-        if(a==Action::Train||a==Action::Buy||a==Action::Equip||a==Action::Smith||a==Action::Charm){
+        if(a==Action::Train||a==Action::Buy||a==Action::Smith||a==Action::Charm){
             auto& c=ui.lobby;
-            const Page panel=a==Action::Train?Page::Tree:a==Action::Buy?Page::Workshop:Page::Armory;
+            const Page panel=a==Action::Train?Page::Tree:a==Action::Buy?Page::Workshop:a==Action::Charm?Page::Achievements:Page::Armory;
             if(InFlight||c.playing||ui.page!=panel)return;
             if(Net.wire&&(ui.back!=Page::Lobby||c.pending||c.ready||c.unreadySeq))return;
             // Edit the persistent profile only. A suspended run keeps its original build.
             if(a==Action::Charm){
-                if(ui.vaultTab!=3||ui.index<0||ui.index>=flight::TrophyCount||!(d.trophies&(1<<ui.index)))return;
+                if(ui.page!=Page::Achievements||ui.index<0||ui.index>=flight::TrophyCount||!(d.trophies&(1<<ui.index)))return;
                 const int old=d.charm;d.charm=old==ui.index+1?0:ui.index+1;
                 if(!Save()){d.charm=old;return;}
                 c.charm=ui.charm=d.charm;ui.preview.Reset();return;
@@ -273,20 +274,25 @@ struct FSky
                     case 1:ok=bag.manage(bag.pages,0,funds);break;
                     case 2:ok=ui.stockHour==hour&&bag.shop(hour,ui.shopPos,funds);break;
                     case 3:case 4:ok=bag.work(ui.selectedItem,ui.index==4,funds);break;
+                    case 5:ok=ui.batch.apply(bag,funds);break;
                 }
                 if(!ok||!bag.sound()||!Save()){bag=before;funds=balance;ui.sound=3;return;}
+                if(ui.index==5){ui.batch={};ui.batching=false;}
                 if(ui.index==1){ui.shelfPage=bag.pages-1;ui.selectedItem=ui.shelfPage*16;}
                 if(ui.index==2){ui.selectedItem=before.emptyCell();ui.shelfPage=ui.selectedItem/16;}
                 if(ui.index==0)ui.selectedItem=ui.moveTo;
                 ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();return;
             }
-            if(a==Action::Equip){
-                if(ui.index<0||ui.index>=8||!d.collection.items[ui.index])return;
-                d.collection.equip(ui.index);
-                ui.collection=d.collection;
-                c.gear=d.collection.worn();
-                ui.preview.Reset();
-                Save();return;
+            if(a==Action::Train&&ui.index>=100&&ui.index<=105){
+                const int i=ui.index-100;
+                const auto before=d.Profile;
+                if(i<3){
+                    if(!Book.StoreBuild(d.Profile,ui.treeHero,i)){ui.sound=3;return;}
+                    ui.builds=Book.Builds;
+                }else if(!Book.Builds.apply(d.Profile,ui.treeHero,i-3)||!Save()){
+                    d.Profile=before;ui.sound=3;return;
+                }
+                c.refreshTraining(d.Profile);ui.preview.Reset();return;
             }
             const bool changed=a==Action::Train?flight::train(d.Profile,ui.treeHero,ui.index):
                                                 flight::buy(d.Profile,ui.index);
@@ -386,14 +392,22 @@ struct FSky
             if(ui.pickHover&&key==EKeys::LeftMouseButton){ui.key=key;return;}
         }
         if(Net.wire&&ui.lobby.playing&&key==EKeys::Escape){
-            if(ui.lobby.help&&(ui.inspectPowers||ui.partyGuide)){ui.key=key;return;}
+            // Settings, rebinding and co-op options own Esc. Closing a nested
+            // screen can never become the second half of a leave request.
+            ui.lobby.confirm=0;
+            if(ui.lobby.help&&(ui.page!=Page::Play||ui.inspectPowers||ui.partyGuide)){
+                ui.key=key;return;
+            }
             if(ui.page==Page::Play){
                 ui.lobby.help=!ui.lobby.help;
                 ui.lobby.confirm=ui.noticeUntil=0;
                 ui.key=FKey();ui.focus=0;dash=cast=skill=false;
             }
-            else if(ui.lobby.confirm>ui.time)LeaveParty();
-            else{ui.lobby.confirm=ui.time+3;Notice(TEXT("Échap à nouveau pour quitter le groupe"));}
+            else if(ui.page==Page::Draft&&Current().act.active){
+                if(ui.lobby.chosen>=0)Net.Choose(-1,false);
+                ui.key=FKey();
+            }
+            else ui.key=key;
             return;
         }
         if(ui.lobby.help){ui.key=key;return;}
@@ -616,7 +630,7 @@ struct FSky
         Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight||ui.finale());
         if(motionTiming&&frame>85&&frame<505)SampleMotionStats(renderStart);
         for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
-        Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play,dt,ui.page==Page::Results&&Current().act.won());
+        Music.Step(Current(),d.Options,InFlight,InFlight && (ui.page!=Page::Play||(!Net.wire&&flight::timedHand(Current()))),dt,ui.page==Page::Results&&Current().act.won());
     }
 };
 ASkyMode::ASkyMode()

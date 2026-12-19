@@ -42,6 +42,21 @@ static float keeperLife(const Act& a,int type){
     }
     return type==16?1.15f:type==17?1.51f:type==18?1.10f:1.f;
 }
+// Health belongs to the local front. Recompute from the same inputs when
+// a second party arrives, leaves or resumes, retaining damage as a ratio.
+static float frontCapacity(const Act& a,int site,int type,int elite,int seats){
+    float base=frontHealth(site,type,elite,seats)*(wildFen(a)?FenLife:1.f)*keeperLife(a,type);
+    if(!braidedFen(a))return base;
+    if(site==6&&twinsDen(a)&&(type==16||type==17))
+        base=frontHealth(4,20,-1,seats)*FenLife*keeperLife(a,20)*(type==17?.68f:.64f);
+    if(type>=15||(site==2&&type==11)){
+        // groupHealth already scales the guardian faster than linearly.
+        // Avoid multiplying a large party's last stand into a damage sponge.
+        constexpr float scale[]={1.f,1.22f,1.35f,1.47f,1.55f};
+        base*=scale[seats];
+    }
+    return base;
+}
 // Changes are incremental, authoritative and bounded, never raw client values.
 // 1 host lock/unlock, 2 defaults, 3..12 +/- per slider.
 bool applyTrial(Run& r,int actor,int action){
@@ -77,7 +92,7 @@ static void resizeFronts(Run& r){
         if(!site)continue;
         if(!seats[site])seats[site]=frontSeats(r,site);
         auto& foe=r.enemies[j];
-        const float capacity=frontHealth(site,foe.type,foe.elite,seats[site])*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,foe.type)*packLife(foe)*r.survey.scale(foe.type>=15)*levelLife(r,foe.type,r.level);
+        const float capacity=frontCapacity(r.act,site,foe.type,foe.elite,seats[site])*packLife(foe)*r.survey.scale(foe.type>=15)*levelLife(r,foe.type,r.level);
         if(foe.maxHp==capacity||foe.maxHp<=0)continue;
         foe.hp=lower(capacity,foe.hp/foe.maxHp*capacity);
         foe.maxHp=capacity;
@@ -93,7 +108,7 @@ static bool enlist(Run& r,int site,int type,V p,int elite=-1){
     r.act.origins[at]=uint8_t(site);
     if(site){
         ++r.act.live[site];
-        foe.maxHp=foe.hp=frontHealth(site,type,elite,frontSeats(r,site))*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,type)*r.survey.scale(type>=15)*levelLife(r,type,r.level);
+        foe.maxHp=foe.hp=frontCapacity(r.act,site,type,elite,frontSeats(r,site))*r.survey.scale(type>=15)*levelLife(r,type,r.level);
     }else if(group){
         // Short-lived patrols and summons only sample their own party at spawn.
         const int seats=higher(1,marchParty(r,foe.p,18));
@@ -142,6 +157,9 @@ static void collectMarch(Run& r){
             else heal(r,12);
             if(glade(a,j))emit(r,Secret,place,11.f);
             else emit(r,Spark,place,1.65f);
+            if(braidedFen(a)&&glade(a,j)){
+                protect(r,18);r.dashCD=r.skill.cooldown=0;
+            }
             if(haunted(a,j)&&!(a.beat[8]&key)){
                 a.beat[8]|=key;
                 for(int sign:{-1,1}){
@@ -172,7 +190,7 @@ static void secureMarch(Run& r,int site,V point){
     auto& a=r.act;
     const int flag=1<<site;
     if(a.done&flag)return;
-    if(dungeon(a,site)||site==5||site==8){
+    if(dungeon(a,site)||site==5||site==8||(site==6&&twinsDen(a))){
         if(!(a.started&flag)||a.live[site]||a.progress[site]<1)return;
         if(dungeon(a,site)&&(hallStep(a,site)!=2||a.beat[site]<(site==6?3:marchPacks(7))))return;
         for(int j=0;j<r.nEnemies;++j)
@@ -184,6 +202,14 @@ static void secureMarch(Run& r,int site,V point){
         // A reward alcove against the far wall, never auto-looted in the seal.
         point=chamber(a,site,2);
         point.y+=point.y<0?-9.15f:9.15f;
+        if(braidedFen(a)){
+            emit(r,Pulse,chamber(a,site,2),8);
+            for(int j=0;j<2;++j)emit(r,Secret,chamber(a,site,j),3);
+            a.next[site]=5;
+        }
+    }else if(site==6&&twinsDen(a)){
+        point=land(a).sites[site].p;
+        emit(r,Pulse,point,10);
     }
     a.cache[site]=constrainRoom(r,point,.6f);
     a.loot|=flag;
@@ -267,6 +293,7 @@ static void wakeHall(Run& r,int site){
     if(r.nEnemies+pack>MaxEnemies-2||r.nZones+4>MaxZones)return;
     a.beat[5]|=1<<(2*(site-6)+depth);
     emit(r,Pulse,key,4);
+    if(!depth&&braidedFen(a))emit(r,Secret,key,6);
     for(int j=0;j<pack;++j){
         V p=key+forward*7.f+side(forward)*((j-(pack-1)*.5f)*1.42f);
         const int type=wideFen(a)?hallGuard(hallFamily(a,site),j,depth):j?site==7?2:0:depth?10:5;
@@ -330,6 +357,37 @@ static void ambushRoad(Run& r){
         }
     }
 }
+// In a quarter of new marshes the quiet cache becomes an optional pact.
+// The second twin joins at half health or after an outright killing blow.
+// Until it exists, progress cannot release the chest, even on a full pool.
+static void wakeTwins(Run& r,bool interact){
+    auto& a=r.act;
+    constexpr int site=6,bit=1<<site;
+    const auto centre=land(a).sites[site].p;
+    if(!(a.started&bit)){
+        bool use=false;
+        for(int i=0;i<(group?4:1);++i)use|=taleCanUse(r,i,centre,interact,false);
+        if(!use||a.started&16){a.next[site]=0;return;}
+        a.next[site]=lower(DenHold,a.next[site]+Dt);
+        if(a.next[site]<DenHold)return;
+    }else{
+        if(a.progress[site]>=1||!nearMarch(r,centre,23))return;
+        for(int j=0;j<r.nEnemies;++j)if(a.origins[j]==site){
+            const auto& e=r.enemies[j];
+            if(e.hp>e.maxHp*.55f)return;
+        }
+    }
+    const bool second=(a.started&bit)!=0;
+    for(int j=0;j<8;++j){
+        const V at=centre+angle(j*(Tau/8)+(second?Tau*.5f:0.f))*7.f;
+        if(nearMarch(r,at,3.25f))continue;
+        if(!enlist(r,site,second?16:17,at))return;
+        a.started|=bit;a.next[site]=0;
+        a.progress[site]=second?1.f:.5f;
+        emit(r,Alarm,at,3);
+        return;
+    }
+}
 static void marchStep(Run& r,bool interact=false){
     if(!group)r.survey.reveal(r.p);
     else for(int j=0;j<4;++j)if(group->connected&(1<<j)){
@@ -382,7 +440,8 @@ static void marchStep(Run& r,bool interact=false){
     }
     for(int i=1;i<SiteCount;++i){
         const int bit=1<<i;
-        if(a.done&bit){if(i<4)decay(a.next[i]);continue;}
+        if(a.done&bit){if(i<4||(braidedFen(a)&&dungeon(a,i)))decay(a.next[i]);continue;}
+        if(i==6&&twinsDen(a)){wakeTwins(r,interact);continue;}
         if((i==4&&!gateOpen(a))||hallStep(a,i)<2)continue;
         if(galleryFight(a,i)&&a.live[i])continue;
         if(!objectiveOpen(a,i))continue;

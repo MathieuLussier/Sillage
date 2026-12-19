@@ -7,8 +7,8 @@
 #include <cassert>
 using namespace flight;
 static Run r{};
-int main(){
-    r.act.terrain=0x6feb;
+static void verifySky(uint16_t terrain){
+    r.act.terrain=terrain;
     r.act.active=true;
     int rooms=0,checks=0,fronts=0,sides=0,thunder=0;
     for(int k=1;k<=255;++k){
@@ -47,7 +47,7 @@ int main(){
                 }
             }
         }
-        for(int x=-216;x<104;x+=6)for(int y=-192;y<=192;y+=6)check({x+.326f,y+.163f});
+        for(int x=-216;x<104;x+=6)for(int y=-224;y<=224;y+=6)check({x+.326f,y+.163f});
         assert(!inMarshHall(a,m,m.sites[5].p.x,m.sites[5].p.y));
         assert(sectorMask==(1<<RegionCount)-1);
         int skyMask=0;
@@ -71,5 +71,8 @@ int main(){
     }
     assert(rooms==383&&sides==128);
     assert(thunder>0);
-    std::printf("PASS 255 maps. %d land comparisons, %d halls, %d annexes, 6 regions, %d fronts, %d rumble samples\n",checks,rooms,sides,fronts,thunder);
+    std::printf("PASS terrain %04x, 255 maps. %d land comparisons, %d halls, %d annexes, 6 regions, %d fronts, %d rumble samples\n",unsigned(terrain),checks,rooms,sides,fronts,thunder);
+}
+int main(){
+    for(int terrain:{0x6feb,0x6fec,0x6fed})verifySky(uint16_t(terrain));
 }

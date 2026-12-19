@@ -1,10 +1,10 @@
-param([string]$Root='Livraison\ActI-Alpha16\Windows',[ValidateSet('2','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
+param([string]$Root='Livraison\ActI-Alpha17\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
 $bench="$env:LOCALAPPDATA\Sillage\Saved\BancEssai"
 $guestDir=if($GuestRoot){(Resolve-Path -LiteralPath $GuestRoot).Path}else{$homeDir}
-$size=if($Mode -eq '4'){4}else{2}
+$size=if($Mode -in '3','4'){[int]$Mode}else{2}
 $processes=@{}
 $before=@{}
 $pair=[guid]::NewGuid().ToString('N')
@@ -15,10 +15,10 @@ if($GuideUHD){
 }
 if($LegacyCheckpoint -and $Mode -notin 'Story','Restore'){throw 'LegacyCheckpoint requires Story or Restore'}
 if($MotionTrace){
-    if($Mode -notin '2','4','Effects'){throw 'MotionTrace requires 2, 4 or Effects'}
+    if($Mode -notin '2','3','4','Effects'){throw 'MotionTrace requires 2, 3, 4 or Effects'}
     $link=if($SimLag){'Lag'}else{'Direct'}
     $video=if($Render -or $Mode -eq 'Effects'){'Render'}else{'Headless'}
-    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A16/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
+    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A17/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
     "Motion archive $motionFolder"
 }
 $start=[DateTime]::UtcNow
@@ -26,6 +26,9 @@ function Start-PartyPeer([int]$Id){
     $path="$bench\Peer$Id\run.log"
     $before[$Id]=if(Test-Path -LiteralPath $path){@(Get-Content -LiteralPath $path).Count}else{0}
     $flags="-SkyTest -CoopTest=$Id -PartySize=$size -windowed -ForceRes $resolution -nosound -nosplash -unattended -corelimit=2"
+    if($Id -eq 1 -and $Render -and $MotionTrace){
+        $flags=$flags.Replace($resolution,'-ResX=1280 -ResY=720')
+    }
     if($Mode -eq 'FenTrial'){$flags+=' -FenTrial'}
     if($Mode -eq 'Guardian'){$flags+=' -MarchGuardian'}
     if($Mode -eq 'Fates'){$flags+=' -FateTrial'}
@@ -40,7 +43,7 @@ function Start-PartyPeer([int]$Id){
         if($Render -or $Mode -eq 'Effects'){$flags+=' -PartyPreview -RenderOffscreen'}else{$flags+=' -nullrhi'}
     }elseif($Mode -notin 'Guardian','Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview -RenderOffscreen'}
     if($Mode -in 'Epic','Directory'){$flags+=' -EpicProbe'}
-    if($Mode -in '2','4'){$flags+=' -MarchPeers'}
+    if($Mode -in '2','3','4'){$flags+=' -MarchPeers'}
     if($Mode -eq 'Pair'){$flags+=" -DirectoryPair=$pair"}
     if($Mode -eq 'Directory'){$flags+=' -DirectoryProbe'}
     if($Mode -eq 'Reload'){$flags+=' -CheckQuality'}
@@ -133,7 +136,7 @@ foreach($id in ($processes.Keys|Sort-Object)){
             Copy-Item -LiteralPath $trace.FullName -Destination "$motionFolder/Peer$id.csv"
             $rows | Where-Object {$_ -match '^(PASS |FAIL |MOTION |SOLE |DROP|INTERPOLATION |DONE )'} |
                 Set-Content -LiteralPath "$motionFolder/Peer$id.log" -Encoding utf8NoBOM
-            foreach($picture in 'march-combat','offer'){
+            foreach($picture in 'march-combat','offer','offer-confirmed','offer-edit','party-pause','party-map'){
                 $shot=Get-Item -LiteralPath "$bench\Peer$id\$picture.png" -ErrorAction SilentlyContinue
                 if($shot -and $shot.LastWriteTimeUtc -ge $start){Copy-Item -LiteralPath $shot.FullName -Destination "$motionFolder/Peer$id-$picture.png"}
             }

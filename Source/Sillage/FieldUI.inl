@@ -178,11 +178,27 @@ void marchChart(float x,float y,int goal,bool large=false){
     const float cx=x+w*.5f,cy=y+h*.5f;
     const auto& chart=flight::land(a);
     const bool wild=flight::wildFen(a);
-    auto place=[cx,cy,wild,large,wide=flight::wideFen(a),basin=flight::windingFen(a)](flight::V p){
-        if(basin)return large?XY(cx+1.68f*p.y,cy-1.68f*(p.x+54.f)):XY(cx+.438f*p.y,cy-.95f*(p.x+57.f));
-        if(large)return XY(cx+1.88f*p.y,cy-1.88f*(p.x+54.f));
-        if(wide)return XY(cx+.531f*p.y,cy-.95f*(p.x+57.f));
-        return wild?XY(cx+.723f*p.y,cy-.95f*(p.x+57.f)):XY(cx+1.99f*p.y,cy-1.76f*p.x);
+    // The minimap follows the hero with a fixed metres-to-pixels ratio.
+    // Only contacts (never terrain or unrevealed sites) can point off-map.
+    const bool local=wild&&!large;
+    auto place=[cx,cy,wild,large,here=r.p,local,wide=flight::wideFen(a),basin=flight::windingFen(a)](flight::V p){
+        if(local)return XY(cx+2.25f*(p.y-here.y),cy-2.25f*(p.x-here.x));
+        if(basin)return XY(cx+1.68f*p.y,cy-1.68f*(p.x+54.f));
+        if(large||wide||wild)return XY(cx+1.88f*p.y,cy-1.88f*(p.x+54.f));
+        return XY(cx+1.99f*p.y,cy-1.76f*p.x);
+    };
+    auto inside=[&](XY pos,float padding){
+        return FMath::Abs(pos.X-cx)<=w*.5-padding&&FMath::Abs(pos.Y-cy)<=h*.5-padding;
+    };
+    auto pin=[&](XY pos,Color tone){
+        XY d=pos-XY(cx,cy);
+        const double span=FMath::Max(FMath::Abs(d.X)/(w*.5-17),FMath::Abs(d.Y)/(h*.5-17));
+        if(span<=1.)return pos;
+        const auto rim=XY(cx,cy)+d/span;
+        const auto dir=d.GetSafeNormal();
+        const XY perp(-dir.Y,dir.X);
+        tri(rim+dir*14,rim+dir*7+perp*5,rim+dir*7-perp*5,tone);
+        return rim;
     };
     const float pulse=.5f+.5f*FMath::Cos(3*u.time);
     if(wild){
@@ -204,19 +220,22 @@ void marchChart(float x,float y,int goal,bool large=false){
                 if(!r.survey.knows(prev)||!r.survey.knows(q))continue;
                 auto from=place(prev),to=place(q);
                 const auto mid=(from+to)*.5;
-                const float radius=FMath::Max(1.5f,e.radius*(large?1.82f:.68f));
+                const float radius=FMath::Min(large?17.f:11.f,FMath::Max(2.f,e.radius*(large?1.53f:1.65f)));
+                if(!inside(from,radius+2)||!inside(to,radius+2))continue;
                 if(!pass){
                     const auto bank=main?hex(0x4b4431):hex(0x194546);
                     line(from,to,bank,radius*2);disc(mid.X,mid.Y,radius,bank);
                     if(j%4==0)diamond(mid.X,mid.Y,large?3:1.4f,hue);
                 }
-                else line(from,to,opacity(hue,.8f),large?2.7f:1.6f);
+                else if(main)line(from,to,opacity(hue,.92f),large?3.f:2.3f);
+                else line(from,from+(to-from)*.6,opacity(hue,.95f),large?2.7f:2.f);
             }
         }
         for(int i=0;i<r.nEnemies;++i){
             const auto& foe=r.enemies[i];
             if((foe.type<15&&foe.elite<0)||foe.hp<=0||!r.survey.knows(foe.p)||FMath::Square(foe.p.x-r.p.x)+FMath::Square(foe.p.y-r.p.y)>324)continue;
             const auto pos=place(foe.p);
+            if(!inside(pos,9))continue;
             ring(pos.X,pos.Y,large?7:4,ember,4,0,2);
         }
     }else for(const auto& path:chart.paths){
@@ -233,7 +252,8 @@ void marchChart(float x,float y,int goal,bool large=false){
         const auto active=flight::dungeon(a,i)?flight::chamber(a,i,flight::hallStep(a,i)):gate;
         const auto target=(a.loot&(1<<i))?a.cache[i]:r.survey.knows(active)?active:gate;
         if(wild&&!r.survey.knows(target))continue;
-        const auto point=place(target);
+        if(!inside(place(target),16)&&i!=goal)continue;
+        const auto point=pin(place(target),amber);
         const float xx=point.X,yy=point.Y;
         const bool clear=i==0||(a.done&(1<<i));
         const bool loot=a.loot&(1<<i);
@@ -268,6 +288,7 @@ void marchChart(float x,float y,int goal,bool large=false){
         if(!phase||phase==7||(a.beat[0]&flight::encounterFlag(slot)))continue;
         if(!r.survey.knows(phase==6?flight::encounterPoint(a,slot):flight::encounterGoal(a,slot)))continue;
         const auto point=place(phase==6?flight::encounterPoint(a,slot):flight::encounterGoal(a,slot));
+        if(!inside(point,11))continue;
         diamond(point.X,point.Y,7,ink);
         if(phase==6)star(point.X,point.Y,6,gilding);
         else{diamond(point.X,point.Y,4,jade);ring(point.X,point.Y,7+2*pulse,jade,12,0,1.3f);}
@@ -276,18 +297,36 @@ void marchChart(float x,float y,int goal,bool large=false){
     auto& c=u.lobby;
     if(c.playing)for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i))){
         const auto& hero=c.party[i].pose;
-        const auto point=place(hero.p);
-        const Color ally=hero.hp>0?hex(0x85d4ff):ember;
-        diamond(point.X,point.Y,7,ink);diamond(point.X,point.Y,5,ally);
-        if(over(point.X-7,point.Y-7,14,14))label(c.party[i].name,x-11,point.Y,19,ally,1,151);
+        const Color ally=hero.hp<=0?ember:i==0?hex(0x85d4ff):i==1?hex(0xd4b0ff):i==2?hex(0x95f599):hex(0xffad73);
+        auto point=pin(place(hero.p),ally);
+        // A tight cluster must not cover the local position.
+        if((point-place(r.p)).SizeSquared()<19*19){
+            const float theta=i*UE_PI*.5f;
+            point=place(r.p)+XY(FMath::Cos(theta),FMath::Sin(theta))*21;
+        }
+        disc(point.X,point.Y,11,ink);
+        ring(point.X,point.Y,10,ally,hero.hp>0?12:4,0,2);
+        label(num(i+1),point.X,point.Y,16,ally,.5f,16);
+        const bool hovered=over(point.X-12,point.Y-12,24,24);
+        if(large||hovered){
+            const float left=large?x+w+57:x-219;
+            const float top=large?y+26+82*i:float(point.Y)-28;
+            tablet(left,top,205,62,opacity(ink,.95f),ally);
+            label(num(i+1)+TEXT("    ")+c.party[i].name,left+15,top+18,20,ally,0,174);
+            const FString state=hero.hp<=0?FString(lang(TEXT("Down"),TEXT("À terre"))):num(FMath::CeilToInt(hero.hp))+lang(TEXT(" HP"),TEXT(" PV"));
+            label(state+TEXT("    •    ")+num(FMath::RoundToInt(marchDistance(hero.p)))+TEXT(" m"),left+15,top+43,18,pearl,0,174);
+        }
     }
     if(c.playing&&(u.networkPrefs&2)&&c.pingTime>0&&c.pingOwner>=0){
-        const auto point=place(c.marker);
+        const auto point=pin(place(c.marker),jade);
         star(point.X,point.Y,8,jade);ring(point.X,point.Y,10+4*pulse,jade,16,0,1.25f);
     }
     const auto player=place(r.p);
-    diamond(player.X,player.Y,7,ink);diamond(player.X,player.Y,5,pearl);
-    ring(player.X,player.Y,7,pearl,16,0,1.6f);
+    const auto facing=XY(r.dir.y,-r.dir.x).GetSafeNormal();
+    const XY ortho(-facing.Y,facing.X);
+    disc(player.X,player.Y,9,ink);
+    ring(player.X,player.Y,9,pearl,20,0,1.7f);
+    tri(player+facing*14,player-facing*5+ortho*5,player-facing*5-ortho*5,pearl);
     if(large){y-=19;x+=63;}
     if(taskHover>=0){
         const bool paid=flight::encounterStage(a,taskHover)==6;
@@ -304,6 +343,7 @@ void marchChart(float x,float y,int goal,bool large=false){
             (!hover||(a.done&bit))?lang(TEXT("Cleared"),TEXT("Terminé")):
             hover==4?lang(TEXT("Guardian"),TEXT("Gardien")):
             hover==6&&flight::drownedVault(a)?lang(TEXT("Dungeon"),TEXT("Donjon")):
+            hover==6&&flight::twinsDen(a)?lang(TEXT("Pact"),TEXT("Pacte")):
             hover==6?lang(TEXT("Chest"),TEXT("Coffre")):
             hover==7&&flight::cryptKeeper(a)&&flight::wideFen(a)?lang(TEXT("Guarded dungeon"),TEXT("Donjon gardé")):
             hover==7&&flight::cryptKeeper(a)?lang(TEXT("Guarded crypt"),TEXT("Crypte gardée")):
@@ -471,7 +511,7 @@ void actNavigation(float t,float y,float b){
 // Show a piece's exact roll and effect without mutating the profile.
 // The item's key is the encounter id, not its position in the pickup list.
 uint16 marchFind(int site,int& index)const{
-    return flight::actPiece(r.seed,site,r.act.seat,index,r.route.tier,flight::actSource(site),r.act.legacyLoot(),r.act.quality[0]==1);
+    return flight::expeditionPiece(r,site,index);
 }
 void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
     int index=0;
@@ -495,7 +535,7 @@ void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
 }
 void actPouch(float b){
     const auto& a=r.act;
-    const float x=682,y=b-53;
+    const float x=554,y=b-53;
     tablet(x,y,492,63,opacity(ink,.87f),opacity(brass,.88f));
     // Two hexagons are temporary passives. The eight circles are the satchel.
     int hoveredPassive=0;
@@ -560,7 +600,7 @@ void actPouch(float b){
             if(over(left,topY,156,31))hovered=i;
         }
     }
-    if(hovered)inspectFind(hovered,x+246,y-10);
+    if(hovered)inspectFind(hovered,x+246,y-53);
     else if(hoveredPassive){
         tablet(x,y-129,492,117,opacity(ink,.96f),jade);
         label(passiveName(hoveredPassive),x+23,y-104,23,jade,0,444);
@@ -574,12 +614,13 @@ void actPouch(float b){
         int index=0;
         auto piece=marchFind(site,index);
         const auto tone=rarityColor(flight::grade(piece));
-        tablet(x,y-83,492,73,opacity(ink,.94f),tone);
-        slotBadge(x+37,y-47,20,flight::gearSlotOf(index),tone);
-        label(pieceName(index),x+76,y-61,23,tone,0,242);
-        label(rarity(flight::grade(piece)),x+471,y-61,20,tone,1,143);
+        const float banner=y-40;
+        tablet(x,banner-83,492,73,opacity(ink,.94f),tone);
+        slotBadge(x+37,banner-47,20,flight::gearSlotOf(index),tone);
+        label(pieceName(index),x+76,banner-61,23,tone,0,242);
+        label(rarity(flight::grade(piece)),x+471,banner-61,20,tone,1,143);
         const FString hint=nearby?FString(lang(TEXT("Walk to the chest   •   "),TEXT("Rejoignez le coffre   •   ")))+num(FMath::RoundToInt(nearest))+TEXT(" m"):
             FString(lang(TEXT("Pending   •   Finish the act to keep it"),TEXT("En attente   •   Terminez l’acte pour la garder")));
-        label(hint,x+76,y-31,20,pearl,0,395);
+        label(hint,x+76,banner-31,20,pearl,0,395);
     }
 }

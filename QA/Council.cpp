@@ -90,4 +90,59 @@ static void deadline(int n){
     assert(!clock.hold(t,mask,65));
     std::printf("PASS %d seats: optional hand, selection, unselect, redraw, 45s timeout, late packets, disconnect, rejoin\n",n);
 }
-int main(){collection();schools();for(int n:{2,3,4})deadline(n);}
+static void simultaneous(int n){
+    int heroes[]={4,2,7,8}, mask=(1<<n)-1;
+    auto& t=team;t.begin(987,heroes);t.enterAct();t.connected=mask;t.count=n;
+    ChoiceClock clock;
+    auto& w=t.world;
+    w.level=2;for(int i=0;i<n;++i)t.dealPersonal(i);
+    assert(clock.hold(t,mask,2)&&clock.end==47);
+    const auto& lead=t.heroes[0];int old=lead.choice[0],next=lead.choice[1];
+    const auto hand=handNumber(lead.act);
+    assert(clock.submit(t,0,hand,0,true,3)&&clock.submit(t,0,hand,0,true,4));
+    assert(!clock.submit(t,0,hand-1,1,true,5)&&!clock.submit(t,0,hand+1,0,false,6));
+    assert(clock.ready==1&&clock.hold(t,mask,7)&&!lead.stack(old));
+    assert(clock.submit(t,0,hand,-1,false,8)&&!clock.ready&&t.votes[0]==-1);
+    assert(clock.submit(t,0,hand,1,false,9)&&clock.end==47);
+    for(int i=1;i<n;++i)assert(clock.submit(t,i,hand,0,true,10));
+    assert(clock.hold(t,mask,11)&&!lead.stack(next));
+    assert(clock.submit(t,0,hand,1,true,12)&&clock.hold(t,mask,12));
+    assert(!clock.end&&!clock.ready&&!t.automatic&&lead.stack(next)==1&&!lead.stack(old));
+    assert(!clock.submit(t,0,hand,1,true,13));
+    w.level=3;for(int i=0;i<n;++i)t.dealPersonal(i);
+    assert(clock.hold(t,mask,14));
+    for(int i=1;i<n;++i)assert(clock.submit(t,i,handNumber(t.heroes[i].act),1,true,15));
+    t.connected&=~1;
+    assert(clock.hold(t,t.connected,16)&&lead.reward&&!t.heroes[1].reward);
+    t.connected=mask;assert(clock.hold(t,mask,17));
+    assert(!clock.submit(t,0,handNumber(lead.act),1,true,62));
+    assert(clock.hold(t,mask,62)&&!lead.reward&&t.automatic==1);
+    std::printf("PASS %d seats, reversible group confirmation, late packets, reconnect and timeout\n",n);
+}
+static void bonusAndLevel(){
+    auto& t=team;int heroes[]={4,8,5,7};
+    t.begin(241,heroes);t.enterAct();t.connected=3;t.count=2;
+    ChoiceClock clock;auto& w=t.world;auto point=w.p+V{9,0};t.heroes[1].p=point;
+    w.act.started=w.act.done=w.act.loot=128;w.act.cache[7]=point;w.act.progress[7]=1;
+    group=&t;collectMarch(w);group=nullptr;
+    t.dealPersonal(1);assert(t.heroes[1].reward&&!clock.hold(t,3,8));
+    w.level=2;t.dealPersonal(0);t.dealPersonal(1);
+    assert(clock.hold(t,3,9)&&waitingSeats(t,3)==3);
+    assert(clock.submit(t,0,handNumber(t.heroes[0].act),1,true,10));
+    assert(clock.hold(t,3,11)&&clock.end==54);
+    assert(clock.hold(t,3,54)&&t.automatic==2&&!t.heroes[1].reward&&t.heroes[1].act.offered==2);
+    assert(!clock.hold(t,3,55));
+    puts("PASS simultaneous discovery + level, timeout pays both once");
+}
+static void hammer(){
+    auto& t=team;int heroes[]={4,8,5,7};
+    t.begin(241,heroes);t.enterAct();t.connected=3;t.count=2;
+    auto& r=t.world;r.pilot=4;r.nEnemies=1;
+    auto& e=r.enemies[0];e.hp=e.maxHp=500;e.r=.4f;e.uid=1;e.p=r.p+V{8,0};
+    r.fire=0;r.nShots=0;
+    fire(r,{});assert(!r.nShots&&!r.fire);
+    e.p=r.p+V{3,0};fire(r,{});assert(e.hp<445&&e.burn>0&&!r.nShots&&r.fire>0);
+    r.fire=0;r.perks[0]=1;fire(r,{});assert(r.nShots==r.rankValue(0));
+    puts("PASS hammer reach, burn, no base bolt, purchased volleys");
+}
+int main(){bonusAndLevel();hammer();collection();schools();for(int n:{2,3,4}){deadline(n);simultaneous(n);}}

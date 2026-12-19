@@ -29,10 +29,10 @@ static void layouts(){
             planOf[kind]=k;slotOf[kind]=i;
             assert(!(seen&(1<<kind))&&!(roads&(1<<pick.road)));
             seen|=1<<kind;roads|=1<<pick.road;
-            ++cards;duels+=encounterDuel(kind);nights+=kind==FalseNight;
+            ++cards;duels+=encounterDuel(kind)||mimicChest(a,i);nights+=kind==FalseNight;
             auto prev=pick.centre;
             for(int stage=0;stage<=3;++stage){
-                if(stage==3&&(kind==ForbiddenRite||kind==ElderHeart))break;
+                if(stage==3&&kind==ElderHeart)break;
                 taleStage(a,i,stage);
                 const V p=encounterGoal(a,i);
                 if(!onTrail(a,p,.6f)){
@@ -124,7 +124,7 @@ static void solo(int plan,int slot){
         r.nEnemies=0;
     }
     bool kill=false,resumed=false;
-    for(int tick=0;tick<800&&!(a.beat[0]&receipt);++tick){
+    for(int tick=0;tick<1400&&!(a.beat[0]&receipt);++tick){
         r.p=encounterGoal(a,slot);
         if(quarryReleased(kind,encounterStage(a,slot))){
             assert(r.nEnemies==1&&r.enemies[0].uid==encounterTarget(a));
@@ -149,7 +149,7 @@ static void solo(int plan,int slot){
         }
         assert(valid(r));
     }
-    assert(kill==encounterDuel(kind));
+    assert(kill==(encounterDuel(kind)||mimicChest(a,slot)));
     assert((a.beat[0]&receipt)&&!encounterTarget(a));
     if(kind==BloodAltar)assert(r.hp==r.maxHp-12&&r.frenzy>=12);
     else assert(encounterStage(a,slot)==6);
@@ -168,7 +168,7 @@ static void failure(){
     reset(planOf[ForbiddenRite]);
     const int slot=slotOf[ForbiddenRite];
     r.p=encounterPoint(r.act,slot);
-    for(int i=0;i<520;++i)encounterStep(r,true);
+    for(int i=0;i<600;++i)encounterStep(r,true);
     assert(encounterStage(r.act,slot)==7&&!(r.act.beat[0]&encounterFlag(slot)));
     assert(valid(r)&&!r.act.started&&!r.act.done);
 }
@@ -190,7 +190,8 @@ static void company(int seats){
     assert(encounterStage(a,slot)==1);
     for(int i=1;i<=3;++i){
         team.heroes[last].p=encounterGoal(a,slot);
-        team.tick(mask);
+        for(int k=0;k<90&&encounterStage(a,slot)==i;++k)team.tick(mask);
+        assert(encounterStage(a,slot)==(i==3?6:i+1));
     }
     assert(encounterStage(a,slot)==6);
     team.view(last,view);assert((view.act.beat[0]&receipt)&&valid(view)&&view.invuln>2.8f);
@@ -312,6 +313,71 @@ static void receipts(){
     }
     std::puts("PASS: gallery ownership and splits, keeper, rat court, drop point, 2/4 reconnect receipts.");
 }
+static void pact(){
+    int seed=0,denCount=0,mimicCount=0;
+    for(int plan=1;plan<=255;++plan){
+        reset(plan);
+        denCount+=twinsDen(r.act);
+        for(int j=0;j<encounterCount(r.act);++j)mimicCount+=mimicChest(r.act,j);
+        auto previous=r.act;previous.terrain=0x6fec;
+        assert(!twinsDen(previous)&&!mimicAwake(previous)&&land(previous).spanCount==40);
+        for(int j=0;j<encounterCount(previous);++j)assert(!mimicChest(previous,j));
+    }
+    assert(denCount==63&&mimicCount>0);
+    while(fenPlan(++seed)%4){}
+    for(int seat=0;seat<4;++seat){
+        start(r,profile,seed,6);beginAct(r,seat);
+        auto& a=r.act;
+        assert(twinsDen(a));
+        const V p=land(a).sites[6].p;
+        r.p=p;a.patrol=60;
+        for(int k=0;k<100;++k)marchStep(r,false);
+        assert(!a.started&&!a.taken&&!r.nEnemies);
+        for(int k=0;k<40;++k)marchStep(r,true);
+        marchStep(r,false);assert(!a.next[6]);
+        for(int k=0;k<70;++k)marchStep(r,true);
+        assert(a.live[6]==1&&r.nEnemies==1&&a.progress[6]==.5f&&valid(r));
+        const float life=r.enemies[0].maxHp;
+        r.enemies[0].hp=life*.54f;
+        view=r;marchStep(view);marchStep(r);
+        assert(r.nEnemies==2&&a.live[6]==2&&!a.done&&view.rng==r.rng);
+        assert(life+r.enemies[1].maxHp>frontCapacity(a,4,20,-1,1)*1.3f);
+        r.enemies[seat%2].hp=0;defeat(r);
+        assert(!a.done&&!a.loot&&!a.taken&&a.live[6]==1);
+        r.p=p+V{6,0};
+        r.enemies[0].hp=0;defeat(r);
+        assert(a.done==64&&a.loot==64&&!a.taken&&!a.won()&&valid(r));
+        r.p=p;collectMarch(r);
+        int index=0;
+        auto item=expeditionPiece(r,6,index);
+        assert(a.taken==64&&grade(item)>=3&&a.quality[6]==grade(item)&&validPiece(item,gearSlotOf(index)));
+        Collection book{};Profile ledger{};int receipt=0;
+        assert(!bankAct(r,book,ledger,receipt));
+        a.done=a.started=94;a.taken|=16;r.route.ending=1;
+        receipt=16;
+        assert(bankAct(r,book,ledger,receipt)&&receipt==80&&!bankAct(r,book,ledger,receipt));
+        assert(book.rack.at(0).piece==item&&book.rack.at(0).index==index);
+    }
+    for(int n:{2,4}){
+        const int ids[]={1,6,2,8};
+        team.begin(seed,ids);team.enterAct();
+        auto& w=team.world;
+        w.act.patrol=60;
+        const int mask=(1<<n)-1;
+        const V p=land(w.act).sites[6].p;
+        team.heroes[n-1].p=p;team.controls[n-1].revive=true;
+        for(int step=0;step<70;++step)team.tick(mask);
+        assert(w.act.live[6]==1&&!w.act.loot);
+        w.enemies[0].hp=0;team.tick(mask);
+        assert(!w.act.loot&&!w.act.done);
+        team.tick(mask);assert(w.act.live[6]==1&&w.act.progress[6]==1);
+        w.enemies[0].hp=0;team.tick(1);
+        assert(w.act.loot==64&&!team.heroes[0].act.taken);
+        team.tick(mask);team.view(n-1,view);assert(view.act.taken==64&&!view.act.loot&&valid(view));
+        team.view(0,view);assert(!view.act.taken&&view.act.loot==64&&valid(view));
+    }
+    std::printf("PASS %d pacts and %d mimics, two kill orders, guest receipts, final banking and old terrain. Pact seed %d\n",denCount,mimicCount,seed);
+}
 int main(){
     std::setvbuf(stdout,nullptr,_IONBF,0);
     layouts();
@@ -322,6 +388,6 @@ int main(){
     }
     assert(championChecks>0);
     std::printf("PASS %d champions: ward, burst limit, early and late chip damage, two lanes and second-phase blast.\n",championChecks);
-    failure();company(2);company(4);vaults();receipts();
+    failure();company(2);company(4);vaults();receipts();pact();
     std::printf("PASS: 12 events, solo and split 2/4 players, reconnect, rescue, bounded pools, legacy plans.\n");
 }

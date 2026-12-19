@@ -44,7 +44,7 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         }
         if(team.world.act.active||deadline>now){
             if(team.world.route.choosing)team.vote(seat,c.round,c.choice);
-            else team.pick(seat,c.round,c.choice,(c.flags&32)!=0);
+            else council.submit(team,seat,c.round,c.choice,(c.flags&32)!=0,now);
         }
         auto& in=team.controls[seat];
         in.revive=(c.flags&8)!=0;
@@ -160,13 +160,13 @@ void populate(){
     }
     state.visible=directory.listed?1:0;
     state.online=mask;state.playing=int(playing);
-    state.answered=team.answered;state.automatic=team.automatic;
+    state.participants=0;state.answered=team.answered;state.automatic=team.automatic;
     state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[0].act)):team.turn;
     state.selected=state.round?team.votes[0]:-1;
     state.secondsLeft=deadline>0?FMath::Clamp(FMath::CeilToInt(deadline-FPlatformTime::Seconds()),0,flight::PickSeconds):0;
     if(playing&&team.world.act.active){
         const int waiting=flight::waitingSeats(team,mask);
-        state.answered=mask&~waiting;
+        state.participants=waiting;state.answered=council.ready&waiting;
         state.secondsLeft=waiting&&council.end?FMath::Clamp(FMath::CeilToInt(council.end-FPlatformTime::Seconds()),1,flight::PickSeconds):0;
     }
     for(int i=0;i<4;++i){

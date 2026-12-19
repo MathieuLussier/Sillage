@@ -13,17 +13,27 @@ void fieldTools(){
         label(lang(TEXT("F1    Close"),TEXT("F1    Fermer")),1218,172,22,jade,1,170);
         if(hit(1042,143,192,56)){u.termsOpen=false;return;}
         for(int t=1,j=0;t<=LastRune;t*=2,++j){
-            const float top=201+j*39;
-            if(over(376,top,273,38))u.fieldTerm=t;
-            if(u.fieldTerm==t)tablet(376,top,273,38,azure,brass);
-            runeIcon(t,398,top+20,.76f);
-            label(runeName(t),424,top+20,21,t==u.fieldTerm?pearl:fog,0,216);
+            const float top=201+j*34;
+            if(over(376,top,273,33))u.fieldTerm=t;
+            if(u.fieldTerm==t)tablet(376,top,273,33,azure,brass);
+            runeIcon(t,398,top+17,.76f);
+            label(runeName(t),424,top+17,21,t==u.fieldTerm?pearl:fog,0,216);
         }
         const int term=u.fieldTerm;
         box(678,216,1,508,steel);
         runeIcon(term,742,288,1.58f);
         label(runeName(term),792,288,32,runeTone(term),0,408);
         paragraph(runeText(term,r),721,351,25,466,pearl);
+        if(term==Precision||term==Spell||term==HasteSign||term==Guard){
+            const auto stats=flight::powerStats(r);
+            FString value;
+            if(term==Precision)value=r.perks[53]?FString(lang(TEXT("Guaranteed below "),TEXT("Garanti à partir de ")))+num(r.rankValue(53))+lang(TEXT("% HP or less."),TEXT(" % de PV ou moins.")):
+                lang(TEXT("A 100% chance guarantees a critical hit on eligible attacks."),TEXT("À 100 %, chaque attaque éligible inflige un coup critique."));
+            if(term==Spell)value=FString(lang(TEXT("Base damage per hit   "),TEXT("Dégâts de base par coup   ")))+measure(stats.damage)+lang(TEXT(". Press P in the pause menu for the full sequence."),TEXT(". Tapez P dans le menu de pause pour le détail."));
+            if(term==HasteSign)value=measure(flight::attackRate(r))+lang(TEXT(" attacks per second right now."),TEXT(" attaques par seconde en ce moment."));
+            if(term==Guard)value=FString(lang(TEXT("Current shield   "),TEXT("Bouclier actuel   ")))+measure(r.shield);
+            paragraph(value,721,535,23,446,jade);
+        }
         if(term==Flame||term==Frost||term==Brand){
             label(lang(TEXT("Combines on the same enemy"),TEXT("Sur le même ennemi")),721,487,22,gilding);
             const TCHAR* recipe=term==Flame?lang(TEXT("Add Chill for a burst of steam. It deals 48 damage and pushes regular foes back."),
@@ -69,7 +79,17 @@ void fieldTools(){
             const float d=x*x+y*y;
             if(d<best&&d<(e.r+.85f)*(e.r+.85f)&&e.hp>0){best=d;chosen=i;}
         }
-        if(chosen<0)return;
+        if(chosen<0){
+            for(int j=0;j<r.nZones;++j){
+                const auto& shrine=r.zones[j];
+                if(shrine.kind!=flight::Shrine)continue;
+                const float gapX=shrine.a.x-u.cursorWorld.x,gapY=shrine.a.y-u.cursorWorld.y;
+                if(gapX*gapX+gapY*gapY>FMath::Square(shrine.r+.68f))continue;
+                tipName=runeName(ShrineSign);tipBits=ShrineSign;tipX=mx;tipY=my;tipRun=&r;
+                tipLine=measure(shrine.time)+lang(TEXT(" s left"),TEXT(" s restantes"));break;
+            }
+            return;
+        }
         const auto& e=r.enemies[chosen];FString tags;
         auto tag=[&](const TCHAR* effect,float value){
             if(value>0)tags+=FString(TEXT("   •   "))+effect+TEXT(" ")+num(FMath::CeilToInt(value))+TEXT("s");

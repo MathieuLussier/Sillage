@@ -42,8 +42,7 @@ Loadout Collection::worn()const{
     Loadout result;
     for(int i=0;i<Slots;++i)if(rack.worn[i]&&rack.worn[i]<=designsFor(i))
         result.pieces[i]=rack.piece(gearIndex(i,rack.worn[i]));
-    if(blade>=0&&blade<4)result.blade=items[blade];
-    if(cloak>=4&&cloak<8)result.cloak=items[cloak];
+    // Blade and cloak remain readable on legacy runs. New runs use the rack alone.
     return result;
 }
 void Collection::equip(int i){

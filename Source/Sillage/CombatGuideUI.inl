@@ -92,7 +92,7 @@ void guideTactics(int k){
         lang(TEXT("Sweep across both wings to heal once per foe. Against a lone captain, keep a path open to retreat."),TEXT("Traversez les deux ailes en frappant pour vous soigner sur chaque ennemi. En duel, gardez une voie de repli.")),
         lang(TEXT("Drop Blizzard between you and an archer to destroy incoming arrows, or across the front rank to slow it."),TEXT("Placez le blizzard entre le tireur et vous pour détruire les flèches ou sur la première ligne pour la ralentir.")),
         lang(TEXT("Pull two groups together with a rift. Sweep your scythe across them before they spread out again."),TEXT("Réunissez les deux groupes dans une faille. Balayez-les de votre faux avant qu’ils se dispersent.")),
-        lang(TEXT("Stay within 6 m of the first three foes hit by your skeletons for 2 shield each. Sacrifice early if you need space."),TEXT("À moins de 6 m, les trois premières cibles de vos squelettes donnent chacune 2 de bouclier."))
+        lang(TEXT("First 3 skeleton targets within 6 m give 2 shield, or 4 on Burn, Chill or Mark."),TEXT("À 6 m, les 3 premières cibles donnent 2 de bouclier, 4 sous brûlure, givre ou marque."))
     };
     const TCHAR* arts[]={
         lang(TEXT("Thunder Oath shows two chevrons on a parry, one after three shielded hits. Strike to release the charge."),TEXT("Serment du tonnerre donne deux chevrons par parade ou un après trois coups sous bouclier. Frappez ensuite.")),

@@ -5,7 +5,8 @@ are available or pass --fetch to retrieve and verify only the needed files.
 from argparse import ArgumentParser
 import numpy as np
 from Chamber import Stage, RATE, SCORE, song, fetch
-from Foley import render as texture, END
+from Foley import render as texture
+import CombatAudio
 
 
 def cadence():
@@ -47,6 +48,8 @@ def field(i):
 
 
 def effect(i):
+    if i in CombatAudio.CUES:
+        return CombatAudio.render(i)
     if i in (24,79,80,81):
         field(i)
         return
@@ -87,15 +90,6 @@ def effect(i):
             for j,n in enumerate((55,62,67,71) if i==188 else (50,53,57,64)):
                 p('harp',n,.128*j,1.04,.85,(-1)**j*.28)
             p('strings',62 if i==188 else 57,.1,1.3,.54)
-        elif 190<=i<=193:
-            p(('horn','gong','reed','scrape')[i-190],(39,-6,55,-8)[i-190],.014,.83,.92)
-            p('soft',-3,.012,.71,.84)
-        elif 194<=i<=211:
-            hand,h=divmod(i-194,9)
-            hit=('anvil','bass','tamb','chimes','bell','skin','silver','scrape','log')[h]
-            p(hit,(-8,-4,-2,-7,-8,-6,3,-7,-2)[h]+hand*3,.053,.76,.61)
-            if h in (0,1,4,5,8):p('soft',-5,.028,.65,.73)
-            if h in (2,3,4,6,7):p('harp',69+h,.11,.86,.62)
         elif 213<=i<=217:
             p('horn',(53,43,38,41,50)[i-213],.005,.79,.92)
             p('soft',-1,.015,.69,.95)
@@ -140,24 +134,6 @@ def effect(i):
             p('pipe' if i!=42 else 'cello',69+i%11 if i!=42 else 36,.012,.61,.49)
         tone=.35
         space=.46
-    elif 53<=i<=68:
-        breed=(i-53)%8
-        attack=i<=60
-        # Silhouettes of the eight families: wood, bronze, membrane and bone.
-        p(('log','scrape','anvil','bar','skin','tamb','cym','clave')[breed],
-          -3-breed*.59-(0 if attack else 6),.008,.38 if attack else .52,.86)
-        if attack:
-            p('bow' if breed%2 else 'horn',44+breed,.02,.51,.54)
-            a.noise(.052,.39,550+breed*96,290,.59)
-        else:
-            for j in range(4):
-                p('clave',-2*j-breed,.022+j*.058,.14,.34/(1+j))
-    elif i in (43,50,51,52):
-        p('silver' if i!=52 else 'log',i-51,.005,.7,.6)
-        p('soft',-4,.073,.52,.51)
-        for j in range(8):
-            a.noise(.015*j,.19,410+364*j,500,.32,(-1)**j*.45)
-        p(('harp' if i!=52 else 'cello'),(74 if i==43 else 60+i%7),.12,.72,.75)
     else:
         # Alternate and legacy actions can still be triggered by saves or the practice room.
         h=(i-89)%9
@@ -172,12 +148,19 @@ def render():
     SCORE.mkdir(exist_ok=True,parents=True)
     for i in range(14):song(i)
     cadence()
-    for i in range(END):effect(i)
-    print('Ready: 225 base assets, 9 areas, 9 matching combat layers and 1 finale')
+    for i in range(CombatAudio.END):effect(i)
+    print(f'Ready: {CombatAudio.END} base assets, 9 areas, 9 matching combat layers and 1 finale')
 
 
 if __name__=='__main__':
     cli=ArgumentParser()
     cli.add_argument('--fetch',action='store_true',help='Download selected CC0 sources from the pinned commit')
-    if cli.parse_args().fetch:fetch()
-    render()
+    cli.add_argument('--combat',action='store_true',help='Render combat cues only, preserving the score')
+    args=cli.parse_args()
+    if args.fetch:fetch()
+    if args.combat:
+        SCORE.mkdir(exist_ok=True,parents=True)
+        for i in sorted(CombatAudio.CUES):effect(i)
+        print(f'Ready: {len(CombatAudio.CUES)} combat cues')
+    else:
+        render()

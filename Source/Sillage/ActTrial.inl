@@ -99,6 +99,85 @@ void ActReel(){
         StopQA();
     }
 }
+TUniquePtr<FVoyage> beforeArmoryTour;
+void ArmoryTour(int tick){
+    auto press=[&](double x,double y){
+        ui.mouse=FVector2D(ui.output.X*x/1600.,ui.output.Y*y/900.);
+        Key(EKeys::LeftMouseButton);
+    };
+    constexpr int dawn=1|flight::schoolBits(0,1);
+    constexpr int dusk=1|flight::schoolBits(0,2);
+    auto& bag=d.collection.rack;
+    if(tick==0){
+        beforeArmoryTour=MakeUnique<FVoyage>(d);
+        InFlight=false;ui.page=Page::Home;ui.noticeUntil=0;ui.pilot=d.Pilot=8;
+        d.Profile={};d.Profile.pilots=511;d.Profile.mastery[8]=6000;d.Profile.coins=50;
+        d.Profile.goals=1;d.collection={};
+        flight::start(r,d.Profile,170017,8);flight::beginAct(r);
+        d.Active=1;d.otherActive=0;d.soloGranted=0;
+        d.Profile.talents[8]=dawn;
+        bag.pages=2;
+        bag.deposit(0,uint16(1|(3<<6)));bag.move(0,160);
+        bag.deposit(1,uint16(2|(3<<6)));
+        bag.deposit(2,uint16(3|(7<<6)|(1<<4)));bag.move(1,16);
+        bag.deposit(3,uint16(1|(3<<6)));
+        ui.collection=d.collection;ui.builds=Book.Builds={};
+        Check(QA&&Book.Folder.EndsWith(TEXT("ActTour"))&&Save(),TEXT("Armory isolated suspended run"));
+    }
+    if(tick==2)press(321,773);
+    if(tick==5){
+        Check(ui.page==Page::Achievements&&d.Profile.goals==1,TEXT("Achievements under talents"));
+        Shot(TEXT("achievements"));
+    }
+    if(tick==6)Key(EKeys::Escape);
+    if(tick==8){Check(ui.page==Page::Home,TEXT("Achievements return home"));Key(EKeys::T);}
+    if(tick==10){Check(ui.page==Page::Tree&&ui.treeHero==8,TEXT("Home talents for selected hero"));press(514,834);}
+    if(tick==12){Check(ui.builds.mask[8][0]==dawn,TEXT("Stored Dawn preset"));Key(EKeys::R);}
+    if(tick==14){Check(!d.Profile.talents[8],TEXT("Free reset before second preset"));press(930,321);}
+    if(tick==16)Key(EKeys::Enter);
+    if(tick==18){Check(d.Profile.talents[8]==dusk,TEXT("Dusk learned independently"));press(783,834);}
+    if(tick==20){
+        auto disk=MakeUnique<FLedger>();
+        Check(disk->Open(true)&&disk->Builds.mask[8][0]==dawn&&disk->Builds.mask[8][1]==dusk&&
+            !disk->Builds.mask[7][0],TEXT("Two class presets survive disk reload"));
+        ui.builds=Book.Builds=disk->Builds;
+        press(386,834);
+    }
+    if(tick==23){
+        Check(d.Profile.talents[8]==dawn&&ui.studyBook==1&&r.talents==0&&r.seed==170017,
+            TEXT("One click restores school without changing suspended tree"));
+        Shot(TEXT("talent-builds"));
+    }
+    if(tick==24)Key(EKeys::Escape);
+    if(tick==26){Check(ui.page==Page::Home,TEXT("Talents return home"));Key(EKeys::I);}
+    if(tick==28){Check(ui.page==Page::Armory&&ui.shelfPage==0,TEXT("Vault opens on first page"));Key(EKeys::B);}
+    if(tick==30)press(142,310);
+    if(tick==32){Check(ui.batching&&!ui.batch.count(),TEXT("Equipped piece cannot be marked"));press(616,290);}
+    if(tick==34)Key(EKeys::PageDown);
+    if(tick==36)press(616,290);
+    if(tick==38){
+        Check(ui.batch.count()==2&&ui.batch.quote(bag,d.Profile.coins)==14&&d.Profile.coins==50&&bag.at(0).piece&&bag.at(16).piece,
+            TEXT("Batch quote across pages before confirmation"));
+        Shot(TEXT("multi-dismantle"));
+    }
+    if(tick==39)press(1269,688);
+    if(tick==42){
+        auto disk=MakeUnique<FLedger>();
+        Check(disk->Open(true)&&!ui.batching&&!ui.batch.count()&&!bag.at(0).piece&&!bag.at(16).piece&&
+            bag.at(1).piece&&bag.at(160).piece&&d.Profile.coins==64&&disk->Data.Profile.coins==64&&
+            !disk->Data.collection.rack.at(16).piece&&disk->Data.Profile.talents[8]==dawn&&
+            disk->Data.Active&&!disk->Data.Run.talents&&disk->Data.Run.seed==170017,
+            TEXT("One confirmation credits exactly two pieces and preserves checkpoint"));
+        Key(EKeys::Escape);
+    }
+    if(tick==44){
+        Check(ui.page==Page::Home,TEXT("Armory returns home"));
+        const auto serial=d.Serial;
+        d=*beforeArmoryTour;d.Serial=serial;beforeArmoryTour.Reset();
+        Check(Save(),TEXT("Restore isolated ActTour record"));
+        StopQA();
+    }
+}
 void ActTour(){
     if(frame==3){
         d.Active=d.otherActive=0;d.Profile.pilots=511;
@@ -708,5 +787,5 @@ void ActTour(){
         Check(flight::drawnBows(r.act,r.enemies[0])==3,TEXT("Three telegraphed shots"));
         Shot(extra==92?TEXT("sight"):TEXT("sight-low"));
     }
-    if(extra==107)StopQA();
+    if(extra>=107&&extra<=151)ArmoryTour(extra-107);
 }

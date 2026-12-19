@@ -72,7 +72,8 @@ static void match(Stats& stats,int hero,int players,int index,bool trained,bool 
         if((w.act.started&16)&&!first)first=frame;
         for(int j=0;j<w.nFx;++j)stats.fusions+=w.fx[j].kind>=SteamBurst;
     }
-    if(read&&frame>=60*limit){
+    if(frame>=60*limit){
+        std::printf(" Hero %d, party %d, trained %d\n",hero,players,int(trained));
         std::printf("  time limit seed %u done %d started %d level %d n=%d first %.1fs distance to gate %.1f\n",
             seed,w.act.done,w.act.started,w.level,w.nEnemies,first*Dt,std::sqrt(len2(land(w.act).sites[4].p-w.p)));
         for(int j=0;j<lower(5,w.nEnemies);++j){
@@ -102,6 +103,7 @@ static void report(const Stats& s){
     std::printf("wins %d/%d wipes %d timeouts %d fusions %d mean %.1fs on-win %.1fs guardian-on-win %.1fs\n",
         s.wins,s.rounds,s.deaths,s.stalled,s.fusions,double(s.seconds)/s.rounds,
         s.wins?s.clearTime*Dt/s.wins:0,s.wins?s.bossTime*Dt/s.wins:0);
+    std::fflush(stdout);
     assert(!s.stalled);
 }
 int main(int argc,char** argv){

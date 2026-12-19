@@ -10,9 +10,8 @@ void LobbyTrial(double now){
     auto& c=ui.lobby;
     const bool host=peerTest==1;
     const int id=peerTest-1, node=host?1:2;
-    const int blade=host?1:2,cloak=host?5:7;
     auto matchesGear=[&](flight::Loadout gear){
-        return prepSword&&gear.pieces[0]==prepSword&&gear.blade&&gear.cloak&&gear.blade==d.collection.items[blade]&&gear.cloak==d.collection.items[cloak];
+        return prepSword&&gear.pieces[0]==prepSword&&!gear.blade&&!gear.cloak;
     };
     auto correct=[&](flight::Training kit){
         return kit.forge==(1u<<id)&&kit.talents==(1<<node);
@@ -29,7 +28,7 @@ void LobbyTrial(double now){
             Check(prepPhase==26&&Net.match!=prepRoom,TEXT("both ready after lobby preparation"));
             Check(Net.view.pilot==id&&correct(flight::training(Net.view))&&Net.view.maxHp==(host?122:130),
                   TEXT("lobby changes applied to correct fighter"));
-            Check(matchesGear(Net.view.gear),TEXT("lobby armory applied both items to correct fighter"));
+            Check(matchesGear(Net.view.gear),TEXT("lobby gear applied without legacy enchantments"));
         }
         if(host&&now-combatAt>1.5){LeaveParty();done=true;}
         return;
@@ -127,18 +126,17 @@ void LobbyTrial(double now){
         if(!prepTab){prepTab=true;Key(EKeys::Tab);prepNext=now+.22;return;}
         Check(ui.page==Page::Armory&&ui.back==Page::Lobby&&!c.ready&&Net.match==prepRoom,
               TEXT("lobby armory opened and unready"));
-        click(655,437);advance();break;
+        Check(ui.vaultTab==2,TEXT("Tab leads directly to merchant"));advance();break;
     case 14:
-        Key(EKeys::Enter);advance();break;
+        Key(EKeys::Tab);advance();break;
     case 15:
-        Check(c.gear.blade==d.collection.items[0]&&!c.gear.cloak&&d.collection.cloak<0,
-              TEXT("lobby removed only cloak"));
-        click(234,437+94*blade);advance();break;
+        Check(ui.vaultTab==0&&matchesGear(c.gear),TEXT("returned to equipment"));
+        click(142,310);advance();break;
     case 16:
-        click(1250,700);advance();break;
+        Key(EKeys::Enter);advance();break;
     case 17:
-        Check(c.gear.blade==d.collection.items[blade]&&!c.gear.cloak,TEXT("lobby replaced enchantment"));
-        click(655,437+94*(cloak-4));advance();break;
+        Check(!c.gear.pieces[0]&&d.collection.rack.at(ui.selectedItem).piece==prepSword,TEXT("lobby removed weapon"));
+        advance();break;
     case 18:
         Key(EKeys::Enter);advance();break;
     case 19:{

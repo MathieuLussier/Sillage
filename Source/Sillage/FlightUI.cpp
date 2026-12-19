@@ -648,7 +648,6 @@ struct Grimoire
         homeModes(secondary);
         homeCamp();
         if(esc)set(Page::Exit);
-        flourish(360,792,220,brass);
         label(SKY_TEXT("Flèches    Parcourir    /    Entrée    Valider"),360,831,20,fog,.5f,406);
         label(actVersion(),1510,850,20,fog,1);
     }
@@ -981,22 +980,25 @@ struct Grimoire
             label(status,x+8,y+99,Type::key,danger?ember:jade,0,371);
         }
         if(r.act.active&&flight::guardianShot(r)<0){
-            float px=x-6;
-            const float py=y+126;
+            const int activeEffects=int(silent)+int(r.frenzy>0)+int(r.blessed>0)+int(r.skill.active>0);
+            float px=800.f-activeEffects*39.f;
+            const float py=b-76;
             auto badge=[&](int icon,float seconds,Color color){
                 if(seconds<=0)return;
-                box(px,py-13,70,27,opacity(ink,.89f));
+                tablet(px,py-16,74,32,opacity(ink,.94f),opacity(color,.8f));
+                if(u.page==Page::Play&&!u.pickOpen&&!u.actChart&&!u.termsOpen&&!u.trialPanel)
+                    inspectArea(px,py-16,74,32,runeName(icon),icon);
                 runeIcon(icon,px+15,py,.68f);
                 label(num(FMath::CeilToInt(seconds))+TEXT("s"),px+64,py+1,17,color,1,33);
-                px+=74;
+                px+=78;
             };
             badge(Silenced,silent?r.eventTime:0,lilac);
-            badge(StormBolt,r.frenzy,jade);
-            badge(Life,r.blessed,gilding);
+            badge(HasteSign,r.frenzy,jade);
+            badge(LegionSign,r.blessed,gilding);
             badge(TechniqueSign,r.skill.active,pearl);
             if(!(u.networkPrefs&8)){
-                box(px,py-13,100,27,opacity(ink,.9f));
-                label(num(FMath::RoundToInt(u.dps))+lang(TEXT(" DPS"),TEXT(" DPS")),px+50,py+1,18,amber,.5f,87);
+                box(x-6,y+117,100,27,opacity(ink,.9f));
+                label(num(FMath::RoundToInt(u.dps))+lang(TEXT(" DPS"),TEXT(" DPS")),x+44,y+131,18,amber,.5f,87);
             }
         }
         if(r.act.active){
@@ -1099,6 +1101,10 @@ struct Grimoire
             auto point=[&](int j){const float a=(j-10)*UE_PI/20;return XY(cx+38*FMath::Cos(a),cy+38*FMath::Sin(a));};
             for(int j=0;j<int(40*fill);++j)line(point(j),point(j+1),ready?jade:amber,3);
             skillPortrait(cx,cy-5,i,r.pilot,hue,ready||active);
+            if(r.act.active&&u.page==Page::Play&&!u.pickOpen&&!u.actChart&&!u.termsOpen&&!u.trialPanel){
+                const int symbol=i==0?Roll:i==1?Spell:TechniqueSign;
+                inspectArea(cx-40,cy-40,80,80,runeName(symbol),symbol);
+            }
             if(!ready){
                 disc(cx,cy-5,27,opacity(ink,.77f));
                 label(decimal(FMath::Max(.1f,left)),cx,cy-5,25,pearl,.5f,53);
@@ -1161,7 +1167,10 @@ struct Grimoire
     void draft()
     {
         if(r.gift==flight::Caravan){caravan();return;}
-        if(r.act.active){set(Page::Play);return;}
+        if(r.act.active){
+            if(u.lobby.playing&&r.reward)councilDraft();else set(Page::Play);
+            return;
+        }
         backdrop();
         bool peak=flight::overdrive(r);
         const bool evolve=r.gift==flight::Evolution,loot=r.gift==flight::Legendary;
@@ -1341,6 +1350,9 @@ struct Grimoire
             if (button(4,SKY_TEXT("Sauvegarder et revenir au menu"),93,624,462)) request(Action::Suspend);
             if (button(5,SKY_TEXT("Abandonner la partie"),93,692,462,58,true,ember)) set(Page::Abandon);
             if (button(6,SKY_TEXT("Tab   Statistiques et pouvoir"),93,760,462,55)||u.key==EKeys::Tab)openSheet(Page::Pause,0);
+            if(r.act.active&&(u.key==EKeys::F8||link(1211,812,286,lang(TEXT("F8   Playtest"),TEXT("F8   Tests"))))){
+                set(Page::Play);u.trialPanel=true;u.termsOpen=u.actChart=false;return;
+            }
             if (u.key==EKeys::P || link(805,812,392,SKY_TEXT("P   Fiche des pouvoirs")))openSheet(Page::Pause,1);
         }
         else
@@ -1816,6 +1828,7 @@ struct Grimoire
         {
         case Page::Roads: roads(); break;
         case Page::Armory: arsenal(); break;
+        case Page::Achievements: achievements(); break;
         case Page::Network: networkPage(); break;
         case Page::Results:
             if(u.finale()){

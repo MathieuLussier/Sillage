@@ -1,6 +1,6 @@
 // Hover information is a view of combat data. It never mutates a selection or a run.
 enum Rune : int { Flame=1,Frost=2,Brand=4,StormBolt=8,Guard=16,Precision=32,Roll=64,
-    Recovery=128,LegionSign=256,Spell=512,TechniqueSign=1024,Life=2048,Silenced=4096,BlinkSign=8192,LastRune=BlinkSign };
+    Recovery=128,LegionSign=256,Spell=512,TechniqueSign=1024,Life=2048,Silenced=4096,BlinkSign=8192,HasteSign=16384,ShrineSign=32768,LastRune=ShrineSign };
 int wordFocus=0,tipBits=0;
 float tipX=0,tipY=0;
 FString tipName,tipLine;
@@ -13,6 +13,8 @@ int runeOf(const FString& source)const{
     if(root(TEXT("marqu"))||(root(TEXT("mark"))&&!root(TEXT("marker"))&&!root(TEXT("market"))))return Brand;
     if(root(TEXT("éclair"))||root(TEXT("foudre"))||root(TEXT("lightning")))return StormBolt;
     if(root(TEXT("shield"))||root(TEXT("bouclier")))return Guard;
+    if(root(TEXT("haste"))||root(TEXT("hâte")))return HasteSign;
+    if(root(TEXT("shrine"))||root(TEXT("autel")))return ShrineSign;
     if(root(TEXT("criti"))||w==TEXT("crit"))return Precision;
     if(root(TEXT("blink"))||root(TEXT("traversée"))||root(TEXT("téléport"))||root(TEXT("saut")))return BlinkSign;
     if(root(TEXT("esquive"))||root(TEXT("dodg")))return Roll;
@@ -51,6 +53,8 @@ const TCHAR* runeName(int t)const{
     case Brand:return lang(TEXT("Mark"),TEXT("Marque"));
     case StormBolt:return lang(TEXT("Lightning"),TEXT("Foudre"));
     case Guard:return lang(TEXT("Shield"),TEXT("Bouclier"));
+    case HasteSign:return lang(TEXT("Haste"),TEXT("Hâte"));
+    case ShrineSign:return lang(TEXT("Golden shrine"),TEXT("Autel doré"));
     case Precision:return lang(TEXT("Critical hit"),TEXT("Coup critique"));
     case BlinkSign:return lang(TEXT("Blink"),TEXT("Traversée"));
     case Roll:return lang(TEXT("Dodge"),TEXT("Esquive"));
@@ -69,7 +73,7 @@ Color runeTone(int t)const{
     case Brand:return hex(0xf5a5d0);
     case StormBolt:return hex(0xd0b3ff);
     case Guard:return hex(0x95baff);
-    case Precision:case Spell:return gilding;
+    case ShrineSign:case Precision:case Spell:return gilding;
     case Silenced:return hex(0xe3a6ff);
     default:return jade;
     }
@@ -89,6 +93,8 @@ void runeIcon(int t,float x,float y,float z=1){
     else if(t==StormBolt){stroke(5,-12,-6,1);stroke(-6,1,5,-1);stroke(5,-1,-6,12);}
     else if(t==Guard){stroke(-8,-8,8,-8);for(int d:{-1,1}){stroke(8*d,-8,7*d,4);stroke(7*d,4,0,11);}}
     else if(t==Roll){arrow(x-5*z,y,1,c,7*z);arrow(x+4*z,y,1,c,7*z);}
+    else if(t==HasteSign){for(int i:{-5,4}){stroke(i-6,6,i+1,-6);stroke(i+1,-6,i+4,6);}}
+    else if(t==ShrineSign){diamond(x,y,12*z,c);diamond(x,y,8*z,deep);star(x,y,6*z,c);}
     else if(t==Life){box(x-3*z,y-10*z,6*z,20*z,c);box(x-10*z,y-3*z,20*z,6*z,c);}
     else if(t==Silenced)barredBlade(x,y,11*z,c);
     else if(t==LegionSign)weapon(x,y,10*z,8,c);
@@ -115,12 +121,14 @@ FString runeText(int t,const flight::Run& a,int id=-1,int next=0)const{
         lang(TEXT("Jumps up to 15 m from each hit. Conductor adds Burn and Mark."),TEXT("Rebondit sur 15 m par impact. Conducteur ajoute Brûlure et Marque."));
     case Guard:return a.pending==9?lang(TEXT("Your oath prevents all shield gain."),TEXT("Votre serment empêche de gagner du bouclier.")):
         lang(TEXT("Absorbs incoming damage before you lose HP. Cap 60, or 70 with Deep Reserve."),TEXT("Absorbe les dégâts avant vos PV. Plafond de 60 ou 70 avec Réserve profonde."));
+    case HasteSign:return lang(TEXT("+65% attack speed while active. Reapplying it renews the timer. It does not speed up movement or cooldowns."),TEXT("+65 % de cadence. Une nouvelle application renouvelle la durée. Aucun effet sur la marche ou les recharges."));
+    case ShrineSign:return FString(lang(TEXT("Touch the gold crystal for 4 base shards and up to "),TEXT("Touchez le cristal doré pour 4 éclats de base et jusqu’à ")))+num(rank(49)?15:9)+lang(TEXT(" HP. One use for the party."),TEXT(" PV. Un usage pour le groupe."));
     case Precision:return FString(lang(TEXT("Shots ×2.1, melee ×2. Auto "),TEXT("Tirs ×2,1, mêlée ×2. Auto ")))+measure(100*flight::critChance(a,false))+lang(TEXT("%  •  Manual "),TEXT(" %  •  Manuel "))+measure(100*flight::critChance(a,true))+TEXT("%");
     case BlinkSign:return fr(flight::Powers[3].name)+TEXT("  •  ")+bind(Power)+
         lang(TEXT(" teleports the Arcanist toward the cursor. Crossing enemies damages and slows them. Dodge is separate."),TEXT(" téléporte l’Arcaniste vers le curseur. Les ennemis traversés sont blessés et ralentis. L’esquive est distincte."));
     case Roll:return bind(Dash)+TEXT("   •   ")+measure(rank(21)?rank(21)*.01f:.34f)+lang(TEXT(" s of invulnerability. Dodge through bodies and shots."),TEXT(" s d’invulnérabilité. Traversez la horde et les tirs."));
     case Recovery:return lang(TEXT("Time until you can cast again. Each ability has its own timer."),TEXT("Délai avant de relancer. Chaque capacité a son propre délai."));
-    case Spell:return fr(flight::Powers[a.pilot].name)+TEXT("  •  ")+measure(flight::powerDelay(a))+lang(TEXT(" s cooldown. Use "),TEXT(" s de recharge. Touche "))+bind(Power);
+    case Spell:return fr(flight::Powers[a.pilot].name)+TEXT("  •  ")+bind(Power)+TEXT("  •  ")+measure(flight::powerDelay(a))+lang(TEXT(" s. Power damage applies to this ability only."),TEXT(" s. Les dégâts du pouvoir concernent cette capacité uniquement."));
     case TechniqueSign:return fr(flight::Skills[a.pilot].name)+TEXT("  •  ")+shiftKey()+TEXT("  •  ")+measure(flight::techniqueDelay(a))+lang(TEXT(" s cooldown."),TEXT(" s de recharge."));
     case LegionSign:
         if(a.resonance.has(flight::LastRites))return lang(TEXT("Last Rites makes expiring or sacrificed skeletons explode for 36 damage within 3 m."),TEXT("Derniers rites déclenche 36 dégâts sur 3 m à l’expiration ou au sacrifice d’un squelette."));

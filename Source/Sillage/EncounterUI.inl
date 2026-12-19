@@ -28,6 +28,33 @@ void encounterPrompt(){
         if(prize)label(prize,800,top+70,18,jade,.5f,510);
         if(fill>0)gauge(553,top+(prize?85:62),494,3,fill,1,tone);
     };
+    const bool braided=flight::braidedFen(marsh);
+    if(flight::twinsDen(marsh)&&!(marsh.done&64)){
+        const float distance=marchDistance(flight::land(marsh).sites[6].p);
+        if(distance<((marsh.started&64)?17.f:10.f)){
+            if(marsh.started&64){
+                card(lang(TEXT("The twins of the mire"),TEXT("Les jumeaux de la tourbe")),
+                    marsh.progress[6]<1?lang(TEXT("A second guardian stirs at 55% health"),TEXT("À 55 % de vie, le second gardien se réveille")):
+                    lang(TEXT("Escape the pull and sidestep the charge"),TEXT("Sortez du tourbillon et esquivez la charge")),ember);
+            }else card(lang(TEXT("Blood pact   •   Extreme danger"),TEXT("Pacte de sang   •   Danger extrême")),
+                distance>2.65f?lang(TEXT("Approach to challenge two guardians"),TEXT("Approchez pour défier deux gardiens")):
+                lang(TEXT("Hold E to wake both guardians"),TEXT("Maintenez E pour défier les deux gardiens")),
+                ember,marsh.next[6]/flight::DenHold,
+                lang(TEXT("Epic or better gear if you survive the act"),TEXT("Équipement épique ou mieux si vous terminez l’acte")));
+            return;
+        }
+    }
+    if(braided)for(int id:{6,7})if(flight::dungeon(marsh,id)){
+        if(!flight::hallStep(marsh,id)&&marchDistance(flight::chamber(marsh,id,0))<14){
+            card(hallTitle(id),lang(TEXT("Light two braziers, then clear the inner hall"),TEXT("Allumez deux brasiers puis libérez la salle du fond")),
+                amber,0,lang(TEXT("Optional dungeon   •   Personal gear"),TEXT("Donjon facultatif   •   Équipement personnel")));
+            return;
+        }
+        if((marsh.done&(1<<id))&&marsh.next[id]>0&&marchDistance(flight::chamber(marsh,id,2))<21){
+            card(hallTitle(id),lang(TEXT("Dungeon cleared   •   The treasure is yours"),TEXT("Donjon conquis   •   Le trésor est à vous")),jade);
+            return;
+        }
+    }
     int focus=-1;
     float closest=1e6f;
     for(int slot=0;slot<flight::encounterCount(marsh);++slot){
@@ -77,7 +104,22 @@ void encounterPrompt(){
         {lang(TEXT("Fallen champion"),TEXT("Champion déchu")),lang(TEXT("Slay the crowned champion"),TEXT("Abattez le champion couronné")),lang(TEXT("20 shield and 11 s of frenzy"),TEXT("20 de bouclier et frénésie de 11 s"))}
     };
     static_assert(UE_ARRAY_COUNT(text)==flight::TaleCount);
-    const auto& clue=text[kind];
+    auto clue=text[kind];
+    if(braided)switch(kind){
+        case flight::WispTrail:clue.goal=lang(TEXT("Stay in each light until it leaves a mine"),TEXT("Restez dans chaque lueur jusqu’à la mine"));break;
+        case flight::ForbiddenRite:clue.goal=lang(TEXT("Break three seals in 9 s and escape the blasts"),TEXT("Brisez trois sceaux en 9 s et évitez les explosions"));break;
+        case flight::ElderHeart:clue.goal=lang(TEXT("Stand on each root for 3 s"),TEXT("Restez 3 s sur chaque racine"));break;
+        case flight::GreatHunt:clue.goal=lang(TEXT("Inspect both tracks, then hunt the beast"),TEXT("Examinez les deux traces puis traquez la bête"));break;
+        case flight::LostCemetery:clue.goal=lang(TEXT("Stay at each grave until the dead rise"),TEXT("Veillez chaque tombe jusqu’au réveil des morts"));break;
+        case flight::LastSurvivors:clue.goal=lang(TEXT("Keep the gold circle clear for 21 s"),TEXT("Gardez le cercle doré libre pendant 21 s"));break;
+        case flight::CursedChest:
+            if(step>=4&&flight::mimicChest(marsh,focus)){
+                clue.name=lang(TEXT("The mimic"),TEXT("La mimique"));
+                clue.goal=lang(TEXT("Sidestep the jaws and kill the mimic"),TEXT("Esquivez les crocs et tuez la mimique"));
+            }
+            break;
+        default:break;
+    }
     const float distance=marchDistance(flight::encounterPoint(marsh,focus));
     if(step==7){card(clue.name,lang(TEXT("The seals closed"),TEXT("Les sceaux se sont refermés")),ember);return;}
     if(step==6){
@@ -105,12 +147,19 @@ void encounterPrompt(){
     FString name=clue.name;
     const auto* action=kind==flight::GreatHunt&&step==3?lang(TEXT("Slay the crowned beast"),TEXT("Abattez la bête couronnée")):clue.goal;
     float fill=0;
-    if(kind==flight::ForbiddenRite||kind==flight::LastSurvivors)
+    if(kind==flight::ForbiddenRite||kind==flight::LastSurvivors){
         name+=TEXT("   •   ")+num(FMath::CeilToInt(timer))+TEXT(" s");
-    else if(!flight::quarryReleased(kind,step)){
+        if(kind==flight::ForbiddenRite&&braided)name+=TEXT("   •   ")+num(step)+TEXT(" / 3");
+        if(kind==flight::LastSurvivors)fill=1-timer/(braided?21.f:12.f);
+    }else if(!flight::quarryReleased(kind,step)){
         const bool two=kind==flight::ElderHeart||kind==flight::GreatHunt;
         name+=TEXT("   •   ")+num(step)+(two?TEXT(" / 2"):TEXT(" / 3"));
-        if(kind==flight::ElderHeart||kind==flight::SilentHome)fill=timer/(two?1.5f:.72f);
+        const float dwell=flight::taleDwell(marsh,kind);
+        if(dwell>0)fill=timer/dwell;
+        else fill=1-timer/flight::taleInterval(marsh);
+    }else for(int j=0;j<r.nEnemies;++j){
+        const auto& foe=r.enemies[j];
+        if((foe.uid&0xffffff)==flight::encounterTarget(marsh)&&foe.maxHp>0){fill=foe.hp/foe.maxHp;break;}
     }
     if(kind==flight::LastSurvivors)for(int i=0;i<r.nEnemies;++i){
         const auto point=flight::encounterPoint(marsh,focus);

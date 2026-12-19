@@ -220,6 +220,16 @@ static void necro(){
             assert(r.power.hits==i+1&&r.shield==(distance==4?lower(i+1,3)*2:0));
         }
     }
+    for(int element:{1,2,4}){
+        field(8);auto& pet=r.skill.minions[0];pet.life=8;
+        auto& victim=foe(0,{4,0});pet.p=victim.p;
+        if(element==1)victim.burn=2;
+        if(element==2)victim.chill=2;
+        if(element==4)victim.mark=2;
+        for(int j=0;j<2;++j){pet.wait=0;technique(r,{});}
+        assert(r.power.hits==1&&r.shield==4);
+    }
+    std::puts("PASS infused skeleton guard, 3 single statuses, no double shield");
     std::puts("Solo target summoned on 3rd hit, 4 distinct targets twice at 4m/8m -> 6/0 shield");
 }
 static void flanks(){

@@ -1,6 +1,6 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha16\Windows',
-    [ValidateSet('Solo','Duo','Four','Directory','Pair','All')][string]$Mode='Solo',
+    [string]$Root='Livraison\ActI-Alpha17\Windows',
+    [ValidateSet('Solo','Duo','Trio','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
     [switch]$UHD
 )
@@ -22,6 +22,7 @@ if($Mode -in 'Solo','All'){
        !($rows -match '^PASS Act I sealed') -or !($rows -match '^PASS Act I isolated')){throw 'Solo ActTour failed'}
     $captures=@('settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','rival','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared','banks','grove','tempest','village','abbey','heart','invitation','annex','pack','pack-low','passives','callings','evolutions','rare-hand','cedar','leaf','tide','night','sun','map','playtest','glossary','brazier','shield-note','map-start','fork')
     $captures+='rival-input'
+    $captures+=@('achievements','talent-builds','multi-dismantle')
     $captures+=@('discovery','pin','redrawn','school','merchant','smith','sight','sight-low','tactics')
     foreach($hero in 0..8){$captures+="tree-$hero"}
     foreach($shot in $captures){
@@ -34,9 +35,9 @@ if($Mode -in 'Solo','All'){
     "PASS $($captures.Count) captures ${width}x${height} ($Lang)"
 }
 # All stays local. Directory and Pair use Epic with a unique QA bucket.
-foreach($stage in 'Duo','Four','Directory','Pair'){
-    if($Mode -eq $stage -or ($Mode -eq 'All' -and $stage -in 'Duo','Four')){
-        $test=@{Duo='2';Four='4';Directory='Directory';Pair='Pair'}[$stage]
+foreach($stage in 'Duo','Trio','Four','Directory','Pair'){
+    if($Mode -eq $stage -or ($Mode -eq 'All' -and $stage -in 'Duo','Trio','Four')){
+        $test=@{Duo='2';Trio='3';Four='4';Directory='Directory';Pair='Pair'}[$stage]
         & "$PSScriptRoot\Coop.ps1" -Root $windows -Mode $test
     }
 }

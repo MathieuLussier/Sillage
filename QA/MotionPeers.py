@@ -98,6 +98,6 @@ def report(folder, size):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("folder",type=Path)
-    parser.add_argument("--size",type=int,choices=(2,4),required=True)
+    parser.add_argument("--size",type=int,choices=(2,3,4),required=True)
     args=parser.parse_args()
     report(args.folder,args.size)

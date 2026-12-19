@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20160;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20170;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -54,7 +54,7 @@ struct State
     FGuid session;
     int online=0,seat=0,playing=0,visible=0;
     uint32 round=0,ack=0,effectEnd=0;
-    int answered=0,selected=-1,automatic=0,secondsLeft=0;
+    int participants=0,answered=0,selected=-1,automatic=0,secondsLeft=0;
     uint32 epoch=0,packet=0;
     int mode=0,finished=0,again=0,roster=0;
     int votes[3]{},tier=0,challenge=0;
@@ -102,7 +102,7 @@ bool point(flight::V p){return FMath::Abs(p.x)<=1000&&FMath::Abs(p.y)<=1000;}
 bool validState(const State& data){
     if(!data.session.IsValid()||data.seat<1||data.seat>3||data.online<1||data.online>15||
        !(data.online&1)||!(data.online&(1<<data.seat))||data.playing<0||data.playing>1)return false;
-    if(data.answered<0||data.answered>15||data.selected< -1||data.selected>2||
+    if(data.participants<0||data.participants>15||(data.participants&~data.online)||data.answered<0||data.answered>15||data.selected< -1||data.selected>2||
        data.automatic<0||data.automatic>15||data.secondsLeft<0||data.secondsLeft>flight::PickSeconds||data.challenge<0||data.challenge>3||data.tier<0||data.tier>3)return false;
     for(auto& h:data.members){
         auto& a=h.pose;
@@ -284,7 +284,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.16";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.17";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -386,7 +386,7 @@ struct FWire
             const bool fenTest=udp&&FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
                 FParse::Param(FCommandLine::Get(),TEXT("FenTrial"));
             if(fenTest){
-                flight::Act map{};map.terrain=0x6fec;
+                flight::Act map{};map.terrain=0x6fed;
                 for(uint32 candidate=1;candidate<=4096;++candidate){
                     map.plan=flight::fenPlan(candidate);
                     if(flight::encounterKind(map,0)==flight::DrownedBell){stageSeed=candidate;break;}

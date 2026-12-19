@@ -181,9 +181,9 @@ FString decimal(float value,int precision=1) const
         if(u.key==EKeys::Tab)next=(next+1)%flight::NPilots;
         for(int i=0;i<flight::NPilots;++i)
             if(hit(864+72*i,110,64,78))next=i;
-        if(next!=u.treeHero){u.studyLane=-1;u.treeHero=next;u.focus=0;u.sound=1;}
+        if(next!=u.treeHero){u.studyLane=-1;u.treeHero=next;u.focus=0;u.sound=1;u.overwriteBuild=-1;}
         const int k=u.treeHero,all=p.talents[k],free=flight::points(p,k);
-        if(age==0){u.studyLane=-1;u.studying=false;u.studyBook=0;}
+        if(age==0){u.studyLane=-1;u.studying=false;u.studyBook=0;u.overwriteBuild=-1;}
         if(u.focus<0||u.focus>=flight::TraitCount)focus(0);
         const bool open=flight::canTrain(p,k);
         top(SKY_TEXT("Talents"),false);
@@ -376,7 +376,7 @@ FString decimal(float value,int precision=1) const
             }
         }
         if(!u.heldMouse&&!click)u.studying=false;
-        label(lang(TEXT("Q / E   or drag to browse schools"),TEXT("Q / E   ou glisser pour changer d’école")),682,785,18,fog,.5f,650);
+        label(lang(TEXT("Q / E    Browse schools"),TEXT("Q / E    Changer d’école")),615,68,20,fog,.5f,405);
         if(open&&(all&(1<<branch))&&(link(78,718,216,lang(TEXT("Refund branch"),TEXT("Rendre les points")))||u.key==EKeys::BackSpace))request(Action::Train,96+branch);
         const int id=u.focus,prev=flight::prerequisite(id),other=flight::rival(id);
         const int pathRival=prev>=3?flight::rival(prev):-1;
@@ -405,9 +405,42 @@ FString decimal(float value,int precision=1) const
             u.comparing=k*3+id%3+(id>=12?3*flight::NPilots:0);
             for(int i=0;i<2;++i)u.testPaths[i]=flight::study(*scratch,k,(id>=12?15:6)+id%3+3*i,book);
         }
-        preparationNote();
-        if(u.back!=Page::Lobby&&u.back!=Page::Company)
-            label(SKY_TEXT("Nouvelles parties solo et coop. Talents conservés à la reprise."),711,837,22,fog,.5f,773);
+        if(u.time>u.overwriteUntil)u.overwriteBuild=-1;
+        int previewBuild=-1;
+        for(int i=0;i<flight::TalentBuilds::Count;++i){
+            const float x=311+i*269.f;
+            const int treeMask=u.builds.mask[k][i];
+            const bool active=treeMask&&all==treeMask;
+            const bool available=u.builds.available(p,k,i);
+            const bool replace=u.overwriteBuild==i;
+            const bool hot=over(x,810,150,49);
+            if(hot&&treeMask)previewBuild=i;
+            const TCHAR* name=active?lang(TEXT("Active"),TEXT("Actif")):available?lang(TEXT("Apply"),TEXT("Appliquer")):
+                treeMask?lang(TEXT("Locked"),TEXT("Bloqué")):lang(TEXT("Empty"),TEXT("Vide"));
+            tablet(x,810,150,49,active?azure:deep,active?jade:available&&hot?amber:brass);
+            label(num(i+1)+TEXT("    ")+name,x+75,834,20,active?jade:available?pearl:fog,.5f,136);
+            if(hot&&click&&available&&!active){
+                request(Action::Train,103+i);
+                u.studyLane=-1;u.overwriteBuild=-1;
+            }
+            const bool writable=open&&all&&!active;
+            tablet(x+150,810,106,49,deep,replace?amber:writable&&over(x+150,810,106,49)?jade:brass);
+            label(replace?lang(TEXT("Replace?"),TEXT("Écraser ?")):lang(TEXT("Save"),TEXT("Sauver")),x+203,834,20,replace?amber:writable?pearl:fog,.5f,96);
+            if(writable&&hit(x+150,810,106,49)){
+                if(treeMask&&!replace){u.overwriteBuild=i;u.overwriteUntil=u.time+4;}
+                else{request(Action::Train,100+i);u.overwriteBuild=-1;}
+            }
+        }
+        if(previewBuild>=0){
+            const int saved=u.builds.mask[k][previewBuild];
+            FString caption=num(flight::traitSpent(saved))+TEXT(" / ")+num(flight::traitSpent(all)+free)+lang(TEXT(" points    •    Schools"),TEXT(" points    •    Écoles"));
+            for(int lane=0;lane<3;++lane){
+                const TCHAR* codes[]={lang(TEXT("Origins"),TEXT("Origines")),lang(TEXT("Dawn"),TEXT("Aube")),lang(TEXT("Dusk"),TEXT("Crépuscule"))};
+                caption+=TEXT("    ");caption+=(saved&(1<<lane))?codes[flight::school(saved,lane)]:TEXT("–");
+            }
+            label(caption,717,785,19,jade,.5f,777);
+        }else if(u.back==Page::Lobby||u.back==Page::Company)preparationNote();
+        else label(SKY_TEXT("Nouvelles parties solo et coop. Talents conservés à la reprise."),711,785,19,fog,.5f,773);
         if(open && all && (link(1124,810,385,SKY_TEXT("R   Redistribuer gratuitement"))||u.key==EKeys::R))request(Action::Train,flight::RefundTraits);
         if(back() || u.key==EKeys::T)set(u.back);
     }

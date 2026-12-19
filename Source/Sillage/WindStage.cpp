@@ -1068,7 +1068,18 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Edge,pt(z.a,-.32f),radius,col,black,spin(time*22));
             Show(z.r>4.f?Seal:Ring,pt(z.a,-.29f),radius*(.8f+.08f*FMath::Sin(time*6)),col*.64f,black,spin(-time*24));
         }
-        if(z.kind==Shrine || z.kind==Sanctuary)
+        if(z.kind==Shrine){
+            const auto jewel=pt(z.a,1.04f+.11f*FMath::Sin(3*time));
+            Show(Gem,jewel,5.8,ink(0xffad26,1.55f),ink(0xffe27b,.63f),spin(68*time));
+            Show(Glimmer,jewel,2.18,ink(0xffc649,.44f));
+            Show(Edge,pt(z.a,.096f),z.r+.45f+r.rankValue(49),ink(0xffde82,1.15f));
+            Show(Ring,jewel,.55f,ink(0xffedb0,1.45f),black,FRotator(61,52*time,0));
+            if(quality)for(int j=0;j<3;++j){
+                const float rise=FMath::Frac(.53f*time+j*.33333f);
+                Show(Bolt,pt(z.a,rise*1.5f)+radial(2*time+j*2.094f,.51f),FVector(.09,.09,.24)*(1-rise),gold);
+            }
+        }
+        else if(z.kind==Sanctuary)
         {
             Show(Bolt,pt(z.a,.2f),FVector(.36,.36,.88),col,black,spin(90*time));
             Show(Ring,pt(z.a,-.16f),.52,col);
@@ -1182,6 +1193,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         C tint=e.chill>0?ink(0x72cbff):silk;
         C bias=e.burn>0?ink(0x76200c):e.chill>0?ink(0x144b71):black;
         if(e.flash>0) bias+=ink(0xffe0b5)*FMath::Square(FMath::Min(1.f,e.flash*12.5f))*effects*(r.nEnemies>36?.24f:.49f);
+        if(r.act.active&&e.type==12&&(e.uid&0xffffff)==encounterTarget(r.act)&&mimicAwake(r.act))continue; // EncounterWorld draws both jaws.
 #include "FenCreatures.inl"
         float lift=0,tilt=0;
         if(e.type>=20 && e.phase&&!(r.act.active&&e.type==20)){
@@ -1301,7 +1313,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const bool bone=e.type==0||e.type==1||e.type==2;
             cueAt(bone?35:46,base,e.type>=15?13:8,e.type>=15?.68f:e.type==4?1.33f:1.f,mix*(e.type>=15?1.3f:.78f));
         };
-        if(!(e.breed>=1&&e.breed<=8)&&e.warn>0&&!pose.warning)cueAt(e.type==20?117:e.type>=15&&e.type<=18?190+e.type-15:e.type>=15?45:118,base,e.type==20?23:14,e.type>=15?.82f:1.15f);
+        if(!(e.breed>=1&&e.breed<=8)&&e.warn>0&&!pose.warning)cueAt(e.type==20?117:e.type>=15&&e.type<=18?190+e.type-15:e.type>=15?45:225+e.type,base,e.type==20?23:14,e.type>=15?.82f:1.f);
         pose.warning=e.warn>0;
         const float rock=(pose.moving?-1.f:1.f)*FMath::Sin(pose.phase*UE_PI)*pose.weight;
         const bool aimed=e.type==2||e.type==9;

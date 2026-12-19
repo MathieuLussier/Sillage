@@ -15,7 +15,7 @@ RATE=32000
 def audit():
     files={f.stem:f for f in BANK.glob('*.pcm')}
     tracks={f'act{k}' for k in range(9)}|{f'surge{k}' for k in range(9)}
-    base={'wind','laurel'}|{f'm{k}' for k in range(4)}|{f's{k}' for k in range(220)}
+    base={'wind','laurel'}|{f'm{k}' for k in range(4)}|{f's{k}' for k in range(250)}
     assert set(files)==base|tracks, set(files)^(base|tracks)
     loops=tracks|{'wind','s74','s75','s76','s184'}|{f'm{k}' for k in range(4)}
     seen=set()
@@ -53,7 +53,7 @@ if __name__=='__main__':
         sys.path.insert(0,str(ROOT/'Tools'))
         import Chamber
         import Soundtrack
-        temp=ROOT/'Local/A11/verify-score'
+        temp=ROOT/'Local/A17/audio/verify-score'
         temp.mkdir(parents=True,exist_ok=True)
         Chamber.SCORE=Soundtrack.SCORE=temp
         Soundtrack.render()

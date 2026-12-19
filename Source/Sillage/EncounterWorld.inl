@@ -3,6 +3,37 @@
 {
     const auto& wetland=r.act;
     const auto atFeet=pt(r.p);
+    // Keep the creature visible if the party drags it into another fight.
+    // The coffer faces -X in the source mesh. Both jaws rotate around
+    // the back hinge in world space, in sync with the actual rush warning.
+    if(mimicAwake(wetland))for(int j=0;j<r.nEnemies;++j){
+        const auto& foe=r.enemies[j];
+        if(foe.type!=12||(foe.uid&0xffffff)!=encounterTarget(wetland))continue;
+        const float gape=foe.warn>0?1.f-FMath::Clamp(foe.warn/.72f,0.f,1.f):
+            foe.rush>0?.91f:.24f+.13f*FMath::Sin(foe.age*7);
+        const float heading=deg(foe.dir);
+        const auto lowerJaw=spin(heading+180);
+        const FRotator lid(-42*gape,heading+180,0);
+        const auto seat=pt(foe.p,.12f+.046f*FMath::Abs(FMath::Sin(foe.age*9)));
+        const auto hinge=seat+lowerJaw.RotateVector(FVector(.44,0,.32));
+        const auto cap=hinge+lid.RotateVector(FVector(-.44,0,.02));
+        const auto hot=ink(0xff4932,1.85f);
+        const auto tint=foe.chill>0?ice:silk;
+        const auto glow=foe.flash>0?gold*.45f:foe.burn>0?hot*.32f:black;
+        Show(Coffer,seat,FVector(1.16,1.14,.36),tint,glow,lowerJaw);
+        Show(Coffer,cap,FVector(1.16,1.14,.74),tint,glow,lid);
+        Show(Bolt,seat+lowerJaw.RotateVector(FVector(-.24,0,.29)),FVector(.43,.67,.12),ink(0x761335),black,lowerJaw);
+        for(int k=-2;k<=2;++k){
+            Show(Bolt,cap+lid.RotateVector(FVector(-.49,k*.25,-.068)),FVector(.089,.078,.19),ink(0xffe2ae),black,lid);
+            Show(Bolt,seat+lowerJaw.RotateVector(FVector(-.49,k*.25,.34)),FVector(.071,.063,.14),ink(0xffe2ae),black,lowerJaw);
+        }
+        for(int sign:{-1,1}){
+            const auto eye=cap+lid.RotateVector(FVector(-.52,sign*.32,.38));
+            Show(Bolt,eye,FVector(.068,.153,.067),hot,hot*.36f,lid);
+            Show(Glimmer,eye,.55,hot*.56f);
+        }
+        break;
+    }
     for(int slot=0;slot<encounterCount(wetland);++slot){
         const auto& card=invitation(wetland,slot);
         const int kind=card.kind,step=encounterStage(wetland,slot);
@@ -93,8 +124,10 @@
                 Show(Briar,base+up*.15,.39,silk,black,turn);
                 break;
             case CursedChest:
-                Show(Coffer,base,.95,silk,accent*.11f);
-                Show(WardenMask,lantern,.84,silk,accent*.41f,spin(180+breath*11));
+                if(!chase){
+                    Show(Coffer,base,.95,silk,accent*.11f,FRotator(0,0,mimicChest(wetland,slot)?(step*3+1)*breath:0));
+                    Show(WardenMask,lantern,.84,silk,accent*.41f,spin(180+breath*11));
+                }
                 break;
             case SilentHome:
                 Show(Brazier,base,.72,ink(0x8592a2),black,turn);

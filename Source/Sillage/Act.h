@@ -46,12 +46,15 @@ struct Act {
 // index the same immutable site and road tables using the host's plan.
 // Act I pressure is intrinsic, leaving the later Curse rules independent.
 inline constexpr float FenLife=1.32f,FenDamage=1.25f;
-inline bool windingFen(const Act& a){return a.terrain==0x6fec&&a.plan!=0;}
+inline bool braidedFen(const Act& a){return a.terrain==0x6fed&&a.plan!=0;}
+inline bool windingFen(const Act& a){return braidedFen(a)||(a.terrain==0x6fec&&a.plan!=0);}
+inline bool twinsDen(const Act& a){return braidedFen(a)&&a.plan%4==0;}
+inline constexpr float DenHold=1.1f;
 inline bool wideFen(const Act& a){return windingFen(a)||(a.terrain==0x6feb&&a.plan!=0);}
 inline bool wildFen(const Act& a){return wideFen(a)||(a.terrain==0x6fea&&a.plan!=0);}
 inline bool secretHall(const Act& a,int site);
 struct Bend { int a,b; float radius; V axis; float inverse; };
-inline constexpr int FenNodes=36, FenSpans=40;
+inline constexpr int FenNodes=40, FenSpans=50;
 // Terrain generation owns the transforms, even on a headless host.
 // Local X points outwards from the clearing, local Y along the facade.
 struct FenFooting { V p,axis,half; };
@@ -68,7 +71,7 @@ struct FenLayout {
     float costs[SiteCount][FenNodes]{};
     int spanCount=34;
     auto roads()const{return std::span<const Bend>(spans,spanCount);}
-    void weave(int k,bool wide,bool winding=false){
+    void weave(int k,bool wide,bool winding=false,bool braided=false){
         uint32_t state=0x5e4dd32bu+uint32_t(k)*334214467u;
         auto draw=[&](int n){
             state^=state<<13;state^=state>>17;state^=state<<5;
@@ -211,6 +214,32 @@ struct FenLayout {
             // The flooded hollow (29) is a portal. Keep incoming bends on its landward side.
             ford(29,8,bank*(7.f+draw(10)));
         }
+        if(braided){
+            // A ford links the inner bends, two reed islands offer routes
+            // around the banks, and the old crypt gets a second way out.
+            // Every join is a graph vertex, including for pursuing enemies.
+            auto path=[&](int from,int to,float width){
+                V d={node[to].x-node[from].x,node[to].y-node[from].y};
+                spans[spanCount++]={from,to,width,d,1.f/(d.x*d.x+d.y*d.y)};
+            };
+            node[36]={-56.f+draw(16),float(draw(13)-6)};
+            path(11+draw(2),36,4.45f);
+            path(36,13,5.25f);
+            path(36,34,4.8f);
+            node[37]={-183.f+draw(12),bank*(64.f+draw(22))};
+            path(9+draw(2),37,3.85f);
+            path(37,5,5.25f);
+            node[38]={-176.f+draw(18),-bank*(93.f+draw(21))};
+            path(33,38,4.8f);
+            path(38,29,3.75f);
+            node[39]={1.f+draw(21),bank*(66.f+draw(28))};
+            path(31,39,5.35f);
+            path(39,draw(2)?3:34,4.45f);
+            // Sometimes the creek runs on to a hunt, sometimes it drains
+            // into the orchard. No shortcut past the final gate.
+            if(draw(2))path(36,8,3.65f);
+            else path(37,21,3.65f);
+        }
         placeBuildings(k);
         // Solve costs once, never per frame or per network seat.
         for(int site=0;site<SiteCount;++site){
@@ -231,15 +260,15 @@ struct FenLayout {
 };
 inline const FenLayout& land(const Act& a){
     struct Book {
-        FenLayout plans[1021]{};
+        FenLayout plans[1276]{};
         Book(){
-            for(int k=0;k<=1020;++k){
+            for(int k=0;k<=1275;++k){
                 auto& m=plans[k];
                 for(int i=0;i<SiteCount;++i)m.sites[i]=SitesAct[i];
                 int j=0;
                 for(auto road:PathsAct)m.paths[j++]=road;
                 if(!k)continue;
-                if(k>255){m.weave(1+(k-1)%255,k>510,k>765);continue;}
+                if(k>255){m.weave(1+(k-1)%255,k>510,k>765,k>1020);continue;}
                 // Keep the ford, quay and gate aligned with physical collision.
                 m.sites[2].p={float(k%7-3),float(1+(k*13)%9)};
                 m.sites[5].p={float(-35+(k*5)%12),float(22+(k*7)%9)};
@@ -253,7 +282,7 @@ inline const FenLayout& land(const Act& a){
         }
     };
     static const Book book;
-    return book.plans[a.plan+(windingFen(a)?765:wideFen(a)?510:wildFen(a)?255:0)];
+    return book.plans[a.plan+(braidedFen(a)?1020:windingFen(a)?765:wideFen(a)?510:wildFen(a)?255:0)];
 }
 inline uint8_t fenPlan(uint32_t seed){
     seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;
@@ -301,6 +330,7 @@ inline bool glade(const Act& a,int i){return wideFen(a)&&i==(a.plan/17)%supplyCo
 inline bool haunted(const Act& a,int i){return a.plan&&(i+a.plan/5)%supplyCount(a)<1+(a.plan/11)%3;}
 inline V supplyAt(const Act& a,int i){
     const auto& map=land(a);
+    if(braidedFen(a)&&glade(a,i))return map.node[37+(a.plan/5)%3];
     constexpr int roads[]={1,2,4,5,6,7,8};
     const int route=roads[(i*3+a.plan)%7];
     if(wildFen(a)){
@@ -341,6 +371,7 @@ V marchWaypoint(const Act& act,V from,int site);
 V cryptTrap(const Act& a,int lane);
 struct Run;
 void beginAct(Run& r,int seat=0);
+uint16_t expeditionPiece(const Run& r,int site,int& index);
 int actSource(int site);
 
 inline V hiddenRoom(const Act& a,int site){return land(a).annex[site-6].p;}

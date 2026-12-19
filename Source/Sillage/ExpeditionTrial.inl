@@ -131,15 +131,14 @@ void SoloJourneyTrial(){
     if(frame==392)Key(EKeys::I);
     if(frame==394)Key(EKeys::Tab);
     if(frame==396){
-        ui.focus=d.collection.blade>=0?d.collection.blade:d.collection.cloak;
-        Check(ui.focus>=0,TEXT("gear slot present"));Shot(TEXT("armoryFR"));
+        Check(ui.vaultTab==2,TEXT("only equipment and merchant tabs"));Shot(TEXT("armoryFR"));
     }
-    if(frame==398)Key(EKeys::Enter);
+    if(frame==398)Key(EKeys::Tab);
     if(frame==400){
-        Check((ui.focus<4?d.collection.blade:d.collection.cloak)==-1,TEXT("remove gear"));Key(EKeys::Enter);
+        Check(ui.vaultTab==0&&!d.collection.worn().blade&&!d.collection.worn().cloak,TEXT("legacy gear archived"));
     }
     if(frame==402){
-        Check((ui.focus<4?d.collection.blade:d.collection.cloak)==ui.focus,TEXT("equip gear"));Key(EKeys::Escape);
+        Key(EKeys::Escape);
     }
     if(frame==405)Key(EKeys::Enter);
     if(frame==409){
@@ -227,9 +226,8 @@ void SoloJourneyTrial(){
     if(frame==528){
         Check(d.trophies==1,TEXT("guardian trophy received"));
         Handle(Action::Suspend);ui.noticeUntil=0;
-        ui.page=Page::Armory;ui.back=Page::Home;
+        ui.page=Page::Achievements;ui.back=Page::Home;
     }
-    if(frame==531||frame==533||frame==535)Key(EKeys::Tab);
     if(frame==538){ui.focus=0;Key(EKeys::Enter);}
     if(frame==543){
         auto ledger=MakeUnique<FLedger>();
@@ -377,15 +375,14 @@ void SoloJourneyTrial(){
     if(frame==932){
         auto ledger=MakeUnique<FLedger>();
         Check(ledger->Open(true)&&ledger->Data.Run.stack(61)==1&&ledger->Data.Run.stack(60)==1,TEXT("saved both class cards"));
-        ui.page=Page::Armory;ui.back=Page::Home;ui.noticeUntil=0;
+        ui.page=Page::Achievements;ui.back=Page::Home;ui.noticeUntil=0;
     }
-    if(frame==935||frame==937||frame==939)Key(EKeys::Tab);
-    if(frame==942){ui.focus=6;d.trophies=ui.trophies=255;}
+    if(frame==942){ui.focus=6;d.trophies=ui.trophies=255;d.charm=ui.charm=0;}
     if(frame==946){Shot(TEXT("heirlooms-fr"));Key(EKeys::Enter);}
     if(frame==950){d.Options.french=0;ui.focus=5;}
     if(frame==956){
         auto ledger=MakeUnique<FLedger>();
-        Check(ledger->Open(true)&&ledger->Data.charm==7&&d.charm==7&&r.charm==0,TEXT("new trophy saved without changing suspended run"));
+        Check(ledger->Open(true)&&ledger->Data.charm==1&&d.charm==1&&r.charm==0,TEXT("heartwood saved without changing suspended run"));
         Shot(TEXT("heirlooms"));
     }
     if(frame==962){InFlight=false;StopQA();}

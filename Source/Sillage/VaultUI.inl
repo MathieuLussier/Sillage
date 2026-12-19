@@ -10,28 +10,6 @@ void medallion(float x,float y,float size,int sides,Color tone){
     diamond(x,y,size*.25f,tone);
     diamond(x,y,size*.14f,deep);
 }
-// This preview has one guardian. Later acts can expose the other trophies
-// without changing any saved equipment identifiers.
-void trophyPage(){
-    const bool owned=(u.trophies&1)!=0;
-    const bool worn=u.charm==1;
-    const Color tone=owned?jade:amber;
-    tablet(92,246,1412,504,opacity(ink,.93f),brass);
-    label(FString(modeName(true))+TEXT("     /     ")+actTitle(),152,307,25,tone,0,530);
-    ring(392,510,142,opacity(tone,.21f),64,0,1.6f);
-    medallion(392,510,112,3,tone);
-    flourish(392,682,256,brass);
-    title(lang(TEXT("Heartwood"),TEXT("Cœur de sève")),778,358,48,pearl,0,632);
-    label(lang(TEXT("Recover 3 HP each time you dodge."),TEXT("Chaque esquive rend 3 PV.")),778,439,29,jade,0,632);
-    paragraph(lang(TEXT("Defeat the guardian to win this trophy. Equip it before your next run in solo or co-op."),
-        TEXT("Battez le gardien pour gagner ce trophée. Équipez-le avant votre prochaine partie solo ou coop.")),778,509,24,610,fog);
-    if(owned){
-        if(link(778,629,490,worn?lang(TEXT("Enter    Remove"),TEXT("Entrée    Retirer")):lang(TEXT("Enter    Equip"),TEXT("Entrée    Équiper")))||accept)
-            request(Action::Charm,0);
-    }else label(lang(TEXT("Locked   •   Finish Act I"),TEXT("Verrouillé   •   Terminez l’acte I")),778,648,25,amber);
-    preparationNote();
-    if(back()||u.key==EKeys::I)set(u.back);
-}
 void vaultChoice(){
     backdrop();
     const auto& v=r.vault;

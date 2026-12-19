@@ -268,6 +268,7 @@ static void advanceLevel(Run& r){
         e.maxHp*=scale;e.hp*=scale;
     }
 }
+static int marchParty(const Run& r,V p,float radius);
 static bool nearMarch(const Run& r,V p,float radius);
 // World rewards use the union of connected purchases, irrespective of who
 // picks up the shrine or lands the last hit. Each event is still paid once.
@@ -479,6 +480,8 @@ void hurt(Run& r,float n,int source){
     n*=.01f*r.challenge().damage+(r.route.tier==3?.2f:0.f);
     if(wildFen(r.act))n*=FenDamage*r.survey.scale(2);
     if(wideFen(r.act))n*=1+.014f*lower(11,r.level-1);
+    // More pressure only while allies can actually support this player.
+    if(group&&braidedFen(r.act))n*=1+.035f*higher(0,marchParty(r,r.p,17.f)-1);
     // Late Survival hits can pierce a fraction of stacked guard. A dodge still negates the full hit.
     const float absorbed=lower(r.shield,n*(1-.32f*stress));
     r.blocked+=absorbed;
@@ -580,7 +583,7 @@ void swing(Run& r,V aim,V arc,bool manual){
         bool crit=(r.pilot==0&&r.dashTime>0)||(u[53]&&r.hp<=.01f*r.rankValue(53)*r.maxHp)||
             random01(r)<critChance(r,manual);
         if(crit)count(r.criticals);
-        float force=r.pilot==1?47.f:r.pilot==4?42.f:31.f;
+        float force=r.pilot==1?47.f:r.pilot==4?(r.act.active?63.f:42.f):31.f;
         if(r.pilot>=5&&r.talent(3))force*=1.15f;
         if(r.talent(3))force*=r.pilot==0?1.25f:r.pilot==4?1.3f:1.f;
         if(crit&&r.weapon==Fang)force*=1.35f;
@@ -736,27 +739,32 @@ void fire(Run& r,Input input){
     static constexpr float life[]={.77f,.47f,1.f,1.42f,.67f,.53f,.88f,.91f,1.35f};
     static constexpr int amount[]={1,5,1,2,1,2,3,1,1};
     int k=r.pilot;
+    const bool hammer=k==4&&r.act.active;
     V aim=manual?normal(input.aim):normal(e->p-r.p);
     r.dir=aim;
     if(r.fire>0)return;
     const V lead=manual?aim:intercept(r,*e,speed[k]*missileSpeed(r),life[k]);
-    if(!manual&&(!arcs[k].x||len2(e->p-r.p)>sq(arcs[k].x+e->r)))r.dir=aim=lead;
+    if(!manual&&!hammer&&(!arcs[k].x||len2(e->p-r.p)>sq(arcs[k].x+e->r)))r.dir=aim=lead;
     auto u=r.perks;
     float rate=attackRate(r);
-    V arcSize=arcs[k];
+    V arcSize=hammer?V{3.2f,1.48f}:arcs[k];
     if(k==1&&r.talent(3))arcSize.x+=.7f;
     if(k==0&&r.talent(0))arcSize.x+=.35f;
     if((k==4||k==7)&&r.talent(0))arcSize.x+=.4f;
     if(k==5&&r.talent(3))arcSize.x+=.3f;
+    // Hold the hammer until contact. Purchased volleys and special
+    // weapons remain real ranged attacks, including their on-hit effects.
+    if(hammer&&!manual&&len2(e->p-r.p)>sq(arcSize.x+e->r)&&
+       !u[0]&&!u[1]&&!u[55]&&r.weapon!=Stormbow)return;
     emit(r,Fire,r.p,static_cast<float>(k),aim,arcSize);
     if(arcSize.x>0)swing(r,aim,arcSize,manual);
     if(r.weapon==Stormbow)lightning(r,r.p,2,14);
-    int n=amount[k]+r.rankValue(0)+(k==3&&r.talent(3)?1:0);
+    int n=(hammer?0:amount[k])+r.rankValue(0)+(k==3&&r.talent(3)?1:0);
     for(int j=0;j<n;++j){
         float arc=(j-(n-1)*.5f)*(k==1?.18f:k==3?.55f:.23f);
         // An even fan used to put the target in the gap between the inner shots.
         if(!manual&&n%2==0&&j==n/2)arc=0;
-        if(k==4)arc+=random01(r)*.2f-.1f;
+        if(k==4&&!hammer)arc+=random01(r)*.2f-.1f;
         float strengthScale=u[0]&&(j<u[0]||j>=n-u[0])?.65f:1.f;
         if(wildFen(r.act)&&k==2&&j==n/2)strengthScale*=1.23f;
         if(wildFen(r.act)&&!group&&j==n/2){
@@ -786,8 +794,10 @@ float groupHealth(int n,bool act,int type){
     const float base=(1.f+.70f*allies)*(act&&n>2?1.f+.055f*(n-2):1.f);
     if(!act)return base;
     if(type>=20)return base*(1+.39f*allies);
-    if(type>=15||type==11)return base*(1+.18f*allies);
-    return base*(1+.045f*higher(0,n-2));
+    if(type>=15)return base*(1+.18f*allies);
+    // Count only nearby heroes at encounter fronts. Wider packs already
+    // add attacks, so scale life independently of the local hit modifier.
+    return base*(1+(type==11?.24f:.165f)*allies);
 }
 void targetHero(Run& r,V pos,V end,bool line){
     if(!group)return;
@@ -1636,7 +1646,9 @@ void areas(Run& r,float dt){
         switch(z.kind){
         case Shrine:
             if(d2<sq(z.r+.45f+r.rankValue(49))){
+                const int prior=r.coins;
                 count(r.shrines);earn(r,4+2*sharedForge(r,6));
+                if(wideFen(r.act)&&r.coins>prior)emit(r,ShardGain,z.a,float(r.coins-prior),r.p);
                 heal(r,r.perks[49]?15.f:9.f);
                 if(r.perks[48]){protect(r,float(r.rankValue(48)));pulse(r,z.a,8,85);}
                 emit(r,Spark,z.a,4);
@@ -2581,6 +2593,8 @@ Input autopilot(const Run& r,int seat){
             }
         }
         if(site==4&&closest<20&&closest>1&&len2(r.p-focus)<sq(12.f))goal=r.p+side(normal(input.target-r.p))*4.f;
+        if(r.pilot==4&&closest>sq(2.75f)&&closest<sq(9.f)&&len2(r.p-focus)<sq(9.f)&&
+           (site==4||r.act.progress[site]>=1))goal=input.target;
         if(site==4&&len2(r.p-Portcullis)<sq(1.6f))goal=Portcullis+V{2.4f,0};
         if(guardianShot(r)>=0)return {};
         input.move=normal(goal-r.p);
@@ -2588,6 +2602,13 @@ Input autopilot(const Run& r,int seat){
         input.dash=(closest<3.f||len2(r.p-focus)>sq(14.f))&&r.dashCD<=0;
         input.cast=closest<100&&r.power.cooldown<=0&&!r.power.ticks;
         input.skill=closest<81&&r.skill.cooldown<=0;
+        // Let the legion strike before detonating it. Only detonate an
+        // empty formation if the next summon is still far away.
+        if(input.skill&&r.pilot==8){
+            float life=0;
+            for(const auto& pet:r.skill.minions)life=higher(life,pet.life);
+            input.skill=!input.cast&&(life>0?life<1.25f:(closest<16&&r.power.cooldown>5));
+        }
         return input;
     }
     if(r.vault.room&&r.vault.cleared){

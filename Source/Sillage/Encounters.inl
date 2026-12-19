@@ -69,7 +69,12 @@ static bool talePack(Run& r,const FenInvitation& card,int count,int type,bool du
                 float floor=(470.f+42.f*lower(r.level,12))*groupHealth(seats,true,type)*r.survey.scale(1);
                 e.hp=e.maxHp=higher(e.maxHp*2.5f,floor);e.r=higher(e.r,.86f);
                 e.ward=1;emit(r,Alarm,p,e.r);
-            }else e.hp=e.maxHp=e.maxHp*4.f;
+            }else if(card.kind==CursedChest){
+                e.r=.8f;
+                const int seats=higher(1,marchParty(r,p,18));
+                e.hp=e.maxHp=(640.f+52.f*lower(r.level,12))*groupHealth(seats,true,type)*r.survey.scale(0);
+                emit(r,Alarm,p,e.r);
+            }else e.hp=e.maxHp=e.maxHp*(braidedFen(r.act)?9.f:4.f);
             r.act.beat[8]=(r.act.beat[8]&127)|((e.uid&0xffffff)<<7);
         }
         emit(r,BoneBurst,p,1.35f);
@@ -92,14 +97,14 @@ static bool startTale(Run& r,int slot){
         case DrownedBell:case FalseNight:case CursedChest:
             if(r.nZones+2>MaxZones)return false;
             if(card.kind!=CursedChest&&!talePack(r,card,local+2,card.kind==FalseNight?9:0))return false;
-            seconds=3.8f;ringTale(r,card,1);break;
+            seconds=taleInterval(a);ringTale(r,card,1);break;
         case LastSurvivors:
             if(!talePack(r,card,2+local,4))return false;
-            seconds=12;break;
+            seconds=braidedFen(a)?21.f:12.f;break;
         case ForbiddenRite:
             if(r.nZones+2>MaxZones)return false;
             for(int sign:{-1,1})zone(r,Mine,card.at(3,sign*1.4f),1.4f,1.88f+.36f*sign,4);
-            seconds=7;break;
+            seconds=braidedFen(a)?9.f:7.f;break;
         case FallenChampion:if(!talePack(r,card,1,14,true))return false;break;
         default:break;
     }
@@ -151,21 +156,34 @@ static void playTale(Run& r,int slot,bool interact){
         a.beat[8]&=127;
     }else switch(kind){
         case DrownedBell:case CursedChest:case FalseNight:{
-            if(!here||decay(clock)>0)return;
-            if(step==3)break;
+            if(!here)return;
+            const float before=clock;
+            if(decay(clock)>0){
+                if(braidedFen(a)&&before>2.8f&&clock<=2.8f&&r.nZones+2<=MaxZones)
+                    ringTale(r,card,step%3+1);
+                return;
+            }
+            if(step==3){
+                if(mimicChest(a,slot)){
+                    if(!talePack(r,card,1,12,true))return;
+                    taleStage(a,slot,4);emit(r,BoneBurst,card.centre,2);return;
+                }
+                break;
+            }
             if(r.nZones+2>MaxZones)return;
             if((kind==FalseNight||kind==DrownedBell)&&
                !talePack(r,card,2+marchParty(r,goal,10),step==1?2:4))return;
-            ringTale(r,card,step+1);taleStage(a,slot,step+1,3.8f);return;
+            ringTale(r,card,step+1);taleStage(a,slot,step+1,taleInterval(a));return;
         }
         case LastSurvivors:
             if(!here)return;
             for(int j=0;j<r.nEnemies;++j)
                 if(r.enemies[j].hp>0&&len2(r.enemies[j].p-goal)<sq(3))return;
             if(decay(clock)>0){
-                if(step<3&&clock<=(step==1?8.f:4.f)){
+                const float threshold=(3-step)*(braidedFen(a)?7.f:4.f);
+                if(step<3&&clock<=threshold){
                     if(!talePack(r,card,3+2*marchParty(r,goal,11),step==1?5:4)){
-                        clock=step==1?8.f:4.f;return;
+                        clock=threshold;return;
                     }
                     taleStage(a,slot,step+1,clock);
                 }
@@ -175,27 +193,25 @@ static void playTale(Run& r,int slot,bool interact){
         case ForbiddenRite:
             if(decay(clock)==0){taleStage(a,slot,7,3);emit(r,Alarm,card.centre,2);return;}
             if(!here)return;
-            if(step==1){taleStage(a,slot,2,clock);emit(r,Spark,goal,1.4f);return;}
+            if(step<(braidedFen(a)?3:2)){
+                if(braidedFen(a))zone(r,Blast,goal,2.85f,1.65f,10);
+                taleStage(a,slot,step+1,clock);emit(r,Spark,goal,1.4f);return;
+            }
             break;
-        case ElderHeart:case SilentHome:
+        case ElderHeart:case SilentHome:case GreatHunt:case LostCemetery:case WispTrail:
             if(!here){clock=0;return;}
-            clock+=Dt;
-            if(clock<(kind==ElderHeart?1.5f:.72f))return;
+            clock=lower(clock+Dt,taleDwell(a,kind));
+            if(clock<taleDwell(a,kind))return;
+            if(kind==LostCemetery&&!talePack(r,card,1+marchParty(r,goal,6),0))return;
             if(step==(kind==ElderHeart?2:3))break;
+            if(kind==GreatHunt&&step==2&&!talePack(r,card,1,12,true))return;
             if(kind==ElderHeart){
                 if(r.nZones>=MaxZones)return;
                 zone(r,Blast,goal,2.5f,1.5f,10);
             }
+            if(braidedFen(a)&&(kind==WispTrail||kind==SilentHome))
+                zone(r,Mine,goal,2.12f,1.55f,4);
             taleStage(a,slot,step+1);emit(r,Spark,goal,1.45f);return;
-        case GreatHunt:
-            if(!here)return;
-            if(step==2&&!talePack(r,card,1,12,true))return;
-            taleStage(a,slot,step+1);emit(r,Spark,goal,1.2f);return;
-        case LostCemetery:case WispTrail:
-            if(!here)return;
-            if(kind==LostCemetery&&!talePack(r,card,1+marchParty(r,goal,6),0))return;
-            if(step==3)break;
-            taleStage(a,slot,step+1);emit(r,Spark,goal,1.25f);return;
         default:return;
     }
     // One shared payment per completion. Personal collection, reconnect

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "InputCoreTypes.h"
 #include "Flight.h"
+#include "ArmoryTools.h"
 #include "Haven.h"
 
 class AHUD;
@@ -14,7 +15,7 @@ namespace sail
 enum class Page : uint8
 {
     Home, Pilots, Workshop, Log, Options, Keys, Credits, Guide,
-    Play, Pause, Draft, Dead, Abandon, Exit, Inventory, Sheet, Tree, Beast, Company, Lobby, Browser, Roads, Armory, Results, Network, Abilities
+    Play, Pause, Draft, Dead, Abandon, Exit, Inventory, Sheet, Tree, Beast, Company, Lobby, Browser, Roads, Armory, Results, Network, Abilities, Achievements
 };
 
 enum class Action : uint8
@@ -111,7 +112,7 @@ struct Cabin
     bool host=false,pending=false,playing=false,ready=false,editing=false,stale=false;
     int mask=0,seat=0,pilot=0;
     uint32 round=0;
-    int answered=0,chosen=-1,automatic=0,secondsLeft=0;
+    int participants=0,answered=0,chosen=-1,automatic=0,secondsLeft=0;
     float confirm=0;
     struct Member{
         FString name;
@@ -176,6 +177,11 @@ struct UI
     bool campaign=false;
     int savedWave[2]{},savedHero[2]{};
     int trophies=0,charm=0;
+    flight::TalentBuilds builds;
+    flight::DismantleList batch;
+    bool batching=false;
+    int overwriteBuild=-1;
+    float overwriteUntil=0;
     int studyBook=0,studyLane=-1,studyPressed=-1;
     float studyX=0;
     bool studying=false;

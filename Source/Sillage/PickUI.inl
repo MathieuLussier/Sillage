@@ -237,6 +237,21 @@ FString namedAction(FString description){
     return description;
 }
 void pendingPick(){
+    const int seconds=u.lobby.playing?u.lobby.secondsLeft:u.soloSeconds;
+    if(r.act.active&&seconds>0&&u.page==Page::Play){
+        const auto accent=seconds<=8?ember:jade;
+        const auto message=flight::timedHand(r)?lang(TEXT("Level up   •   Combat paused"),TEXT("Niveau gagné   •   Combat en pause")):
+            lang(TEXT("Waiting for allies"),TEXT("En attente des alliés"));
+        FString progress;
+        if(u.lobby.playing){
+            int total=0,ready=0;
+            for(int i=0;i<4;++i)if(u.lobby.mask&(1<<i)){++total;ready+=(u.lobby.answered>>i)&1;}
+            progress=TEXT("    ")+num(ready)+TEXT("/")+num(total);
+        }
+        tablet(537,184,526,51,opacity(ink,.94f),accent);
+        label(FString(message)+progress+TEXT("     ")+num(seconds)+TEXT(" s"),800,207,23,accent,.5f,495);
+        box(550,229,500.f*seconds/flight::PickSeconds,3,accent);
+    }
     if(!r.act.active||!r.reward||r.dead||u.page!=Page::Play||flight::guardianShot(r)>=0)return;
     const int count=r.choice[0]==r.choice[1]?1:r.choice[0]==r.choice[2]?2:3;
     const bool passive=r.gift==flight::Attunement;

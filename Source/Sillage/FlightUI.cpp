@@ -610,12 +610,13 @@ struct Grimoire
         star(tx-w-24,70,15,amber);
         label(text,tx,70,25,amber,1);
     }
-    void top(const FString& str,bool showBank=true)
+    void top(const FString& str,bool showBank=true,bool divider=true)
     {
         crest(111,70,27,amber);
         label(SKY_TEXT("S I L L A G E"),158,70,22,amber);
         if (showBank) bank();
         title(str,84,156,Type::page,pearl,0,1250);
+        if(!divider)return;
         fade(85,195,1200,20,opacity(brass,.06f),opacity(ink,0));
         line({86,215},{1510,215},opacity(brass,.69f));
         line({86,215},{240,215},amber,2);
@@ -1087,37 +1088,30 @@ struct Grimoire
         }
         for (int i=0;i<r.nZones;++i) if (r.zones[i].kind==flight::Shrine) bearing(r.zones[i].a,amber);
 
-        bool ready=r.dashCD<=0;
-        tablet(x-12,b-75,643,85,opacity(ink,.78f),opacity(amber,.75f));
-        auto readyText=[&](const FString& key){return key+lang(TEXT("   Ready"),TEXT("   Prêt"));};
-        Color dash=ready?jade:fog;
-        skillPortrait(x+21,b-34,0,r.pilot,dash,ready);
-        label(SKY_TEXT("Esquive"),x+54,b-52,20,dash,0,109);
-        label(ready?readyText(bind(Dash)):decimal(FMath::Max(.1f,r.dashCD))+TEXT(" s"),x+54,b-30,Type::key,ready?jade:pearl,0,122);
-        gauge(x+54,b-14,121,3,r.dashMax-r.dashCD,r.dashMax,dash);
-        line({x+194,b-63},{x+194,b-2},opacity(brass,.88f));
-        Color powerColor=charged?jade:(r.power.ticks?jade:fog);
-        if (silent)
-        {
-            tablet(x+199,b-103,198,31,hex(0x301547),lilac);
-            label(SKY_TEXT("Dégâts du pouvoir ×2"),x+298,b-88,20,gilding,.5f,178);
-        }
-        skillPortrait(x+221,b-34,1,r.pilot,powerColor,charged||r.power.ticks>0);
-        label(fr(flight::Powers[r.pilot].name),x+249,b-52,20,powerColor,0,136);
-        label(charged?readyText(bind(Power)):decimal(FMath::Max(.1f,remaining))+TEXT(" s"),x+249,b-30,Type::key,charged?jade:pearl,0,136);
-        float delay=flight::powerDelay(r);
-        gauge(x+249,b-14,130,3,delay-remaining,delay,powerColor);
-        line({x+401,b-63},{x+401,b-2},opacity(brass,.88f));
-        const auto& art=flight::Skills[r.pilot];
-        const float cd=r.skill.cooldown;
-        const Color technique=cd>0?(r.skill.active>0?amber:fog):jade;
-        skillPortrait(x+431,b-34,2,r.pilot,technique,cd<=0||r.skill.active>0);
-        label(fr(art.name),x+459,b-52,20,technique,0,152);
-        label(cd>0?decimal(FMath::Max(cd,.1f))+SKY_TEXT(" s"):readyText(shiftKey()),x+459,b-30,Type::key,cd>0?pearl:jade,0,149);
-        if(r.pilot==8)ossuaryPanel(x,b);
+        // Keep key hints in the same place as the timer. Only a ready ability has a full rim.
+        auto dial=[&](int i,float left,float period,const FString& shortcut,bool active){
+            const float cx=x+44+106*i,cy=b-40;
+            const bool ready=left<=0;
+            Color hue=ready?jade:active?gilding:fog;
+            disc(cx,cy,42,opacity(ink,.91f));
+            ring(cx,cy,40,brass,40,0,2);
+            float fill=FMath::Clamp(1-left/FMath::Max(.1f,period),0.f,1.f);
+            auto point=[&](int j){const float a=(j-10)*UE_PI/20;return XY(cx+38*FMath::Cos(a),cy+38*FMath::Sin(a));};
+            for(int j=0;j<int(40*fill);++j)line(point(j),point(j+1),ready?jade:amber,3);
+            skillPortrait(cx,cy-5,i,r.pilot,hue,ready||active);
+            if(!ready){
+                disc(cx,cy-5,27,opacity(ink,.77f));
+                label(decimal(FMath::Max(.1f,left)),cx,cy-5,25,pearl,.5f,53);
+            }
+            tablet(cx-42,cy+24,84,30,deep,ready?jade:brass);
+            label(shortcut,cx,cy+39,18,hue,.5f,73);
+        };
+        dial(0,r.dashCD,r.dashMax,bind(Dash),false);
+        dial(1,charged?0:remaining,flight::powerDelay(r),bind(Power),r.power.ticks!=0);
+        dial(2,r.skill.cooldown,flight::techniqueDelay(r),shiftKey(),r.skill.active>0);
+        if(silent)label(SKY_TEXT("Dégâts du pouvoir ×2"),x+150,b-101,20,gilding,.5f,222);
+        if(r.pilot==8)ossuaryPanel(x-87,b+35);
         skillHints(x,b);
-        float skillMax=flight::techniqueDelay(r);
-        gauge(x+459,b-14,148,3,skillMax-cd,skillMax,technique);
         tablet(t-298,b-52,312,62,opacity(ink,.74f),opacity(amber,.64f));
         label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-274,b-21,23,pearl,0,137);
         diamond(t-138,b-22,10,amber);
@@ -1569,18 +1563,26 @@ struct Grimoire
     {
         backdrop();
         top(SKY_TEXT("Forge"));
-        label(SKY_TEXT("AMÉLIORATIONS PERMANENTES     /     NOUVELLES PARTIES SOLO ET COOP"),91,249,22,amber);
-        nav(flight::NMeta,4);
+        const TCHAR* seals[]={lang(TEXT("Beacon lit   •   +6 shield"),TEXT("Relais allumé   •   +6 de bouclier")),
+            lang(TEXT("Enter a beacon or crypt   •   Dodge ready"),TEXT("Entrée au relais ou dans la crypte   •   Esquive prête")),
+            lang(TEXT("Beacon lit   •   Shift recovers 3s"),TEXT("Relais allumé   •   Maj récupère 3 s")),
+            lang(TEXT("Beacon lit   •   Power recovers 4s"),TEXT("Relais allumé   •   Pouvoir récupère 4 s"))};
+        label(lang(TEXT("Permanent training   /   Buy 3 in a row to unlock its bonus for the next run"),TEXT("Formation permanente   /   3 achats sur une ligne activent son bonus à la prochaine partie")),91,237,23,amber,0,935);
+        const int row=u.focus/5;
+        const int learned=flight::forged(p.meta,row);
+        label(num(learned)+TEXT(" / 5      ")+seals[row],91,266,22,learned>=3?jade:pearl,0,920);
+        nav(flight::NMeta,5);
         for (int i=0;i<flight::NMeta;++i)
         {
-            float x=90+235.f*(i%4), y=288+96.f*(i/4);
-            if (hit(x,y,224,85)) focus(i);
+            float x=90+185.f*(i%5), y=309+111.f*(i/5);
+            if (hit(x,y,176,95)) focus(i);
             bool on=i==u.focus, owned=p.meta[i]!=0;
             Color co=owned?jade:(on?amber:pearl);
-            tablet(x,y,224,85,on?azure:deep,on?amber:opacity(brass,.51f));
+            tablet(x,y,176,95,on?azure:deep,on?amber:opacity(brass,.51f));
+            if(flight::forged(p.meta,i/5)>=3)diamond(x+150,y+68,6,jade);
             if (on) diamond(x+2,y+42,5,co);
-            if (over(x,y,224,85)) box(x+16,y+82,192,2,co);
-            label(fr(flight::Meta[i].name),x+16,y+25,24,co,0,194);
+            if (over(x,y,176,95)) box(x+12,y+90,152,2,co);
+            label(fr(flight::Meta[i].name),x+12,y+26,22,co,0,150);
             if (owned)
             {
                 diamond(x+23,y+60,6,jade);
@@ -1598,10 +1600,14 @@ struct Grimoire
         bool owned=p.meta[id]!=0, canBuy=!owned && p.coins>=cost;
         emblem(1288,351,81,100+id,owned?jade:amber);
         title(fr(item.name),1288,491,39,pearl,.5f,451);
-        const FString effect=id==8?lang(TEXT("Gain 1 s of protection when a beacon or crypt encounter starts nearby."),TEXT("Gagnez 1 s de protection au début d’un combat de relais ou de crypte à proximité.")):
+        const FString effect=id==4?lang(TEXT("+1 base damage per shot and +2 on melee swings."),TEXT("+1 dégât de base par tir et +2 par frappe au corps à corps.")):
+            id==7?lang(TEXT("Your first level needs 17% less XP."),TEXT("Le premier niveau demande 17 % d’expérience en moins.")):
+            id==8?lang(TEXT("Gain 1 s of protection when a beacon or crypt encounter starts nearby."),TEXT("Gagnez 1 s de protection au début d’un combat de relais ou de crypte à proximité.")):
             id==9?lang(TEXT("Gain 3 s of rapid fire when a beacon or crypt encounter starts nearby."),TEXT("Gagnez 3 s de tir rapide au début d’un combat de relais ou de crypte à proximité.")):
             id==10?lang(TEXT("Restore 5 more HP when a beacon lights."),TEXT("Chaque relais allumé rend 5 PV supplémentaires.")):
-            id==13?lang(TEXT("An extra shrine appears at each beacon and in the crypt."),TEXT("Un autel supplémentaire apparaît à chaque relais et dans la crypte.")):
+            id==13?lang(TEXT("A shrine at every beacon and in the crypt."),TEXT("Un autel à chaque relais et dans la crypte.")):
+            id==14?lang(TEXT("Each elite grants 3 extra XP to the party."),TEXT("Chaque élite rapporte 3 XP de plus au groupe.")):
+            id==19?lang(TEXT("Your first level uses the enhanced skill draw."),TEXT("Le premier niveau utilise le tirage amélioré.")):
             fr(item.desc);
         paragraph(effect,1288,548,23,424,fog,.5f);
         const bool shared=id==6||id==7||id==13||id==14;

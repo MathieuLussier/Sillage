@@ -41,7 +41,7 @@ bool valid(Loadout gear){
 Loadout Collection::worn()const{
     Loadout result;
     for(int i=0;i<Slots;++i)if(rack.worn[i]&&rack.worn[i]<=designsFor(i))
-        result.pieces[i]=rack.piece(i*Houses+rack.worn[i]-1);
+        result.pieces[i]=rack.piece(gearIndex(i,rack.worn[i]));
     if(blade>=0&&blade<4)result.blade=items[blade];
     if(cloak>=4&&cloak<8)result.cloak=items[cloak];
     return result;

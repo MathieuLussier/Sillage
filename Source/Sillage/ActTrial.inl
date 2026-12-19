@@ -126,8 +126,8 @@ void ActTour(){
             test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
         raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
         auto oldSurvey=[&](){
-            constexpr int extra=sizeof(flight::Survey);
-            raw.Reset();append(0,a-extra);append(a,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
+            int extra=sample->Version==24?0:sizeof(flight::Survey);
+            raw.Reset();append(0,a-extra);append(a,b-FVoyage::ChestDelta);append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
             uint32 oldCRC=FCrc::MemCrc32(raw.GetData(),raw.Num());
             raw.Append(reinterpret_cast<uint8*>(&oldCRC),4);while(raw.Num()%8)raw.Add(0);
         };
@@ -137,7 +137,7 @@ void ActTour(){
         sample->collection.rack.store(0,uint16(1|(3<<6)));
         sample->Checksum=sample->Hash();
         oldSurvey();
-        Check(test->ReadBytes(raw)&&test->Version==24&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
+        Check(test->ReadBytes(raw)&&test->Version==25&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
             test->collection.rack.pages==3&&test->collection.rack.reserve[0].piece&&
             test->collection.worn().pieces[flight::gearSlotOf(drop)]&&test->Active&&test->otherActive,
             TEXT("v21 preserves equipment, vault, preferences and both slots"));
@@ -146,8 +146,8 @@ void ActTour(){
         sample->Run.rules.reserved[1]=3;
         sample->collection.rack.reliquary=uint16(4|(11<<6)|(2<<4));
         sample->Checksum=sample->Hash();oldSurvey();
-        Check(test->ReadBytes(raw)&&test->Version==24&&test->Run.shieldCap()==70&&
-              test->collection.rack.reliquary&&test->Run.act.terrain==0x6fea&&!flight::wideFen(test->Run.act)&&
+        Check(test->ReadBytes(raw)&&test->Version==25&&test->Run.shieldCap()==70&&
+              test->collection.rack.at(2).index==flight::Reliquary&&test->Run.act.terrain==0x6fea&&!flight::wideFen(test->Run.act)&&
               test->Active&&test->otherActive,TEXT("v22 keeps both save slots, tools, fourth amulet and previous banks"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v22 rejects damaged record"));
         sample->Version=23;
@@ -164,8 +164,9 @@ void ActTour(){
               TEXT("v23 pending objective, own receipt and old second slot"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v23 rejects damaged record"));
         sample->Version=24;sample->Run.survey.reveal({55,4});sample->Checksum=sample->Hash();
-        raw.Reset();append(0,sizeof(FVoyage));
+        oldSurvey();
         Check(test->ReadBytes(raw)&&test->Run.survey.knows({55,4}),TEXT("v24 personal map survives a save"));
+        sample->Version=25;
         flight::start(sample->Run,sample->Profile,89,7);flight::beginAct(sample->Run);
         sample->Run.xp=sample->Run.need;flight::step(sample->Run,{});
         Check(flight::redraw(sample->Run,1),TEXT("Redraw before saving"));
@@ -431,16 +432,16 @@ void ActTour(){
     }
     if(frame==751)Shot(TEXT("equipment"));
     if(frame==753){
-        ui.vaultTab=4;
+        ui.vaultTab=0;ui.shelfPage=0;ui.selectedItem=0;
         for(int k=1;k<8;++k){
             int dest=0;
             auto item=flight::actPiece(38,k,0,dest,0,2);
-            ui.collection.rack.store(dest,item);ui.collection.rack.store(dest,item);
+            ui.collection.rack.deposit(dest,item);ui.collection.rack.deposit(dest,item);
         }
     }
     if(frame==760)Shot(TEXT("vault"));
     if(frame==761){
-        ui.vaultTab=0;ui.selectedItem=flight::Reliquary;
+        ui.vaultTab=0;ui.selectedItem=165;ui.collection.rack.worn[5]=4;
         ui.collection.rack.receive(flight::Reliquary,uint16(4|(11<<6)|(2<<4)));
     }
     if(frame==765)Shot(TEXT("reliquary"));
@@ -639,6 +640,42 @@ void ActTour(){
     }
     if(extra==29){
         Check(ui.announcedOffer==4&&r.reward&&r.act.offered==2&&r.level==2,TEXT("Normal choice follows bonus"));
-        StopQA();
+        Check(ui.soloDeadline>0&&ui.soloSeconds>=40,TEXT("Level pauses with countdown"));
+        ui.soloDeadline=FPlatformTime::Seconds()-.1;
     }
+    if(extra==31){
+        Check(!r.reward,TEXT("Solo timeout confirms"));
+        ui.noticeUntil=0;InFlight=false;ui.back=Page::Home;ui.page=Page::Armory;
+        d.collection.rack=flight::Arsenal{};d.Profile.coins=850;
+        d.collection.rack.deposit(1,uint16(2|(3<<6)));
+        d.collection.rack.deposit(4,uint16(2|(3<<6)));
+        ui.collection=d.collection;
+    }
+    if(extra==33||extra==34||extra==35){
+        ui.heldMouse=extra!=35;
+        ui.mouse=FVector2D(ui.output.X*(extra==33?615.:143.)/1600.,ui.output.Y*302./900.);
+        if(extra==33)Key(EKeys::LeftMouseButton);
+    }
+    if(extra==37){
+        Check(d.collection.rack.worn[0]==2&&!d.collection.rack.at(0).piece,TEXT("Drag weapon onto its correct socket"));
+        Key(EKeys::N);
+    }
+    if(extra==39){
+        Check(d.collection.rack.pages==2&&d.Profile.coins==810,TEXT("Paid vault page"));
+        ui.vaultTab=2;
+    }
+    if(extra==42){Shot(TEXT("merchant"));Key(EKeys::Enter);}
+    if(extra==44){
+        Check(d.collection.rack.sold==1&&d.collection.rack.at(0).piece,TEXT("Hourly purchase reaches bag"));
+        ui.page=Page::Tree;ui.treeHero=8;d.Profile.talents[8]=0;ui.comparing=-1;
+    }
+    if(extra==46)Key(EKeys::E);
+    if(extra==48)Key(EKeys::Enter);
+    if(extra==50){
+        Check(flight::school(d.Profile.talents[8],0)==1,TEXT("New school invested"));
+        Shot(TEXT("school"));
+    }
+    if(extra==51)ui.page=Page::Workshop;
+    if(extra==53)Shot(TEXT("smith"));
+    if(extra==56)StopQA();
 }

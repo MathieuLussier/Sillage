@@ -165,6 +165,9 @@ struct UI
     int seenSites=-1,completedSite=-1;
     float completionAt=-10;
     bool pickHover=false;
+    int soloSeconds=0;
+    double soloDeadline=0;
+    float magnification=1.f;
     float offerAt=-10.f;
     int savedFocus=0;
     Action vigil=Action::None;
@@ -173,6 +176,13 @@ struct UI
     bool campaign=false;
     int savedWave[2]{},savedHero[2]{};
     int trophies=0,charm=0;
+    int studyBook=0,studyLane=-1,studyPressed=-1;
+    float studyX=0;
+    bool studying=false;
+    bool heldMouse=false,dragMoved=false;
+    int shelfPage=0,dragCell=-1,moveFrom=-1,moveTo=-1,shopPos=0,previousCell=-1;
+    float grabX=0,grabY=0,clickedAt=-1;
+    uint32 stockHour=0;
     int selectedItem=0,vaultTab=0,salvage=-1;
     float confirmUntil=0;
     bool market=false;

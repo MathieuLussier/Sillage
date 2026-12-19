@@ -56,7 +56,11 @@ for row in (root / 'Content/Locale/en.tsv').read_text(encoding='utf-8-sig').spli
     data[key]=translated
 if set(data)!=keys:
     raise ValueError(f'Missing {keys-set(data)}. Obsolete {set(data)-keys}')
-pairs = len(inline)
+lessons=re.findall(r'\{"([^"]+)","([^"]+)"\}',source("SchoolDeck.inl"))
+assert len(lessons)==42
+for (name_a, a),(name_b, b) in zip(lessons[:21],lessons[21:]):
+    assert name_a and name_b and a.count("{n}")==b.count("{n}")>0
+pairs = len(inline)+21
 for name in ('FieldUI.inl','EncounterUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
     extra = source(name)
     entries = re.findall(r'lang\(TEXT\("([^"]+)"\),\s*TEXT\("([^"]+)"\)\)',extra)

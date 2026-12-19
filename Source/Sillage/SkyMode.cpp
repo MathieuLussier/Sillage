@@ -196,7 +196,7 @@ struct FSky
         for(;awarded<run.drops;++awarded){
             int slot=0;
             const auto piece=flight::spoils(run.seed,awarded+1,seat,slot,run.route.tier,run.rules.challenge);
-            if(d.collection.rack.receive(slot,piece)){
+            if(!d.collection.rack.deposit(slot,piece)){
                 const TCHAR* en[]={TEXT("Weapon"),TEXT("Helm"),TEXT("Armor"),TEXT("Boots"),TEXT("Ring"),TEXT("Amulet")};
                 const TCHAR* fr[]={TEXT("Arme"),TEXT("Casque"),TEXT("Armure"),TEXT("Bottes"),TEXT("Anneau"),TEXT("Amulette")};
                 const TCHAR* tier[]={TEXT("Common"),TEXT("Uncommon"),TEXT("Rare"),TEXT("Epic"),TEXT("Legendary")};
@@ -256,21 +256,23 @@ struct FSky
                 c.charm=ui.charm=d.charm;ui.preview.Reset();return;
             }
             if(a==Action::Smith){
-                if(ui.index>=72&&ui.index<144&&ui.vaultTab==4){
-                    auto oldRack=d.collection.rack;
-                    int funds=d.Profile.coins;
-                    if(!d.collection.rack.manage((ui.index-72)%24,(ui.index-72)/24,d.Profile.coins))return;
-                    if(!Save()){d.collection.rack=oldRack;d.Profile.coins=funds;return;}
-                    ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();return;
+                auto& bag=d.collection.rack;
+                const auto before=bag;
+                auto& funds=d.Profile.coins;
+                const int balance=funds;
+                const uint32 hour=uint32(FDateTime::UtcNow().ToUnixTimestamp()/3600);
+                bool ok=false;
+                switch(ui.index){
+                    case 0:ok=bag.move(ui.moveFrom,ui.moveTo);break;
+                    case 1:ok=bag.manage(bag.pages,0,funds);break;
+                    case 2:ok=ui.stockHour==hour&&bag.shop(hour,ui.shopPos,funds);break;
+                    case 3:case 4:ok=bag.work(ui.selectedItem,ui.index==4,funds);break;
                 }
-                const bool hollow=ui.index>=144&&ui.index<147;
-                if(!hollow&&(ui.index<0||ui.index>=72||(ui.index/18==flight::Trade&&ui.vaultTab!=2)))return;
-                auto before=d.collection;int coins=d.Profile.coins;
-                if(d.collection.rack.change(hollow?flight::Reliquary:ui.index%18,hollow?ui.index-144:ui.index/18,d.Profile.coins)){
-                    if(!Save()){d.collection=before;d.Profile.coins=coins;return;}
-                    ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();
-                }
-                return;
+                if(!ok||!bag.sound()||!Save()){bag=before;funds=balance;ui.sound=3;return;}
+                if(ui.index==1){ui.shelfPage=bag.pages-1;ui.selectedItem=ui.shelfPage*16;}
+                if(ui.index==2){ui.selectedItem=before.emptyCell();ui.shelfPage=ui.selectedItem/16;}
+                if(ui.index==0)ui.selectedItem=ui.moveTo;
+                ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();return;
             }
             if(a==Action::Equip){
                 if(ui.index<0||ui.index>=8||!d.collection.items[ui.index])return;
@@ -308,7 +310,7 @@ struct FSky
                 Save();
             }
             if(!d.Active) break;
-            ui.redrawToken=-1;ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
+            ui.redrawToken=-1;ui.soloDeadline=0;ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
             acc=hold=ui.callTime=ui.silenceLifted=0; dash=cast=skill=false;
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
             ui.noticeUntil=0;
@@ -346,7 +348,7 @@ struct FSky
         case Action::Choose:
             ui.previewCard=-1;
             if(ui.index>=3)flight::redraw(r,ui.index-3);
-            else flight::choose(r,ui.index);
+            else{flight::choose(r,ui.index);ui.soloDeadline=0;}
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
             dash=cast=false; acc=0; Save();
             break;
@@ -362,6 +364,11 @@ struct FSky
     }
     void Key(FKey key)
     {
+        if(ui.page==Page::Play&&!ui.lobby.help&&!ui.actChart&&!ui.pickHover&&
+           (key==EKeys::MouseScrollUp||key==EKeys::MouseScrollDown)){
+            ui.magnification=FMath::Clamp(ui.magnification+(key==EKeys::MouseScrollDown?.08f:-.08f),.72f,1.24f);
+            return;
+        }
         if(ui.page==Page::Play&&key==EKeys::Escape&&(ui.termsOpen||ui.actChart||ui.trialPanel)){
             ui.termsOpen=ui.actChart=ui.trialPanel=false;ui.key=FKey();return;
         }
@@ -492,6 +499,7 @@ struct FSky
                 Music.Effect(fx,r);
                 if(fx.kind==flight::Major) hold=.065f;
             }
+            if(flight::timedHand(r)&&flight::guardianShot(r)<0){acc=0;break;}
             if(r.dead){ Handle(Action::Abandon);break; }
             if(r.reward&&!r.act.active){ui.page=Page::Draft;break;}
         }
@@ -534,6 +542,7 @@ struct FSky
             ui.savedHero[1-active]=d.otherActive?d.other.pilot:d.Pilot;
         }
         const bool hadPointer=ui.combatCursor();
+        ui.heldMouse=!QA&&Controller->IsInputKeyDown(EKeys::LeftMouseButton);
         if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
         if(actReel)ActReel();
         else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))ActTour();
@@ -556,7 +565,19 @@ struct FSky
         {
             ui.callTime=FMath::Max(0.f,ui.callTime-dt);
             ui.silenceLifted=FMath::Max(0.f,ui.silenceLifted-dt);
-            Sim(Marathon?6.f*flight::Dt:dt);
+            if(flight::timedHand(r)&&flight::guardianShot(r)<0){
+                const double now=FPlatformTime::Seconds();
+                if(!ui.soloDeadline)ui.soloDeadline=now+flight::PickSeconds;
+                ui.soloSeconds=FMath::Clamp(FMath::CeilToInt(ui.soloDeadline-now),0,flight::PickSeconds);
+                dash=cast=skill=false;acc=0;r.nFx=0;
+                if(now>=ui.soloDeadline){
+                    ui.index=ui.previewCard>=0?ui.previewCard:0;Handle(Action::Choose);
+                    Notice(d.Options.french?TEXT("Délai écoulé • Choix automatique"):TEXT("Time up • Upgrade selected automatically"));
+                }
+            }else{
+                ui.soloDeadline=0;ui.soloSeconds=0;
+                Sim(Marathon?6.f*flight::Dt:dt);
+            }
         }
         else {dash=cast=skill=false;}
 

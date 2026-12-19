@@ -454,7 +454,6 @@ Conception, développement, art et musique	Design, development, art and music
 Codex    /    Projet Surprise	Codex    /    Project Surprise
 Créé avec Unreal Engine 5 et Blender	Made with Unreal Engine 5 and Blender
 Cinzel et Outfit     •     SIL Open Font License 1.1	Cinzel and Outfit     •     SIL Open Font License 1.1
-AMÉLIORATIONS PERMANENTES     /     NOUVELLES PARTIES SOLO ET COOP	PERMANENT UPGRADES     /     NEW SOLO AND CO-OP RUNS
 Acquis	Owned
 Déjà acquis	Already owned
 Acquérir    /    	Purchase    /\s\s\s\s
@@ -1186,7 +1185,7 @@ Maj : pendant {n} s, chaque frappe marque 4 s et rend 1 PV.	For {n}s after Shift
 Pacte du fossoyeur	Gravedigger pact
 Vos tirs infligent +{n} % par serviteur actif.	Shots deal +{n}% per active servant.
 Graine funeste	Grave seed
-Chaque troisième tir qui touche marque 4 s et lève {n} serviteurs pour 4 s.	Every third shot to hit marks for 4s and raises {n} servants for 4s.
+Après 3 tirs réussis, marquez la cible et invoquez {n} squelette(s) pendant 4 s. Les tirs manqués ne comptent pas.	Land 3 shots to mark the last target and summon {n} skeleton(s) for 4s. Misses do not count.
 Esquive : attirez et marquez les ennemis à {n} m pendant 4 s.	Dodge pulls and marks foes within {n}m for 4s.
 Cendres froides	Cold ashes
 Esquive : givrez 2 s à 4 m de chaque serviteur et gagnez {n} de bouclier.	Dodge chills for 2s within 4m of each servant and grants {n} shield.
@@ -1201,7 +1200,7 @@ Maj donne {n} de bouclier par serviteur présent, même si vous gardez la légio
 Réserve profonde	Deep Reserve
 Gagnez 10 de bouclier. Plafond porté de 60 à 70 pour cette partie.	Gain 10 Shield. Raise your Shield cap from 60 to 70 for this run.
 Bref répit	Quick Reprieve
-Vos éliminations et celles de vos serviteurs retirent 0,5 s à la recharge du pouvoir, une fois par seconde. Aucun gain sans victime.	Your kills and minion kills cut power cooldown by 0.5s, once per second. No kills, no reduction.
+Quand vous ou vos serviteurs tuez un ennemi, votre clic droit récupère 0,5 s de recharge. Une fois par seconde maximum.	When you or a minion kill an enemy, your right-click power recharges 0.5s sooner. Triggers at most once per second.
 Mur de serments	Oathwall
 Maj réarme l’esquive et donne 12 de bouclier au groupe sur 5 m, vous compris.	Shift readies dodge and grants you and allies within 5 m 12 shield.
 Faille magnétique	Lodestone

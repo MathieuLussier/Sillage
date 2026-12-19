@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=24;
+    static constexpr uint32 CurrentVersion=25;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -44,6 +44,8 @@ struct FVoyage
     // v20 ends each run before Signature and each rack before reserve.
     // Copy only verified contiguous spans. Old files remain in Carnet2.
     static constexpr int32 RunDelta=sizeof(flight::Run)-STRUCT_OFFSET(flight::Run,signature);
+    static constexpr int32 ChestDelta=sizeof(flight::Arsenal)-STRUCT_OFFSET(flight::Arsenal,overflow);
+    static_assert(ChestDelta==584);
     static constexpr int32 RackDelta=sizeof(flight::Arsenal)-STRUCT_OFFSET(flight::Arsenal,reserve);
     bool Import20(const TArray<uint8>& bytes){
         constexpr int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*RunDelta-RackDelta;
@@ -70,21 +72,29 @@ struct FVoyage
             FMemory::Memcpy(this,bytes.GetData(),sizeof(FVoyage));
             return Version==CurrentVersion&&Sound();
         }
-        constexpr int32 extra=sizeof(flight::Survey);
-        constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),c=STRUCT_OFFSET(FVoyage,otherActive);
-        constexpr int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*extra;
-        if(bytes.Num()!=sizeof(FVoyage)-2*extra)return false;
+        // v24 already has both maps. Earlier versions omit one at the end of each run.
+        uint32 version=0;
+        if(bytes.Num()<8)return false;
         const auto* src=bytes.GetData();
+        FMemory::Memcpy(&version,src+4,4);
+        if(version<21||version>24)return false;
+        const int32 extra=version==24?0:sizeof(flight::Survey);
+        if(bytes.Num()!=sizeof(FVoyage)-2*extra-ChestDelta)return false;
+        constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),b=STRUCT_OFFSET(FVoyage,granted),c=STRUCT_OFFSET(FVoyage,otherActive);
+        const int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*extra-ChestDelta;
         uint32 crc=0;FMemory::Memcpy(&crc,src+end,4);
         if(FCrc::MemCrc32(src,end)!=crc)return false;
         auto* dest=reinterpret_cast<uint8*>(this);
         FMemory::Memcpy(dest,src,a-extra);
-        if(Version<21||Version>23)return false;
-        FMemory::Memcpy(dest+a,src+a-extra,c-a-extra);
-        FMemory::Memcpy(dest+c,src+c-2*extra,STRUCT_OFFSET(FVoyage,Checksum)-c);
-        Run.survey={};other.survey={};
+        FMemory::Memcpy(dest+a,src+a-extra,b-a-ChestDelta);
+        FMemory::Memzero(dest+b-ChestDelta,ChestDelta);
+        FMemory::Memcpy(dest+b,src+b-extra-ChestDelta,c-b-extra);
+        FMemory::Memcpy(dest+c,src+c-2*extra-ChestDelta,STRUCT_OFFSET(FVoyage,Checksum)-c);
+        if(extra){Run.survey={};other.survey={};}
+        if(collection.rack.pages>3||!collection.rack.sound())return false;
         if(Version==22&&(flight::wideFen(Run.act)||flight::wideFen(other.act)))return false;
         if(Version==21&&(collection.rack.reliquary||Run.rules.reserved[1]||other.rules.reserved[1]))return false;
+        if(!collection.rack.arrange())return false;
         Version=CurrentVersion;Checksum=Hash();
         return Sound();
     }
@@ -161,7 +171,7 @@ struct FLedger
             if(!IFileManager::Get().FileExists(*file)) continue;
             TArray<uint8> buf;
             const int64 size=IFileManager::Get().FileSize(*file);
-            if(size==sizeof(FVoyage) && FFileHelper::LoadFileToArray(buf,*file))
+            if(size>0&&size<=sizeof(FVoyage) && FFileHelper::LoadFileToArray(buf,*file))
             {
                 auto temp=MakeUnique<FVoyage>();
                 if(temp->ReadBytes(buf))

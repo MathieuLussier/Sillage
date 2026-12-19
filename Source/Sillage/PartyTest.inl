@@ -477,6 +477,7 @@ void PartyTest(){
             const double elapsed=now-voteStarted;
             if(!offerSnap&&elapsed>.36){
                 Check(ui.time-ui.offerAt>.32f,TEXT("local offer not replayed"));
+                Check(c.secondsLeft>0&&c.secondsLeft<=45,TEXT("Group countdown on replicated hand"));
                 offerSnap=true;
                 if(FParse::Param(FCommandLine::Get(),TEXT("PartyPreview")))Shot(TEXT("offer"));
             }
@@ -488,6 +489,7 @@ void PartyTest(){
             else if(pickTime<(c.host?.8:3.2))Net.Choose(firstSlot,false);
             else Net.Choose(firstSlot);
         }
+        if(currentRun.reward&&c.round>2)Net.Choose(0);
         if(lastDraft&&!currentRun.reward&&savedPick>=0&&currentRun.stack(savedPick))
             verifiedPick=true;
         if(peerTest==2&&partySize==2&&verifiedPick&&!droppedAt&&now-combatAt>7){

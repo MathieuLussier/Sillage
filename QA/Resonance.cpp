@@ -32,7 +32,7 @@ static void drops(){
             assert(a>=0&&a<PieceCount&&gearHouseOf(a)==design(p));
             assert(grade(high)>=0&&grade(high)<=4);
             ++base[grade(p)];++top[grade(high)];
-            weapons+=a<Houses;
+            weapons+=gearSlotOf(a)==0;
         }
         assert(top[4]>base[4]&&top[0]<base[0]);
         for(int i=0;i<5;++i)assert(base[i]>0&&top[i]>0);

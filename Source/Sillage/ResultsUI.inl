@@ -99,8 +99,8 @@ void actResults(){
         tablet(88,612,1422,97,opacity(ink,.9f),steel);
         label(lang(TEXT("No gear collected on this run"),TEXT("Aucune pièce ramassée pendant cette partie")),800,660,25,fog,.5f);
     }
-    label(won?lang(TEXT("Your best rolls go to Equipment. Extras go to the Vault, or give 5 shards when full."),
-        TEXT("Le meilleur va dans Équipement. Les doublons vont au coffre ou valent 5 éclats si plein.")):
+    label(won?lang(TEXT("All finds go to the Vault. Each overflow item gives 5 shards. Your equipment stays in place."),
+        TEXT("Butin rangé au coffre. Chaque objet en trop rapporte 5 éclats. Votre équipement reste en place.")):
         lang(TEXT("Finish the act to keep its finds. Your starting equipment is safe."),TEXT("Terminez l’acte pour garder le butin. Votre équipement de départ est conservé.")),
         100,744,22,fog,0,1395);
     if(hover)inspectFind(hover,FMath::Clamp(hoverX,345.f,1255.f),600,true);
@@ -176,6 +176,9 @@ void partyHelp(){
     inspectButton(395,713,398);
     if(link(807,713,398,lang(TEXT("G    Combat Guide"),TEXT("G    Art du combat")))||u.key==EKeys::G){
         u.partyGuide=true;u.guideSection=0;u.sound=2;c.confirm=0;
+    }
+    if(link(603,778,394,SKY_TEXT("Réglages"))||u.key==EKeys::O){
+        u.back=Page::Play;c.confirm=0;set(Page::Options);return;
     }
     nav(2);
     if(button(0,lang(TEXT("Resume"),TEXT("Reprendre")),452,592,312,58)){

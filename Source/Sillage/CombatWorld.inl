@@ -381,10 +381,18 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
         const float outer=crumble?.48f:f.value;
         float d=outer*(1-y*y*y*y);
         if(!crumble){
-            if(quality)Show(bones?Oath:Cinder,p+up*.06,outer,tint*(y*.68f),black,spin(x*33));
+            if(bones){
+                const C rotGreen=ink(0x7aba48,1.37f);
+                for(int j=0;j<(quality?7:3);++j){
+                    float a=j*2.4f+piece.number;
+                    auto mouth=p+radial(a,d*(.25+.09*(j%5)));
+                    Show(Vapour,mouth+up*(.14+.61*x),FVector(.42+.6*x,.34+.32*x,.27+.57*x),rotGreen*(.62f*y),black,spin(a*57));
+                    Show(RimeSpire,mouth,FVector(.1,.14,.71*y+.1),silk*y,black,FRotator(31,a*57,15));
+                }
+            }else if(quality)Show(Cinder,p+up*.06,outer,tint*(y*.68f),black,spin(x*33));
             Show(Edge,p,outer,tint*y);
-            Show(Arc,p,d,tint*y*.48f);
-            Show(Arc,p+up*.11,d*.86,tint*y,black,spin(x*(bones?160:-90)));
+            if(!bones)Show(Arc,p,d,tint*y*.48f);
+            if(!bones)Show(Arc,p+up*.11,d*.86,tint*y,black,spin(-90*x));
             if(bones){
                 // The rune sits at the actual blast limit, distinct from a minion fading out.
                 Show(Ring,p+up*.08,outer,tint*y*.83f);

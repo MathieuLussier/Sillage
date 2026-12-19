@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha13\Windows',
+    [string]$Root='Livraison\ActI-Alpha14\Windows',
     [ValidateSet('Solo','Duo','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
     [switch]$UHD
@@ -22,7 +22,7 @@ if($Mode -in 'Solo','All'){
        !($rows -match '^PASS Act I sealed') -or !($rows -match '^PASS Act I isolated')){throw 'Solo ActTour failed'}
     $captures=@('settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','rival','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared','banks','grove','tempest','village','abbey','heart','invitation','annex','pack','pack-low','passives','callings','evolutions','rare-hand','cedar','leaf','tide','night','sun','map','playtest','glossary','brazier','shield-note','map-start','fork')
     $captures+='rival-input'
-    $captures+=@('discovery','pin','redrawn')
+    $captures+=@('discovery','pin','redrawn','school','merchant','smith')
     foreach($hero in 0..8){$captures+="tree-$hero"}
     foreach($shot in $captures){
         $png=Get-Item -LiteralPath (Join-Path (Split-Path -Parent $log) "$shot.png")

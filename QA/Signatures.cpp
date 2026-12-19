@@ -15,7 +15,7 @@ static void trees(){
         auto kit=training(profile,k);
         assert(validTraining(kit)&&kit.rank==10&&kit.learned()==10&&(kit.talents&(1<<20)));
         uint32_t wire[2]{};static_assert(sizeof(wire)==sizeof(kit));std::memcpy(wire,&kit,sizeof(wire));
-        assert(wire[1]==(kit.talents|(10u<<24)));
+        assert(wire[1]==(kit.talents|(10u<<27)));
         startTrained(r,kit,145,k);beginAct(r);
         for(int n:{14,20,13,16})assert(r.artRank(seedArt(n))==1);
         assert(valid(r));
@@ -62,12 +62,12 @@ static void triggers(){
 }
 static void vault(){
     Arsenal bag{};int funds=39;
-    assert(!bag.manage(1,0,funds)&&bag.capacity()==8&&funds==39);
+    assert(!bag.manage(1,0,funds)&&bag.capacity()==16&&funds==39);
     funds=120;assert(bag.manage(1,0,funds)&&!bag.manage(1,0,funds)&&funds==80);
     assert(bag.manage(2,0,funds)&&!bag.manage(3,0,funds)&&!funds);
     assert(!bag.store(0,makePiece(1,3))&&!bag.store(0,makePiece(1,7)));
     assert(roll(bag.vault[0])==7&&roll(bag.reserve[0].piece)==3);
-    for(int i=1;i<24;++i)assert(!bag.store(0,makePiece(1,6)));
+    for(int i=1;i<48;++i)assert(!bag.store(0,makePiece(1,6)));
     assert(bag.store(0,makePiece(1,5))==5&&bag.sound());
     assert(!bag.manage(0,1,funds)&&bag.change(0,Salvage,funds));
     assert(bag.manage(0,1,funds)&&bag.worn[0]&&roll(bag.vault[0])==3);

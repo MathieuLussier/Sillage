@@ -118,7 +118,7 @@ const ArtDef Arts[NPilots][ClassCards]={
         {{"Bannière des morts","Chaque invocation marque les ennemis à 9 m pendant 3 s et donne {n} de bouclier par squelette levé."},{4,7,11}},
         {{"Dette des morts","Maj libère {n} esprits de 35 dégâts. Sans serviteur avant Maj, givrez 2 s sur 7 m et récupérez 2 s d’esquive."},{8,13,20}},
         {{"Pacte du fossoyeur","Vos tirs infligent +{n} % par serviteur actif."},{5,9,13}},
-        {{"Graine funeste","Chaque troisième tir qui touche marque 4 s et lève {n} serviteurs pour 4 s."},{1,2,3}},
+        {{"Graine funeste","Après 3 tirs réussis, marquez la cible et invoquez {n} squelette(s) pendant 4 s. Les tirs manqués ne comptent pas."},{1,2,3}},
         {{"Fosse commune","Esquive : attirez et marquez les ennemis à {n} m pendant 4 s."},{4,6,8}},
         {{"Cendres froides","Esquive : givrez 2 s à 4 m de chaque serviteur et gagnez {n} de bouclier."},{3,5,8}},
         {{"Veillée","Pouvoir : prolongez la vie de vos serviteurs de {n} s, maximum 18 s."},{2,4,6}},

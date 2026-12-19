@@ -164,6 +164,11 @@ void populate(){
     state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[0].act)):team.turn;
     state.selected=state.round?team.votes[0]:-1;
     state.secondsLeft=deadline>0?FMath::Clamp(FMath::CeilToInt(deadline-FPlatformTime::Seconds()),0,flight::PickSeconds):0;
+    if(playing&&team.world.act.active){
+        const int waiting=flight::waitingSeats(team,mask);
+        state.answered=mask&~waiting;
+        state.secondsLeft=waiting&&council.end?FMath::Clamp(FMath::CeilToInt(council.end-FPlatformTime::Seconds()),1,flight::PickSeconds):0;
+    }
     for(int i=0;i<4;++i){
         auto& h=state.members[i];
         auto& c=peers[i].cmd;
@@ -240,6 +245,9 @@ void simulate(double now,float dt,flight::Input input){
         if(mask>=3&&state.again==mask)launch();
         return;
     }
+    if(council.hold(team,mask,now)){
+        team.world.nFx=0;acc=0;return;
+    }
     if(team.world.reward||team.world.route.choosing){
         team.world.nFx=0;
         for(auto& in:team.controls)in={};
@@ -268,6 +276,7 @@ void simulate(double now,float dt,flight::Input input){
             flight::queueFx(effects,queued,effect);
         }
         for(auto& in:team.controls)in.cast=in.dash=in.skill=false;
+        if(council.hold(team,mask,now)){nextSend=0;acc=flight::Dt;break;}
         if(team.world.route.ending){state.finished=1;nextSave=nextSend=0;acc=flight::Dt;break;}
         if(team.world.reward||team.world.route.choosing){
             deadline=now+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);nextSend=0;acc=flight::Dt;

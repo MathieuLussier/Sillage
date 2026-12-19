@@ -64,6 +64,39 @@ static void layouts(){
     for(int k:planOf)assert(k);
     for(int k:families)assert(k);
 }
+// Exercise the actual spawn, opening-hit limiter and both warning phases in
+// independent copies. Leave the objective, loot receipt and replay seed intact.
+static int championChecks=0;
+static void champion(){
+    view=r;
+    auto& foe=view.enemies[0];
+    const float max=foe.maxHp;
+    assert(foe.hp==max&&foe.ward&&max>=470.f);
+    hit(view,foe,100.f*max);
+    assert(!foe.ward&&foe.hp>=.8499f*max&&foe.hp<max);
+    // Early and late chips must both deal damage. Only the early one tapers.
+    foe.hp=.5f*max;foe.age=.8f;
+    hit(view,foe,4);
+    const float early=.5f*max-foe.hp;
+    foe.hp=.5f*max;foe.age=6.f;
+    hit(view,foe,4);
+    assert(early>0&&early<.5f*max-foe.hp);
+    for(int phase=0;phase<2;phase++){
+        view=r;
+        auto& enemy=view.enemies[0];
+        enemy.age=.448f;enemy.hp=max*(phase?.4f:.9f);
+        view.nZones=0;
+        foes(view,Dt);
+        int lanes=0,blasts=0;
+        for(int j=0;j<view.nZones;j++){
+            const auto& z=view.zones[j];
+            lanes+=z.kind==Beam&&z.time>1&&len2(z.b-z.a)>100;
+            blasts+=z.kind==Blast&&z.time>1.8f&&z.r>2.4f;
+        }
+        assert(lanes>=2&&blasts==phase);
+    }
+    ++championChecks;
+}
 static void solo(int plan,int slot){
     const int receipt=encounterFlag(slot);
     reset(plan);
@@ -96,6 +129,7 @@ static void solo(int plan,int slot){
         if(quarryReleased(kind,encounterStage(a,slot))){
             assert(r.nEnemies==1&&r.enemies[0].uid==encounterTarget(a));
             if(kind==FallenChampion){
+                champion();
                 assert(r.enemies[0].elite==packAffix(a,5));
                 for(int i=0;i<5;++i)assert(r.enemies[0].elite!=packAffix(a,i));
             }
@@ -286,6 +320,8 @@ int main(){
         const int total=encounterCount(r.act);
         for(int i=0;i<total;++i)solo(k,i);
     }
+    assert(championChecks>0);
+    std::printf("PASS %d champions: ward, burst limit, early and late chip damage, two lanes and second-phase blast.\n",championChecks);
     failure();company(2);company(4);vaults();receipts();
     std::printf("PASS: 12 events, solo and split 2/4 players, reconnect, rescue, bounded pools, legacy plans.\n");
 }

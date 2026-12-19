@@ -64,7 +64,12 @@ static bool talePack(Run& r,const FenInvitation& card,int count,int type,bool du
         ++raised;
         if(duel){
             auto& e=r.enemies[r.nEnemies-1];
-            e.hp=e.maxHp=e.maxHp*(card.kind==GreatHunt?4.f:1.65f);
+            if(card.kind==FallenChampion){
+                int seats=higher(1,marchParty(r,p,18));
+                float floor=(470.f+42.f*lower(r.level,12))*groupHealth(seats,true,type)*r.survey.scale(1);
+                e.hp=e.maxHp=higher(e.maxHp*2.5f,floor);e.r=higher(e.r,.86f);
+                e.ward=1;emit(r,Alarm,p,e.r);
+            }else e.hp=e.maxHp=e.maxHp*4.f;
             r.act.beat[8]=(r.act.beat[8]&127)|((e.uid&0xffffff)<<7);
         }
         emit(r,BoneBurst,p,1.35f);

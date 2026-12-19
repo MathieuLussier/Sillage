@@ -14,7 +14,7 @@ static void award(int id){
     r.reward=true;r.choice[0]=id;choose(r,0);
 }
 static void necro(){
-    static_assert(sizeof(Run)==57456+sizeof(Survey)&&sizeof(Arsenal)==144&&sizeof(Collection)==176);
+    static_assert(sizeof(Run)==57456+sizeof(Survey)&&sizeof(Arsenal)==728&&sizeof(Collection)==760);
     for(bool leg:{false,true}){
         for(float d:{1.f,1.25f,2.f}){
             auto& e=prepare(8);r.gear.pieces[5]=packGear(4,leg?19:5);
@@ -44,7 +44,7 @@ static void necro(){
         assert(c.rack.receive(Reliquary,packGear(4,i))&&c.rack.change(Reliquary,Wear,funds)&&c.rack.sound());
         r.gear=c.worn();assert(r.hollow()&&valid(r.gear)&&grade(r.gear.pieces[5])==(i-3)/4);
         assert(std::abs(powerDelay(r)-14*(1-.01f*i))<.001f);
-        auto invalid=r.gear;invalid.pieces[0]=invalid.pieces[5];assert(!valid(invalid));
+        auto invalid=r.gear;invalid.pieces[0]=packGear(7,i);assert(!valid(invalid));
         c.rack.store(Reliquary,packGear(4,i));
         assert(c.rack.change(Reliquary,Wear,funds)&&c.rack.change(Reliquary,Salvage,funds));
         assert(c.rack.manage(0,1,funds)&&c.rack.sound()&&c.worn().pieces[5]==r.gear.pieces[5]);
@@ -172,7 +172,7 @@ static void guards(){
     int changed=0;
     for(unsigned seed=1;seed<=1024;++seed){
         int prev=0,now=0;
-        const auto a=actPiece(seed,4,0,prev,0,3,true),b=actPiece(seed,4,0,now,0,3);
+        const auto a=actPiece(seed,4,0,prev,0,3,true),b=actPiece(seed,4,0,now,0,3,false,true);
         assert(prev<Reliquary&&grade(a)==grade(b)&&roll(a)==roll(b)&&gearSlotOf(prev)==gearSlotOf(now));
         if(a!=b){++changed;assert(gearSlotOf(prev)==5);}
     }

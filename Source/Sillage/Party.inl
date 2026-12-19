@@ -65,7 +65,7 @@ bool PartyAction(Action a){
         for(auto& visitor:c.walkers)visitor={};
         return true;
     }
-    if(!Net.wire)return false;
+    if(!Net.wire||a==Action::Settings)return false;
     if(a==Action::Invite){
         FPlatformApplicationMisc::ClipboardCopy(*c.code);
         Notice(d.Options.french?TEXT("Code copié"):TEXT("Invitation copied"));
@@ -199,7 +199,8 @@ void PartyTick(float dt){
     if(choosing&&!Net.view.reward&&(c.automatic&(1<<c.seat))){
         Notice(d.Options.french?TEXT("Délai écoulé • Choix automatique"):TEXT("Time up • Upgrade selected automatically"));
     }
-    ui.page=Net.view.route.choosing?Page::Roads:(Net.view.reward&&!Net.view.act.active)?Page::Draft:Page::Play;
+    if(!(c.help&&(ui.page==Page::Options||ui.page==Page::Keys)))
+        ui.page=Net.view.route.choosing?Page::Roads:(Net.view.reward&&!Net.view.act.active)?Page::Draft:Page::Play;
     checkpoint+=dt;
     if(!Net.changed)return;
     CreditParty();

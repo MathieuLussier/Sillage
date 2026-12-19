@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha13\Windows',
+    [string]$Root='Livraison\ActI-Alpha14\Windows',
     [ValidateSet('Watch','Steps','Places','Performance')][string]$Mode='Watch',
     [ValidateSet('en','fr')][string]$Lang='fr',
     [switch]$UHD

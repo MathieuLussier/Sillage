@@ -181,8 +181,10 @@ FString decimal(float value,int precision=1) const
         if(u.key==EKeys::Tab)next=(next+1)%flight::NPilots;
         for(int i=0;i<flight::NPilots;++i)
             if(hit(864+72*i,110,64,78))next=i;
-        if(next!=u.treeHero){u.treeHero=next;u.focus=0;u.sound=1;}
-        const int k=u.treeHero,mask=p.talents[k],free=flight::points(p,k);
+        if(next!=u.treeHero){u.studyLane=-1;u.treeHero=next;u.focus=0;u.sound=1;}
+        const int k=u.treeHero,all=p.talents[k],free=flight::points(p,k);
+        if(age==0){u.studyLane=-1;u.studying=false;u.studyBook=0;}
+        if(u.focus<0||u.focus>=flight::TraitCount)focus(0);
         const bool open=flight::canTrain(p,k);
         top(SKY_TEXT("Talents"),false);
         label(fr(flight::Pilots[k].name),446,155,36,pearl,0,388);
@@ -209,8 +211,42 @@ FString decimal(float value,int precision=1) const
         for(int goal:flight::Ranks)if(p.mastery[k]<goal){target=goal;break;}
         label(num(p.mastery[k])+TEXT("   /   ")+num(target),1503,255,24,pearl,1);
         gauge(1160,281,343,5,FMath::Min(target,p.mastery[k]),target,jade);
-        auto node=[k](int id)->const flight::Text&{return flight::traitText(k,id);};
+        if(u.comparing<0){
+            for(int lane=0;lane<3;++lane){
+                const auto key=lane==0?EKeys::One:lane==1?EKeys::Two:EKeys::Three;
+                if(hit(78,342+lane*128,216,104)||u.key==key)focus(lane);
+            }
+            if(dx&&u.focus<3)focus((u.focus+dx+3)%3);
+            if(u.studyLane!=u.focus%3){u.studyLane=u.focus%3;u.studyBook=flight::school(all,u.studyLane);}
+            if(click&&over(310,363,751,415)){u.studying=true;u.studyX=mx;u.studyPressed=-1;}
+            if(u.studying&&FMath::Abs(mx-u.studyX)>58){
+                u.studyBook=(u.studyBook+(mx>u.studyX?2:1))%3;u.studying=false;u.sound=1;
+            }
+            if(u.key==EKeys::Q||u.key==EKeys::E)u.studyBook=(u.studyBook+(u.key==EKeys::Q?2:1))%3;
+            const TCHAR* books[]={lang(TEXT("I    Origins"),TEXT("I    Origines")),lang(TEXT("II    Dawn"),TEXT("II    Aube")),lang(TEXT("III    Dusk"),TEXT("III    Crépuscule"))};
+            for(int i=0;i<3;++i){
+                const float x=318+245*i;
+                if(hit(x,298,234,46))u.studyBook=i;
+                const bool current=u.studyBook==i;
+                tablet(x,298,234,46,current?azure:deep,current?amber:over(x,298,234,46)?jade:brass);
+                label(books[i],x+117,320,22,current?amber:pearl,.5f,196);
+                if((all&(1<<u.studyLane))&&i==flight::school(all,u.studyLane))diamond(x+15,321,5,jade);
+            }
+        }
+        const int book=u.studyBook;
+        const bool elsewhere=(all&(1<<u.studyLane))&&book!=flight::school(all,u.studyLane);
+        const int mask=elsewhere?all&~(flight::branchBits(u.studyLane)|flight::schoolBits(u.studyLane,3)):all;
+        auto node=[&](int id)->const flight::Text&{
+            if(!book)return flight::traitText(k,id);
+            return flight::lessonText(flight::lesson(k,flight::catalyst(id%3,book),id/3),useEnglish);
+        };
+        auto nameOf=[&](int id){return book?FString(UTF8_TO_TCHAR(node(id).name)):fr(node(id).name);};
         auto description=[&](int id){
+            if(book){
+                const TCHAR* triggers[]={lang(TEXT("Weapon crit"),TEXT("Critique d’arme")),lang(TEXT("Every 6th kill"),TEXT("Chaque 6e victime")),lang(TEXT("Dodge"),TEXT("Esquive")),lang(TEXT("When hit"),TEXT("Coup subi")),lang(TEXT("Right click"),TEXT("Clic droit")),lang(TEXT("Shift"),TEXT("Maj"))};
+                int event=flight::catalyst(id%3,book);
+                return FString(triggers[event])+TEXT("   •   ")+FString(UTF8_TO_TCHAR(node(id).desc)).Replace(TEXT("{n}"),*num(flight::lessonSize(event,id/3)));
+            }
             FString info=fr(node(id).desc);
             if(id<12)return info;
             return FString(lang(TEXT("Start at rank I. "),TEXT("Départ au rang I. ")))+info.Replace(TEXT("{n}"),*num(flight::Arts[k][flight::seedArt(id)].amount[0]));
@@ -226,9 +262,9 @@ FString decimal(float value,int precision=1) const
                     const auto& t=u.testPaths[i];
                     const Color co=i?jade:amber;
                     tablet(x,356,696,412,deep,co);
-                    label(fr(node(branch).name)+TEXT("   /   ")+fr(node(flight::prerequisite(leaf)).name),x+40,398,23,fog,0,614);
+                    label(nameOf(branch)+TEXT("   /   ")+nameOf(flight::prerequisite(leaf)),x+40,398,23,fog,0,614);
                     emblem(x+74,466,32,12*k+leaf,co);
-                    title(fr(node(leaf).name),x+132,463,36,co,0,526);
+                    title(nameOf(leaf),x+132,463,36,co,0,526);
                     paragraph(description(leaf),x+39,536,25,614,pearl,0,true);
                     line({x+40,616},{x+654,616},brass,1);
                     label(num(t.damage)+lang(TEXT(" damage"),TEXT(" dégâts")),x+39,651,28,co,0,266);
@@ -246,14 +282,9 @@ FString decimal(float value,int precision=1) const
         if(u.focus<0||u.focus>=flight::TraitCount)focus(0);
         const int order[]={0,3,12,6,9,15,18};
         auto row=[&](){int i=0;while(i<6&&order[i]!=u.focus-u.focus%3)++i;return i;};
-        for(int i=0;i<3;++i){
-            const auto key=i==0?EKeys::One:i==1?EKeys::Two:EKeys::Three;
-            if(hit(78,342+i*128,216,104)||u.key==key)focus(i);
-        }
         if(dx){
             const int n=row();
-            if(!n)focus((u.focus+dx+3)%3);
-            else{
+            if(n){
                 const int start=n<3?1:3,len=n<3?2:4;
                 focus(order[start+(n-start+dx+len)%len]+u.focus%3);
             }
@@ -264,7 +295,7 @@ FString decimal(float value,int precision=1) const
             const int right=flight::rival(left);
             focus(mask&(1<<right)?right:left);
         }
-        auto ready=[&](int i){return open&&free>=flight::traitCost(i)&&!(mask&(1<<i))&&flight::legalTree(mask|(1<<i));};
+        auto ready=[&](int i){return open&&!elsewhere&&free>=flight::traitCost(i)&&!(mask&(1<<i))&&flight::legalTree(mask|(1<<i));};
         const int branch=u.focus%3;
         for(int i=0;i<3;++i){
             const float y=342+i*128;
@@ -277,13 +308,13 @@ FString decimal(float value,int precision=1) const
             else star(186,y+33,18,hue);
             label(i==0?lang(TEXT("Weapon"),TEXT("Arme")):i==1?lang(TEXT("Survival"),TEXT("Survie")):lang(TEXT("Power"),TEXT("Pouvoir")),186,y+65,23,hue,.5f,190);
             int paid=0;
-            for(int off:order)if(mask&(1<<(off+i)))paid+=flight::traitCost(off+i);
+            for(int off:order)if(all&(1<<(off+i)))paid+=flight::traitCost(off+i);
             for(int j=0;j<4;++j)diamond(159+j*18,y+88,4.5f,j<paid?jade:steel);
             if(on)diamond(294,y+52,7,gilding);
         }
         auto spot=[](int n){
-            if(!n)return FVector2D(681,364);
-            if(n<3)return FVector2D(n==1?490:872,512);
+            if(!n)return FVector2D(681,403);
+            if(n<3)return FVector2D(n==1?490:872,535);
             return FVector2D(396+(n-3)*178+(n>4?36:0),691);
         };
         auto width=[](int n){return !n?290.f:n<3?264.f:166.f;};
@@ -307,7 +338,7 @@ FString decimal(float value,int precision=1) const
         for(int n=0;n<7;++n){
             const int i=order[n]+branch;
             const auto xy=spot(n);
-            const float x=xy.X,y=xy.Y,w=width(n),h=n>=3?132.f:100.f;
+            const float x=xy.X,y=xy.Y,w=width(n),h=n>=3?132.f:88.f;
             const bool owned=(mask&(1<<i))!=0;
             if((moved||click)&&over(x-w*.5f,y-h*.5f,w,h))focus(i);
             const bool on=u.focus==i;
@@ -319,7 +350,7 @@ FString decimal(float value,int precision=1) const
             if(on)diamond(x,y-h*.5f,6,gilding);
             if(n>=3){
                 emblem(x,y-31,19,21*k+i,co);
-                const auto name=fr(node(i).name);
+                const auto name=nameOf(i);
                 int space=-1;
                 if(name.Len()>12)name.FindChar(' ',space);
                 if(space>0){
@@ -332,31 +363,35 @@ FString decimal(float value,int precision=1) const
                 else if(branch==1)crest(x,y-16,21,co);
                 else if(branch==2)star(x,y-16,20,co);
                 else weapon(x,y-16,21,k,co);
-                label(fr(node(i).name),x,y+21,22,co,.5f,w-18);
+                label(nameOf(i),x,y+21,22,co,.5f,w-18);
             }
             if(owned){
                 const float ax=x+w*.5f-19,ay=y-h*.5f+19;
                 line({ax-7,ay},{ax-2,ay+5},jade,2.5f);
                 line({ax-2,ay+5},{ax+7,ay-5},jade,2.5f);
             }
-            if(on&&(accept||hit(x-w*.5f,y-h*.5f,w,h))){
-                if(ready(i))request(Action::Train,i);else u.sound=3;
+            if(hit(x-w*.5f,y-h*.5f,w,h))u.studyPressed=i;
+            if(on&&(accept||(u.studying&&!u.heldMouse&&!click&&u.studyPressed==i&&over(x-w*.5f,y-h*.5f,w,h)))){
+                if(ready(i))request(Action::Train,book*32+i);else u.sound=3;
             }
         }
+        if(!u.heldMouse&&!click)u.studying=false;
+        label(lang(TEXT("Q / E   or drag to browse schools"),TEXT("Q / E   ou glisser pour changer d’école")),682,785,18,fog,.5f,650);
+        if(open&&(all&(1<<branch))&&(link(78,718,216,lang(TEXT("Refund branch"),TEXT("Rendre les points")))||u.key==EKeys::BackSpace))request(Action::Train,96+branch);
         const int id=u.focus,prev=flight::prerequisite(id),other=flight::rival(id);
         const int pathRival=prev>=3?flight::rival(prev):-1;
         const int lockedBy=pathRival>=0&&(mask&(1<<pathRival))?pathRival:other;
         const bool acquired=mask&(1<<id),exclusive=lockedBy>=0&&(mask&(1<<lockedBy)),missing=prev>=0&&!(mask&(1<<prev));
         const Color accent=acquired?jade:amber;
         tablet(1080,310,425,464,deep,brass);
-        title(fr(node(id).name),1292,358,34,accent,.5f,365);
+        title(nameOf(id),1292,358,34,accent,.5f,365);
         label(id<3?lang(TEXT("First talent"),TEXT("Premier talent")):!flight::finalTrait(id)?lang(TEXT("Path   •   1 point"),TEXT("Voie   •   1 point")):lang(TEXT("Final choice   •   2 points"),TEXT("Choix final   •   2 points")),1292,411,21,fog,.5f,375);
         paragraph(description(id),1110,467,24,362,pearl,0,true);
         FString extra;
-        if(id==0)extra=lang(TEXT("+5% critical chance"),TEXT("+5 % de chance de critique"));
-        if(id==1)extra=lang(TEXT("+12 maximum HP"),TEXT("+12 PV maximum"));
-        if(id==2)extra=lang(TEXT("Right click cooldown −8%"),TEXT("Recharge du clic droit −8 %"));
-        if(id>=3)extra=exclusive?lang(TEXT("Already chose  "),TEXT("Déjà choisi   "))+fr(node(lockedBy).name):lang(TEXT("Requires  "),TEXT("Requiert  "))+fr(node(prev).name);
+        if(!book&&id==0)extra=lang(TEXT("+5% critical chance"),TEXT("+5 % de chance de critique"));
+        if(!book&&id==1)extra=lang(TEXT("+12 maximum HP"),TEXT("+12 PV maximum"));
+        if(!book&&id==2)extra=lang(TEXT("Right click cooldown −8%"),TEXT("Recharge du clic droit −8 %"));
+        if(id>=3)extra=exclusive?lang(TEXT("Already chose  "),TEXT("Déjà choisi   "))+nameOf(lockedBy):lang(TEXT("Requires  "),TEXT("Requiert  "))+nameOf(prev);
         const int tags=terms(description(id));
         FString keys;
         if(tags&Roll)keys+=bind(Dash)+lang(TEXT("  Dodge   "),TEXT("  Esquive   "));
@@ -364,16 +399,16 @@ FString decimal(float value,int precision=1) const
         else if((tags&Spell)||(k==3&&(tags&BlinkSign)))keys+=bind(Power)+TEXT("  ")+fr(flight::Powers[k].name);
         if(!keys.IsEmpty())label(keys,1292,571,18,jade,.5f,368);
         label(extra,1292,617,22,fog,.5f,370);
-        label(!open?SKY_TEXT("Héros verrouillé"):acquired?SKY_TEXT("Acquis"):exclusive?lang(TEXT("R resets this hero’s tree"),TEXT("R réinitialise cet arbre")):missing?SKY_TEXT("Requiert le talent au-dessus"):flight::finalTrait(id)?(ready(id)?lang(TEXT("Learn   •   2 points"),TEXT("Apprendre   •   2 points")):lang(TEXT("2 points needed"),TEXT("2 points requis"))):ready(id)?SKY_TEXT("Apprendre   •   1 point"):SKY_TEXT("1 point requis"),1292,667,22,accent,.5f,370);
+        label(!open?SKY_TEXT("Héros verrouillé"):elsewhere?lang(TEXT("Refund this branch to switch"),TEXT("Remboursez cette branche")):acquired?SKY_TEXT("Acquis"):exclusive?lang(TEXT("R resets this hero’s tree"),TEXT("R réinitialise cet arbre")):missing?SKY_TEXT("Requiert le talent au-dessus"):flight::finalTrait(id)?(ready(id)?lang(TEXT("Learn   •   2 points"),TEXT("Apprendre   •   2 points")):lang(TEXT("2 points needed"),TEXT("2 points requis"))):ready(id)?SKY_TEXT("Apprendre   •   1 point"):SKY_TEXT("1 point requis"),1292,667,22,accent,.5f,370);
         if(link(1102,701,381,lang(TEXT("F    Compare both endings"),TEXT("F    Comparer les deux fins")))||u.key==EKeys::F){
             auto scratch=MakeUnique<flight::Run>();
             u.comparing=k*3+id%3+(id>=12?3*flight::NPilots:0);
-            for(int i=0;i<2;++i)u.testPaths[i]=flight::study(*scratch,k,(id>=12?15:6)+id%3+3*i);
+            for(int i=0;i<2;++i)u.testPaths[i]=flight::study(*scratch,k,(id>=12?15:6)+id%3+3*i,book);
         }
         preparationNote();
         if(u.back!=Page::Lobby&&u.back!=Page::Company)
             label(SKY_TEXT("Nouvelles parties solo et coop. Talents conservés à la reprise."),711,837,22,fog,.5f,773);
-        if(open && mask && (link(1124,810,385,SKY_TEXT("R   Redistribuer gratuitement"))||u.key==EKeys::R))request(Action::Train,flight::RefundTraits);
+        if(open && all && (link(1124,810,385,SKY_TEXT("R   Redistribuer gratuitement"))||u.key==EKeys::R))request(Action::Train,flight::RefundTraits);
         if(back() || u.key==EKeys::T)set(u.back);
     }
     void bestiary()

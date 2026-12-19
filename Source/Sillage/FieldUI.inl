@@ -87,17 +87,17 @@ void threatCue(XY pos){
 }
 void skillHints(float x,float b){
     const auto& a=r;
-    int slot=over(x-10,b-75,202,85)?0:over(x+192,b-75,208,85)?1:over(x+400,b-75,232,85)?2:-1;
+    int slot=over(x-7,b-82,318,96)?int((mx-x+7)/106):-1;
     if(slot!=u.hoverSkill){u.hoverSkill=slot;u.hoverSince=u.time;}
     if(slot<0||u.time-u.hoverSince<.38f||u.aiming||r.dead)return;
     const auto info=explain(a,flight::powerStats(a));
     const auto& lesson=slot==2?info.shift:info.primary;
     const int bits=slot?terms(lesson.effect):Roll;
-    const float xx=x+(slot==0?-10:slot==1?192:400);
-    const float w=slot==0?202:slot==1?208:232;
+    const float xx=x-7+slot*106;
+    const float w=106;
     const FString name=slot==0?FString(lang(TEXT("Dodge"),TEXT("Esquive"))):fr(slot==1?flight::Powers[a.pilot].name:flight::Skills[a.pilot].name);
-    inspectArea(xx,b-75,w,85,name,bits,slot?lesson.effect:bind(Dash));
-    tipX=1100;tipY=b-324;
+    inspectArea(xx,b-82,w,96,name,bits,slot?lesson.effect:bind(Dash));
+    tipX=x+215;tipY=b-324;
 }
 void ossuaryPanel(float x,float b){
     const auto rule=flight::legion(r);
@@ -117,6 +117,13 @@ void ossuaryPanel(float x,float b){
         info=num(count)+TEXT(" / ")+num((r.resonance.has(flight::LastRites)||flight::design(r.gear.pieces[0])==3)?5:FMath::Max(rule.size,count));
         if(count)info+=TEXT("   •   ")+decimal(life)+TEXT(" s");
         else info+=lang(TEXT("   •   Pulse"),TEXT("   •   Onde"));
+    }
+    int bones=0;for(const auto& node:r.line.nodes)if(node.life>0)++bones;
+    if(bones){
+        const bool collect=r.art(0)&&r.pending!=9&&r.shield<r.shieldCap();
+        const auto reason=collect?lang(TEXT("Walk over bones"),TEXT("Marcher sur les os")):r.art(1)?lang(TEXT("Shift • Detonate"),TEXT("Maj • Détoner")):lang(TEXT("Shield full"),TEXT("Bouclier plein"));
+        tablet(x+406,b-72,225,36,ink,collect?jade:brass);
+        label(num(bones)+TEXT("   ")+reason,x+518,b-54,19,collect?jade:amber,.5f,205);
     }
     tablet(x+406,b-117,225,40,opacity(ink,.96f),tone);
     runeIcon(LegionSign,x+432,b-97,1.16f);
@@ -170,6 +177,11 @@ void marchChart(float x,float y,int goal,bool large=false){
     };
     const float pulse=.5f+.5f*FMath::Cos(3*u.time);
     if(wild){
+        // Shaded banks stop exactly where the personal survey stops.
+        for(int j=1;j<5;++j){
+            line({x+j*w/5,y+6},{x+j*w/5,y+h-6},opacity(steel,.16f));
+            line({x+6,y+j*h/5},{x+w-6,y+j*h/5},opacity(steel,.16f));
+        }
         for(int pass=0;pass<2;++pass)for(int k=0;k<chart.spanCount;++k){
             auto& e=chart.spans[k];
             if(!flight::windingFen(a)&&((k>=27&&k<32)||(k>=21&&k<24&&chart.paths[7].a==6))&&!flight::drownedVault(a)&&!((a.taken|a.started)&64))continue;
@@ -184,9 +196,19 @@ void marchChart(float x,float y,int goal,bool large=false){
                 auto from=place(prev),to=place(q);
                 const auto mid=(from+to)*.5;
                 const float radius=FMath::Max(1.5f,e.radius*(large?1.82f:.68f));
-                if(!pass)disc(mid.X,mid.Y,radius,main?hex(0x403526):hex(0x143639));
+                if(!pass){
+                    const auto bank=main?hex(0x4b4431):hex(0x194546);
+                    line(from,to,bank,radius*2);disc(mid.X,mid.Y,radius,bank);
+                    if(j%4==0)diamond(mid.X,mid.Y,large?3:1.4f,hue);
+                }
                 else line(from,to,opacity(hue,.8f),large?2.7f:1.6f);
             }
+        }
+        for(int i=0;i<r.nEnemies;++i){
+            const auto& foe=r.enemies[i];
+            if((foe.type<15&&foe.elite<0)||foe.hp<=0||!r.survey.knows(foe.p)||FMath::Square(foe.p.x-r.p.x)+FMath::Square(foe.p.y-r.p.y)>324)continue;
+            const auto pos=place(foe.p);
+            ring(pos.X,pos.Y,large?7:4,ember,4,0,2);
         }
     }else for(const auto& path:chart.paths){
         const auto from=place(flight::land(r.act).sites[path.a].p),to=place(flight::land(r.act).sites[path.b].p);
@@ -440,7 +462,7 @@ void actNavigation(float t,float y,float b){
 // Show a piece's exact roll and effect without mutating the profile.
 // The item's key is the encounter id, not its position in the pickup list.
 uint16 marchFind(int site,int& index)const{
-    return flight::actPiece(r.seed,site,r.act.seat,index,r.route.tier,flight::actSource(site),r.act.legacyLoot());
+    return flight::actPiece(r.seed,site,r.act.seat,index,r.route.tier,flight::actSource(site),r.act.legacyLoot(),r.act.quality[0]==1);
 }
 void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
     int index=0;

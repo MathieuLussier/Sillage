@@ -33,7 +33,7 @@ struct FOrchestre
         last=(last+Tape.RandRange(1,3))%4;
         return LegacyCount+4*family+last;
     }
-    struct FVoice { int id,sample; float cursor,pitch,gain,pan; };
+    struct FVoice { int id,sample; float cursor,pitch,gain,pan; float bodyL=0,bodyR=0,rounding=0; };
     // Offline capture uses the same sample mixer and avoids device timing.
     bool capture=false;
     TArray<uint8> recording;
@@ -111,6 +111,9 @@ struct FOrchestre
             family==13?.41f:family==14?.67f:family==16?.49f:id==47?.15f:
             id==35||id==46||id==82||id==116?.53f:id>=53&&id<=60?.76f:id==11?.85f:1.f;
         gain*=trim;
+        if(family>=0&&family<9){gain*=1.24f;pitch*=family==1?.89f:.96f;}
+        if(id>=98&&id<=115)gain*=1.14f;
+        if(family==10||family==9)pitch*=.89f;
         const bool fusion=id>=SteamCue&&id<=SoulCue;
         if(Cool[id]>0){
             // A batch of simultaneous hits can arrive farthest first. Keep the
@@ -156,13 +159,15 @@ struct FOrchestre
         if(Priority(id)&&gain>.16f)Alert=FMath::Max(Alert,id==187||id==188?.92f:.23f);
         const float drift=id==44||id==48||id==49?1.f:
             fusion?Tape.FRandRange(.982f,1.018f):Tape.FRandRange(.932f,1.074f);
-        Voices.Add({id,sample,0,pitch*drift,scalar*gain,FMath::Clamp(pan,-.7f,.7f)});
+        // Only the hard, repetitive contacts lose top end. Never smear the warning bus.
+        const float rounding=family==9||family==10||family==11?.51f:family>=0&&family<9?.3f:0;
+        Voices.Add({id,sample,0,pitch*drift,scalar*gain,FMath::Clamp(pan,-.7f,.7f),0,0,rounding});
     }
     void Effect(const flight::Fx& event,const flight::Run& listener){
         const float dx=event.p.x-listener.p.x,dy=event.p.y-listener.p.y;
         const int kind=event.kind;
         const bool danger=kind==flight::Alarm||kind==flight::Major;
-        const float range=danger?28.f:17.f;
+        const float range=danger?30.f:kind==flight::Kill?20.f:17.f;
         const float gain=1.f-FMath::SmoothStep(3.f,range,FMath::Sqrt(dx*dx+dy*dy));
         int id=flight::cue(kind);
         if(kind==flight::Fire)id=89+FMath::Clamp(int(event.value),0,8);
@@ -184,7 +189,7 @@ struct FOrchestre
         if(kind==flight::Major||(kind==flight::Pulse&&event.c.x>=15))id=87;
         if(kind==flight::ShardGain)id=88;
         const bool other=kind==flight::Fire&&(dx*dx+dy*dy>1.35f||event.value!=listener.pilot);
-        if(id>=0)Fire(id,1,gain*(other?.44f:1.f),dy/16);
+        if(id>=0)Fire(id,1,gain*(other?.51f:danger?1.18f:1.f),dy/15);
     }
     // Apply one gain to the complete stereo mix, including ambience and menu sounds.
     static int16 OutputSample(float sample, float gain)
@@ -221,7 +226,7 @@ struct FOrchestre
         FenListen(r,flying&&flight::wideFen(r.act)&&!paused&&!victory,dt);
         for(int k=0;k<4;++k) Weights[k]=FMath::FInterpTo(Weights[k],k==key?1.f:0.f,dt,1.8f);
         Lowpass=FMath::FInterpTo(Lowpass,paused?.54f:1.f,dt,8);
-        float fx=.01f*o.effects, music=.0097f*o.music*Lowpass;
+        float fx=.01f*o.effects, music=(flying?.0085f:.0097f)*o.music*Lowpass;
         const int16* layers[FActMusic::Finale]{};
         int bars[FActMusic::Finale]{};
         if(loadedSurges==FActMusic::Finale)for(int k=0;k<FActMusic::Finale;++k){
@@ -304,8 +309,12 @@ struct FOrchestre
                 // Interpolation avoids the sharp edge of nearest-neighbour transposition.
                 const float level=fx*v.gain*(Priority(v.id)?1.f:Room)*
                     (v.id>=SteamCue&&v.id<=SoulCue?FusionGain:1.f);
-                l+=(data[phase]+frac*(data[next]-data[phase]))*level*(1-v.pan);
-                rr+=(data[phase+1]+frac*(data[next+1]-data[phase+1]))*level*(1+v.pan);
+                const float left=data[phase]+frac*(data[next]-data[phase]);
+                const float right=data[phase+1]+frac*(data[next+1]-data[phase+1]);
+                v.bodyL=left+(v.bodyL-left)*v.rounding;
+                v.bodyR=right+(v.bodyR-right)*v.rounding;
+                l+=v.bodyL*level*(1-v.pan);
+                rr+=v.bodyR*level*(1+v.pan);
                 v.cursor+=v.pitch;
                 if(v.cursor>=lengths[v.sample]) Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
             }

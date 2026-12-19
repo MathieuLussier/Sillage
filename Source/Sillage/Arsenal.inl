@@ -41,15 +41,15 @@ static uint16_t makePiece(int house,int n){
     return packGear(house,n);
 }
 // Independent of combat RNG. Preserve every input across a checkpoint.
-uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source,bool legacy){
+uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source,bool legacy,bool vintage){
     static constexpr int weaponChance[]={4,9,28,45};
     source=lower(3,higher(0,source));
     const uint32_t token=scramble(seed^uint32_t(number)*0xd1b54a35u^uint32_t(seat+1)*0x85ebca6bu);
     const int slot=int(token%100)<weaponChance[source]?0:1+int((token/100)%5);
     const uint32_t shape=scramble(token^0x6ee2a579u);
-    const int house=int(shape%(legacy?Houses:designsFor(slot)));
+    const int house=int(shape%(legacy?Houses:vintage?(slot==5?4:3):designsFor(slot)));
     const int rarity=findQuality(scramble(token^0xc2975a4du),tier,source);
-    index=slot*Houses+house;
+    index=gearIndex(slot,house+1);
     return makePiece(house+1,3+4*rarity+int(shape>>30));
 }
 uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier,int challenge){
@@ -63,7 +63,7 @@ uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier,int challe
     return makePiece(1+index%Houses,3+4*rarity+int(x>>30));
 }
 int setCount(const Loadout& g,int house){
-    int n=0;for(auto p:g.pieces)n+=(design(p)==4?3:design(p))==house;return n;
+    int n=0;for(auto p:g.pieces)n+=family(design(p))==house;return n;
 }
 bool legendary(const Loadout& g,int slot){return grade(g.pieces[slot])==4;}
 bool Arsenal::usable(int index)const{return index>=0&&index<PieceCount&&this->piece(index)!=0;}
@@ -71,6 +71,72 @@ bool Arsenal::receive(int index,uint16_t piece){
     if(index<0||index>=PieceCount||!validPiece(piece,gearSlotOf(index))||design(piece)!=gearHouseOf(index)||roll(this->piece(index))>=roll(piece))return false;
     this->piece(index)=piece;last=uint8_t(index+1);
     return true;
+}
+int Arsenal::emptyCell()const{
+    for(int i=0;i<capacity();++i)if(!cellAt(i).piece)return i;
+    return -1;
+}
+Arsenal::Copy Arsenal::at(int i)const{
+    if(i>=0&&i<capacity())return cellAt(i);
+    if(i<160||i>=166||!worn[i-160])return {};
+    const int id=gearIndex(i-160,worn[i-160]);
+    return {piece(id),uint8_t(id)};
+}
+bool Arsenal::arrange(){
+    if(!sound())return false;
+    for(int i=0;i<PieceCount;++i)if(piece(i)&&worn[gearSlotOf(i)]!=gearHouseOf(i)){
+        if(emptyCell()<0&&pages<10)++pages;
+        int cell=emptyCell();if(cell<0)return false;
+        cellAt(cell)={piece(i),uint8_t(i)};piece(i)=0;
+    }
+    return true;
+}
+int Arsenal::deposit(int id,uint16_t item){
+    if(id<0||id>=PieceCount||!validPiece(item,gearSlotOf(id))||design(item)!=gearHouseOf(id))return 0;
+    const int free=emptyCell();
+    if(free<0)return 5;
+    cellAt(free)={item,uint8_t(id)};last=uint8_t(id+1);return 0;
+}
+bool Arsenal::move(int from,int to){
+    if(from>=160&&to>=0&&to<160)return to<capacity()&&at(from).piece&&
+        (at(to).piece?move(to,from):[&](){
+            auto old=at(from);cellAt(to)=old;piece(old.index)=0;worn[from-160]=0;return true;
+        }());
+    auto src=at(from);
+    if(!src.piece||from>=160||to==from||to<0)return false;
+    if(to<capacity()){
+        cellAt(from)=at(to);cellAt(to)=src;return true;
+    }
+    int slot=gearSlotOf(src.index);
+    if(to!=160+slot)return false;
+    auto old=at(to);
+    if(old.piece)piece(old.index)=0;
+    cellAt(from)=old;piece(src.index)=src.piece;worn[slot]=uint8_t(gearHouseOf(src.index));return true;
+}
+Arsenal::Copy Arsenal::stock(uint32_t hour,int pos){
+    if(pos<0||pos>=Slots)return {};
+    uint32_t h=scramble(hour+uint32_t(pos)*0x9136af71u);
+    int house=1+int((hour+uint32_t(pos)*5)%6);
+    int value=3+int(h%4)+4*(h%100<6?3:h%100<28?2:h%100<72?1:0);
+    return {makePiece(house,value),uint8_t(gearIndex(pos,house))};
+}
+bool Arsenal::shop(uint32_t hour,int pos,int& coins){
+    auto offer=stock(hour,pos);
+    if(!offer.piece||hour<rotation||(hour==rotation&&(sold&(1<<pos)))||emptyCell()<0||coins<cost(offer))return false;
+    if(hour!=rotation){sold=0;rotation=hour;}
+    deposit(offer.index,offer.piece);sold|=uint16_t(1<<pos);coins-=cost(offer);return true;
+}
+bool Arsenal::work(int i,bool salvageItem,int& coins){
+    auto item=at(i);if(!item.piece)return false;
+    if(salvageItem){
+        if(i>=160)return false;
+        coins=lower(1000000000,coins+4+6*grade(item.piece));cellAt(i)={};return true;
+    }
+    int n=roll(item.piece),fee=6+2*n;
+    if(n==6+4*grade(item.piece)||coins<fee)return false;
+    uint16_t refined=makePiece(gearHouseOf(item.index),n+1);
+    if(i>=160)piece(item.index)=refined;else cellAt(i).piece=refined;
+    coins-=fee;return true;
 }
 // Always retain the best roll at its known address. Store the displaced
 // item, including a former favourite. Never silently equip an empty slot.
@@ -81,8 +147,8 @@ int Arsenal::store(int index,uint16_t piece){
         if(!prior)return 0;
         piece=prior;
     }
-    for(int i=0;i<capacity();++i)if(!reserve[i].piece){
-        reserve[i]={piece,uint8_t(index)};
+    for(int i=0;i<capacity();++i)if(!cellAt(i).piece){
+        cellAt(i)={piece,uint8_t(index)};
         return 0;
     }
     return 5;
@@ -94,7 +160,7 @@ bool Arsenal::manage(int cell,int operation,int& coins){
         coins-=priceNow;++pages;return true;
     }
     if(cell<0||cell>=capacity())return false;
-    auto& copy=reserve[cell];
+    auto& copy=cellAt(cell);
     if(!copy.piece)return false;
     if(operation==1){
         const int index=copy.index;
@@ -106,14 +172,14 @@ bool Arsenal::manage(int cell,int operation,int& coins){
     copy={};return true;
 }
 bool Arsenal::sound()const{
-    if(pages<1||pages>3)return false;
-    for(int i=0;i<24;++i){
-        const auto& c=reserve[i];
+    if(pages<1||pages>10||sold>63)return false;
+    for(int i=0;i<160;++i){
+        const auto& c=cellAt(i);
         if(c.piece&&(i>=capacity()||c.index>=PieceCount||!validPiece(c.piece,gearSlotOf(c.index))||design(c.piece)!=gearHouseOf(c.index)))return false;
     }
     if(last>PieceCount||buildings>3)return false;
     for(int i=0;i<PieceCount;++i)if(piece(i)&&(!validPiece(piece(i),gearSlotOf(i))||design(piece(i))!=gearHouseOf(i)))return false;
-    for(int i=0;i<Slots;++i)if(worn[i]&&(worn[i]>designsFor(i)||!piece(i*Houses+worn[i]-1)))return false;
+    for(int i=0;i<Slots;++i)if(worn[i]&&(worn[i]>designsFor(i)||!piece(gearIndex(i,worn[i]))))return false;
     return true;
 }
 int Arsenal::salvage(int index)const{return usable(index)?4+grade(this->piece(index))*6:0;}

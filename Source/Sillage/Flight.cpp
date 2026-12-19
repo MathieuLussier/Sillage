@@ -70,7 +70,7 @@ const Text Events[]={
 // 0..14 projectiles, 15..24 movement, 25..34 powers, 35..44 reactions, 45..54 survival, 55..59 major.
 const Text CommonTools[]={
     {"Réserve profonde","Gagnez 10 de bouclier. Plafond porté de 60 à 70 pour cette partie."},
-    {"Bref répit","Vos éliminations et celles de vos serviteurs retirent 0,5 s à la recharge du pouvoir, une fois par seconde. Aucun gain sans victime."}
+    {"Bref répit","Quand vous ou vos serviteurs tuez un ennemi, votre clic droit récupère 0,5 s de recharge. Une fois par seconde maximum."}
 };
 const Text Perks[]={
     {"Trident","Chaque salve tire deux projectiles obliques à 65 % de puissance."},
@@ -193,6 +193,7 @@ const Text Goals[]={
 #include "Callings.inl"
 #include "Lineages.inl"
 #include "CardLinks.inl"
+#include "SchoolDeck.inl"
 namespace {
 constexpr Text Winds[]={
     {"Calme","Aucun serment actif."},
@@ -387,6 +388,14 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
     if(e.type>=20&&r.ritual.uid>0&&r.ritual.uid==e.uid){
         if(r.ritual.phase==0)n=lower(n,higher(0.f,e.hp-e.maxHp*.67f));
         if(r.ritual.phase==1)n=lower(n*.12f,higher(0.f,e.hp-1));
+    }
+    if(wideFen(r.act)&&e.elite>=0&&e.type<15){
+        const bool duel=encounterTarget(r.act)&&(e.uid&0xffffff)==encounterTarget(r.act);
+        if(duel&&e.age<5.5f&&e.hp<e.maxHp*(.86f-.15f*e.age))n*=.21f;
+        if(duel||e.age<1.6f){
+            float threshold=e.maxHp*(duel?.075f:.29f);
+            if(n>threshold)n=threshold+(n-threshold)/(2+(n-threshold)/threshold);
+        }
     }
     if(wideFen(r.act)&&e.type>=16&&e.type<=18){
         // Soften a single outsized strike and simultaneous companion hits.
@@ -1041,7 +1050,7 @@ void spawn(Run& r,int type,V p,int elite=-1){
         e.clock=1.6f;
         emit(r,Alarm,e.p,e.r);
     }else{
-        if(elite>=0)e.hp*=2.1f;
+        if(elite>=0)e.hp*=wideFen(r.act)?3.16f:2.1f;
         e.r=type==6||type==4?.36f:type==5||type==7||type==11?.72f:.52f;
         if(elite>=0)e.r*=1.33f;
     }
@@ -1418,6 +1427,16 @@ void foes(Run& r,float dt){
             zone(r,Blast,e.p,3.f,1.32f,type);
         if((r.route.tier>=2||r.route.event==5)&&markedFoe(r,e)&&int(last*.25f)!=int(e.age*.25f))
             spread(r,e.p,6,6,7,type,e.age*.7f);
+        if(hunting&&e.elite>=0&&encounterTarget(r.act)&&(e.uid&0xffffff)==encounterTarget(r.act)){
+            const float cycle=e.hp>e.maxHp*.5f?4.6f:3.6f;
+            if(int((last+cycle-.45f)/cycle)!=int((e.age+cycle-.45f)/cycle)){
+                const V reach=normal(r.p-e.p);
+                emit(r,Alarm,e.p,e.r);
+                for(int side:{-1,1})
+                    zone(r,Beam,e.p,.78f,1.15f,type,e.p+rot(reach,.32f*side)*12);
+                if(e.hp<e.maxHp*.5f)zone(r,Blast,r.p,2.45f,1.93f,type);
+            }
+        }
         if(hunting&&e.elite>=0)fenBadge(r,e,last);
         else if(e.elite>=0&&int(last*.31f)!=int(e.age*.31f)){
             switch(e.elite){
@@ -1574,7 +1593,19 @@ void areas(Run& r,float dt){
             if(d2<sq(z.r)&&r.dashTime<=0)
                 pull[seat]=pull[seat]+normal(z.a-r.p,V{})*(z.source==17&&wideFen(r.act)?4.12f:3.25f);
             break;
-        case Drain:if(d2<sq(dangerRadius(z))&&drainDelay(z)<0)hurt(r,9,z.source);break;
+        case Drain:
+            if(d2<sq(dangerRadius(z))&&drainDelay(z)<0){
+                const float life=r.hp;
+                const bool royal=z.source==20&&wideFen(r.act);
+                hurt(r,royal?13.f:9.f,z.source);
+                if(royal&&life>r.hp)for(int j=0;j<r.nEnemies;++j){
+                    auto& king=r.enemies[j];
+                    if(king.type!=20||king.hp<=0)continue;
+                    king.hp=lower(king.maxHp,king.hp+4*(life-higher(0.f,r.hp)));
+                    emit(r,Chain,r.p,1,king.p);break;
+                }
+            }
+            break;
         default:
             if(z.time<=0){
                 if(!group||seat==0){
@@ -2210,9 +2241,9 @@ void spar(Run& r,V origin,V dummy,Input input){
     projectiles(r,Dt);areas(r,Dt);
     r.p=origin;
 }
-Practice study(Run& r,int hero,int last){
+Practice study(Run& r,int hero,int last,int book){
     if(hero<0||hero>=NPilots||!finalTrait(last)||last>=TraitCount||group)return {};
-    const int root=last%3,tree=(1<<root)|(1<<prerequisite(last))|(1<<last);
+    const int root=last%3,tree=schoolBits(root,book)|(1<<root)|(1<<prerequisite(last))|(1<<last);
     startTrained(r,{0,uint32_t(tree),4},301,hero);
     r.hp=r.maxHp*.4f;
     Practice result{};
@@ -2370,7 +2401,7 @@ bool valid(const Run& r){
         const Act& a=r.act;
         if(!r.route.active||r.route.choosing||r.route.tier||r.rules.challenge||r.wave>5||
            !soundDiscoveries(a)||(discovery(a)!=Discovery::None&&r.gift!=Normal)||
-           a.quality[0]>1||a.offered<1||a.offered>r.level||a.seat<0||a.seat>3||a.lane<0||a.lane>2||
+           a.quality[0]>2||a.offered<1||a.offered>r.level||a.seat<0||a.seat>3||a.lane<0||a.lane>2||
            (a.started&~510)||(a.done&~a.started)||((a.taken|a.loot)&~a.done)||
            (a.won()&&((a.done&14)!=14||!(a.taken&16)))||a.won()!=bool(r.route.ending))return false;
         for(int j=0;j<SiteCount;++j)if(!(a.progress[j]>=0&&a.progress[j]<=1&&

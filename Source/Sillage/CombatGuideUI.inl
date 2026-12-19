@@ -137,8 +137,8 @@ void guideParty(){
         lang(TEXT("New online parties are public. Press V before hosting or in the lobby to switch to private. Choose Join for the list or paste a code."),
              TEXT("Les nouveaux salons sont publics. V passe en privé avant la création ou au salon. Rejoindre ouvre la liste ou permet de coller un code.")),2,amber);
     guideEntry(1,lang(TEXT("Shared XP, individual upgrades"),TEXT("XP partagée, améliorations personnelles")),
-        lang(TEXT("Hover over a medallion. Click or use 1–3 to select or clear. Enter confirms. Esc hides, Tab reopens. Combat continues."),
-             TEXT("Survolez un médaillon. Clic ou 1–3 pour sélectionner ou retirer. Entrée confirme. Échap masque, Tab rouvre. Le combat continue.")),4,jade);
+        lang(TEXT("At level up combat pauses for up to 45s. Click or use 1–3 to select or clear, then Enter. An unconfirmed choice is automatic at zero. Exploration rewards stay optional."),
+             TEXT("Au niveau suivant, pause de 45 s maximum. Clic ou 1–3 pour choisir ou retirer, Entrée confirme. Choix automatique à zéro. Les bonus d’exploration restent libres.")),4,jade);
     guideEntry(2,lang(TEXT("E    /    Revive an ally"),TEXT("E    /    Ranimer un allié")),
         lang(TEXT("Within 30 s, stand beside your ally and hold E for 2 s without dodging. They return with 40% HP. Lighting a beacon also revives fallen allies."),
              TEXT("Vous avez 30 s pour aider. Près de l’allié, maintenez E pendant 2 s sans esquiver. Il revient avec 40 % de ses PV. Allumer un relais le relève aussi.")),7,amber);
@@ -148,14 +148,14 @@ void guideParty(){
 }
 void guideLoadout(){
     guideEntry(0,lang(TEXT("I    /    Armory"),TEXT("I    /    Armurerie")),
-        lang(TEXT("Fill six slots. Tab opens cloaks, enchantments and the merchant. U improves an item. X twice dismantles it. Saved runs keep their gear."),
-             TEXT("Équipez six pièces. Tab ouvre capes, enchantements et marchand. U renforce, deux fois X démantèle. Une reprise garde le matériel initial.")),3,amber);
+        lang(TEXT("Drag or double-click to equip. U improves. Press X twice to dismantle. Merchant stock changes hourly. Saved runs keep their gear."),
+             TEXT("Glisser ou double-clic pour équiper. U renforce, deux X démontent. Le stock change chaque heure. Les sauvegardes gardent leur équipement.")),3,amber);
     guideEntry(1,lang(TEXT("Keep your finds"),TEXT("Conserver ses trouvailles")),
-        lang(TEXT("Hover over your satchel to inspect pending gear. Finish the act to keep it. Duplicates go to the vault, then yield 5 shards if full. A defeat or abandonment loses pending gear."),
-             TEXT("Survolez la besace pour examiner le butin. Finissez l’acte pour le garder. Les doublons vont au coffre ou donnent 5 éclats si plein. Défaite ou abandon perd le sac.")),6,jade);
+        lang(TEXT("Hover over your satchel to inspect pending gear. Finish the act to keep it. Each item goes to the vault or yields 5 shards if full. A defeat or abandonment loses pending gear."),
+             TEXT("Survolez la besace pour examiner le butin. Finissez l’acte pour le garder. Les objets vont au coffre ou donnent 5 éclats si plein. Défaite ou abandon perd le sac.")),6,jade);
     guideEntry(2,lang(TEXT("T    /    Hero talents"),TEXT("T    /    Talents des héros")),
-        lang(TEXT("Open Talents at home or in the lobby. Kills earn points. Learn a top talent before the one below it. Press R to refund that hero’s points for free."),
-             TEXT("Chaque héros gagne des points par ses éliminations. Apprenez le talent du haut avant celui du bas. Appuyez sur R pour récupérer ses points.")),4,amber);
+        lang(TEXT("Kills earn points. Q / E or drag to browse schools. Pick one school per branch. Backspace refunds one branch. R resets the whole hero for free."),
+             TEXT("Les victimes donnent des points. Q / E ou glisser pour voir les écoles. Une par branche. Retour arrière rembourse la branche. R réinitialise gratuitement le héros.")),4,amber);
     guideEntry(3,lang(TEXT("Forge and talents    /    Solo and co-op"),TEXT("Forge et talents    /    Solo et coop")),
         lang(TEXT("New runs use your own Forge and talents. Shared Forge bonuses apply once for the party. Resuming keeps your original bonuses."),
              TEXT("Chaque héros part avec sa forge et ses talents. Les bonus de groupe ne se cumulent pas. À la reprise, chacun garde ses bonus de départ.")),7,jade);

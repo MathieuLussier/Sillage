@@ -50,7 +50,8 @@ static void graveLegion(Run& r,const Enemy& king,bool reinforce=false){
         bone.phase=1;bone.clock=.86f+.11f*rank;bone.age=0;
         const bool sentinel=surge&&king.phase&&spawned<1+(seats>=3);
         if(sentinel){bone.r=.92f;bone.clock=1.77f;}
-        bone.hp=bone.maxHp*=sentinel?5.2f:king.phase?1.18f:.92f;
+        const float rankLife=surge?(king.phase?2.25f:1.52f):1.f;
+        bone.hp=bone.maxHp*=sentinel?8.6f:rankLife*(king.phase?1.18f:.92f);
         ++live;++spawned;
     }
     if(spawned){calls=(spent+1)|(king.phase?16:0);emit(r,Alarm,centre,30.f);}
@@ -116,7 +117,8 @@ static void funeralMarch(Run& r,Enemy& king){
             marked[n++]=h.p;
             // The king leaves a wound in the ground. Walking straight out
             // takes ~0.3 s, then it stays unsafe through the next cast.
-            zone(r,Drain,h.p,1.92f,3.3f,20);
+            zone(r,Drain,h.p,raised?2.27f:1.92f,3.3f,20);
+            if(fallen)zone(r,Beam,king.p,.82f,1.46f,20,h.p);
         }
         if(raised)zone(r,Blast,king.p,3.25f,1.44f,20);
         break;

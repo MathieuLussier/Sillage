@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20130;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20140;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -176,6 +176,7 @@ struct FWire
     uint32 sent=0,received=0,repaired=0;
     double opened=0,lastFrame=0,nextSend=0,endTime=0;
     float acc=0;
+    flight::ChoiceClock council;
     double deadline=0;
     FString checkpoint;
     TUniquePtr<CompanySave> restore;
@@ -280,7 +281,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.13";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.14";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -364,7 +365,7 @@ struct FWire
     void launch(){
         if(restore){
             team=restore->team;
-            state.session=restore->session;
+            council={};state.session=restore->session;
             if(team.world.reward||team.world.route.choosing)deadline=FPlatformTime::Seconds()+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);
             for(int i=0;i<4;++i)peers[i].cmd.pilot=team.heroes[i].pilot;
             state.mode=team.world.route.active;state.tier=team.world.route.tier;state.challenge=team.world.rules.challenge;
@@ -397,7 +398,7 @@ struct FWire
             team.world.gear=team.heroes[0].gear;
             team.world.rules.challenge=state.challenge;
             if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("DraftProbe")))team.world.need=6.f;
-            deadline=0;
+            council={};deadline=0;
             if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("EffectsTrial"))){
                 // Fixed controls travel through the real session, timeline and renderer.
                 auto& w=team.world;

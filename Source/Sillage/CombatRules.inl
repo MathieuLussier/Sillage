@@ -40,6 +40,18 @@ inline int elements(const Run& r){
     }
     mark|=(r.pilot==0&&r.art(2))||(r.pilot==3&&r.art(3))||(r.pilot==4&&r.art(2))||(r.pilot==8&&r.art(2));
     const auto& gear=r.gear.pieces;
+    flame|=design(gear[0])==5||design(gear[1])==5||design(gear[3])==5||design(gear[4])==5||design(gear[5])==5;
+    cold|=design(gear[0])==6||design(gear[1])==6||design(gear[2])==6||design(gear[4])==6;
+    mark|=design(gear[0])==4||design(gear[4])==4||design(gear[5])==6;
+    if(r.talents>>21)for(int lane=0;lane<3;++lane){
+        const int book=school(r.talents,lane);if(!book)continue;
+        for(int d=0;d<7;++d)if(r.talents&(1<<(d*3+lane))){
+            int id=lesson(k,catalyst(lane,book),d);
+            flame|=id==1||id==5||id==16;
+            cold|=id==3||id==8||id==19;
+            mark|=id==2||id==6||id==7||id==17||id==19;
+        }
+    }
     flame|=r.resonance.has(Firefly)||design(gear[0])==1||design(gear[2])==1||design(gear[3])==1;
     cold|=r.resonance.has(BlackIce)||design(gear[0])==2||design(gear[3])==2||design(gear[4])==2;
     mark|=r.resonance.has(BlackIce)||design(gear[1])==3||design(gear[2])==3||design(gear[3])==3||(flame&&design(gear[5])==1);

@@ -211,8 +211,8 @@ bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
     if(!fresh)return false;
     for(int i=1;i<SiteCount;++i)if(fresh&(1<<i)){
         int slot=0;
-        const auto item=actPiece(r.seed,i,r.act.seat,slot,r.route.tier,actSource(i),r.act.legacyLoot());
-        if(book.rack.store(slot,item))count(profile.coins,5);
+        const auto item=actPiece(r.seed,i,r.act.seat,slot,r.route.tier,actSource(i),r.act.legacyLoot(),r.act.quality[0]==1);
+        if(book.rack.deposit(slot,item))count(profile.coins,5);
         // One enchantment or cloak from the final guardian.
         if(i==4){
             auto bonus=treasure(r.seed,i,r.act.seat,r.route.tier,3);
@@ -228,7 +228,7 @@ int actSource(int site){return site==4?3:site==5||site==8?2:site==6||site==7?1:0
 void beginAct(Run& r,int seat){
     r.survey=Survey{};
     r.act={};r.act.active=true;r.act.terrain=0x6fec;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
-    r.act.quality[0]=1; // From alpha.8 on, allow the fourth amulet.
+    r.act.quality[0]=2; // 0 and 1 retain their original loot tables on resume.
     r.act.patrol=1.8f;
     r.route={};r.route.active=1;
     r.rules.challenge=0;r.wave=1;r.biome=0;

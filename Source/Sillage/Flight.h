@@ -27,11 +27,16 @@ struct PowerState {
 static_assert(sizeof(PowerState)==20);
 
 // Packed heirlooms carry the design (1..8), grade (0..3) and a bounded roll.
-constexpr int Slots=6, Houses=3, Reliquary=Slots*Houses, PieceCount=Reliquary+1;
-constexpr int gearSlotOf(int id){return id==Reliquary?5:id/Houses;}
-constexpr int gearHouseOf(int id){return id==Reliquary?4:1+id%Houses;}
-constexpr int designsFor(int slot){return slot==5?4:3;}
+constexpr int Slots=6, Houses=3, Reliquary=Slots*Houses, PieceCount=36;
+// Indices 0..18 remain the same in older records. House 4 started with the amulet.
+constexpr int gearIndex(int slot,int house){return house<4?slot*3+house-1:house==4?(slot==5?18:19+slot):24+(house-5)*6+slot;}
+constexpr int gearSlotOf(int id){return id<18?id/3:id==18?5:id<24?id-19:id%6;}
+constexpr int gearHouseOf(int id){return id<18?1+id%3:id<24?4:1+id/6;}
+constexpr int family(int house){return house<4?house:house==4?3:house-4;}
+constexpr int designsFor(int){return 6;}
 struct Loadout { uint16_t blade=0, cloak=0, pieces[Slots]{}; };
+int grade(uint16_t item);
+int roll(uint16_t item);
 struct Arsenal {
     uint16_t vault[Slots*Houses]{};
     uint8_t worn[Slots]{};
@@ -40,10 +45,24 @@ struct Arsenal {
     Copy reserve[24]{};
     // v21 wrote a little-endian page count (1..3). Its high word was zero.
     uint16_t pages=1, reliquary=0;
-    uint16_t& piece(int id){return id==Reliquary?reliquary:vault[id];}
-    uint16_t piece(int id)const{return id==Reliquary?reliquary:vault[id];}
-    int capacity()const{return pages*8;}
-    int pagePrice()const{return pages>=3?0:40*pages;}
+    Copy overflow[136]{};
+    uint16_t additions[17]{},sold=0;
+    uint32_t rotation=0;
+    uint16_t& piece(int id){return id>Reliquary?additions[id-19]:id==Reliquary?reliquary:vault[id];}
+    uint16_t piece(int id)const{return id>Reliquary?additions[id-19]:id==Reliquary?reliquary:vault[id];}
+    int capacity()const{return pages*16;}
+    int pagePrice()const{return pages>=10?0:40*pages;}
+    Copy& cellAt(int i){return i<24?reserve[i]:overflow[i-24];}
+    Copy cellAt(int i)const{return i<24?reserve[i]:overflow[i-24];}
+    int emptyCell()const;
+    Copy at(int i)const;
+    bool arrange();
+    bool move(int from,int to);
+    int deposit(int index,uint16_t item);
+    static Copy stock(uint32_t hour,int pos);
+    static int cost(Copy item){return 14+8*grade(item.piece)+roll(item.piece)*2;}
+    bool shop(uint32_t hour,int pos,int& coins);
+    bool work(int i,bool salvageItem,int& coins);
     int store(int index,uint16_t piece);
     bool manage(int cell,int operation,int& coins);
     int salvage(int index)const;
@@ -57,7 +76,7 @@ enum SmithAction { Wear, Temper, Salvage, Trade };
 int setCount(const Loadout& g,int house);
 bool legendary(const Loadout& g,int slot);
 uint16_t spoils(uint32_t seed,int number,int seat,int& index,int tier=0,int challenge=0);
-uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source,bool legacy=false);
+uint16_t actPiece(uint32_t seed,int number,int seat,int& index,int tier,int source,bool legacy=false,bool vintage=false);
 int merchantFee(int slot);
 void unlock(Arsenal& a,int bosses,int wave);
 struct Collection {
@@ -70,8 +89,6 @@ struct Collection {
     void equip(int index);
 };
 int design(uint16_t item);
-int grade(uint16_t item);
-int roll(uint16_t item);
 bool valid(Loadout items);
 uint16_t treasure(uint32_t seed,int number,int seat,int tier=0,int challenge=0);
 struct Journey {
@@ -207,6 +224,15 @@ struct Survey {
         return enabled<=1&&actor<=3;
     }
 };
+constexpr int school(int mask,int branch){return (mask>>(21+branch*2))&3;}
+constexpr int schoolBits(int lane,int book){return book<<(21+2*lane);}
+constexpr int branchBits(int lane){return 0x49249<<lane;}
+constexpr int catalyst(int lane,int book){return lane*2+book-1;}
+constexpr int lessonSize(int event,int depth){
+    return ((depth>=2&&depth!=4)?5:depth==0?2:3)-(event==0?1:0)+(event>=4?1:0);
+}
+int lesson(int hero,int event,int depth);
+const Text& lessonText(int index,bool english);
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -267,7 +293,7 @@ struct Run {
     int art(int i)const{return artRank(i)?Arts[pilot][i].amount[artRank(i)-1]:0;}
     int rankValue(int id)const{return flight::rankValue(id,perks[id]);}
     const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}
-    bool talent(int id) const { return (talents & (1<<id))!=0; }
+    bool talent(int id) const { return !school(talents,id%3)&&(talents & (1<<id))!=0; }
 };
 // Rarity is intrinsic to a power. Ranks are acquired independently.
 inline int powerRarity(int gift,int id){
@@ -310,9 +336,14 @@ int conclusion(const Journey& j);
 bool hiddenRoad(const Journey& j,int chapter);
 void takeRoad(Run& r,int slot);
 // Only the selected hero's approved nodes and the 20 purchases travel over the wire.
+// Each row belongs to the saved hero kit. A school bonus is earned at
+// three distinct purchases in that row, without extra gear state.
+inline int forged(const int* meta,int row){
+    int n=0;for(int j=0;j<5;++j)n+=meta[row*5+j];return n;
+}
 struct Training {
     uint32_t forge=0;
-    uint32_t talents:24=0,rank:8=0;
+    uint32_t talents:27=0,rank:5=0;
     int forgeCount()const;
     int learned()const;
 };
@@ -352,6 +383,36 @@ struct PowerStats {
 extern const Text Paths[NPilots][4], Gear[Mend+1], Disciplines[NPilots][12], Creatures[NTypes], Sites[5];
 inline constexpr int Ranks[]={80,200,400,700,1200,1800,2400,3000,4200,6000};
 int points(const Profile& p,int pilot);
+// Session time is never written into a run. Keep the same deadline through
+// redraws and previews. World ticks, including damage and ongoing casts, stop.
+inline bool timedHand(const Run& h){
+    return h.act.active&&h.reward&&!h.dead&&!h.route.ending&&discovery(h.act)==Discovery::None;
+}
+inline int waitingSeats(const Team& t,int mask){
+    int pending=0;
+    if(t.world.act.active&&!t.world.route.ending&&guardianShot(t.world)<0)
+        for(int i=0;i<4;++i)if((mask&t.connected&(1<<i))&&timedHand(t.heroes[i]))pending|=1<<i;
+    return pending;
+}
+struct ChoiceClock {
+    double end=0;
+    bool hold(Team& t,int mask,double now){
+        const int pending=waitingSeats(t,mask);
+        if(!pending){end=0;return false;}
+        if(!end){end=now+PickSeconds;t.automatic=0;}
+        for(auto& in:t.controls)in={};
+        if(now>=end){
+            for(int i=0;i<4;++i)if(pending&(1<<i)){
+                const auto& h=t.heroes[i];
+                const uint32_t token=uint32_t(handNumber(h.act));
+                const int slot=t.votes[i]>=0?t.votes[i]:int((h.seed+token+i)%t.options(i));
+                if(t.pick(i,token,slot,true))t.automatic|=1<<i;
+            }
+            end=0;
+        }
+        return true;
+    }
+};
 inline constexpr int TraitCount=21, RefundTraits=TraitCount, MaxTraining=10;
 inline constexpr bool finalTrait(int n){return (n>=6&&n<12)||n>=15;}
 inline constexpr int traitCost(int n){return finalTrait(n)?2:1;}
@@ -364,7 +425,8 @@ inline constexpr int traitSpent(int tree){
     return sum;
 }
 inline constexpr bool legalTree(int tree){
-    if(tree<0||tree>=(1<<TraitCount))return false;
+    if(tree<0||tree>=(1<<27))return false;
+    for(int b=0;b<3;++b)if(school(tree,b)==3||(school(tree,b)&&!(tree&(1<<b))))return false;
     for(int i=3;i<TraitCount;++i)if((tree&(1<<i))&&(!(tree&(1<<prerequisite(i)))||(tree&(1<<rival(i)))))return false;
     return true;
 }
@@ -392,7 +454,7 @@ int cost(int index);
 bool buy(Profile& profile,int index);
 void start(Run& run,const Profile& profile,uint32_t seed,int pilot);
 struct Practice {int damage=0,shield=0,heal=0,marks=0,chill=0,fire=0;};
-Practice study(Run& run,int hero,int last);
+Practice study(Run& run,int hero,int last,int book=0);
 void spar(Run& run,V origin,V dummy,Input input);
 bool adjustTrial(Run& run,int actor,int action);
 void step(Run& run,Input input); // 60Hz, no-op when reward or dead

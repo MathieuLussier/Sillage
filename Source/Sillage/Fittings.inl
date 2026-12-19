@@ -3,7 +3,7 @@
         uint16 item=heirlooms.pieces[slot];
         if(!item)return;
         constexpr int palette[]={0,0xff7043,0x67ebdb,0xa790ff};
-        C hue=ink(palette[flight::design(item)]);
+        C hue=ink(palette[flight::family(flight::design(item))]);
         C glow=hue*(.04f+flight::grade(item)*.076f);
         if(slot!=3){point=jointAt(point);orientation=(spine*orientation.Quaternion()).Rotator();}
         point.Z+=bob;

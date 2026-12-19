@@ -8,14 +8,14 @@ static int marchParty(const Run& r,V p,float radius);
 static float frontHealth(int site,int type,int elite,int players){
     const int depth=site<=3?site:site==4?5:site==5?1:site==8?4:2;
     float life=enemyLife(type,depth);
-    if(type==20)life=players==1?6510.f:7940.f;
+    if(type==20)life=players==1?7170.f:8980.f;
     else if(type==18)life=4140.f;
     else if(type==17)life=1640.f;
     else if(type==16)life=1920.f;
     else if(type==15)life=815.f;
     else if(site==2&&type==11)life=740.f;
     else{
-        if(elite>=0)life*=2.1f;
+        if(elite>=0)life*=3.16f;
         if(type==7||type==10||type==11||type==14)life*=1.24f;
     }
     return life*groupHealth(players,true,type);
@@ -202,6 +202,11 @@ static void secureMarch(Run& r,int site,V point){
                     if((!group||group->count==1)&&site==3)heal(r,r.maxHp);
                     protect(r,group&&group->count>1?12.f:20.f*site);
                 }
+            }
+            if(wideFen(a)){
+                if(forged(r.meta,0)>=3)protect(r,6);
+                if(forged(r.meta,2)>=3)decay(r.skill.cooldown,3);
+                if(forged(r.meta,3)>=3)decay(r.power.cooldown,4);
             }
             if(r.perks[50])protect(r,float(r.rankValue(50)));
         }
@@ -396,6 +401,7 @@ static void marchStep(Run& r,bool interact=false){
                         // Once per first seal entry, no reward for leaving and returning.
                         if(i==7&&wideFen(a)&&r.level<=3&&(!group||(group->connected&(1<<seat))))protect(r,18);
                         if(r.meta[9])r.frenzy=higher(r.frenzy,3.f);
+                        if(wideFen(a)&&forged(r.meta,1)>=3)r.dashCD=0;
                     }
                 }
                 if(group)group->select(old);

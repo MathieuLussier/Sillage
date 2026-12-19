@@ -42,8 +42,18 @@ bool train(Profile& p,int id,int node){
     if(!canTrain(p,id))return false;
     int& tree=p.talents[id];
     if(node==RefundTraits){tree=0;return true;}
-    if(node<0||node>=TraitCount||points(p,id)<traitCost(node)||(tree&(1<<node)))return false;
-    const int wanted=tree|(1<<node);
+    // 32..52 and 64..84 are schools II and III. A branch can be
+    // refunded independently. Old trees keep their low 21 bits.
+    if(node>=96&&node<99){
+        const int lane=node-96;
+        tree&=~(branchBits(lane)|schoolBits(lane,3));return true;
+    }
+    if(node<0||node>=96)return false;
+    const int book=node/32;node%=32;
+    if(node>=TraitCount||points(p,id)<traitCost(node)||(tree&(1<<node)))return false;
+    const int lane=node%3;
+    if((tree&(1<<lane))&&school(tree,lane)!=book)return false;
+    const int wanted=tree|schoolBits(lane,book)|(1<<node);
     if(!legalTree(wanted))return false;
     tree=wanted;
     return true;

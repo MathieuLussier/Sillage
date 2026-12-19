@@ -766,10 +766,28 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
     for(int j=0;j<supplyCount(act);++j){
         if(act.beat[0]&(1<<j))continue;
         const auto root=pt(supplyAt(act,j));
-        if((eye-root).SizeSquared()>(wildFen(act)?4.25*4.25:289.))continue;
+        const bool hollow=glade(act,j);
+        const auto range2=(eye-root).SizeSquared();
+        if(hollow&&range2<93.){
+            // Tiny moving points reveal the hollow from the reeds. Leave the
+            // reward concealed until the same distance as all other caches.
+            for(int n=0;n<3+quality;++n){
+                const float phase=time*(1.17f+.08f*n)+2.4f*n;
+                const auto fly=root+radial(phase,1.19f+.28f*FMath::Sin(phase*2))+up*(1.17+.48*FMath::Cos(phase));
+                Show(Gem,fly,.78,lit,black,spin(phase*57));
+                if(quality)Show(Glimmer,fly,.67,lit*.52f);
+            }
+        }
+        if(range2>(wildFen(act)?4.25*4.25:289.))continue;
         const bool danger=haunted(act,j)&&!(act.beat[8]&(1<<j));
         const C tone=danger?ink(0xd486fa):lit;
-        Show(Coffer,root,.62,silk,tone*.15f);
+        if(hollow){
+            const float flower=1-FMath::SmoothStep(3.f,18.f,float(range2));
+            for(int petal=0;petal<5;++petal){
+                const float theta=petal*UE_TWO_PI/5;
+                Show(MarshOrchid,root+radial(theta,.36f+.33f*flower),.68+.47*flower,silk,tone*.13f,spin(petal*72));
+            }
+        }else Show(Coffer,root,.62,silk,tone*.15f);
         Show(Glimmer,root+up*.2,1.83,tone*.63f);
         Show(Edge,root+up*.046,1.65,tone*.62f);
         if(danger)Show(WardenMask,root+up*(1.1+.13*FMath::Sin(time*3)),.72,silk,tone*.29f,spin(180));

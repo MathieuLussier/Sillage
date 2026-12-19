@@ -126,7 +126,7 @@ const Text Perks[]={
     {"Résilience","Sous 35 % de vos PV, vous récupérez de la vie chaque seconde."},
     {"Vigueur","Gagnez 35 points de vie maximum et soignez vos blessures."},
     {"Vase sacré","Chaque autel libère une onde et recharge le bouclier."},
-    {"Aimant","Absorbez les autels à distance et doublez leur gain d’expérience."},
+    {"Aimant","Absorbez les autels à distance et récupérez 15 PV au lieu de 9."},
     {"Bannière","Un bouclier se recharge entre les vagues."},
     {"Marche forcée","Près de la bordure, courez et attaquez plus vite."},
     {"Sang-froid","À l’arrêt, gagnez 55 % de cadence de tir."},
@@ -247,27 +247,27 @@ void earn(Run& r,int base=1){
     count(r.coins,base+extra/100);
     r.rules.carry=extra%100;
 }
-// Smooth bursts of kill XP, including chained explosions and shrine pickups.
-// Time only counts in a live arena. A crowded wave cannot bank several levels.
+// Only the world pays kills. Time, occupancy, pickups and damage never
+// enter the XP budget. Preserve the old bank field solely for save layout.
 void experience(Run& r,float value){
-    r.rules.bank=lower(16.f,r.rules.bank+value*.14f/(1+.65f*difficulty(r)));
+    const int allies=group?higher(0,group->count-1):0;
+    r.xp+=value*(r.act.active?.615f:.44f)/(1+.31f*allies);
+}
+static float levelLife(const Run& r,int type,int level){
+    if(!wideFen(r.act))return 1.f;
+    return 1.f+lower(11,higher(0,level-1))*(type>=15?.014f:.035f);
+}
+static void advanceLevel(Run& r){
+    const int prior=r.level;
+    count(r.level);
+    if(!wideFen(r.act)||prior>=12)return;
+    for(int i=0;i<r.nEnemies;++i){
+        auto& e=r.enemies[i];
+        const float scale=levelLife(r,e.type,r.level)/levelLife(r,e.type,prior);
+        e.maxHp*=scale;e.hp*=scale;
+    }
 }
 static bool nearMarch(const Run& r,V p,float radius);
-void advanceXP(Run& r){
-    if(r.rest>0||r.vault.cleared||(!r.nEnemies&&!r.waiting&&!(r.act.active&&(r.act.started&~r.act.done&142))))return;
-    if(r.act.active){
-        bool holding=false;
-        // An abandoned guard on a distant bank is not an infinite source
-        // of passive XP. One adventurer actually fighting suffices for all.
-        for(int j=0;j<r.nEnemies&&!holding;++j)holding=nearMarch(r,r.enemies[j].p,25.f);
-        for(int i:{1,2,3,7})if(!holding&&(r.act.started&~r.act.done&(1<<i))&&r.act.progress[i]<1)
-            holding=nearMarch(r,land(r.act).sites[i].p,actRadius(i));
-        if(!holding)return;
-    }
-    const float bonus=lower(r.rules.bank,(wildFen(r.act)?.53f:.72f)*Dt);
-    r.rules.bank-=bonus;
-    r.xp+=(wildFen(r.act)?.68f:.81f)*Dt+bonus;
-}
 // World rewards use the union of connected purchases, irrespective of who
 // picks up the shrine or lands the last hit. Each event is still paid once.
 bool sharedForge(const Run& r,int index){
@@ -466,6 +466,7 @@ void hurt(Run& r,float n,int source){
     if(r.route.sigils&8)n*=.85f;
     n*=.01f*r.challenge().damage+(r.route.tier==3?.2f:0.f);
     if(wildFen(r.act))n*=FenDamage*r.survey.scale(2);
+    if(wideFen(r.act))n*=1+.014f*lower(11,r.level-1);
     // Late Survival hits can pierce a fraction of stacked guard. A dodge still negates the full hit.
     const float absorbed=lower(r.shield,n*(1-.32f*stress));
     r.blocked+=absorbed;
@@ -1038,7 +1039,7 @@ void spawn(Run& r,int type,V p,int elite=-1){
         if(elite>=0)e.r*=1.33f;
     }
     if(group)e.hp*=groupHealth(group->count,r.act.active,type);
-    if(wildFen(r.act))e.hp*=FenLife*r.survey.scale(type>=15);
+    if(wildFen(r.act))e.hp*=FenLife*r.survey.scale(type>=15)*levelLife(r,type,r.level);
     e.hp*=.01f*r.challenge().life+.15f*r.route.tier;
     if(r.route.active){
         if(r.route.flags&&r.route.trail[2]==2&&r.wave>=4)e.hp*=1.2f;
@@ -1376,7 +1377,19 @@ void foes(Run& r,float dt){
                 e.action=0;e.clock=1.7f;e.warn=e.rush=0;e.vel={};
                 r.vault.awakened=1;r.vault.fury=1.85f;
                 e.r=2.28f;
-                if(wildFen(r.act)&&type==20)wakeGuard(r,e);
+                if(wildFen(r.act)&&type==20){
+                    wakeGuard(r,e);
+                    if(windingFen(r.act)){
+                        // The broken crown sweeps inward. Two opposite doors
+                        // align with the king's gaze and stay open throughout.
+                        const V axis=normal(e.dir,{1,0});
+                        for(int sign:{-1,1})for(int j=1;j<=3;++j){
+                            const V ray=rot(axis,sign*j*Tau/8);
+                            zone(r,Mine,e.p+ray*7.35f,2.18f,2.38f+.21f*j,20);
+                        }
+                        e.clock=3.1f;
+                    }
+                }
                 emit(r,Pulse,e.p,8.f);
             }
             emit(r,Alarm,e.p,e.r);
@@ -1453,7 +1466,9 @@ void foes(Run& r,float dt){
                 else if(type==11&&r.act.active&&r.act.origins[i]==2)wardenHex(r,e);
                 else switch(type){
                     case 0:
-                        if(r.act.active&&d2<sq(e.r+1.12f)){
+                        if(r.act.active&&e.phase&&e.r>.75f){
+                            zone(r,Blast,e.p,2.25f,1.27f,20);e.clock=3.6f;
+                        }else if(r.act.active&&d2<sq(e.r+1.12f)){
                             hurt(r,12,type);e.vel=d*-9.f;
                         }
                         break;
@@ -1532,8 +1547,7 @@ void areas(Run& r,float dt){
         case Shrine:
             if(d2<sq(z.r+.45f+r.rankValue(49))){
                 count(r.shrines);earn(r,4+2*sharedForge(r,6));
-                experience(r,r.perks[49]?12.f:6.f);
-                heal(r,9);
+                heal(r,r.perks[49]?15.f:9.f);
                 if(r.perks[48]){protect(r,float(r.rankValue(48)));pulse(r,z.a,8,85);}
                 emit(r,Spark,z.a,4);
                 z.time=0;
@@ -1894,10 +1908,10 @@ void draft(Run& r){
     if(r.dead)return;
     if(r.act.active){
         if(r.route.ending)return;
-        advanceXP(r);
+        r.rules.bank=0;
         if(r.xp>=r.need){
             r.xp-=r.need;
-            count(r.level);
+            advanceLevel(r);
             r.need=wildFen(r.act)?54.f+lower(20,r.level)*3.f:42.f+lower(20,r.level)*2.f;
             if(wideFen(r.act))r.need/=1.12f;
         }
@@ -1910,7 +1924,7 @@ void draft(Run& r){
         return;
     }
     if(r.reward)return;
-    advanceXP(r);
+    r.rules.bank=0;
     if(r.xp<r.need)return;
     r.xp=lower(5.f,r.xp-r.need);
     count(r.level);
@@ -2084,7 +2098,7 @@ void start(Run& r,const Profile& profile,uint32_t seed,int pilotIndex){
     r.pilot=pilotIndex>=0&&pilotIndex<NPilots?pilotIndex:0;
     r.seed=r.rng=seed?seed:1;
     for(int i=0;i<NMeta;++i)r.meta[i]=profile.meta[i];
-    static constexpr float life[]={100,130,94,78,106,115,90,98,90};
+    static constexpr float life[]={100,130,94,84,106,115,90,98,90};
     r.talents=profile.talents[r.pilot];
     for(int n=12;n<TraitCount;++n)if(r.talent(n))r.artRank(seedArt(n))=1;
     r.hp=r.maxHp=life[r.pilot]+10.f*r.meta[0]+(r.talent(1)?12.f:0.f);

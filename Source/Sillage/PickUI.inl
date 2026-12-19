@@ -90,7 +90,7 @@ FString rankEffect(int id,bool upgrading=false)const{
     case 46:return lang(TEXT("Recover HP every second while below 35% of your maximum HP."),TEXT("Sous 35 % de vos PV maximum, récupérez des PV chaque seconde."));
     case 47:return lang(TEXT("Raise your maximum HP and heal fully."),TEXT("Augmentez vos PV maximum et retrouvez toute votre vie."));
     case 48:return lang(TEXT("Each shrine you collect grants shield and deals 85 damage within 8 m."),TEXT("Chaque autel collecté donne du bouclier et inflige 85 dégâts sur 8 m."));
-    case 49:return lang(TEXT("Collect shrines from farther away and double their XP."),TEXT("Collectez les autels à distance et doublez leur gain d’XP."));
+    case 49:return lang(TEXT("Collect shrines from farther away. Each restores 15 HP instead of 9."),TEXT("Collectez les autels à distance. Chacun rend 15 PV au lieu de 9."));
     case 50:return lang(TEXT("When a beacon lights, gain shield."),TEXT("À chaque relais allumé, gagnez du bouclier."));
     case 51:return lang(TEXT("Within 3.5 m of the edge, move 22% faster and gain attack speed."),TEXT("À moins de 3,5 m du bord, courez 22 % plus vite et gagnez en cadence."));
     case 52:return lang(TEXT("Stand still to attack faster."),TEXT("Restez immobile pour attaquer plus vite."));

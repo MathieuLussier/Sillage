@@ -85,10 +85,10 @@ static bool startTale(Run& r,int slot){
         case DrownedBell:case FalseNight:case CursedChest:
             if(r.nZones+2>MaxZones)return false;
             if(card.kind!=CursedChest&&!talePack(r,card,local+2,card.kind==FalseNight?9:0))return false;
-            seconds=2.f;ringTale(r,card,1);break;
+            seconds=3.8f;ringTale(r,card,1);break;
         case LastSurvivors:
             if(!talePack(r,card,2+local,4))return false;
-            seconds=5;break;
+            seconds=12;break;
         case ForbiddenRite:
             if(r.nZones+2>MaxZones)return false;
             for(int sign:{-1,1})zone(r,Mine,card.at(3,sign*1.4f),1.4f,1.88f+.36f*sign,4);
@@ -147,14 +147,23 @@ static void playTale(Run& r,int slot,bool interact){
             if(!here||decay(clock)>0)return;
             if(step==3)break;
             if(r.nZones+2>MaxZones)return;
-            if(kind==FalseNight&&!talePack(r,card,1+marchParty(r,goal,10),step==1?2:4))return;
-            ringTale(r,card,step+1);taleStage(a,slot,step+1,2);return;
+            if((kind==FalseNight||kind==DrownedBell)&&
+               !talePack(r,card,2+marchParty(r,goal,10),step==1?2:4))return;
+            ringTale(r,card,step+1);taleStage(a,slot,step+1,3.8f);return;
         }
         case LastSurvivors:
             if(!here)return;
             for(int j=0;j<r.nEnemies;++j)
                 if(r.enemies[j].hp>0&&len2(r.enemies[j].p-goal)<sq(3))return;
-            if(decay(clock)>0)return;
+            if(decay(clock)>0){
+                if(step<3&&clock<=(step==1?8.f:4.f)){
+                    if(!talePack(r,card,3+2*marchParty(r,goal,11),step==1?5:4)){
+                        clock=step==1?8.f:4.f;return;
+                    }
+                    taleStage(a,slot,step+1,clock);
+                }
+                return;
+            }
             break;
         case ForbiddenRite:
             if(decay(clock)==0){taleStage(a,slot,7,3);emit(r,Alarm,card.centre,2);return;}
@@ -182,7 +191,10 @@ static void playTale(Run& r,int slot,bool interact){
             taleStage(a,slot,step+1);emit(r,Spark,goal,1.25f);return;
         default:return;
     }
-    taleStage(a,slot,6,2.5f);
+    // One shared payment per completion. Personal collection, reconnect
+    // and altar trades cannot replay the XP transaction.
+    taleStage(a,slot,6,4.f);
+    r.xp+=12;
     emit(r,Pulse,card.centre,3);
     // Explorers present at the finish are paid immediately. Anyone who
     // returns later may collect once at the same landmark.

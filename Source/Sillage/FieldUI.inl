@@ -311,7 +311,10 @@ void actNavigation(float t,float y,float b){
         line({576,cy+8},{590,cy-9},opacity(jade,glow),3);
         label(FString(lang(TEXT("Complete   •   "),TEXT("Terminé   •   ")))+landmark(u.completedSite),
             614,cy-14,23,opacity(jade,glow),0,431);
-        label(FString(lang(TEXT("Next   ›   "),TEXT("Suite   ›   ")))+landmark(goal),614,cy+15,20,opacity(gilding,glow),0,433);
+        const int gained=flight::objectiveXP(a,u.completedSite);
+        const FString benefit=u.completedSite<=3?lang(TEXT("   •   Recovery"),TEXT("   •   Soin")):TEXT("");
+        const FString paid=gained?FString::Printf(TEXT("+%d XP%s    |    "),gained,*benefit):FString();
+        label(paid+lang(TEXT("Next   ›   "),TEXT("Suite   ›   "))+landmark(goal),614,cy+15,20,opacity(gilding,glow),0,433);
     }
     const float x=t-386;
     const int hall=flight::hallStep(a,site);

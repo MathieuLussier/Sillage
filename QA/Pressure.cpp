@@ -96,7 +96,7 @@ static void contracts(){
         const int mask=(1<<n)-1;
         team.tick(mask);
         auto& w=team.world;
-        constexpr int firstPack[]={0,7,12,16,20};
+        constexpr int firstPack[]={0,5,8,10,13};
         assert(w.act.live[1]==firstPack[n]);
         auto& e=w.enemies[0];
         const float full=e.maxHp;
@@ -165,7 +165,7 @@ static void contracts(){
             assert(frames>120);
         }
     }
-    printf("OK opening density 7/12/16/20, reconnect HP, single pickup, guardian opening\n");
+    printf("OK opening density 5/8/10/13, reconnect HP, single pickup, guardian opening\n");
 }
 static bool journey(int n,int id,int seed){
     int heroes[]={id,8,6,4};

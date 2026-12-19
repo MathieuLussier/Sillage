@@ -264,6 +264,12 @@ inline float marchReach(const Act& a,int site){
     return site>=1&&site<=3?land(a).sites[site].radius+1.f:marchReach(site);
 }
 inline bool dungeon(const Act& a,int site){return wildFen(a)&&(site==7||(site==6&&drownedVault(a)));}
+inline int objectiveXP(const Act& a,int site){
+    if(site<=0||site>=SiteCount||site==4)return 0;
+    if(!wildFen(a))return site==6?6:site>4?22:18;
+    if(site==6)return dungeon(a,site)?30:8;
+    return site>4?34:14;
+}
 inline int hallStep(const Act& a,int site){
     if(!dungeon(a,site))return 2;
     const int flags=a.beat[5]>>(2*(site-6));
@@ -291,6 +297,7 @@ inline float fenRadius(const Act& a,int site){
 // Road supplies are per traveller. beat[0] holds seven personal bits.
 // beat[8] is the shared ambush mask (that guardian has no assault waves).
 inline int supplyCount(const Act& a){return wideFen(a)?2+(a.plan/4)%3:a.plan?3+a.plan%5:0;}
+inline bool glade(const Act& a,int i){return wideFen(a)&&i==(a.plan/17)%supplyCount(a);}
 inline bool haunted(const Act& a,int i){return a.plan&&(i+a.plan/5)%supplyCount(a)<1+(a.plan/11)%3;}
 inline V supplyAt(const Act& a,int i){
     const auto& map=land(a);

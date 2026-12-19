@@ -8,7 +8,7 @@ static int marchParty(const Run& r,V p,float radius);
 static float frontHealth(int site,int type,int elite,int players){
     const int depth=site<=3?site:site==4?5:site==5?1:site==8?4:2;
     float life=enemyLife(type,depth);
-    if(type==20)life=8260.f;
+    if(type==20)life=players==1?6510.f:7940.f;
     else if(type==18)life=4140.f;
     else if(type==17)life=1640.f;
     else if(type==16)life=1920.f;
@@ -77,7 +77,7 @@ static void resizeFronts(Run& r){
         if(!site)continue;
         if(!seats[site])seats[site]=frontSeats(r,site);
         auto& foe=r.enemies[j];
-        const float capacity=frontHealth(site,foe.type,foe.elite,seats[site])*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,foe.type)*packLife(foe)*r.survey.scale(foe.type>=15);
+        const float capacity=frontHealth(site,foe.type,foe.elite,seats[site])*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,foe.type)*packLife(foe)*r.survey.scale(foe.type>=15)*levelLife(r,foe.type,r.level);
         if(foe.maxHp==capacity||foe.maxHp<=0)continue;
         foe.hp=lower(capacity,foe.hp/foe.maxHp*capacity);
         foe.maxHp=capacity;
@@ -93,7 +93,7 @@ static bool enlist(Run& r,int site,int type,V p,int elite=-1){
     r.act.origins[at]=uint8_t(site);
     if(site){
         ++r.act.live[site];
-        foe.maxHp=foe.hp=frontHealth(site,type,elite,frontSeats(r,site))*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,type)*r.survey.scale(type>=15);
+        foe.maxHp=foe.hp=frontHealth(site,type,elite,frontSeats(r,site))*(wildFen(r.act)?FenLife:1.f)*keeperLife(r.act,type)*r.survey.scale(type>=15)*levelLife(r,type,r.level);
     }else if(group){
         // Short-lived patrols and summons only sample their own party at spawn.
         const int seats=higher(1,marchParty(r,foe.p,18));
@@ -140,7 +140,8 @@ static void collectMarch(Run& r){
             if(j%3==1)r.frenzy=higher(6.f,r.frenzy);
             else if(j%3==2||r.hp>=r.maxHp)protect(r,9);
             else heal(r,12);
-            emit(r,Spark,place,1.65f);
+            if(glade(a,j))emit(r,Secret,place,11.f);
+            else emit(r,Spark,place,1.65f);
             if(haunted(a,j)&&!(a.beat[8]&key)){
                 a.beat[8]|=key;
                 for(int sign:{-1,1}){
@@ -193,7 +194,7 @@ static void secureMarch(Run& r,int site,V point){
         int old=group?group->current:0;
         for(int j=0;j<(group?4:1);++j){
             if(group)group->select(j);
-            if(r.dead){r.dead=false;r.hp=r.maxHp*.4f;r.p=point;r.invuln=2;}
+            if(r.dead){r.dead=false;r.hp=r.maxHp*.4f;r.p=point;r.invuln=2;emit(r,Heal,r.p,r.hp,{},{0,-11});}
             else{
                 heal(r,(wildFen(a)?24.f:16.f)+5.f*r.meta[10]);
                 if(wildFen(a)){
@@ -209,11 +210,7 @@ static void secureMarch(Run& r,int site,V point){
         r.route.completed=1;r.route.ending=1;
         r.nZones=r.nShots=0;
         emit(r,Storm,point,12);
-    }else if(wildFen(a)){
-        // A complete exploration can reach the late evolution. Walking
-        // directly to the guardian never needs it. Only clears pay this XP.
-        r.xp+=site==6?(dungeon(a,site)?30.f:8.f):site>4?34.f:14.f;
-    }else r.xp+=site==6?6.f:site>4?22.f:18.f;
+    }else r.xp+=objectiveXP(a,site);
     collectMarch(r);
 }
 static void marchPulse(Run& r,int site,int amount){
@@ -343,6 +340,7 @@ static void marchStep(Run& r,bool interact=false){
     const int players=group?group->count:1;
     if(decay(a.patrol)==0&&!(a.started&16)){
         a.patrol=(players>1?3.75f:5.5f)/r.survey.scale(3);
+        if(wideFen(a))a.patrol*=1.38f-.05f*lower(10,r.level-1);
         for(int j=0;j<(group?4:1)&&r.nEnemies<12+players*3;++j){
             if(group&&!(group->connected&(1<<j)))continue;
             const auto& hero=group&&j!=group->current?group->heroes[j]:r;
@@ -485,7 +483,11 @@ static void marchStep(Run& r,bool interact=false){
         const int allies=higher(0,local-1);
         const int basePack=(i==1?5:i==2?6:i==3?5:4)+2*allies+(allies>0?1:0)
             -(local==1&&i>=2?1:0);
-        const int pack=wildFen(a)?(basePack*14+5)/10+allies:basePack;
+        const int standard=wildFen(a)?(basePack*14+5)/10+allies:basePack;
+        // Fewer opponents in the opening. Pressure then follows the shared
+        // level and the stage of this assault, even if the party splits.
+        const float ramp=.65f+.035f*lower(10,r.level-1)+.08f*a.beat[i]/beats;
+        const int pack=wideFen(a)&&i!=7?higher(3,int(standard*ramp+.5f)):standard;
         // The seal's small ring also carries the family traps. Stagger
         // arrivals there while keeping the complete five-pack budget.
         const int liveCap=wideFen(a)&&i==7?10+6*allies:wildFen(a)?20+10*allies:14+6*allies;
@@ -514,7 +516,7 @@ static void marchStep(Run& r,bool interact=false){
             }
             if(i==3&&a.beat[i]%3==2){
                 const float rotation=random01(r)*Tau;
-                for(int j=0;j<6;++j)zone(r,Blast,centre+angle(rotation+j*Tau/6)*5.f,2.f,1.3f+j*.14f,10);
+                for(int j=0;j<5;++j)zone(r,Blast,centre+angle(rotation+j*Tau/6)*5.f,1.86f,1.45f+j*.18f,10);
                 zone(r,Blast,centre,2.6f,2.32f,10);
             }
             marchPulse(r,i,pack);

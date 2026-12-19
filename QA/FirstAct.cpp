@@ -141,6 +141,7 @@ static bool raid(unsigned seed,int swap){
     return picked[0]&&picked[1];
 }
 int main(){
+    setvbuf(stdout,nullptr,_IONBF,0);
     int wins=0;
     for(int pilot=0;pilot<NPilots;++pilot)wins+=play(1,pilot,24915+pilot);
     printf("solo team model wins=%d/9\n",wins);

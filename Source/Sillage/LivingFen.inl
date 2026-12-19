@@ -32,6 +32,13 @@ void FWindStage::LivingFen(const flight::Run& r,float dt,float effects){
     skyGain=FVector4(1+.072*sun-.082*rain+.11*moon+.049*rumbling,
                      1+.042*mist-.071*moon-.014*rain+.085*rumbling,
                      1+.083*rain+.052*mist+.03*moon-.04*sun+.114*rumbling,1);
+    // Wash each landmark towards its own sky, fading along the paths. Keep
+    // a neutral strip between landmarks so the nearest-site switch is invisible.
+    constexpr float skies[RegionCount][3]={{-.01f,.04f,.08f},{0,.084f,-.02f},{.08f,.02f,-.04f},
+        {.10f,.04f,-.026f},{.064f,-.013f,.12f},{.13f,-.036f,-.028f}};
+    const auto focal=pt(map.sites[FMath::Clamp(int(here.site),0,SiteCount-1)].p);
+    const float gradient=1-FMath::SmoothStep(7.f,27.f,float((pt(r.p)-focal).Size()));
+    for(int ch=0;ch<3;++ch)skyGain[ch]+=skies[biome][ch]*gradient;
     auto rib=[&](FVector a,FVector b,double width,C hue){
         const auto d=b-a;
         if(d.SizeSquared()>.0001)Show(Bolt,(a+b)*.5,FVector(width,width,d.Size()*.56),

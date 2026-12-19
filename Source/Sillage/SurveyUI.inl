@@ -13,9 +13,9 @@ void fieldTools(){
         label(lang(TEXT("F1    Close"),TEXT("F1    Fermer")),1218,172,22,jade,1,170);
         if(hit(1042,143,192,56)){u.termsOpen=false;return;}
         for(int t=1,j=0;t<=LastRune;t*=2,++j){
-            const float top=207+j*41;
-            if(over(376,top,273,40))u.fieldTerm=t;
-            if(u.fieldTerm==t)tablet(376,top,273,40,azure,brass);
+            const float top=201+j*39;
+            if(over(376,top,273,38))u.fieldTerm=t;
+            if(u.fieldTerm==t)tablet(376,top,273,38,azure,brass);
             runeIcon(t,398,top+20,.76f);
             label(runeName(t),424,top+20,21,t==u.fieldTerm?pearl:fog,0,216);
         }

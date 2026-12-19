@@ -17,17 +17,21 @@ static void wardenHex(Run& r,Enemy& witch){
     }
     witch.clock=2.62f;
 }
-// Two calls per encounter, never a farmable loop. The battle ledger of
+// Calls have no loot and a finite budget. The battle ledger of
 // site four is shared with reconnecting seats. Real skeletons emerge in
 // three staggered ranks with a clear corridor on the hero's side.
 static void graveLegion(Run& r,const Enemy& king,bool reinforce=false){
     auto& calls=r.act.beat[4];
     const bool surge=windingFen(r.act);
-    if(calls>=(surge?5:2)||(!reinforce&&calls&&(!king.phase||calls>=2)))return;
+    // Reserve the second levy for the transition, even on a slow first half.
+    // A bit of its own prevents the early attack cycle using the whole budget.
+    const bool changed=(calls&16)!=0;
+    const int spent=calls&15;
+    if(spent>=(surge?6:2)||(!king.phase&&spent>0)||(!reinforce&&changed))return;
     const int seats=frontSeats(r,4);
     const int cap=(surge?34:28)+2*seats;
-    const int quota=calls?(surge?12:8)+2*seats:cap;
-    if(reinforce&&calls==0)return;
+    const int quota=spent?(surge?12:8)+2*seats:cap;
+    if(reinforce&&(!spent||!king.phase))return;
     int live=0;
     for(int i=0;i<r.nEnemies;++i)
         if(!r.enemies[i].type&&r.enemies[i].phase&&r.enemies[i].hp>0)++live;
@@ -44,10 +48,12 @@ static void graveLegion(Run& r,const Enemy& king,bool reinforce=false){
         if(!free||!enlist(r,0,0,point))continue;
         auto& bone=r.enemies[r.nEnemies-1];
         bone.phase=1;bone.clock=.86f+.11f*rank;bone.age=0;
-        bone.hp=bone.maxHp*=.92f;
+        const bool sentinel=surge&&king.phase&&spawned<1+(seats>=3);
+        if(sentinel){bone.r=.92f;bone.clock=1.77f;}
+        bone.hp=bone.maxHp*=sentinel?5.2f:king.phase?1.18f:.92f;
         ++live;++spawned;
     }
-    if(spawned){++calls;emit(r,Alarm,centre,30.f);}
+    if(spawned){calls=(spent+1)|(king.phase?16:0);emit(r,Alarm,centre,30.f);}
 }
 // Raised skeletons never belong to the objective. Keep the safe lane
 // between two crescents and the original roster of the encounter intact.
@@ -75,7 +81,7 @@ static void funeralMarch(Run& r,Enemy& king){
     const bool fallen=king.hp<.24f*king.maxHp;
     const int beat=(king.action-1)%4;
     king.clock=raised?2.06f:2.34f;
-    if(beat==2&&windingFen(r.act))graveLegion(r,king,true);
+    if(raised&&(beat==2||beat==0)&&windingFen(r.act))graveLegion(r,king,true);
     if(beat==2&&!wideFen(r.act))wakeGuard(r,king);
     switch(beat){
     case 0:
@@ -242,6 +248,9 @@ static void fenRuler(Run& r,Enemy& e){
         }else if(beat==1){
             zone(r,Blast,t,2.58f,1.14f,15);
             if(hard)zone(r,Blast,p,3.58f,1.75f,15);
+            if(windingFen(r.act)){
+                for(int hand:{-1,1})zone(r,Mine,t+side(d)*(hand*4.3f),1.86f,2.12f,15);
+            }
         }else{rush(e,.78f);e.clock=1.15f;}
         break;
     case 16:

@@ -1,6 +1,6 @@
 // Hover information is a view of combat data. It never mutates a selection or a run.
 enum Rune : int { Flame=1,Frost=2,Brand=4,StormBolt=8,Guard=16,Precision=32,Roll=64,
-    Recovery=128,LegionSign=256,Spell=512,TechniqueSign=1024,Life=2048,Silenced=4096,LastRune=Silenced };
+    Recovery=128,LegionSign=256,Spell=512,TechniqueSign=1024,Life=2048,Silenced=4096,BlinkSign=8192,LastRune=BlinkSign };
 int wordFocus=0,tipBits=0;
 float tipX=0,tipY=0;
 FString tipName,tipLine;
@@ -14,6 +14,7 @@ int runeOf(const FString& source)const{
     if(root(TEXT("éclair"))||root(TEXT("foudre"))||root(TEXT("lightning")))return StormBolt;
     if(root(TEXT("shield"))||root(TEXT("bouclier")))return Guard;
     if(root(TEXT("criti"))||w==TEXT("crit"))return Precision;
+    if(root(TEXT("blink"))||root(TEXT("traversée"))||root(TEXT("téléport"))||root(TEXT("saut")))return BlinkSign;
     if(root(TEXT("esquive"))||root(TEXT("dodg")))return Roll;
     if(root(TEXT("recharge"))||root(TEXT("cooldown")))return Recovery;
     if(root(TEXT("skelet"))||root(TEXT("squelet"))||root(TEXT("ossuai"))||root(TEXT("ossuar")))return LegionSign;
@@ -51,6 +52,7 @@ const TCHAR* runeName(int t)const{
     case StormBolt:return lang(TEXT("Lightning"),TEXT("Foudre"));
     case Guard:return lang(TEXT("Shield"),TEXT("Bouclier"));
     case Precision:return lang(TEXT("Critical hit"),TEXT("Coup critique"));
+    case BlinkSign:return lang(TEXT("Blink"),TEXT("Traversée"));
     case Roll:return lang(TEXT("Dodge"),TEXT("Esquive"));
     case Recovery:return lang(TEXT("Cooldown"),TEXT("Recharge"));
     case LegionSign:return lang(TEXT("Skeletons"),TEXT("Squelettes"));
@@ -114,7 +116,9 @@ FString runeText(int t,const flight::Run& a,int id=-1,int next=0)const{
     case Guard:return a.pending==9?lang(TEXT("Your oath prevents all shield gain."),TEXT("Votre serment empêche de gagner du bouclier.")):
         lang(TEXT("Absorbs incoming damage before you lose HP. Cap 60, or 70 with Deep Reserve."),TEXT("Absorbe les dégâts avant vos PV. Plafond de 60 ou 70 avec Réserve profonde."));
     case Precision:return FString(lang(TEXT("Shots ×2.1, melee ×2. Auto "),TEXT("Tirs ×2,1, mêlée ×2. Auto ")))+measure(100*flight::critChance(a,false))+lang(TEXT("%  •  Manual "),TEXT(" %  •  Manuel "))+measure(100*flight::critChance(a,true))+TEXT("%");
-    case Roll:return measure(rank(21)?rank(21)*.01f:.34f)+lang(TEXT(" s of invulnerability. Dodge through bodies and shots."),TEXT(" s d’invulnérabilité. Traversez la horde et les tirs."));
+    case BlinkSign:return fr(flight::Powers[3].name)+TEXT("  •  ")+bind(Power)+
+        lang(TEXT(" teleports the Arcanist toward the cursor. Crossing enemies damages and slows them. Dodge is separate."),TEXT(" téléporte l’Arcaniste vers le curseur. Les ennemis traversés sont blessés et ralentis. L’esquive est distincte."));
+    case Roll:return bind(Dash)+TEXT("   •   ")+measure(rank(21)?rank(21)*.01f:.34f)+lang(TEXT(" s of invulnerability. Dodge through bodies and shots."),TEXT(" s d’invulnérabilité. Traversez la horde et les tirs."));
     case Recovery:return lang(TEXT("Time until you can cast again. Each ability has its own timer."),TEXT("Délai avant de relancer. Chaque capacité a son propre délai."));
     case Spell:return fr(flight::Powers[a.pilot].name)+TEXT("  •  ")+measure(flight::powerDelay(a))+lang(TEXT(" s cooldown. Use "),TEXT(" s de recharge. Touche "))+bind(Power);
     case TechniqueSign:return fr(flight::Skills[a.pilot].name)+TEXT("  •  ")+shiftKey()+TEXT("  •  ")+measure(flight::techniqueDelay(a))+lang(TEXT(" s cooldown."),TEXT(" s de recharge."));

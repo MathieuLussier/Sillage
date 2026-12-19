@@ -476,7 +476,7 @@ struct FSky
                 ui.contact(fx);Stage.Burst(fx);
                 if(fx.kind==flight::PowerCast)
                 {
-                    Music.Fire(30+r.pilot%5,r.pilot>=5?.78f:1.f);
+                    Music.Effect(fx,r);
                     ui.call=UTF8_TO_TCHAR(flight::Powers[r.pilot].name);
                     ui.callTime=.85f;
                     hold=.023f;

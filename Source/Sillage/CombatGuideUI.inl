@@ -120,8 +120,8 @@ void guideFusions(){
 }
 void guideModes(){
     guideEntry(0,lang(TEXT("Act I    /    The Gloamfen"),TEXT("Acte I    /    Les Marais du Crépuscule")),
-        lang(TEXT("Each beacon heals you. In solo the third restores full HP. Detours grant extra XP and gear. In co-op, nearby heroes set the assault size."),
-             TEXT("Chaque relais soigne. En solo le troisième rend tous les PV. Les détours donnent XP et butin. En coop, les assauts suivent l’effectif local.")),0,amber);
+        lang(TEXT("Only kills and completed objectives or events grant XP. Enemy HP and damage rise with team level, up to level 12."),
+             TEXT("XP par élimination, objectif ou événement réussi. Les PV et dégâts ennemis suivent le niveau du groupe jusqu’au niveau 12.")),0,amber);
     guideEntry(1,lang(TEXT("M    /    Field map"),TEXT("M    /    Carte du terrain")),
         lang(TEXT("Follow the gold trail on the map. Arches mark dungeons. Hover over a landmark for its name and distance."),
              TEXT("Suivez le tracé doré sur la carte. Les arches indiquent les donjons. Survolez un lieu pour voir son nom et sa distance.")),1,jade);

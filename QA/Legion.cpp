@@ -36,12 +36,14 @@ static void mass(int players){
     defeat(w);
     assert(!w.nEnemies&&w.xp==xp&&w.rules.bank==bank&&!w.kills&&!w.coins);
     wakeGuard(w,king);assert(!w.nEnemies);
+    graveLegion(w,king,true);assert(!w.nEnemies);
     king.phase=1;
     wakeGuard(w,king);assert(w.nEnemies==12+2*players);
     wakeGuard(w,king);assert(w.nEnemies==12+2*players);
+    assert(w.enemies[0].r>.75f&&w.enemies[0].maxHp>w.enemies[4].maxHp*3);
     graveLegion(w,king,true);assert(w.nEnemies>12+2*players&&w.nEnemies<=cap);
     for(int call=0;call<8;++call){w.nEnemies=0;graveLegion(w,king,true);}
-    assert(!w.nEnemies&&w.act.beat[4]==5&&w.xp==xp);
+    assert(!w.nEnemies&&w.act.beat[4]==(16|6)&&w.xp==xp);
     std::printf("party %d: %d emerge, %d reserve, no reward loop\n",players,cap,12+2*players);
     group=nullptr;
 }

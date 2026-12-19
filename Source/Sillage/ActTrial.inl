@@ -48,6 +48,50 @@ void ActReel(){
     if(frame==505){
         Check(Music.recording.Num()==8*32000*4&&FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("scene.pcm"))),TEXT("Reel audio"));
     }
+    // Exercise the shipping mixer separately from the unmodified traversal.
+    // Recorded offline, three simultaneous heroes and a burst of 12 kills.
+    if(frame==508&&FParse::Param(FCommandLine::Get(),TEXT("MeasureRun"))){
+        Music.recordTick=0;Music.recording.Reset();Music.Voices.Reset();
+        int peakVoices=0;
+        auto mixOptions=d.Options;
+        for(int tick=0;tick<360;++tick){
+            auto sound=[&](int kind,float distance,float value,float flag=0.f){
+                Music.Effect({kind,{r.p.x,r.p.y+distance},{},{0,flag},value},r);
+            };
+            if(tick%16==0)sound(flight::Fire,0,5);
+            if(tick%19==0)sound(flight::Fire,-7,2);
+            if(tick%24==0)sound(flight::Fire,5,0);
+            if(tick%9==0)sound(flight::Impact,4,9);
+            if(tick%47==0)for(int n=0;n<12;++n)sound(flight::Kill,14.f-n,1);
+            if(tick==104)sound(flight::Alarm,3,30);
+            if(tick==136)sound(flight::ShardGain,0,8);
+            if(tick==204)sound(flight::Heal,-2,22,-11);
+            if(tick==279)Music.Fire(187);
+            if(tick==353)mixOptions.master=0;
+            peakVoices=FMath::Max(peakVoices,Music.Voices.Num());
+            Music.Step(r,mixOptions,true,false,flight::Dt);
+        }
+        bool muted=Music.recording.Num()==6*32000*4;
+        for(int i=Music.recording.Num()-3200;muted&&i<Music.recording.Num();++i)
+            muted=Music.recording[i]==0;
+        Check(peakVoices>2&&peakVoices<=26&&muted&&
+            FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("party.pcm"))),TEXT("Mix stress and master mute"));
+        auto sketch=MakeUnique<flight::Run>();
+        flight::start(*sketch,{},603711,5);flight::beginAct(*sketch);
+        sketch->p=flight::land(sketch->act).sites[1].p;
+        Music.recording.Reset();Music.recordTick=0;
+        mixOptions.master=84;mixOptions.effects=0;mixOptions.music=65;
+        bool calm=false,surgeHeard=false;
+        for(int beatTick=0;beatTick<540;++beatTick){
+            sketch->nEnemies=beatTick>=120&&beatTick<300?9:0;
+            for(int n=0;n<sketch->nEnemies;++n)sketch->enemies[n].p=sketch->p;
+            Music.Step(*sketch,mixOptions,true,false,flight::Dt);
+            if(beatTick==119)calm=Music.fenLevel[2]<.02f;
+            if(beatTick==281)surgeHeard=Music.fenLevel[2]>.72f;
+        }
+        Check(calm&&surgeHeard&&Music.fenLevel[2]<.02f&&Music.recording.Num()==9*32000*4&&
+            FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("score.pcm"))),TEXT("Calm, nine enemies and release"));
+    }
     if(frame==510){
         Check(ui.page==Page::Play&&r.act.started&&(Stage.closeup||flight::valid(r)),TEXT("Act I reel"));
         if(Stage.closeup)Check(Stage.hostile.samples>150&&Stage.allied.samples>150&&
@@ -207,6 +251,7 @@ void ActTour(){
     if(frame==20){ui.index=1;Handle(Action::PlaySolo);}
     if(frame==26){ui.pilot=5;Handle(Action::Start);}
     if(frame==37){
+        Check(Music.loadedSurges==flight::SiteCount,TEXT("Nine combat stems match their location scores"));
         Check(Music.loadedThemes==FActMusic::Tracks&&Music.Files==FOrchestre::FileCount,TEXT("Act I soundtrack loaded"));
         Check(r.act.active&&d.Active&&flight::valid(r),TEXT("Act I start from menu"));
         Check(Stage.loam&&Stage.loam->IsVisible()&&Stage.loam->GetNumSections()==1&&Stage.loam->GetMaterial(0)&&
@@ -366,6 +411,12 @@ void ActTour(){
     }
     if(frame==738)Key(EKeys::F);
     if(frame==741)Key(EKeys::R);
+    if(frame==742){
+        ui.treeHero=7;ui.focus=10;ui.key=FKey();
+        d.Profile.mastery[7]=5008;d.Profile.talents[7]=(1<<1)|(1<<4)|(1<<7);
+    }
+    if(frame==743)Shot(TEXT("rival"));
+    if(frame==744){ui.treeHero=6;ui.focus=0;}
     if(frame==745){
         Check(!d.Profile.talents[6]&&flight::points(d.Profile,6)==8,TEXT("Free refund"));
         ui.page=Page::Armory;ui.vaultTab=0;ui.selectedItem=0;
@@ -527,5 +578,29 @@ void ActTour(){
         Key(EKeys::M);
     }
     if(frame==1069){Check(ui.actChart,TEXT("Map shortcut"));Shot(TEXT("map"));}
-    if(frame==1072)StopQA();
+    // Walk all nine trees through the normal keyboard path on this
+    // disposable profile. The two endings are peers, never prerequisites.
+    if(frame>=1072&&frame<1072+flight::NPilots*12){
+        const int hero=(frame-1072)/12,part=(frame-1072)%12;
+        if(!part){
+            InFlight=false;ui.page=Page::Tree;ui.treeHero=hero;ui.back=Page::Home;
+            ui.focus=0;ui.comparing=-1;ui.key=FKey();ui.actChart=false;
+            d.Profile.talents[hero]=0;d.Profile.mastery[hero]=6000;
+        }
+        if(part==1)Key(EKeys::Two);
+        if(part==2||part==4||part==6||part==8)Key(EKeys::Enter);
+        if(part==3||part==5)Key(EKeys::Down);
+        if(part==7)Key(EKeys::Right);
+        if(part==9){
+            Check(ui.focus==10&&d.Profile.talents[hero]==((1<<1)|(1<<4)|(1<<7)),TEXT("Sibling blocked with points left"));
+            if(hero==7)Shot(TEXT("rival-input"));
+            Key(EKeys::Three);
+        }
+        if(part==10)Key(EKeys::Down);
+        if(part==11){
+            Check(ui.focus==5,TEXT("Power tab reaches its own child"));
+            Shot(*FString::Printf(TEXT("tree-%d"),hero));
+        }
+    }
+    if(frame==1072+flight::NPilots*12)StopQA();
 }

@@ -415,7 +415,7 @@ void PartyTest(){
             Check(flight::wideFen(here)&&flight::encounterKind(here,0)==flight::DrownedBell&&Net.view.shield>0,
                   TEXT("Guest interaction on shared plan grants local protection"));
         }
-        if(c.host&&now-combatAt>10.5){
+        if(c.host&&now-combatAt>16.5){
             Check(trialSeen&&fenSteps==14&&fenPaid,TEXT("host saw all bell phases and local receipt"));
             LeaveParty();done=true;
         }

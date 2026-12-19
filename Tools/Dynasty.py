@@ -92,14 +92,61 @@ def arm(s):
             spine((.36,y,1.78),(.36,y+i*.25,2.12),.092,brass,oro)
             spine((.36,y+i*.21,2.056),(.36,y+i*.14,2.396),.069,edge,steel)
         gem(.36,y,2.14,.108,.192)
+def haft(a,b,r,c,trim):
+    # Square cross-section around the local X axis.
+    def rim(x):return [(x,0,r),(x,-r,0),(x,0,-r),(x,r,0)]
+    u,v=rim(a),rim(b)
+    add(u[::-1],trim)
+    add(v,trim)
+    for i in range(4):add([u[i-1],u[i],v[i],v[i-1]],c if i%2 else trim)
+
+def throwing_axe():
+    haft(-.54,.41,.047,0x682E21,0xA85829)
+    for x in (-.55,-.38,.13,.34):haft(x,x+.045,.066,oro,brass)
+    haft(-.51,-.38,.055,0x391B26,wine)
+    for side in (-1,1):
+        root=[(.16,.02*side),(.37,.02*side),(.45,.15*side),(.52,.304*side),
+              (.34,.391*side),(.12,.407*side),(-.065,.35*side),(.124,.222*side)]
+        for face in (-1,1):
+            centre=(.24,.174*side,.093*face)
+            for j,(a,b) in enumerate(zip(root[-1:]+root[:-1],root)):
+                paint=[oro,brass,blue,steel,0xFFF2BA,silver,edge,blue][j]
+                add([(*a,0),(*b,0),centre],paint,.14 if j in (4,5,6) else 0,flip=side*face<0)
+            add([(.16,.12*side,.092*face),(.28,.13*side,.092*face),(.28,.27*side,.08*face)],0xBF3221,flip=side*face<0)
+
+def quarrel():
+    haft(-.46,.26,.038,0x90293D,0xFF9A53)
+    spine((.16,0,0),(.56,0,0),.154,0xFFE6A7,0xFF4553)
+    for d in (-1,1):
+        add([(-.28,0,.025),(-.46,.146*d,.025),(-.535,.118*d,.025),(-.43,0,.025)],0xFF344F,.55,flip=d<0)
+
+def ossuary():
+    # A bevel blocks the original round highlight. The eye is a shallow
+    # triangular ember behind the cheek and brow, recessed into the socket.
+    for side in (-1,1):
+        def p(x,y,z):return (x,y*side,z)
+        rim=[p(.432,.032,1.553),p(.39,.172,1.626),p(.309,.225,1.575),
+             p(.363,.188,1.446),p(.414,.079,1.442)]
+        socket=[p(x+.009,abs(y)*.8+.023,z*.72+.428) for x,y,z in rim]
+        for j in range(5):
+            add([rim[j-1],rim[j],socket[j],socket[j-1]],0x8D7169 if j>2 else 0xDDC199,flip=side>0)
+            add([socket[j-1],socket[j],p(.441,.128,1.527)],0x180F22,flip=side>0)
+        add([p(.451,.067,1.536),p(.445,.163,1.563),p(.452,.129,1.508)],0xFF4C18,.54,flip=side>0)
+        add([rim[0],rim[1],p(.343,.101,1.694),p(.403,0,1.638)],0xF3E1B8,flip=side<0)
+        add([rim[2],rim[1],p(.343,.101,1.694)],0xC6A77E,flip=side>0)
+    add([(.433,0,1.51),(.425,-.033,1.422),(.425,.033,1.422)],night)
+
 def build():
     rows=[]
-    for name in ['CacheWood','CacheLeaf','CacheTide','CacheNight','CacheSun','Regent','RegentLeft','RegentRight']:
-        i=['CacheWood','CacheLeaf','CacheTide','CacheNight','CacheSun','Regent','RegentLeft','RegentRight'].index(name)
+    for name in ['CacheWood','CacheLeaf','CacheTide','CacheNight','CacheSun','Regent','RegentLeft','RegentRight','FlightAxe','FlightQuarrel','HollowEyes']:
+        i=['CacheWood','CacheLeaf','CacheTide','CacheNight','CacheSun','Regent','RegentLeft','RegentRight','FlightAxe','FlightQuarrel','HollowEyes'].index(name)
         faces.clear()
         if i<5:base.model(['commun','inhabituel','rare','epique','legendaire'][i])
         elif i==5:king()
-        else:arm(-1 if i==6 else 1)
+        elif i<=7:arm(-1 if i==6 else 1)
+        elif i==8:throwing_axe()
+        elif i==9:quarrel()
+        else:ossuary()
         rows.append('mesh '+name)
         for a,b,c,col,g in faces:
             rows.append(' '.join(f'{n:.5f}' for n in a+b+c)+' '+' '.join(map(str,rgb(col)))+f' {g}')

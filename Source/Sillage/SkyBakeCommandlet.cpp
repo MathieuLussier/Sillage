@@ -245,8 +245,10 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
     TArray<Face> faces;
     FString name;
     int rigCount=0;
+    const bool accentsOnly=FParse::Param(FCommandLine::Get(),TEXT("AccentsOnly"));
     const bool dynastyOnly=FParse::Param(FCommandLine::Get(),TEXT("DynastyOnly"));
     auto storePart=[&](){
+        if(accentsOnly&&name!=TEXT("FlightAxe")&&name!=TEXT("FlightQuarrel")&&name!=TEXT("HollowEyes"))return true;
         if(dynastyOnly&&!name.StartsWith(TEXT("Cache"))&&!name.StartsWith(TEXT("Regent")))return true;
         const bool torso=name.StartsWith(TEXT("Reach"))&&name.EndsWith(TEXT("_0"));
         const FString source=torso?FString(TEXT("foe"))+name.Mid(5,name.Len()-7):name;

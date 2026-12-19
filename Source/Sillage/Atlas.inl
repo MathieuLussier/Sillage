@@ -241,60 +241,130 @@ FString decimal(float value,int precision=1) const
                 return;
             }
         }
-        nav(flight::TraitCount,3);
+        // One full tree at a time. Moving down follows a prerequisite;
+        // horizontal navigation always compares peers at the same depth.
         if(u.focus<0||u.focus>=flight::TraitCount)focus(0);
+        const int order[]={0,3,12,6,9,15,18};
+        auto row=[&](){int i=0;while(i<6&&order[i]!=u.focus-u.focus%3)++i;return i;};
+        for(int i=0;i<3;++i){
+            const auto key=i==0?EKeys::One:i==1?EKeys::Two:EKeys::Three;
+            if(hit(78,342+i*128,216,104)||u.key==key)focus(i);
+        }
+        if(dx){
+            const int n=row();
+            if(!n)focus((u.focus+dx+3)%3);
+            else{
+                const int start=n<3?1:3,len=n<3?2:4;
+                focus(order[start+(n-start+dx+len)%len]+u.focus%3);
+            }
+        }
+        if(dy<0&&u.focus>=3)focus(flight::prerequisite(u.focus));
+        if(dy>0&&!flight::finalTrait(u.focus)){
+            const int left=u.focus+3;
+            const int right=flight::rival(left);
+            focus(mask&(1<<right)?right:left);
+        }
         auto ready=[&](int i){return open&&free>=flight::traitCost(i)&&!(mask&(1<<i))&&flight::legalTree(mask|(1<<i));};
-        auto spot=[](int i){
-            const int side=i<3?0:i<12?-80:80;
-            return FVector2D(238+(i%3)*330+side,i<3?374:!flight::finalTrait(i)?488:i<9||(i>=15&&i<18)?611:713);
+        const int branch=u.focus%3;
+        for(int i=0;i<3;++i){
+            const float y=342+i*128;
+            const bool on=branch==i;
+            const Color hue=on?gilding:over(78,y,216,104)?pearl:fog;
+            tablet(78,y,216,104,on?azure:deep,on?amber:brass);
+            label(num(i+1),103,y+24,17,hue,.5f);
+            if(i==0)weapon(186,y+33,19,k,hue);
+            else if(i==1)crest(186,y+33,19,hue);
+            else star(186,y+33,18,hue);
+            label(i==0?lang(TEXT("Weapon"),TEXT("Arme")):i==1?lang(TEXT("Survival"),TEXT("Survie")):lang(TEXT("Power"),TEXT("Pouvoir")),186,y+65,23,hue,.5f,190);
+            int paid=0;
+            for(int off:order)if(mask&(1<<(off+i)))paid+=flight::traitCost(off+i);
+            for(int j=0;j<4;++j)diamond(159+j*18,y+88,4.5f,j<paid?jade:steel);
+            if(on)diamond(294,y+52,7,gilding);
+        }
+        auto spot=[](int n){
+            if(!n)return FVector2D(681,364);
+            if(n<3)return FVector2D(n==1?490:872,512);
+            return FVector2D(396+(n-3)*178+(n>4?36:0),691);
         };
-        for(int col=0;col<3;++col){
-            float x=238+330*col;
-            label(col==0?lang(TEXT("WEAPON"),TEXT("ARME")):col==1?lang(TEXT("SURVIVAL"),TEXT("SURVIE")):lang(TEXT("POWER"),TEXT("POUVOIR")),x,306,19,amber,.5f);
-            if(col)line({x-165,340},{x-165,748},opacity(brass,.32f),1);
+        auto width=[](int n){return !n?290.f:n<3?264.f:166.f;};
+        for(int n=1;n<7;++n){
+            const auto a=spot(n<3?0:n<5?1:2),b=spot(n);
+            const float y=(a.Y+b.Y)*.5f;
+            const int i=order[n]+branch;
+            const bool lit=mask&(1<<i);
+            const auto col=lit?jade:ready(i)?amber:steel;
+            line(a,{a.X,y},col,lit?3:1.5f);
+            line({a.X,y},{b.X,y},col,lit?3:1.5f);
+            line({b.X,y},b,col,lit?3:1.5f);
+            diamond(b.X,y,5,col);
         }
-        for(int i=3;i<flight::TraitCount;++i){
-            const int prev=flight::prerequisite(i);
-            auto a=spot(prev),b=spot(i);
-            Color co=mask&(1<<i)?jade:mask&(1<<prev)?amber:brass;
-            line(a,b,opacity(co,.58f),2);
-            const auto mid=a+(b-a)*.53;
-            diamond(mid.X,mid.Y,5,co);
+        for(int n=0;n<3;++n){
+            const auto a=spot(n);
+            const float y=(a.Y+spot(!n?1:n==1?3:5).Y)*.5f;
+            tablet(a.X-26,y-15,52,30,deep,brass);
+            label(lang(TEXT("OR"),TEXT("OU")),a.X,y,16,amber,.5f);
         }
-        for(int i=0;i<flight::TraitCount;++i){
-            const auto xy=spot(i);
-            const float x=xy.X,y=xy.Y,w=i>=3?150:240;
+        for(int n=0;n<7;++n){
+            const int i=order[n]+branch;
+            const auto xy=spot(n);
+            const float x=xy.X,y=xy.Y,w=width(n),h=n>=3?132.f:100.f;
             const bool owned=(mask&(1<<i))!=0;
-            if((moved||click)&&over(x-w*.5f,y-44,w,88))focus(i);
+            if((moved||click)&&over(x-w*.5f,y-h*.5f,w,h))focus(i);
             const bool on=u.focus==i;
-            Color co=owned?jade:ready(i)?amber:fog;
-            tablet(x-w*.5f,y-44,w,88,on?azure:deep,on?gilding:owned?jade:brass);
-            if(on)ring(x,y-12,34,co,12,0,1.7f);
-            ring(x,y-12,27,opacity(co,.7f),i<3?32:i<6?8:i<9?5:4,PI*.5f,1.4f);
-            if(i%3==0)weapon(x,y-12,17,k,co);
-            else if(i%3==1)crest(x,y-12,16,co);
-            else star(x,y-12,15,co);
-            if(flight::finalTrait(i)){diamond(x-44,y-10,5,co);diamond(x+44,y-10,5,co);}
-            label(fr(node(i).name),x,y+27,i>=3?19:23,co,.5f,w-16);
-            if(owned)diamond(x+w*.5f-19,y-29,6,jade);
-            if(on&&(accept||hit(x-w*.5f,y-44,w,88))){
+            const int parent=flight::prerequisite(i);
+            const bool rival=n&&((mask&(1<<flight::rival(i)))||
+                (parent>=3&&(mask&(1<<flight::rival(parent)))));
+            Color co=owned?jade:ready(i)?gilding:rival?opacity(fog,.66f):fog;
+            tablet(x-w*.5f,y-h*.5f,w,h,on||owned?azure:deep,on?gilding:owned?jade:rival?steel:brass);
+            if(on)diamond(x,y-h*.5f,6,gilding);
+            if(n>=3){
+                emblem(x,y-31,19,21*k+i,co);
+                const auto name=fr(node(i).name);
+                int space=-1;
+                if(name.Len()>12)name.FindChar(' ',space);
+                if(space>0){
+                    label(name.Left(space),x,y+4,20,co,.5f,w-13);
+                    label(name.Mid(space+1),x,y+25,20,co,.5f,w-13);
+                }else label(name,x,y+12,21,co,.5f,w-14);
+                for(int side:{-1,1})diamond(x+side*8,y+49,5,co);
+            }else{
+                if(n)emblem(x,y-15,19,21*k+i,co);
+                else if(branch==1)crest(x,y-16,21,co);
+                else if(branch==2)star(x,y-16,20,co);
+                else weapon(x,y-16,21,k,co);
+                label(fr(node(i).name),x,y+21,22,co,.5f,w-18);
+            }
+            if(owned){
+                const float ax=x+w*.5f-19,ay=y-h*.5f+19;
+                line({ax-7,ay},{ax-2,ay+5},jade,2.5f);
+                line({ax-2,ay+5},{ax+7,ay-5},jade,2.5f);
+            }
+            if(on&&(accept||hit(x-w*.5f,y-h*.5f,w,h))){
                 if(ready(i))request(Action::Train,i);else u.sound=3;
             }
         }
         const int id=u.focus,prev=flight::prerequisite(id),other=flight::rival(id);
-        const bool acquired=mask&(1<<id),exclusive=other>=0&&(mask&(1<<other)),missing=prev>=0&&!(mask&(1<<prev));
+        const int pathRival=prev>=3?flight::rival(prev):-1;
+        const int lockedBy=pathRival>=0&&(mask&(1<<pathRival))?pathRival:other;
+        const bool acquired=mask&(1<<id),exclusive=lockedBy>=0&&(mask&(1<<lockedBy)),missing=prev>=0&&!(mask&(1<<prev));
         const Color accent=acquired?jade:amber;
         tablet(1080,310,425,464,deep,brass);
         title(fr(node(id).name),1292,358,34,accent,.5f,365);
-        label(id<3?lang(TEXT("First talent"),TEXT("Premier talent")):!flight::finalTrait(id)?lang(TEXT("Path   •   Pick one"),TEXT("Voie   •   Une seule")):lang(TEXT("Final choice   •   2 points"),TEXT("Choix final   •   2 points")),1292,411,21,fog,.5f,375);
+        label(id<3?lang(TEXT("First talent"),TEXT("Premier talent")):!flight::finalTrait(id)?lang(TEXT("Path   •   1 point"),TEXT("Voie   •   1 point")):lang(TEXT("Final choice   •   2 points"),TEXT("Choix final   •   2 points")),1292,411,21,fog,.5f,375);
         paragraph(description(id),1110,467,24,362,pearl,0,true);
         FString extra;
         if(id==0)extra=lang(TEXT("+5% critical chance"),TEXT("+5 % de chance de critique"));
         if(id==1)extra=lang(TEXT("+12 maximum HP"),TEXT("+12 PV maximum"));
         if(id==2)extra=lang(TEXT("Right click cooldown −8%"),TEXT("Recharge du clic droit −8 %"));
-        if(id>=3)extra=exclusive?lang(TEXT("Replaces  "),TEXT("Remplace  "))+fr(node(other).name):lang(TEXT("Requires  "),TEXT("Requiert  "))+fr(node(prev).name);
+        if(id>=3)extra=exclusive?lang(TEXT("Already chose  "),TEXT("Déjà choisi   "))+fr(node(lockedBy).name):lang(TEXT("Requires  "),TEXT("Requiert  "))+fr(node(prev).name);
+        const int tags=terms(description(id));
+        FString keys;
+        if(tags&Roll)keys+=bind(Dash)+lang(TEXT("  Dodge   "),TEXT("  Esquive   "));
+        if(tags&TechniqueSign)keys+=shiftKey()+TEXT("  ")+fr(flight::Skills[k].name);
+        else if((tags&Spell)||(k==3&&(tags&BlinkSign)))keys+=bind(Power)+TEXT("  ")+fr(flight::Powers[k].name);
+        if(!keys.IsEmpty())label(keys,1292,571,18,jade,.5f,368);
         label(extra,1292,617,22,fog,.5f,370);
-        label(!open?SKY_TEXT("Héros verrouillé"):acquired?SKY_TEXT("Acquis"):exclusive?lang(TEXT("Refund to switch"),TEXT("Redistribuez pour changer")):missing?SKY_TEXT("Requiert le talent au-dessus"):flight::finalTrait(id)?(ready(id)?lang(TEXT("Learn   •   2 points"),TEXT("Apprendre   •   2 points")):lang(TEXT("2 points needed"),TEXT("2 points requis"))):ready(id)?SKY_TEXT("Apprendre   •   1 point"):SKY_TEXT("1 point requis"),1292,667,22,accent,.5f,370);
+        label(!open?SKY_TEXT("Héros verrouillé"):acquired?SKY_TEXT("Acquis"):exclusive?lang(TEXT("R resets this hero’s tree"),TEXT("R réinitialise cet arbre")):missing?SKY_TEXT("Requiert le talent au-dessus"):flight::finalTrait(id)?(ready(id)?lang(TEXT("Learn   •   2 points"),TEXT("Apprendre   •   2 points")):lang(TEXT("2 points needed"),TEXT("2 points requis"))):ready(id)?SKY_TEXT("Apprendre   •   1 point"):SKY_TEXT("1 point requis"),1292,667,22,accent,.5f,370);
         if(link(1102,701,381,lang(TEXT("F    Compare both endings"),TEXT("F    Comparer les deux fins")))||u.key==EKeys::F){
             auto scratch=MakeUnique<flight::Run>();
             u.comparing=k*3+id%3+(id>=12?3*flight::NPilots:0);

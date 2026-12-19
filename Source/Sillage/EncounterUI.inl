@@ -83,7 +83,7 @@ void encounterPrompt(){
     if(step==6){
         const bool paid=marsh.beat[0]&flight::encounterFlag(focus);
         card(FString(clue.name)+lang(TEXT("   •   Complete"),TEXT("   •   Terminé")),
-            paid?clue.reward:lang(TEXT("Return to the starting mark to collect"),TEXT("Revenez au point de départ pour la récompense")),jade);
+            paid?FString(clue.reward)+TEXT("   +12 XP"):FString(lang(TEXT("Return to the starting mark to collect"),TEXT("Revenez au point de départ pour la récompense"))),jade);
         return;
     }
     if(!step){

@@ -1,7 +1,7 @@
 // One adventure. Solo and co-op use the same act.
 const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
 const TCHAR* actTitle()const{return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));}
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.17");}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.18");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }
@@ -79,7 +79,8 @@ void homeModes(const TCHAR* const* secondary){
             const auto* name=i==2?lang(TEXT("Armory"),TEXT("Armurerie")):i==3?TEXT("Talents"):lang(TEXT("Achievements"),TEXT("Succès"));
             const auto* tag=i==2?TEXT("I"):i==3?TEXT("T"):TEXT("H");
             FString detail;
-            if(i==2)detail=lang(TEXT("Compare, equip and upgrade your gear"),TEXT("Comparer, équiper et renforcer les objets"));
+            if(i==2&&u.newFinds)detail=FString(lang(TEXT("New gear in your vault   •   "),TEXT("Nouveautés dans le coffre   •   ")))+num(u.newFinds);
+            else if(i==2)detail=lang(TEXT("Compare, equip and upgrade your gear"),TEXT("Comparer, équiper et renforcer les objets"));
             else if(i==4)detail=num(FMath::CountBits(p.goals&actGoals))+TEXT(" / ")+num(FMath::CountBits(actGoals))+lang(TEXT("    •    Act I"),TEXT("    •    Acte I"));
             else{
                 int ready=0;
@@ -101,6 +102,25 @@ void homeModes(const TCHAR* const* secondary){
         tablet(x,y,253,55,on?gilding:opacity(ink,.91f),on?amber:brass);
         label(secondary[j],x+126,y+28,25,on?ink:pearl,.5f,226);
         if((on&&accept)||hit(x,y,253,55)||(j==2&&u.key==EKeys::G))chosen=4+j;
+    }
+    if(u.noticeUntil<=u.time&&!u.inCamp()){
+        const TCHAR* details[]={lang(TEXT("Pick your hero and enter the marsh"),TEXT("Choisissez votre héros et entrez dans les Marais")),
+            lang(TEXT("Host a public or private game"),TEXT("Hébergez une partie publique ou privée")),
+            lang(TEXT("Change gear between runs"),TEXT("Changez d’équipement entre les parties")),
+            lang(TEXT("Prepare three builds for each hero"),TEXT("Préparez trois arbres pour chaque héros")),
+            lang(TEXT("Invest shards in permanent upgrades"),TEXT("Dépensez vos éclats en bonus permanents")),
+            lang(TEXT("Browse the creatures and powers you know"),TEXT("Retrouvez les créatures et pouvoirs connus")),
+            lang(TEXT("Learn the controls and look up combat tips"),TEXT("Retrouvez commandes et conseils de combat")),
+            lang(TEXT("Adjust readability, sound and graphics"),TEXT("Réglez la lisibilité, le son et les graphismes")),
+            lang(TEXT("Discover the artists behind Sillage"),TEXT("Découvrez les artistes de Sillage")),
+            lang(TEXT("Close Sillage"),TEXT("Fermer Sillage")),
+            lang(TEXT("Browse public games or enter a private code"),TEXT("Parcourez les parties publiques ou entrez un code")),
+            lang(TEXT("View trophies earned in the marsh"),TEXT("Consultez les trophées des Marais"))};
+        if(u.focus>=0&&u.focus<int(UE_ARRAY_COUNT(details))){
+            const auto* hint=(!u.focus&&u.savedWave[1])?lang(TEXT("Continue at your last solo checkpoint"),TEXT("Reprenez au dernier point de sauvegarde solo")):details[u.focus];
+            tablet(1082,601,444,49,opacity(ink,.91f),steel);
+            label(hint,1304,625,21,pearl,.5f,416);
+        }
     }
     if(chosen<0)return;
     if(chosen==11){set(Page::Achievements);return;}

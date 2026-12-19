@@ -23,16 +23,16 @@ void fuse(Run& r,Enemy& source){
         const bool mob=e.type<15&&e.elite<0;
         if(kind==SteamBurst){
             if(mob)e.vel=normal(e.p-centre,normal(centre-r.p))*18;
-            hit(r,e,48,false,false,true);
+            hit(r,e,48,false,false,true,FusionHit);
         }else if(kind==StarPrison){
             if(mob){e.rush=e.warn=0;e.vel={};}
             e.chill=higher(e.chill,3.f);
-            hit(r,e,26,false,false,true);
+            hit(r,e,26,false,false,true,FusionHit);
         }else{
             // Existing burns keep their owner's attribution.
             if(e.burn<=0)ignite(r,e,3);
             if(sparks++<3)protect(r,2);
-            hit(r,e,20,false,false,true);
+            hit(r,e,20,false,false,true,FusionHit);
         }
     }
 }

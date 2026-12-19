@@ -197,6 +197,10 @@ void guide(){
     const bool online=u.page==Page::Play,live=online||u.back==Page::Pause;
     backdrop();
     top(lang(TEXT("Combat Guide"),TEXT("Art du combat")),false);
+    if(u.tips.review>=0){replayAdvice();return;}
+    if(link(590,128,282,lang(TEXT("F2   Decibelle"),TEXT("F2   Décibelle")))||u.key==EKeys::F2){
+        u.tips.review=0;u.chirp=true;return;
+    }
     if(!live){
         int change=dx;
         if(link(906,128,65,TEXT("<")))change=-1;

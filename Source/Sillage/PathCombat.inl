@@ -59,7 +59,7 @@ void hollowEcho(Run& r,V at){
     for(int i=0;i<r.nEnemies;++i){
         auto& e=r.enemies[i];
         if(e.hp<=0||!touchesDisc(at,2,e.p,e.r))continue;
-        hit(r,e,force,false,false,true);
+        hit(r,e,force,false,false,true,MinionHit);
         if(e.hp<=0)e.secondary=1;
     }
 }
@@ -100,7 +100,7 @@ void advanceArts(Run& r){
             // Pickups never detonate on expiry or when the oldest one is replaced.
             if(r.art(0)&&r.pending!=9&&r.shield<r.shieldCap()&&len2(r.p-n.p)<1.25f*1.25f){
                 n.life=0;
-                protect(r,float(r.art(0)));emit(r,Heal,n.p,float(r.art(0)));
+                protect(r,float(r.art(0)));emit(r,Heal,n.p,float(r.art(0)),{},{},-1,-1,ShieldEcho);
                 if(r.hollow())hollowEcho(r,n.p);
             }else decay(n.life);
             continue;

@@ -58,7 +58,7 @@ void technique(Run& r,const Input& input){
                 }else if(r.pilot==6){
                     const float before=e.hp;
                     const bool frozen=e.chill>0;
-                    hit(r,e,frozen?(r.spec==2?290.f:135.f):45.f);
+                    hit(r,e,frozen?(r.spec==2?290.f:135.f):45.f,false,false,false,FrostHit);
                     if(e.hp<before){
                         if(frozen&&drains++<3){
                             protect(r,r.talent(4)?6.f:4.f);
@@ -103,7 +103,7 @@ void technique(Run& r,const Input& input){
                 else{
                     float delta=lower(cure,h.maxHp-h.hp);
                     h.hp+=delta;group->scores[group->current].heals+=delta;
-                    emit(r,Heal,h.p,delta);
+                    emit(r,Heal,h.p,delta,{},{},i);
                 }
             }
             break;
@@ -173,7 +173,7 @@ void technique(Run& r,const Input& input){
             if(r.pilot!=8){
                 // Gear echoes share a modest attack. A class power's damage,
                 // hit count and healing budget remain specific to its caster.
-                hit(r,*target,16.f*(r.blessed>0?1.6f:1.f));
+                hit(r,*target,16.f*(r.blessed>0?1.6f:1.f),false,false,false,MinionHit);
                 emit(r,PetStrike,pet.p,1,target->p);
                 continue;
             }
@@ -191,7 +191,7 @@ void technique(Run& r,const Input& input){
                 if(r.perks[28]&&r.power.hits==r.rankValue(28))r.dashCD=0;
             }
             float previous=target->hp;
-            hit(r,*target,powerStats(r).damage*(r.blessed>0?1.6f:1.f)*(r.perks[33]&&previous<target->maxHp*.5f?float(r.rankValue(33)):1.f));
+            hit(r,*target,powerStats(r).damage*(r.blessed>0?1.6f:1.f)*(r.perks[33]&&previous<target->maxHp*.5f?float(r.rankValue(33)):1.f),false,false,false,MinionHit);
             if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=higher(target->mark,float(r.rankValue(31)));}
             if(r.talent(9))target->mark=higher(target->mark,2.f);
             fuse(r,*target);

@@ -147,6 +147,7 @@ void FWindStage::View(FMinimalViewInfo& v)
         pp.bOverride_ColorSaturation=true;pp.ColorSaturation=FVector4(.96,1.,1.04,1);
         ApplyFenSky(pp);
     }
+    if(viewPrefs.reducedFlash)pp.BloomIntensity*=.16f;
 }
 #include "CampWorld.inl"
 #include "VaultWorld.inl"
@@ -154,6 +155,7 @@ void FWindStage::View(FMinimalViewInfo& v)
 void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& o,float dt,float aspect,bool game)
 {
     sounds.Reset();audible=false;
+    viewPrefs=ui.access;viewSeat=game&&ui.lobby.playing?ui.lobby.seat:-1;viewHero=r.p;
     // Online offers and menus belong to the owner. The world underneath
     // them keeps advancing, including locally reconstructed pose and FX.
     const bool advancing=ui.finale()||ui.page==sail::Page::Play||(ui.lobby.playing&&r.act.active);
@@ -206,7 +208,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     }
     const bool snap=act&&(LastBiome!=MarchesSector || LastSeed!=r.seed || (Focus-target).SizeSquared()>100);
     Focus=game&&!snap?FMath::Vector2DInterpTo(Focus,target,dt,11):target;
-    float j=rumble*o.shake*.008f;
+    float j=viewPrefs.reducedMotion?0.f:rumble*o.shake*.008f;
     // Keep the follow camera current underneath the travelling shot. No
     // catch-up or snap when we hand the view back to the player.
     Pitch=FRotator(game?(cellar?-59.f:-55.f+23*opening+reveal*(34.f+arc*10.f)):-3.5f,
@@ -289,8 +291,8 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     }else if(!cellar&&!throne)Scenery(game?r.biome:0,game?r.seed:1167,game);
     if(game){
         const float step=advancing?dt:0.f;
-        const float effects=o.intensity*.01f*(quality==0?.3f:quality==1?.65f:1.f);
-        if(act&&!ui.finale())MarchLife(r,step,effects);
+        const float effects=o.intensity*.01f*(quality==0?.3f:quality==1?.65f:1.f)*(viewPrefs.reducedFlash?.52f:1.f);
+        if(act&&!ui.finale())MarchLife(r,step,effects*viewPrefs.decorGain());
         if(!ui.finale())Combat(r,step,effects,ui.lobby);
         else{
             // Final tableau. Keep the actual party and equipment, but stage
@@ -695,13 +697,15 @@ void FWindStage::Scenery(int biome,uint32 seed,bool game)
 void FWindStage::Burst(const flight::Fx& fx)
 {
     using namespace flight;
-    if(fx.kind==Hurt || fx.kind==Major) rumble=.34f;
+    if(fx.kind==Supplement)return; // Numeric feedback only.
+    const bool fromTeammate=viewSeat>=0&&fx.owner<4&&int(fx.owner)!=viewSeat;
+    if((fx.kind==Hurt&&(viewSeat<0||fx.recipient==4||int(fx.recipient)==viewSeat))||fx.kind==Major)rumble=.34f;
     if(fx.kind==Pulse&&fx.c.x>=15&&FVector2D::DistSquared(Focus,FVector2D(fx.p.x,fx.p.y))<24*24){
         rumble=FMath::Max(rumble,fx.c.x==16?.22f:.095f);
         cueAt(fx.c.x==20?45:46,pt(fx.p),27,fx.c.x==16?.5f:.84f,.85f);
     }
     if(fx.kind==PowerCast){solo.gesture=1;if(sillage::probe::active&&!sillage::probe::active->team)sillage::probe::Gesture(sillage::probe::Hero(0),2);}
-    if(fx.kind==PowerCast || fx.kind==Dash) rumble=FMath::Max(.14f,rumble);
+    if(!fromTeammate&&(fx.kind==PowerCast || fx.kind==Dash))rumble=FMath::Max(.14f,rumble);
     if(fx.kind==Fire){if(sillage::probe::active&&!sillage::probe::active->team)sillage::probe::Gesture(sillage::probe::Hero(0),1);solo.swing=1;++solo.shots;if(fx.c.x<=0) return;}
     if(fx.kind==Storm || fx.kind==Alarm) return;
     // b.x is the attacking seat, b.y the struck uid. Never kick a nearby
@@ -712,6 +716,7 @@ void FWindStage::Burst(const flight::Fx& fx)
             target->recoil=fx.kind==Critical?1.f:.72f;
         }
     }
+    if(fromTeammate&&!viewPrefs.allyFX&&(fx.kind==Fire||fx.kind==Dash||fx.kind==Impact||fx.kind==Critical||fx.kind==PetStrike))return;
     if(streaks.Num()>=(quality==0?66:quality==1?122:190)){
         int rank=fxRank(fx.kind), at=-1;
         float oldest=-1;
@@ -747,7 +752,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
     actingSeat=0;
     for(int i=0;i<4;++i)if(&motion==&party[i])actingSeat=i;
     const auto actorId=sillage::probe::Hero(actingSeat);
-    if(remote)effects*=.48f;
+    if(remote)effects*=viewPrefs.allyGain();
     if(balance.hero!=r.pilot){
         // A late join receives totals. Only increments represent new attacks.
         if(balance.hero>=0){
@@ -833,7 +838,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         }
         if(r.pilot==6){
             // The ring persists between damage beats. Rising crystals are drawn only on a replicated impact.
-            const auto rim=ink(0x88dfff,remote?.64f:1.4f);
+            const auto rim=ink(0x88dfff,remote?.34f+.83f*viewPrefs.allyGain():1.4f);
             Show(Edge,pt(centre,.072f),reach,rim,black,spin(time*14));
             if(quality&&effects>.08f){
                 const auto origin=pt(centre,.08f);
@@ -856,7 +861,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
             const bool field=r.pilot==4;
             auto aura=field?gold:ink(0x76ffa2,1.55f);
             Show(Edge,pt(centre,.085f),reach,aura,black,spin(time*32));
-            Show(Seal,pt(centre,.09f),reach*.928f,aura*.75f,black,spin(-time*24));
+            Show(Seal,pt(centre,.09f),reach*.928f,aura*(remote?.21f+.54f*viewPrefs.allyGain():.75f),black,spin(-time*24));
             if(field)
                 for(int j=0;j<18*effects;++j)
                 {
@@ -866,7 +871,8 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
                 }
         }
     }
-    if(!closeup)Show(Ring,pt(r.p,-.16f),remote?.76:.85,remote?(r.hp>0?gold:red):r.cooling?ink(0x559caa):ice);
+    const auto seatColour=ink(viewPrefs.teamColor(actingSeat),1.5f);
+    if(!closeup)Show(Ring,pt(r.p,-.16f),remote?.76:.85,remote?(r.hp>0?seatColour:red):r.cooling?ink(0x559caa):ice);
     if(r.invuln>0 || r.shield>0) Show(Arc,pt(r.p),1.09,r.invuln>0?gold:ice,black,spin(time*60));
     if(r.hp>0&&r.skill.active>0){
         const float reach=r.pilot==0?3.f:1.3f;
@@ -876,7 +882,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         auto tint=r.burning?ink(0xff6326,1.9f):gold;
         if(!remote)Show(Ring,pt(r.p,.096f),r.aura,tint*.89f);
         Show(Seal,pt(r.p,.104f),r.aura,tint*(remote?.30f:.62f),black,spin(24*time));
-        for(int j=0;j<9;++j){
+        if(!remote||viewPrefs.allyFX>=2)for(int j=0;j<9;++j){
             const float a=time*.42f+j*(2*UE_PI/9);
             const auto p=pt(r.p,.15f)+radial(a,r.aura);
             Show(Bolt,p,FVector(.082,.082,r.burning?.23+.12*FMath::Sin(j*5+time*9):.064),tint,black,FRotator(12,57.3f*a,0));
@@ -895,7 +901,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         if(balance.fallen){balance.returnTime=1;balance.fallen=false;balance.downTime=0;}
         balance.returnTime=FMath::Max(0.f,balance.returnTime-2.6f*dt);
         if(r.dash>0||swing>.5f||gesture>.5f||shift>.5f||stride>.5f)balance.returnTime=0;
-        Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*.36f:black,r.dash>0,r.weapon,r.armour,r.gear);
+        Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*(viewPrefs.reducedFlash?.1f:.36f):black,r.dash>0,r.weapon,r.armour,r.gear);
         if(castRig->models[r.pilot].batch.Mesh?castRig->pose.landed:steps.landed&&stride>.18f)footfall();
         Mantle(r,motion,dt,effects,remote);
     }
@@ -987,6 +993,9 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     }
     // Top layer for damage silhouettes. Keep it just above the friendly
     // floor art so pale fractures cannot paint over the escape boundary.
+    const auto hazardHue=viewPrefs.palette?ink(viewPrefs.dangerColor(),2.f):red;
+    const auto caution=viewPrefs.palette?ink(viewPrefs.warningColor(),1.64f):ink(0xff9162);
+    const bool heavyEdge=viewPrefs.hazardContrast!=0;
     bool foregroundWarning=false;
     for(int i=0;i<r.nZones;++i)
     {
@@ -1001,8 +1010,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 offset-=axis*FMath::Clamp(FVector::DotProduct(offset,axis)/axis.SizeSquared(),0.,1.);
             if(offset.SizeSquared()<FMath::Square(radius+6.f))foregroundWarning=true;
         }
-        const auto shade=ink(0x2b0719),light=ink(0xffe7af,2.04f);
-        auto col=z.kind==Shrine?gold:z.kind==Sanctuary?ice:z.kind==Vortex?ink(0x9969df):red;
+        const auto shade=ink(0x2b0719),light=ink(heavyEdge?0xffffff:0xffe7af,viewPrefs.reducedFlash?1.23f:2.04f);
+        auto col=z.kind==Shrine?gold:z.kind==Sanctuary?ice:z.kind==Vortex?ink(0x9969df):hazardHue;
         if(z.kind==Beam)
         {
             // The collision is a capsule, including both ends.
@@ -1012,8 +1021,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             {
                 V n{-sign*FMath::Sin(angle)*radius,sign*FMath::Cos(angle)*radius};
                 V a{z.a.x+n.x,z.a.y+n.y},b{z.b.x+n.x,z.b.y+n.y};
-                Line(a,b,.16f,.184f,shade);
-                Line(a,b,.073f,.193f,z.time<.23f?light:col);
+                Line(a,b,heavyEdge?.28f:.16f,.184f,shade);
+                Line(a,b,heavyEdge?.151f:.073f,.193f,z.time<.23f?light:col);
             }
             for(V end:{z.a,z.b}){
                 Show(Disc,pt(end,.114f),radius,ink(0x701c39));
@@ -1029,7 +1038,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 const auto mid=pt(z.a,.202f)+ray*((j+.5)/glyphs);
                 for(int sign:{1,-1}){
                     const auto slash=(normal*sign*radius*.53-ray.GetSafeNormal()*.33);
-                    Show(Ray,mid+slash*.5,FVector(slash.Size(),.063,1),z.time<.23f?light:ink(0xff9162),black,slash.Rotation());
+                    Show(Ray,mid+slash*.5,FVector(slash.Size(),.063,1),z.time<.23f?light:caution,black,slash.Rotation());
                 }
             }
             if(z.time<.23f)Line(z.a,z.b,.095f,.175f,light);
@@ -1041,6 +1050,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const float filled=drain?FMath::Clamp(1-left/.75f,.01f,1.f):1-k*.98f;
             Show(Ring,pt(z.a,.172f),radius*1.033f,shade);
             Show(Ring,pt(z.a,.181f),radius,col);
+            if(heavyEdge)Show(Edge,pt(z.a,.19f),radius,light);
             Show(Edge,pt(z.a,.187f),radius*.95f,light);
             Show(Ring,pt(z.a,.193f),radius*filled,left<.24f?light:col);
             Show(Warning,pt(z.a,.149f),radius,col*(drain&&left<0?.76f:left<.24f?.45f:.21f),black,spin(z.kind*21));
@@ -1489,7 +1499,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     {
         const auto& s=r.shots[i];
         float size=FMath::Max(s.r,s.hostile?.17f:.09f);
-        auto col=s.hostile?red:s.crit?gold:ice;
+        auto col=s.hostile?hazardHue:s.crit?gold:ice;
         auto rot=spin(deg(s.vel));
         auto center=pt(s.p,.83f);
         if(s.hostile)
@@ -1498,12 +1508,13 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const auto ember=ink(0xff7428,1.98f);
             // Keep a solid warm edge at the actual hurt radius, even on Low.
             Show(Disc,center,size*1.12,ink(0x710f29));
+            if(heavyEdge)Show(Ring,center+FVector(0,0,.025),size*1.1,hazardHue);
             if(s.source==2){
                 Show(FlightQuarrel,center,FVector(1.25,1.14,1.14),silk,red*.11f,rot);
                 Show(Needle,center-tail*2.4,FVector(.52,.072,1),ember,black,rot);
             }else{
                 const bool heavy=s.source>=15;
-                const auto hue=heavy?ember:s.source==9?ink(0xff54ab,1.48f):red;
+                const auto hue=viewPrefs.palette?hazardHue:heavy?ember:s.source==9?ink(0xff54ab,1.48f):red;
                 Show(heavy?Glaive:Bolt,center,FVector(heavy?2.12:1.57,1.22,1.14)*size,hue,red*.37f,
                      heavy?spin(rot.Yaw+time*376):rot);
                 Show(Bolt,center+FVector(0,0,.087),FVector(1,.47,.46)*size,ink(0xffedbb,2),black,rot);
@@ -1517,10 +1528,15 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const bool remote=coop&&s.owner!=lobby.seat;
             const int hero=remote?FMath::Clamp(source.pilot,0,8):r.pilot;
             const C palette[]={ice,ink(0xf0a54b),ink(0x98edab),ink(0xc5a0ff),gold,ink(0xff9950),ink(0x78dfff),ink(0xf587cf),ink(0x66efba)};
-            const float gain=remote?.66f:1.28f;
+            const float gain=remote?.22f+1.06f*viewPrefs.allyGain():1.28f;
+            if(remote&&!viewPrefs.allyFX){
+                // A point preserves the shot's path, while clearing the hostile silhouette.
+                Show(Bolt,center,FVector(1.46,.65,.65)*size,palette[hero]*gain,black,rot);
+                continue;
+            }
             const auto axis=rot.Vector();
             col=palette[hero]*gain;
-            if(effects>.12f&&quality&&r.nShots<130){
+            if((!remote||viewPrefs.allyFX>1)&&effects>.12f&&quality&&r.nShots<130){
                 if(hero==7)Show(Glaive,center,FVector(.37,.44,.48),col,black,spin(rot.Yaw+time*513));
                 if(hero==2)for(int side:{-1,1})Show(Needle,center-axis*.071,FVector(.34,.055,1),col,black,spin(rot.Yaw+32*side));
                 if(hero==8)Show(WardenMask,center,.29,col,black,rot);
@@ -1528,7 +1544,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const bool snow=hero==6||(remote?bool(source.shotTraits&2):bool(r.perks[6]));
             const bool fire=hero==4||(remote?bool(source.shotTraits&1):burningShots(r));
             const bool spark=s.crit&&(remote?bool(source.shotTraits&4):bool(r.perks[7]));
-            const bool detail=!remote&&quality>0&&r.nShots<180;
+            const bool detail=(!remote||viewPrefs.allyFX==3)&&quality>0&&r.nShots<180;
             const auto shape=snow?FVector(2.68,.60,.81):hero==2?FVector(3.06,.41,.42):hero==3||hero==8?FVector(1.25,1,1):FVector(1.98,.81,.68);
             if(hero==1){
                 // Each shard tracks the real attack, with iron cutting edges and a low dust trail.
@@ -1538,12 +1554,12 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 Show(Needle,head-axis*size,FVector(.54,.14,1),edge*gain,black,rot);
                 if(detail&&effects>.15f)Show(Vapour,head-axis*.35,FVector(.47,.19,.15),ink(0x9b8662,.44f),black,rot);
             }else if(hero==5){
-                Show(FlightAxe,center,1.,silk*(remote?.79f:1.07f),snow?ice*.24f:black,FRotator(13,rot.Yaw+time*730,17));
+                Show(FlightAxe,center,1.,silk*(remote?gain:1.07f),snow?ice*.24f:black,FRotator(13,rot.Yaw+time*730,17));
                 if(detail&&effects>.1f)Show(Arc,center,.47,(snow?ice:col)*.86f,black,spin(rot.Yaw+time*730));
             }else if(snow){
                 Show(RimeSpire,center-axis*(2.23*size),FVector(.86,.81,4.46)*size,
                     silk*gain,ice*.05f,FRotator(-90,rot.Yaw,0));
-                if(quality&&effects>.1f&&r.nShots<125)for(int j=1;j<=3;++j){
+                if((!remote||viewPrefs.allyFX>1)&&quality&&effects>.1f&&r.nShots<125)for(int j=1;j<=3;++j){
                     auto vapour=center-axis*(size*(2.2+j*.84))+FVector(0,0,.029*FMath::Sin(time*14+j));
                     Show(Needle,vapour,FVector(.17,.065+.017*j,.06),ink(0x89b9cb,.77f-.13f*j),black,rot);
                 }
@@ -1553,14 +1569,14 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             if(detail&&(hero==3||hero==8))Show(Ring,center,size*1.54,col);
             if(detail&&hero==7)Show(Slash,center,size*1.7,col,black,spin(time*620));
             if(fire&&hero!=1)Show(Bolt,center-axis*size*1.52,FVector(1.74,.83,.81)*size,ink(0xff761f,1.98f*gain),black,rot);
-            if(spark){
+            if(spark&&(!remote||viewPrefs.allyFX>1)){
                 for(int side:{-1,1}){
                     auto pos=center-axis*(side<0?size:0.f);
                     Show(Needle,pos,FVector(1.9*size,.067,1),ink(0xf3caff,2.5f),black,spin(rot.Yaw+side*43));
                 }
             }else if(s.crit&&!remote&&hero!=5&&hero!=1)Show(Bolt,center+axis*size,FVector(.72,.53,.67)*size,gold*1.6f,black,rot);
         }
-        if(effects>.2f && (s.hostile || r.nShots<150)) Show(Needle,center-rot.Vector()*size*2,FVector(2.4*size,.43*size,1),col*.62f,black,rot);
+        if(effects>.2f && (s.hostile || ((!coop||s.owner==lobby.seat||viewPrefs.allyFX>1)&&r.nShots<150))) Show(Needle,center-rot.Vector()*size*2,FVector(2.4*size,.43*size,1),col*.62f,black,rot);
     }
     int falls=quality==0?5:quality==1?10:16;
     int fusions=quality==0?2:quality==1?4:6;
@@ -1640,6 +1656,12 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             }
             continue;
         }
+        // Unowned cues, protection, revivals and hostile FX retain full priority.
+        const bool allyEffect=coop&&f.owner<4&&int(f.owner)!=lobby.seat&&
+            (f.kind==Impact||f.kind==Critical||f.kind==Fire||f.kind==PowerCast||f.kind==PowerWave||f.kind==Chain||
+             f.kind==BoneBurst||f.kind==PetEnd||f.kind==PetStrike||f.kind==FrostBreak||f.kind==EmberPulse||f.kind==Detonate||
+             f.kind==SteamBurst||f.kind==StarPrison||f.kind==SoulFire);
+        TGuardValue<float> sourceEffects(effects,allyEffect?effects*viewPrefs.allyGain():effects);
         if(f.kind==SteamBurst||f.kind==StarPrison||f.kind==SoulFire){
             if(fusions<=0||(pt(f.p)-pt(r.p)).SizeSquared()>729)continue;
             --fusions;

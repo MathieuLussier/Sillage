@@ -142,7 +142,7 @@ void advancePower(Run& r){
                 if(p.hits==12)secret(r,2);
             }
             const float before=e.hp;
-            hit(r,e,(damage+powerBonus(r,e,t))*(u[33]&&e.hp<e.maxHp*.5f?float(r.rankValue(33)):1.f),true);
+            hit(r,e,(damage+powerBonus(r,e,t))*(u[33]&&e.hp<e.maxHp*.5f?float(r.rankValue(33)):1.f),true,false,false,r.pilot==6?FrostHit:PowerHit);
             r.powerDamage+=lower(before,before-e.hp);
             if((k==1&&r.spec==2)||(k==5&&r.spec==1))ignite(r,e,higher(e.burn,4.f));
             if(k==0&&r.path==3&&e.type<15)e.vel=normal(center-e.p)*16;

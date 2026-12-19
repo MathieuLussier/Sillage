@@ -42,7 +42,9 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     const auto actor=sillage::probe::Minion(actingSeat,slot);
     if(pet.wait>pose.wait+.14f){pose.strike=1;if(sillage::probe::active)sillage::probe::Gesture(actor,5);}
     pose.wait=pet.wait;
-    const auto jade=hero.blessed>0?gold:ink(0x54ffbd,1.37f);
+    const bool teammate=viewSeat>=0&&actingSeat!=viewSeat;
+    const auto sigil=teammate?ink(viewPrefs.teamColor(actingSeat),1.4f):ink(0x54ffbd,1.37f);
+    const auto jade=hero.blessed>0?gold:sigil;
     const auto steel=ink(0x21404a),trim=ink(0xe0b36e);
     const auto ivory=ink(0xe0e5c3);
     // Match Reach0's authored 2.154 m crown and 0.985 m hip. The same
@@ -94,12 +96,25 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     const auto pelvis=p+hinge+up*bob+right*(rock*.048);
     const auto origin=pelvis-spine.RotateVector(hinge);
     auto socket=[&](FVector point){return origin+spine.RotateVector(point*scale);};
-    const auto dye=ink(0xc3ffe9,1.21f),shade=ink(0x051811);
+    const auto dye=teammate?ink(0xbcd8e3,.65f+.45f*viewPrefs.allyGain()):ink(0xc3ffe9,1.21f);
+    const auto shade=teammate?sigil*.08f:ink(0x051811);
+    const auto eye=Camera*.01-pt(viewHero);
+    pose.occluded=teammate&&!closeup&&sail::Readability::coversPlayer(
+        pet.p.x-viewHero.x,pet.p.y-viewHero.y,float(eye.X),float(eye.Y),float(eye.Z),pose.occluded);
     Show(Disc,p+up*.021,FVector(.58,.4,1),ink(0x162228),black,spin(pose.yaw));
-    Show(Ring,p+up*.08,.61,jade*.69f);
+    Show(Ring,p+up*.08,.61,sigil*.69f);
+    if(teammate)Show(Arc,p+up*.096,.56,sigil*.78f,black,spin(90*actingSeat));
     FMovingCast::FInput act;
     act.attack=pose.strike;act.prepare=wind;act.reset=reset;
-    if(castRig->Draw(FMovingCast::Foe,actor,p,pose.yaw,scale,dye,shade,act)){
+    act.poseOnly=pose.occluded;
+    const bool animated=castRig->Draw(FMovingCast::Foe,actor,p,pose.yaw,scale,dye,shade,act);
+    if(pose.occluded){
+        // A ground sigil reveals the owner's position without hiding the viewer.
+        Show(WardenMask,p+up*.21,.3,sigil,black,spin(pose.yaw));
+        if(hero.blessed>0)Show(Arc,p+up*.102,.74,gold);
+        return;
+    }
+    if(animated){
         if(castRig->pose.landed&&speed>.83f)cueAt(82,p,9,1.f,mix*.91f);
         const FQuat root=spin(pose.yaw).Quaternion();
         auto socketAt=[&](FName name,FVector point){

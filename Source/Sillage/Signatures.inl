@@ -99,7 +99,7 @@ void signatureStep(Run& r){
             auto& e=r.enemies[j];
             if(e.uid!=w.uid||e.hp<=0)continue;
             const float before=e.hp;
-            hit(r,e,.5f*w.stacks*r.art(4),false,false,true);
+            hit(r,e,.5f*w.stacks*r.art(4),false,false,true,WoundHit);
             if(e.hp<before){
                 emit(r,Spark,e.p,.65f);
                 if(!drained&&design(r.gear.pieces[0])==3){

@@ -219,7 +219,7 @@ void Team::rescue(int mask){
         patient.dead=false;patient.hp=patient.maxHp*.4f;patient.invuln=2;
         patient.power.ticks=0;patient.dashCD=0;
         ++scores[helper].rescues;scores[helper].heals+=patient.hp;
-        emit(world,Heal,patient.p,patient.hp,{},{0,-11});
+        emit(world,Heal,patient.p,patient.hp,{},{0,-11},i,helper);
         mark={};
     }
 }

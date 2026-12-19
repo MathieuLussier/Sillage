@@ -76,13 +76,25 @@ inline bool hasCardSource(const Run& hero,int id,int allies){
 }
 // Shared by the fixed-step simulation, transport, world and HUD. No save layout changes.
 constexpr int fxRank(int k){
-    return k==ShardGain?1:k==BoneBurst?5:k==PowerCast||k==Major?4:
+    return k==Supplement?0:k==ShardGain?1:k==BoneBurst?5:k==PowerCast||k==Major?4:
         k==PowerWave||k==Dash||k==Hurt||k==PetEnd||k==EmberPulse||k>=SteamBurst?3:
         k==Chain||k==PetStrike||k==Detonate?2:k==Impact||k==Critical||k==Spark?0:1;
 }
 inline void queueFx(Fx* list,int& used,const Fx& f){
+    // The network and render queues span multiple simulation ticks. Combine
+    // the same owner's tiny ticks only WITHIN that unsent window, never
+    // across already-numbered snapshots. Keep room for gestures and warnings.
+    if(f.kind==Supplement&&f.family!=ShieldGain&&f.b.y>0){
+        for(int j=used-1;j>=0;--j){
+            Fx& prev=list[j];
+            if(prev.kind==Supplement&&prev.family==f.family&&prev.owner==f.owner&&prev.b.y==f.b.y){
+                prev.value+=f.value;prev.p=f.p;return;
+            }
+        }
+        if(used>=MaxFx-32)return;
+    }
     if(used<MaxFx){list[used++]=f;return;}
-    const int rank=fxRank(f.kind);
+    const int rank=f.kind==Supplement&&f.family==ShieldGain?2:fxRank(f.kind);
     if(!rank)return;
     int lowest=rank,at=-1;
     for(int j=0;j<used&&lowest;++j){

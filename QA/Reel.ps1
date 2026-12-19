@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha17\Windows',
+    [string]$Root='Livraison\ActI-Alpha18\Windows',
     [ValidateSet('Watch','Steps','Places','Performance')][string]$Mode='Watch',
     [ValidateSet('en','fr')][string]$Lang='fr',
     [switch]$UHD
@@ -10,8 +10,8 @@ $PSNativeCommandUseErrorActionPreference=$true
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 $windows=(Resolve-Path -LiteralPath $Root).Path
 $folder="$env:LOCALAPPDATA\Sillage\Saved\BancEssai\ActReel"
-$dest="Local/Reel-$Mode.mp4"
-[void](New-Item -Type Directory -Force Local)
+$dest="Local/A18/Reel-$Mode.mp4"
+[void](New-Item -Type Directory -Force Local/A18)
 $log="$folder\run.log"
 $count=if(Test-Path -LiteralPath $log){@(Get-Content -LiteralPath $log).Count}else{0}
 if($UHD -and $Mode -ne 'Performance'){throw 'Use -UHD with -Mode Performance'}

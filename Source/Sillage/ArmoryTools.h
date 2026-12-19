@@ -1,5 +1,6 @@
 #pragma once
 #include "Flight.h"
+#include "OfferReadouts.h"
 
 namespace flight {
 // Optional per-profile presets. Keep the canonical 27-bit trees, including the

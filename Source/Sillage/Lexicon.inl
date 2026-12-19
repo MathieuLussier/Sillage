@@ -6,9 +6,11 @@ float tipX=0,tipY=0;
 FString tipName,tipLine;
 const flight::Run* tipRun=nullptr;
 int runeOf(const FString& source)const{
-    const FString w=source.ToLower();
+    FString w=source.ToLower();
+    while(!w.IsEmpty()&&FCString::Strchr(TEXT(".,;:?!)]»"),w[w.Len()-1]))w.LeftChopInline(1);
+    while(!w.IsEmpty()&&FCString::Strchr(TEXT("([«"),w[0]))w.RightChopInline(1);
     auto root=[&](const TCHAR* part){return w.Contains(part,ESearchCase::CaseSensitive);};
-    if(root(TEXT("brûl"))||root(TEXT("burn"))||root(TEXT("ignit"))||root(TEXT("embras"))||w==TEXT("feu")||w==TEXT("fire."))return Flame;
+    if(root(TEXT("brûl"))||root(TEXT("burn"))||root(TEXT("ignit"))||root(TEXT("embras"))||w==TEXT("feu")||w==TEXT("fire"))return Flame;
     if(root(TEXT("givr"))||root(TEXT("chill"))||root(TEXT("gelé"))||root(TEXT("gèl"))||root(TEXT("glac"))||root(TEXT("frozen")))return Frost;
     if(root(TEXT("marqu"))||(root(TEXT("mark"))&&!root(TEXT("marker"))&&!root(TEXT("market"))))return Brand;
     if(root(TEXT("éclair"))||root(TEXT("foudre"))||root(TEXT("lightning")))return StormBolt;
@@ -19,7 +21,7 @@ int runeOf(const FString& source)const{
     if(root(TEXT("blink"))||root(TEXT("traversée"))||root(TEXT("téléport"))||root(TEXT("saut")))return BlinkSign;
     if(root(TEXT("esquive"))||root(TEXT("dodg")))return Roll;
     if(root(TEXT("recharge"))||root(TEXT("cooldown")))return Recovery;
-    if(root(TEXT("skelet"))||root(TEXT("squelet"))||root(TEXT("ossuai"))||root(TEXT("ossuar")))return LegionSign;
+    if(root(TEXT("skelet"))||root(TEXT("squelet"))||root(TEXT("ossuai"))||root(TEXT("ossuar"))||root(TEXT("serviteur"))||root(TEXT("servant")))return LegionSign;
     if(root(TEXT("silenc")))return Silenced;
     if((root(TEXT("heal"))&&!root(TEXT("health")))||root(TEXT("soin"))||root(TEXT("soign"))||w==TEXT("hp")||w==TEXT("pv"))return Life;
     if(w==TEXT("shift")||w==TEXT("maj"))return TechniqueSign;
@@ -32,7 +34,13 @@ int terms(const FString& text)const{
     return bits;
 }
 int cardTerms(int id)const{
-    if(id>=flight::NPerks)return terms(rankEffect(id));
+    if(flight::classArt(id)){
+        const int art=id-flight::NPerks;
+        const int trigger=flight::artAction(r.pilot,art);
+        const int key=trigger=='D'?Roll:trigger=='P'?Spell:trigger=='S'?TechniqueSign:0;
+        return terms(rankEffect(id))|key;
+    }
+    if(id>=flight::ArtEnd)return terms(rankEffect(id));
     // Use the actual card id even if a translated synonym is used.
     static constexpr int masks[]={
         0,0,0,0,0,Flame,Frost,StormBolt|Precision,Precision,Brand|Precision,
@@ -120,7 +128,7 @@ FString runeText(int t,const flight::Run& a,int id=-1,int next=0)const{
     case StormBolt:return id==38?lang(TEXT("Only your own lightning triggers Conductor. Try Thunderstorm."),TEXT("Seuls vos éclairs activent Conducteur. Essayez Orage.")):
         lang(TEXT("Jumps up to 15 m from each hit. Conductor adds Burn and Mark."),TEXT("Rebondit sur 15 m par impact. Conducteur ajoute Brûlure et Marque."));
     case Guard:return a.pending==9?lang(TEXT("Your oath prevents all shield gain."),TEXT("Votre serment empêche de gagner du bouclier.")):
-        lang(TEXT("Absorbs incoming damage before you lose HP. Cap 60, or 70 with Deep Reserve."),TEXT("Absorbe les dégâts avant vos PV. Plafond de 60 ou 70 avec Réserve profonde."));
+        FString(lang(TEXT("Absorbs damage before HP. Current cap "),TEXT("Absorbe les dégâts avant les PV. Plafond actuel ")))+num(int(a.shieldCap()))+TEXT(".");
     case HasteSign:return lang(TEXT("+65% attack speed while active. Reapplying it renews the timer. It does not speed up movement or cooldowns."),TEXT("+65 % de cadence. Une nouvelle application renouvelle la durée. Aucun effet sur la marche ou les recharges."));
     case ShrineSign:return FString(lang(TEXT("Touch the gold crystal for 4 base shards and up to "),TEXT("Touchez le cristal doré pour 4 éclats de base et jusqu’à ")))+num(rank(49)?15:9)+lang(TEXT(" HP. One use for the party."),TEXT(" PV. Un usage pour le groupe."));
     case Precision:return FString(lang(TEXT("Shots ×2.1, melee ×2. Auto "),TEXT("Tirs ×2,1, mêlée ×2. Auto ")))+measure(100*flight::critChance(a,false))+lang(TEXT("%  •  Manual "),TEXT(" %  •  Manuel "))+measure(100*flight::critChance(a,true))+TEXT("%");
@@ -142,6 +150,7 @@ FString runeText(int t,const flight::Run& a,int id=-1,int next=0)const{
 }
 // A keyword and its miniature carry the same shape on every screen.
 void illuminated(const FString& row,float x,float y,float size,float fit,Color co,float align){
+    size*=u.access.textScale();
     const float original=width(row,size);
     const float sz=original>fit?size*fit/original:size;
     float left=x-FMath::Min(fit,original)*align;
@@ -152,7 +161,7 @@ void illuminated(const FString& row,float x,float y,float size,float fit,Color c
         const int end=start+word.Len();
         float w=width(word,sz);
         if(t&&over(left,y-sz*.55f,w,sz*1.13f))wordFocus=t;
-        label(word,left,y,sz,t?runeTone(t):co);
+        label(word,left,y,sz,t?runeTone(t):co,0,0,false,false);
         if(t)box(left,y+sz*.5f,w,wordFocus==t?2.f:1.f,opacity(runeTone(t),wordFocus==t?1.f:.44f));
         start=end+1;if(start<row.Len())left=x-FMath::Min(fit,original)*align+width(row.Left(start),sz);
     }
@@ -161,6 +170,20 @@ void inspectArea(float x,float y,float w,float h,const FString& headingText,int 
     if(!over(x,y,w,h)||(!bits&&fact.IsEmpty()))return;
     trim(x+2,y+2,w-4,h-4,jade,21);
     tipBits=bits;tipX=x+w*.5f;tipY=y+h*.5f;tipName=headingText;tipLine=fact;tipRun=active;
+}
+// Local inspection never changes a selected card or sends network input.
+// Return to the full panel after the last term. Moving the mouse always
+// hands navigation back to the pointer.
+int focusRune(int context,int bits,bool activate=false){
+    if(age==0||u.lookupCard!=context||(moved&&!activate)||dx||dy||!(bits&u.lookupRune)){
+        u.lookupRune=0;u.lookupCard=context;
+    }
+    if(activate||u.key==EKeys::F||u.key==EKeys::Gamepad_RightShoulder){
+        int t=u.lookupRune?u.lookupRune*2:1;
+        while(t<=LastRune&&!(bits&t))t*=2;
+        u.lookupRune=t<=LastRune?t:0;
+    }
+    return u.lookupRune?u.lookupRune:(wordFocus&bits);
 }
 void showNotes(){
     if(tipName.IsEmpty())return;
@@ -175,12 +198,12 @@ void showNotes(){
     tablet(x,y,w,h,hex(0x0b1520),brass);
     fade(x+11,y+4,w-22,47,azure,deep);diamond(x+27,y+27,5,jade);
     label(tipName,x+47,y+27,25,gilding,0,w-67);
-    if(!tipLine.IsEmpty())paragraph(tipLine,x+23,y+73,20,w-46,pearl);
+    if(!tipLine.IsEmpty())cardParagraph(tipLine,x+23,y+73,20,w-46,67,pearl,0,false);
     int j=0;
     for(int t=1;t<=LastRune&&j<count;t*=2)if(bits&t){
         float yy=y+head+109*j++;
         box(x+22,yy,w-44,1,steel);runeIcon(t,x+32,yy+21);
         label(runeName(t),x+55,yy+21,23,runeTone(t));
-        paragraph(runeText(t,a),x+23,yy+50,20,w-46,pearl);
+        cardParagraph(runeText(t,a),x+23,yy+50,20,w-46,56,pearl,0,false);
     }
 }

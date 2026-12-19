@@ -99,7 +99,7 @@ static void match(int hero,int size,int seedIndex,int variant){
         if(!alive)break;
         if(size>1)party.tick(3);
         if(!guardian&&(w.act.started&16))guardian=frame;
-        for(int k=0;k<w.nFx;++k)fuses+=w.fx[k].kind>=SteamBurst;
+        for(int k=0;k<w.nFx;++k)fuses+=w.fx[k].kind>=SteamBurst&&w.fx[k].kind<=SoulFire;
     }
     const auto& j=info[0];
     const auto& h=size==1?view:party.heroes[0];

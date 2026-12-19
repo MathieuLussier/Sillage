@@ -346,6 +346,7 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
     }
     if(input.dodge>.05f||input.rise>=0||input.death>=0||input.flying)for(auto& f:state.pins)f={};
     Support(state,input,p,yaw,scale,rate,uid);
+    if(input.poseOnly)return true; // Continue foot locks behind a local occlusion marker.
     auto& b=model.batch;
     const FQuat rot=FRotator(0,yaw,0).Quaternion();
     b.Poses.Emplace(rot,p*100,FVector(scale));

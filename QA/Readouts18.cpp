@@ -1,0 +1,80 @@
+#include "Flight.cpp"
+#include "OfferReadouts.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+using namespace flight;
+
+int main(){
+    static Run preview;
+    int projected=0,observed=0;
+    for(int hero=0;hero<NPilots;++hero){
+        startTrained(preview,{},1,hero);
+        assert(preview.pilot==hero);
+        for(int art=0;art<ClassCards;++art){
+            const int id=NPerks+art;
+            const auto& card=Arts[hero][art];
+            assert(artAction(hero,art)&&std::strstr(card.card.desc,"{n}"));
+            assert(card.card.name[0]&&int(artMeasure(hero,art))<=int(ArtMeasure::Servants));
+            int last=0;
+            for(int rank=1;rank<=cardCap(id);++rank){
+                preview.artRank(art)=uint8_t(rank);
+                assert(preview.stack(id)==rank&&preview.art(art)==card.amount[rank-1]);
+                assert(preview.art(art)>last);
+                last=preview.art(art);
+                ++observed;
+            }
+            preview.artRank(art)=0;
+        }
+        assert(powerRarity(Normal,NPerks+1)==1);
+        assert(artMeasure(5,0)==ArtMeasure::Shield);
+        assert(artMeasure(2,3)==ArtMeasure::Arrows);
+        for(int slot=0;slot<Slots;++slot)for(int model=1;model<=designsFor(slot);++model){
+            for(int tier=0;tier<5;++tier){
+                Collection book{};
+                const int id=gearIndex(slot,model);
+                const int amount=3+tier*4;
+                const auto piece=packGear(model,amount);
+                assert(gearSlotOf(id)==slot&&gearHouseOf(id)==model);
+                assert(book.rack.deposit(id,piece)==0);
+                preview.gear=book.worn();
+                auto delta=equipmentSwap(preview,slot,piece);
+                assert(!preview.gear.pieces[slot]);
+                assert(delta.after.families[family(model)-1]==1);
+                assert((delta.after.value(slot)-delta.before.value(slot))*(slot==5?-1:1)>0);
+                assert(book.rack.move(0,160+slot));
+                preview.gear=book.worn();
+                auto actual=EquipmentReading::capture(preview);
+                for(int k=0;k<Slots;++k)assert(actual.value(k)==delta.after.value(k));
+                auto remove=equipmentSwap(preview,slot,0);
+                assert(preview.gear.pieces[slot]==piece);
+                assert(remove.after.value(slot)==delta.before.value(slot));
+                ++projected;
+            }
+        }
+        // The outgoing item breaks Ember's 4-piece effect, while the new
+        // item triggers Bastion's 2-piece and changes damage resistance.
+        preview.gear={};
+        for(int i=0;i<4;++i)preview.gear.pieces[i]=packGear(1,12);
+        preview.gear.pieces[5]=packGear(6,22);
+        const auto change=equipmentSwap(preview,2,packGear(2,11));
+        assert(change.threshold(1)==-4&&change.threshold(2)==2&&change.threshold(3)==0);
+        assert(change.after.resist>change.before.resist);
+        const auto same=equipmentSwap(preview,2,packGear(5,19));
+        assert(same.threshold(1)==0&&same.after.resist>same.before.resist);
+        // The extended amulet (house 4) contributes to the Eclipse set.
+        preview.gear={};
+        preview.gear.pieces[3]=packGear(3,8);
+        const auto special=equipmentSwap(preview,5,packGear(4,22));
+        assert(special.threshold(3)==2&&special.after.cooldown<special.before.cooldown*.78f);
+    }
+    for(int id=0;id<NPerks;++id){
+        for(int rank=1;rank<=cardCap(id);++rank){
+            preview.perks[id]=rank;
+            assert(preview.stack(id)==rank&&preview.rankValue(id)==rankValue(id,rank)&&rankValue(id,rank)>0);
+            ++observed;
+        }
+    }
+    assert(cardCap(DeepReserve)==1&&cardCap(QuickReprieve)==1);
+    std::printf("PASS %d rank values, 2 single-use tools, %d gear previews + removals, double set transitions\n",observed,projected);
+}

@@ -11,7 +11,7 @@ void wardCircle(Run& r,float shield,float hp){
             float gain=lower(hp,h.maxHp-h.hp);
             h.hp+=gain;
             group->scores[group->current].heals+=gain;
-            emit(r,Heal,h.p,gain);
+            emit(r,Heal,h.p,gain,{},{},i);
         }
     }
 }

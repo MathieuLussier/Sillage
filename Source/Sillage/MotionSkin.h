@@ -47,7 +47,7 @@ struct FMovingCast {
     };
     struct FInput {
         float prepare=0,attack=0,cast=0,skill=0,dodge=0,hit=0,guard=0,rise=-1,death=-1,cycle=-1;
-        bool flying=false,reset=false,spell=false;
+        bool flying=false,reset=false,spell=false,poseOnly=false;
         FLinearColor weapon=FLinearColor::Transparent;
     };
     struct FPose {

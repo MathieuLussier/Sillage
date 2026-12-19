@@ -175,8 +175,19 @@ struct FOrchestre
         Voices.Add({id,sample,0,pitch*drift,scalar*gain,FMath::Clamp(pan,-.7f,.7f),0,0,rounding});
         if(sillage::probe::active)sillage::probe::Sound(id);
     }
-    void Effect(const flight::Fx& event,const flight::Run& listener){
+    void Effect(const flight::Fx& event,const flight::Run& listener,int seat=0){
         const int kind=event.kind;
+        if(kind==flight::Supplement)return;
+        if(kind==flight::Hurt){
+            if(event.recipient<4&&int(event.recipient)!=seat)return;
+            // A lower split-glass accent on break. Absorption alone must
+            // not sound like a wound. Both events respect channel limits.
+            if(event.broken)Fire(43,.69f,.83f);
+            if(event.b.x==0&&event.b.y>0){
+                if(!event.broken)Fire(26,.76f,.53f);
+                return;
+            }
+        }
         // Currency flies from p to its recipient at b. Long-range kills
         // should still give the collector audible confirmation.
         const auto& source=kind==flight::ShardGain?event.b:event.p;
@@ -204,9 +215,15 @@ struct FOrchestre
         if(kind==flight::Alarm&&event.value==30)id=86;
         if(kind==flight::Major||(kind==flight::Pulse&&event.c.x>=15))id=87;
         if(kind==flight::ShardGain)id=88;
-        const bool other=kind==flight::Fire&&(dx*dx+dy*dy>1.35f||event.value!=listener.pilot);
+        const bool remote=event.owner<4?int(event.owner)!=seat:dx*dx+dy*dy>1.35f;
+        const bool other=kind==flight::Fire&&(remote||event.value!=listener.pilot);
         const bool partner=(kind==flight::PowerCast||(kind==flight::PowerWave&&event.c.y<0))
-                           &&(hero!=listener.pilot||dx*dx+dy*dy>1.35f);
+                           &&(hero!=listener.pilot||remote);
+        if((kind==flight::Impact||kind==flight::Critical||kind==flight::Heal||kind==flight::PetStrike)
+           &&event.owner<4&&remote&&int(event.recipient)!=seat){
+            if(Alert<=0&&id>=0)Fire(id,1,gain*.34f,dy/15);
+            return;
+        }
         if(id>=0)Fire(id,1,gain*(other?.56f:partner?.63f:danger?1.18f:1.f),dy/15);
     }
     // Apply one gain to the complete stereo mix, including ambience and menu sounds.
@@ -215,6 +232,7 @@ struct FOrchestre
         return int16(FMath::Clamp(sample,-32760.f,32760.f)*gain);
     }
 #include "FenSound.inl"
+    sail::BellVoice familiarVoice;
     float MasterGain=-1;
     void Step(const flight::Run& r,const sail::Settings& o,bool flying,bool paused,float dt,bool victory=false)
     {
@@ -344,6 +362,10 @@ struct FOrchestre
                 rr+=v.bodyR*level*(1+v.pan);
                 v.cursor+=v.pitch;
                 if((hush&&i>=127)||v.cursor>=lengths[v.sample]) Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
+            }
+            if(familiarVoice.cursor<sail::BellVoice::Length){
+                const float chirrup=familiarVoice.sample()*fx*Room;
+                l+=chirrup;rr+=chirrup;
             }
             // Ramp over at most 10 ms at 32 kHz to avoid a click on mute.
             MasterGain+=FMath::Clamp(target-MasterGain,-1.f/320,1.f/320);

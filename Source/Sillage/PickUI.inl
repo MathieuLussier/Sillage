@@ -46,13 +46,35 @@ FString cardLink(int id)const{
     if(other>=0)return FString(lang(TEXT("Pairs with "),TEXT("Se combine avec ")))+fr(Arts[r.pilot][other].card.name);
     return {};
 }
+FString artDescription(const flight::Run& hero,int index,int rank)const{
+    const auto& art=flight::Arts[hero.pilot][index];
+    const int value=art.amount[FMath::Clamp(rank,1,flight::MaxRank)-1];
+    if(hero.pilot==4&&index==0){
+        return FString(lang(TEXT("Convert "),TEXT("Convertissez ")))+num(value)+
+            lang(TEXT("% of excess healing to shield. Cap "),TEXT(" % du soin excédentaire en bouclier. Plafond "))+num(int(hero.shieldCap()))+TEXT(".");
+    }
+    FString text=fr(art.card.desc).Replace(TEXT("{n}"),*num(value));
+    if(hero.pilot==8&&index==5){
+        text.ReplaceInline(TEXT("squelette(s)"),value==1?TEXT("squelette"):TEXT("squelettes"));
+        text.ReplaceInline(TEXT("skeleton(s)"),value==1?TEXT("skeleton"):TEXT("skeletons"));
+    }else if(hero.pilot==8&&index==10){
+        if(value==1){
+            text.ReplaceInline(TEXT("1 serviteurs"),TEXT("1 serviteur"));
+            text.ReplaceInline(TEXT("1 minions"),TEXT("1 minion"));
+        }
+        text.ReplaceInline(TEXT("réduit le clic droit"),TEXT("réduit la recharge du pouvoir"));
+    }else if(hero.pilot==7&&index==9&&value==1){
+        text.ReplaceInline(TEXT("1 ombres"),TEXT("1 ombre"));
+        text.ReplaceInline(TEXT("1 shadows"),TEXT("1 shadow"));
+    }
+    return text;
+}
 FString rankEffect(int id,bool upgrading=false)const{
     if(id>=flight::ArtEnd)return fr(cardInfo(id).desc);
     if(flight::classArt(id)){
-        const auto& art=flight::Arts[r.pilot][id-flight::NPerks];
         int rank=FMath::Clamp(r.stack(id)+int(upgrading||u.page==Page::Draft),1,3);
-        FString effect=fr(art.card.desc).Replace(TEXT("{n}"),*num(art.amount[rank-1]));
-        if(!u.compareHand||!upgrading){
+        FString effect=artDescription(r,id-flight::NPerks,rank);
+        if(!u.compareHand||!upgrading||flight::timedHand(r)||u.page==Page::Draft){
             if(r.pilot==5&&id==flight::NPerks+1)effect+=lang(TEXT(" Within 7 m, each spent stack deals 25 damage in 4 m and marks for 3 s."),TEXT(" À 7 m du rival, 25 dégâts par cumul et Marque 3 s sur 4 m."));
             if(r.pilot==8&&id==flight::NPerks+1)effect+=lang(TEXT(" With no servants, recover 1 s of power cooldown per bone, up to 2 s."),TEXT(" Sans serviteur, récupérez 1 s de recharge du pouvoir par os, maximum 2 s."));
         }
@@ -60,7 +82,9 @@ FString rankEffect(int id,bool upgrading=false)const{
     }
     switch(id){
     case 0:return lang(TEXT("Extra shots fan out at 65% damage."),TEXT("Les tirs latéraux infligent 65 % des dégâts."));
+    case 1:return lang(TEXT("Each volley also fires behind you."),TEXT("À chaque salve, tirez aussi derrière vous."));
     case 2:return lang(TEXT("Shots pass through more enemies."),TEXT("Vos tirs traversent davantage d’ennemis."));
+    case 3:return lang(TEXT("After impact, shots turn toward a nearby enemy."),TEXT("Après un impact, les tirs repartent vers une cible proche."));
     case 4:return lang(TEXT("Your shots turn toward nearby enemies. Higher ranks turn faster."),TEXT("Vos tirs suivent les ennemis proches. Les rangs supérieurs accélèrent les virages."));
     case 5:return r.pilot==4?
         lang(TEXT("Your weapon and halo inflict Burn for 6 s. The damage multiplier applies to all your Burns."),TEXT("Votre arme et votre halo embrasent 6 s. Le multiplicateur renforce toutes vos brûlures.")):
@@ -81,13 +105,13 @@ FString rankEffect(int id,bool upgrading=false)const{
     case 19:return lang(TEXT("Dodge into enemy shots to reflect them with multiplied damage."),TEXT("Esquivez à travers les tirs ennemis pour les renvoyer en multipliant leurs dégâts."));
     case 20:return lang(TEXT("Dodge again sooner."),TEXT("Votre esquive se recharge plus vite."));
     case 21:return lang(TEXT("Dodge farther and stay invulnerable longer."),TEXT("L’esquive porte plus loin et prolonge votre invulnérabilité."));
-    case 22:return lang(TEXT("Dodging restores your shield."),TEXT("L’esquive recharge votre bouclier."));
+    case 22:return lang(TEXT("Gain shield each time you dodge."),TEXT("Gagnez du bouclier à chaque esquive."));
     case 23:return lang(TEXT("Attack 65% faster after you dodge."),TEXT("Après une esquive, attaquez 65 % plus vite."));
     case 24:return lang(TEXT("Each dodge shortens your power’s remaining cooldown."),TEXT("Chaque esquive réduit le temps de recharge restant du pouvoir."));
     case 25:return r.pilot==8?
         lang(TEXT("Skeletons reach farther and their explosions cover a larger area."),TEXT("Augmentez la portée des squelettes et le rayon de leurs explosions.")):
         lang(TEXT("Your power covers a wider area."),TEXT("Votre pouvoir couvre une zone plus large."));
-    case 26:return fr(flight::Powers[r.pilot].name)+lang(TEXT(" now restores HP on the first hit against each of up to 5 different enemies per cast."),TEXT(" vous rend des PV au premier impact sur chaque cible, jusqu’à 5 ennemis par lancement."));
+    case 26:return lang(TEXT("Your power restores HP on its first hit per target. Up to 5 targets per cast."),TEXT("Le pouvoir rend des PV au premier impact par cible. Maximum 5 cibles par lancement."));
     case 27:return lang(TEXT("Your power recharges faster."),TEXT("Votre pouvoir se recharge plus vite."));
     case 28:return lang(TEXT("Hit this many enemies with one power to reset dodge."),TEXT("Touchez ce nombre d’ennemis en un seul pouvoir pour réarmer l’esquive."));
     case 29:return lang(TEXT("Each shot intercepted by your power explodes within 2.3 m."),TEXT("Chaque tir intercepté par votre pouvoir explose sur 2,3 m."));
@@ -112,7 +136,8 @@ FString rankEffect(int id,bool upgrading=false)const{
     case 48:return lang(TEXT("Each shrine you collect grants shield and deals 85 damage within 8 m."),TEXT("Chaque autel collecté donne du bouclier et inflige 85 dégâts sur 8 m."));
     case 49:return lang(TEXT("Collect shrines from farther away. Each restores 15 HP instead of 9."),TEXT("Collectez les autels à distance. Chacun rend 15 PV au lieu de 9."));
     case 50:return lang(TEXT("When a beacon lights, gain shield."),TEXT("À chaque relais allumé, gagnez du bouclier."));
-    case 51:return lang(TEXT("Within 3.5 m of the edge, move 22% faster and gain attack speed."),TEXT("À moins de 3,5 m du bord, courez 22 % plus vite et gagnez en cadence."));
+    case 51:return r.act.active?lang(TEXT("Move 22% faster and gain attack speed away from the trail."),TEXT("Loin du sentier, courez 22 % plus vite et gagnez en cadence.")):
+        lang(TEXT("Within 3.5 m of the edge, move 22% faster and gain attack speed."),TEXT("À moins de 3,5 m du bord, courez 22 % plus vite et gagnez en cadence."));
     case 52:return lang(TEXT("Stand still to attack faster."),TEXT("Restez immobile pour attaquer plus vite."));
     case 53:return lang(TEXT("Below this health threshold, every attack is a critical hit."),TEXT("Sous ce seuil de vie, chaque attaque est critique."));
     case 54:return lang(TEXT("Restore HP now and each time you choose a shared upgrade or class art."),TEXT("Récupérez des PV maintenant et à chaque choix d’amélioration commune ou d’art de classe."));
@@ -124,18 +149,53 @@ FString rankEffect(int id,bool upgrading=false)const{
     default:return fr(flight::Perks[id].desc);
     }
 }
-FString rankLine(int id,int rank,bool next)const{
-    if(id>=flight::ArtEnd)return lang(TEXT("Once per run"),TEXT("Une fois par partie"));
-    if(flight::classArt(id)){
-        const auto& art=flight::Arts[r.pilot][id-flight::NPerks];
-        // The first amount is already in the effect sentence. Only repeat
-        // it on an upgrade, where the comparison adds information.
-        if(!rank&&next)return fr(flight::Pilots[r.pilot].name);
-        FString text=fr(flight::Pilots[r.pilot].name)+TEXT("    ");
-        if(rank)text+=num(art.amount[rank-1]);
-        if(next&&rank<3){if(rank)text+=TEXT(" → ");text+=num(art.amount[rank]);}
-        return text;
+// The quantity shown on the card and in the guide is the same one that
+// Run::art supplies to the simulation, including the eighth signature.
+FString artScale(int hero,int art,int current,bool next,FString* caption=nullptr)const{
+    const auto kind=flight::artMeasure(hero,art);
+    using Metric=flight::ArtMeasure;
+    const TCHAR* metricName=TEXT("");
+    const TCHAR* unit=TEXT("");
+    switch(kind){
+    case Metric::Damage:metricName=lang(TEXT("Damage"),TEXT("Dégâts"));break;
+    case Metric::Shield:metricName=lang(TEXT("Shield"),TEXT("Bouclier"));break;
+    case Metric::Bolts:metricName=lang(TEXT("Bolts"),TEXT("Éclairs"));break;
+    case Metric::Blades:metricName=lang(TEXT("Blades"),TEXT("Lames"));break;
+    case Metric::Percent:
+        metricName=hero==4&&art==0?lang(TEXT("Overheal converted"),TEXT("Sursoin converti")):
+            lang(TEXT("Bonus damage"),TEXT("Dégâts bonus"));
+        unit=TEXT("%");break;
+    case Metric::Duration:metricName=lang(TEXT("Duration"),TEXT("Durée"));unit=TEXT(" s");break;
+    case Metric::Recovery:metricName=lang(TEXT("Cooldown cut"),TEXT("Recharge réduite de"));unit=TEXT(" s");break;
+    case Metric::Range:metricName=lang(TEXT("Radius"),TEXT("Rayon"));unit=TEXT(" m");break;
+    case Metric::Arrows:metricName=lang(TEXT("Arrows"),TEXT("Flèches"));break;
+    case Metric::Targets:metricName=lang(TEXT("Targets"),TEXT("Cibles"));break;
+    case Metric::Shards:metricName=lang(TEXT("Shards"),TEXT("Éclats"));break;
+    case Metric::HitPoints:metricName=lang(TEXT("HP restored"),TEXT("PV rendus"));break;
+    case Metric::Rays:metricName=lang(TEXT("Rays"),TEXT("Rayons"));break;
+    case Metric::Axes:metricName=lang(TEXT("Axes"),TEXT("Haches"));break;
+    case Metric::Bleed:metricName=lang(TEXT("Bleed DPS"),TEXT("Dégâts/s de plaie"));break;
+    case Metric::Shades:metricName=lang(TEXT("Shades"),TEXT("Ombres"));break;
+    case Metric::Spirits:metricName=lang(TEXT("Spirits"),TEXT("Esprits"));break;
+    case Metric::Servants:metricName=lang(TEXT("Servants"),TEXT("Serviteurs"));break;
     }
+    const auto& definition=flight::Arts[hero][art];
+    FString result;
+    if(caption)*caption=metricName;
+    else result=FString(metricName)+TEXT("   ");
+    if(current>0)result+=num(definition.amount[current-1])+unit;
+    if(next&&current<flight::MaxRank){
+        if(current>0)result+=TEXT(" → ");
+        result+=num(definition.amount[current])+unit;
+    }
+    return result;
+}
+FString rankLine(int id,int rank,bool next,FString* caption=nullptr)const{
+    if(id>=flight::ArtEnd){
+        if(caption)*caption=lang(TEXT("Availability"),TEXT("Disponibilité"));
+        return lang(TEXT("Once per run"),TEXT("Une fois par partie"));
+    }
+    if(flight::classArt(id))return artScale(r.pilot,id-flight::NPerks,rank,next,caption);
     const TCHAR* metric[]={
         lang(TEXT("Side shots"),TEXT("Tirs latéraux")),
         lang(TEXT("Rear shots"),TEXT("Tirs arrière")),
@@ -203,7 +263,8 @@ FString rankLine(int id,int rank,bool next)const{
     else if(result.RemoveFromEnd(TEXT(" (s)")))unit=TEXT(" s");
     else if(result.RemoveFromEnd(TEXT(" (m)")))unit=TEXT(" m");
     else if(result.RemoveFromEnd(TEXT(" ×")))unit=TEXT("×");
-    result+=TEXT("   ");
+    if(caption){*caption=result;result.Reset();}
+    else result+=TEXT("   ");
     auto amount=[&](int n){
         int value=flight::rankValue(id,n);
         if(id==21||id==8)return measure(value*.01f);
@@ -216,6 +277,104 @@ FString rankLine(int id,int rank,bool next)const{
         result+=amount(rank+1)+unit;
     }
     return result;
+}
+// Give long localized text a height budget as well as a width budget.
+// y is the centre of the first line, matching paragraph and label.
+void cardParagraph(const FString& str,float x,float y,float size,float fit,float room,Color co,float align=0,bool rich=true){
+    TArray<FString> words;
+    str.ParseIntoArrayWS(words);
+    for(;size>14;size-=1){
+        int rows=1;
+        FString row;
+        for(const auto& word:words){
+            FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
+            if(!row.IsEmpty()&&width(next,size)>fit){row=word;++rows;}else row=next;
+        }
+        if(((rows-1)*1.22f+.64f)*size<=room)break;
+    }
+    paragraph(str,x,y,size,fit,co,align,rich);
+}
+// Primary cue names the actual input or condition. Keep the value and
+// the second quantity independent of translated punctuation and units.
+FString cardCue(int id)const{
+    using namespace flight;
+    const auto powerKey=bind(Power)+TEXT("   •   ")+fr(Powers[r.pilot].name);
+    const auto dodgeKey=bind(Dash)+TEXT("   •   ")+SKY_TEXT("Esquive");
+    const auto skillKey=shiftKey()+TEXT("   •   ")+fr(Skills[r.pilot].name);
+    const auto weaponHit=lang(TEXT("On a weapon hit"),TEXT("Quand votre arme touche"));
+    if(classArt(id)){
+        const int a=id-NPerks;
+        if(r.pilot==5&&!a)return lang(TEXT("Melee hit"),TEXT("Frappe de mêlée"));
+        if(r.pilot==5&&a==1)return lang(TEXT("Hit the same target within 2 s"),TEXT("Même cible dans les 2 s"));
+        if(r.pilot==3&&a==3)return lang(TEXT("When your lightning hits"),TEXT("À chaque éclair qui touche"));
+        if(r.pilot==2&&!a)return lang(TEXT("Projectile hit"),TEXT("Impact de projectile"));
+        if(r.pilot==2&&a==3)return lang(TEXT("On a kill"),TEXT("À l’élimination"));
+        if(r.pilot==4&&a==3)return lang(TEXT("While outside your halo or moving with Wandering Sun"),TEXT("Hors du halo ou en mouvement avec Soleil errant"));
+        if(r.pilot==8&&!a)return lang(TEXT("Walk over a bone"),TEXT("Marchez sur un os"));
+        if(r.pilot==8&&a==2)return lang(TEXT("When you raise skeletons"),TEXT("Quand vous levez des squelettes"));
+        if(r.pilot==0&&!a)return FString(lang(TEXT("Parry or press "),TEXT("Parez ou appuyez sur ")))+shiftKey();
+        if(r.pilot==0&&a==3)return lang(TEXT("Parry or strike with shield"),TEXT("Parez ou frappez sous bouclier"));
+        if(r.pilot==8&&a==4)return lang(TEXT("Projectile hit"),TEXT("Impact de projectile"));
+        switch(artAction(r.pilot,a)){
+        case 'D':return dodgeKey;
+        case 'S':return skillKey;
+        case 'P':return powerKey;
+        case 'H':return lang(TEXT("On healing"),TEXT("À chaque soin"));
+        case 'K':return lang(TEXT("On a kill"),TEXT("À chaque élimination"));
+        default:return weaponHit;
+        }
+    }
+    if((id>=15&&id<25)||id==57)return dodgeKey;
+    if((id>=25&&id<=34)||id==56)return powerKey;
+    switch(id){
+    case 7:case 9:return lang(TEXT("On a critical hit"),TEXT("Sur un coup critique"));
+    case 8:return lang(TEXT("On auto-attack"),TEXT("En attaque automatique"));
+    case 11:return lang(TEXT("First hit on each target"),TEXT("Premier coup sur chaque cible"));
+    case 35:case 36:return lang(TEXT("On a kill"),TEXT("À l’élimination"));
+    case 37:return weaponHit;
+    case 38:return lang(TEXT("When your lightning hits"),TEXT("À chaque éclair qui touche"));
+    case 39:return lang(TEXT("Your Burn"),TEXT("Votre Brûlure"));
+    case 40:case 41:case QuickReprieve:return lang(TEXT("On a kill"),TEXT("À chaque élimination"));
+    case 42:case 43:return lang(TEXT("When you take a hit"),TEXT("Quand vous encaissez un coup"));
+    case 44:return lang(TEXT("Defeat an elite"),TEXT("À la mort d’une élite"));
+    case 45:case 59:return lang(TEXT("Every second"),TEXT("Chaque seconde"));
+    case 46:return lang(TEXT("Every second"),TEXT("Chaque seconde"));
+    case 48:case 49:return lang(TEXT("Collect a shrine"),TEXT("À la collecte d’un autel"));
+    case 50:return lang(TEXT("Activate a beacon"),TEXT("À l’activation d’un relais"));
+    case 51:return r.act.active?lang(TEXT("Off the trail"),TEXT("Hors du sentier")):lang(TEXT("Within 3.5 m of the edge"),TEXT("À moins de 3,5 m du bord"));
+    case 52:return lang(TEXT("While standing still"),TEXT("Quand vous êtes immobile"));
+    case 53:return lang(TEXT("At low HP"),TEXT("Quand vos PV sont bas"));
+    case 54:return lang(TEXT("On choosing an upgrade"),TEXT("Quand vous choisissez un bonus"));
+    case 58:return lang(TEXT("On a lethal hit"),TEXT("Sur un coup fatal"));
+    case 47:case DeepReserve:return lang(TEXT("Immediately"),TEXT("Dès la confirmation"));
+    default:return id==5||id==6?FString(weaponHit):FString(lang(TEXT("Weapon attacks"),TEXT("Attaques de l’arme")));
+    }
+}
+FString cardCondition(int id)const{
+    if(flight::classArt(id)){
+        const int a=id-flight::NPerks;
+        if(r.pilot==5&&a==0)return lang(TEXT("Below 50% HP"),TEXT("Moins de 50 % de PV"));
+        if(r.pilot==5&&a==4)return lang(TEXT("Target below half HP"),TEXT("Cible sous 50 % de PV"));
+        if(r.pilot==2&&a==0)return lang(TEXT("More than 7 m away"),TEXT("À plus de 7 m"));
+        if(r.pilot==2&&(a==3||a==5))return lang(TEXT("Marked target"),TEXT("Cible marquée"));
+        if(r.pilot==1&&a==4)return lang(TEXT("Mark or Chill"),TEXT("Marque ou Givre"));
+        if(r.pilot==0&&a==4)return lang(TEXT("Shield above zero"),TEXT("Bouclier actif"));
+        if(r.pilot==4&&a==0)return lang(TEXT("Excess healing"),TEXT("Soins excédentaires"));
+        if(r.pilot==6&&a==4)return lang(TEXT("Chilled target"),TEXT("Cible givrée"));
+        if(r.pilot==8&&a==4)return lang(TEXT("Active servants"),TEXT("Serviteurs actifs"));
+        if(r.pilot==8&&a==1)return lang(TEXT("Bones on the ground"),TEXT("Os au sol"));
+        if(r.pilot==7&&a==2)return lang(TEXT("Marked targets"),TEXT("Cibles marquées"));
+        if(r.pilot==6&&a==2)return lang(TEXT("Chilled targets"),TEXT("Cibles givrées"));
+        return {};
+    }
+    if(id==12)return lang(TEXT("Ordinary enemies"),TEXT("Ennemis ordinaires"));
+    if(id==33)return lang(TEXT("Target below half HP"),TEXT("Cible sous 50 % de PV"));
+    if(id==35)return lang(TEXT("Burning target"),TEXT("Cible en feu"));
+    if(id==36)return lang(TEXT("Chilled target"),TEXT("Cible givrée"));
+    if(id==37)return lang(TEXT("Burn and Chill"),TEXT("Brûlure et Givre"));
+    if(id==39)return lang(TEXT("Marked target"),TEXT("Cible marquée"));
+    if(id==46)return lang(TEXT("Below 35% HP"),TEXT("Moins de 35 % de PV"));
+    return {};
 }
 bool tabFree()const{
     for(int i=0;i<BindCount;++i)if(s.key(i)==EKeys::Tab)return false;
@@ -384,7 +543,7 @@ void pendingPick(){
                     picked==i?jade:rarityColor(tier),1,111);
                 box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
                 label(FString(kind)+TEXT("   /   ")+rarity(tier),tx+20,ty+64,18,rarityColor(tier),0,widthPanel-40);
-                paragraph(namedAction(passive?passiveEffect(id):fr(card.desc)),tx+20,ty+84,20,widthPanel-40,pearl,0,true);
+                cardParagraph(namedAction(passive?passiveEffect(id):fr(card.desc)),tx+20,ty+84,20,widthPanel-40,52,pearl);
                 continue;
             }
             label(picked==i?FString(lang(TEXT("Selected"),TEXT("Sélection"))):num(r.stack(id)+1)+TEXT(" / ")+num(flight::cardCap(id)),right-21,ty+28,21,picked==i?jade:pearl,1,111);
@@ -393,7 +552,7 @@ void pendingPick(){
                 TEXT("  /  ")+rarity(flight::powerRarity(r.gift,id));
             label(tag,tx+20,ty+63,17,rarityColor(flight::powerRarity(r.gift,id)),0,222);
             label(rankLine(id,r.stack(id),true),right-18,ty+63,17,fog,1,244);
-            paragraph(namedAction(rankEffect(id,true)),tx+20,ty+84,20,widthPanel-40,pearl,0,true);
+            cardParagraph(namedAction(rankEffect(id,true)),tx+20,ty+84,20,widthPanel-40,52,pearl);
         }
     }else if(detail>=0){
         const int id=r.choice[detail];
@@ -474,17 +633,19 @@ void pendingPick(){
         if(u.lobby.playing)for(int i=0;i<4;++i)
             if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))partySources|=u.lobby.party[i].pose.elements;
         if(flight::canRedraw(r,partySources)){
-            const float x=left-246,y=cy-48;
-            const bool hot=over(x,y,232,68);
+            // Leave the central loot ribbon readable when a dungeon awards
+            // an item and an optional hand on the same frame.
+            const float x=left-208,y=cy-48;
+            const bool hot=over(x,y,194,68);
             u.pickHover|=hot;
-            tablet(x,y,232,68,opacity(ink,.97f),hot?jade:brass);
+            tablet(x,y,194,68,opacity(ink,.97f),hot?jade:brass);
             const FString hint=FString(lang(TEXT("Keep "),TEXT("Garder ")))+num(picked+1)+
                 lang(TEXT(" • Redraw two"),TEXT(" • Relancer 2"));
-            label(hint,x+116,y+21,21,hot?jade:gilding,.5f,210);
+            label(hint,x+97,y+21,19,hot?jade:gilding,.5f,176);
             bool freeKey=true;
             for(int i=0;i<BindCount;++i)if(s.key(i)==EKeys::R)freeKey=false;
             label((freeKey?FString(TEXT("[R]  ")):FString())+lang(TEXT("Once per run"),TEXT("Une fois par partie")),
-                x+116,y+47,17,pearl,.5f,211);
+                x+97,y+47,17,pearl,.5f,176);
             if((hot&&click&&elapsed>.16f)||(freeKey&&u.key==EKeys::R)){
                 u.redrawToken=flight::handNumber(r.act)+1;
                 request(Action::Choose,3+picked);return;
@@ -507,7 +668,8 @@ void councilDraft(){
     const int picked=preview();
     const bool valid=picked>=0&&picked<count;
     const bool done=confirmed();
-    const bool enabled=!c.stale&&c.secondsLeft>0;
+    const int seconds=c.playing?c.secondsLeft:u.soloSeconds;
+    const bool enabled=!c.playing||(!c.stale&&seconds>0);
     const float elapsed=u.time-u.offerAt;
     box(-x0,-y0,1600+2*x0,900+2*y0,opacity(ink,.84f));
     fade(-x0,0,1600+2*x0,900,opacity(ink,.05f),opacity(ink,.65f),true);
@@ -521,15 +683,20 @@ void councilDraft(){
     title(early?lang(TEXT("Choose your bonus"),TEXT("Choisissez votre bonus")):
         regular?SKY_TEXT("Choisissez un sort"):FString(kind),800,82,51,pearl,.5f,963);
     label(lang(TEXT("Combat paused"),TEXT("Combat en pause")),1395,55,21,jade,.5f,259);
-    label(c.stale?FString(lang(TEXT("Reconnecting…"),TEXT("Reconnexion…"))):num(c.secondsLeft)+TEXT(" s"),1395,88,28,c.secondsLeft<=8?ember:pearl,.5f,250);
+    label(c.playing&&c.stale?FString(lang(TEXT("Reconnecting…"),TEXT("Reconnexion…"))):num(seconds)+TEXT(" s"),1395,88,28,seconds<=8?ember:pearl,.5f,250);
     const int hotkey=digit(u.key);
+    if(!c.playing&&elapsed<.05f&&preview()<0)u.focus=0;
     auto left=[&](int slot){return 108.f+(3-count)*235.f+slot*470.f;};
-    if(dx||dy)focus((u.focus+count+dx+dy)%count);
+    const int padStep=int(u.key==EKeys::Gamepad_DPad_Right)-int(u.key==EKeys::Gamepad_DPad_Left);
+    const bool padPick=u.key==EKeys::Gamepad_FaceButton_Bottom;
+    const bool padClear=u.key==EKeys::Gamepad_FaceButton_Right;
+    if(enabled&&padClear&&valid){request(Action::PreviewCard,-1);return;}
+    if(dx||dy||padStep)focus((u.focus+count+dx+dy+padStep)%count);
     if(hotkey>0&&hotkey<=count)focus(hotkey-1);
     else if((moved||age==0)&&!dx&&!dy){
         for(int i=0;i<count;++i)if(over(left(i),132,444,443))focus(i);
     }
-    if(valid&&done&&!moved&&!dx&&!dy&&hotkey<1&&!over(108,130,1384,450))focus(picked);
+    if(valid&&done&&!moved&&!dx&&!dy&&!padStep&&hotkey<1&&!over(108,130,1384,450))focus(picked);
     const int active=FMath::Clamp(int(u.focus),0,count-1);
     for(int i=0;i<count;++i){
         const int id=r.choice[i],tier=flight::powerRarity(r.gift,id);
@@ -539,61 +706,100 @@ void councilDraft(){
         const auto info=namedAction(passive?passiveEffect(id):regular?rankEffect(id,true):fr(item.desc));
         const auto tone=rarityColor(tier);
         const auto edge=chosen?jade:hot?gilding:brass;
-        const float x=left(i),cx=x+222,y=142-(hot||chosen?9.f:0.f)+10*FMath::Exp(-age*16);
-        tablet(x,y,444,433,chosen?hex(0x183943):opacity(ink,.97f),edge);
+        const float lift=u.access.reducedMotion?0.f:10*FMath::Exp(-elapsed*16)-(hot||chosen?8.f:0.f);
+        const float x=left(i),cx=x+222,y=142+lift;
+        tablet(x,y,444,433,chosen?hex(0x183943):opacity(ink,.98f),edge);
         if(hot||chosen){
             trim(x+5,y+5,434,423,edge,29);
             box(x+22,y+3,400,chosen?4:2,edge);
             fade(x+8,y+8,428,210,opacity(edge,.1f),opacity(edge,0),true);
         }
         diamond(cx,y+433,5,edge);
-        diamond(x+43,y+46,20,opacity(edge,.2f));label(num(i+1),x+43,y+46,23,pearl,.5f);
-        label(regular?(art?FString(lang(TEXT("Class art"),TEXT("Art de classe"))):roleTag(id)):FString(kind),
-            x+417,y+31,19,gilding,1,134);
-        label(FString(rarity(tier)).ToUpper(),x+417,y+55,17,tone,1,121);
-        const int bits=regular?cardTerms(id):terms(info);
-        int k=0;
-        for(int t=1;t<=LastRune&&k<4;t*=2)if(bits&t){
-            const float tx=x+405-26*k++;
-            runeIcon(t,tx,y+82,.82f);
-            if(over(tx-12,y+68,24,28))wordFocus=t;
-        }
-        ring(cx,y+68,48,art?gilding:opacity(tone,.7f),art?6:36,0,1.7f);
-        ring(cx,y+68,43,opacity(tone,.4f),24,0,1);
-        if(art||(!regular&&!passive))weapon(cx,y+68,33,r.pilot,gilding);
-        else if(passive&&bits)runeIcon(bits&-bits,cx,y+68,2.f);
-        else emblem(cx,y+68,39,passive?100+id:id,chosen?gilding:tone);
         const int rank=regular?r.stack(id):0;
-        const auto lineRank=regular?(rank?num(rank)+TEXT(" → "):FString())+num(rank+1)+TEXT(" / ")+num(flight::cardCap(id)):
-            FString(lang(TEXT("This run only"),TEXT("Pour cette partie")));
-        label(lineRank,cx,y+139,21,rank?jade:gilding,.5f,338);
-        title(name,cx,y+176,Type::card,pearl,.5f,398);
-        flourish(cx,y+207,169,edge);
-        label(regular?rankLine(id,rank,true):fr(flight::Pilots[r.pilot].name),cx,y+232,21,jade,.5f,398);
-        float size=21;
-        TArray<FString> words;info.ParseIntoArrayWS(words);
-        for(;size>15;size-=.5f){
-            int rows=1;FString row;
-            for(const auto& word:words){
-                FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
-                if(!row.IsEmpty()&&width(next,size)>399){row=word;++rows;}else row=next;
+        const auto owner=art?fr(flight::Pilots[r.pilot].name)+TEXT("   /   ")+roleTag(id):regular?roleTag(id):FString(kind);
+        const int cap=regular?flight::cardCap(id):1;
+        const auto level=regular?FString(lang(TEXT("Rank "),TEXT("Rang ")))+num(rank+1)+lang(TEXT(" of "),TEXT(" sur "))+num(cap):
+            FString(lang(TEXT("This run"),TEXT("Cette partie")));
+        ring(x+56,y+56,35,art?gilding:opacity(tone,.7f),art?6:36,0,1.7f);
+        ring(x+56,y+56,30,opacity(tone,.4f),24,0,1);
+        const int bits=regular?cardTerms(id):terms(info);
+        if(art||(!regular&&!passive))weapon(x+56,y+56,23,r.pilot,gilding);
+        else if(passive&&bits)runeIcon(bits&-bits,x+56,y+56,1.6f);
+        else emblem(x+56,y+56,28,passive?100+id:id,chosen?gilding:tone);
+        label(owner,x+107,y+36,19,fog,0,262);
+        diamond(x+400,y+37,16,opacity(edge,.25f));label(num(i+1),x+400,y+37,21,pearl,.5f);
+        title(name,x+107,y+77,29,pearl,0,314);
+        auto field=[&](float ty,const FString& caption,const FString& value,Color tint){
+            label(caption,x+23,y+ty,19,fog,0,160);
+            label(value,x+421,y+ty,21,tint,1,230);
+            box(x+23,y+ty+21,398,1,opacity(steel,.87f));
+        };
+        if(regular){
+            const bool tenacity=art&&r.pilot==5&&id==flight::NPerks;
+            FString primaryName;
+            const auto primaryValue=rankLine(id,rank,true,&primaryName);
+            const auto condition=cardCondition(id);
+            const bool constrained=!condition.IsEmpty();
+            if(constrained)field(121,lang(TEXT("Condition"),TEXT("Condition")),condition,pearl);
+            field(constrained?163.f:121.f,lang(TEXT("Trigger"),TEXT("Déclencheur")),cardCue(id),pearl);
+            if(tenacity){
+                primaryName=lang(TEXT("Shield restored"),TEXT("Bouclier rendu"));
+                field(211,lang(TEXT("Cooldown"),TEXT("Délai")),TEXT("1 s"),pearl);
+            }else{
+                FString explanation=info;
+                if(art&&r.pilot==2&&id==flight::NPerks+3)explanation=lang(TEXT("Chill for 2 s in 3 m. Arrows deal 24 each. Cooldown 0.5 s."),
+                    TEXT("Givre 2 s sur 3 m. 24 dégâts par flèche. Délai 0,5 s."));
+                if(art&&r.pilot==8&&id==flight::NPerks+1)explanation=lang(TEXT("Bones explode in 4 m. No servants? Cut power cooldown by 1 s per bone, up to 2 s."),
+                    TEXT("Explosion sur 4 m. Sans serviteur, le pouvoir récupère 1 s par os, 2 s maximum."));
+                cardParagraph(explanation,x+23,y+(constrained?199:164),20,398,constrained?54:88,pearl);
+                box(x+23,y+256,398,1,steel);
             }
-            if((rows-1)*size*1.22f<=87)break;
+            field(278,primaryName,primaryValue,jade);
+        }else{
+            field(125,lang(TEXT("Hero"),TEXT("Héros")),fr(flight::Pilots[r.pilot].name),pearl);
+            cardParagraph(info,x+23,y+169,22,398,117,pearl);
+            box(x+23,y+299,398,1,steel);
         }
-        paragraph(info,cx,y+260,size,399,pearl,.5f,true);
-        if((hot&&!valid)||chosen)actionFace(x+70,y+367,304,47,chosen?(done?lang(TEXT("Confirmed"),TEXT("Confirmé")):
-            lang(TEXT("Deselect"),TEXT("Retirer"))):SKY_TEXT("Choisir"),true,chosen?jade:gilding);
-        if(enabled&&age>0&&((elapsed>.18f&&hit(x,y,444,433))||hotkey==i+1||
-            (hot&&u.key==EKeys::Enter&&!valid)))previewChoice(i);
+        for(int n=0;n<cap;++n){
+            const float at=x+27+n*14;
+            diamond(at,y+328,4.7f,n<=rank?jade:fog);
+            if(n>rank)diamond(at,y+328,3,ink);
+        }
+        label(level,x+33+cap*14,y+328,19,jade,0,123);
+        label(rarity(tier),x+421,y+328,19,tone,1,92);
+        int index=0;
+        for(int t=1;t<=LastRune&&index<4;t*=2)if(bits&t){
+            const float tx=x+304-26*index++;
+            runeIcon(t,tx,y+328,.82f);
+            if(over(tx-12,y+314,24,28))wordFocus=t;
+        }
+        const bool onButton=over(x+56,y+362,332,49);
+        const auto prompt=chosen?(done?lang(TEXT("Change pick"),TEXT("Modifier")):lang(TEXT("Confirm"),TEXT("Confirmer"))):
+            lang(TEXT("Select"),TEXT("Choisir"));
+        const auto keyHint=!chosen&&(!hot||valid)?num(i+1):FString(lang(TEXT("Enter"),TEXT("Entrée")));
+        actionFace(x+56,y+362,332,49,keyHint+TEXT("   ")+prompt,enabled&&(chosen||hot),chosen&&!done?jade:gilding);
+        if(!enabled||age<=0)continue;
+        if(chosen&&((elapsed>.18f&&click&&onButton)||(padPick&&hot))){
+            request(done?Action::PreviewCard:Action::Choose,i);
+            if(!c.playing)u.last=Page::Play;
+        }else if((elapsed>.18f&&hit(x,y,444,433))||hotkey==i+1||(hot&&((u.key==EKeys::Enter&&!valid)||padPick)))previewChoice(i);
     }
     if(!over(left(active),130,444,450))wordFocus=0;
     const int id=r.choice[active];
+    const int termsHere=regular?cardTerms(id):terms(passive?passiveEffect(id):fr(flight::offering(r,active).desc));
+    if(termsHere){
+        const float lexX=c.playing?1105.f:1064.f;
+        const bool hot=over(lexX,768,351,56);
+        wordFocus=focusRune(int(r.gift)*10000+r.pilot*100+id,termsHere,hot&&click);
+        actionFace(lexX,768,351,56,wordFocus?lang(TEXT("F    Next term"),TEXT("F    Terme suivant")):
+            lang(TEXT("F    Inspect terms"),TEXT("F    Voir les termes")),hot,jade);
+    }
     if(regular&&id<flight::ArtEnd)glossary(active);
     else{
         const auto& item=flight::offering(r,active);
         const auto name=passive?passiveName(id):fr(item.name);
         const auto info=namedAction(passive?passiveEffect(id):fr(item.desc));
-        const int bits=terms(info),term=(wordFocus&bits)?wordFocus:(bits&-bits);
+        const int bits=termsHere,term=(wordFocus&bits)?wordFocus:(bits&-bits);
         tablet(143,592,1314,163,opacity(ink,.98f),brass);
         diamond(166,619,6,jade);label(name,186,619,23,gilding,0,406);
         label(regular?cardLink(id):FString(kind),1428,619,21,jade,1,799);
@@ -604,7 +810,7 @@ void councilDraft(){
         }else paragraph(info,800,680,22,1208,pearl,.5f,true);
     }
     int allies=0;
-    for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i)))allies|=c.party[i].pose.elements;
+    if(c.playing)for(int i=0;i<4;++i)if(i!=c.seat&&(c.mask&(1<<i)))allies|=c.party[i].pose.elements;
     if(regular&&valid&&!done&&!flight::redrawn(r.act)&&flight::canRedraw(r,allies)){
         const bool hot=over(109,39,274,62);
         tablet(109,39,274,62,hot?azure:ink,hot?jade:brass);
@@ -620,12 +826,16 @@ void confirmBar(int count){
     auto& c=u.lobby;
     const bool valid=preview()>=0&&preview()<count&&(!c.playing||!r.act.active||(!c.stale&&c.secondsLeft>0));
     const bool done=confirmed();
-    const float ax=c.playing?1105:907;
-    const float ay=c.playing?768:784;
+    const float ax=c.playing?1105:r.act.active?1064:907;
+    const float ay=c.playing||r.act.active?768:784;
     const TCHAR* text=done?lang(TEXT("Enter    Change pick"),TEXT("Entrée    Modifier")):lang(TEXT("Enter    Confirm"),TEXT("Entrée    Confirmer"));
-    actionFace(ax,ay,351,56,text,valid,done?amber:jade);
-    if(!valid)box(ax,ay,351,56,opacity(ink,.45f));
-    if(valid&&age>0&&((r.act.active?u.key==EKeys::Enter:accept)||((!r.act.active||age>.18f)&&hit(ax,ay,351,56)))){
+    // Timed hands carry a single confirmation action on the selected
+    // card. The old footer remains only on historical arena drafts.
+    if(!r.act.active){
+        actionFace(ax,ay,351,56,text,valid,done?amber:jade);
+        if(!valid)box(ax,ay,351,56,opacity(ink,.45f));
+    }
+    if(valid&&age>0&&(r.act.active?u.key==EKeys::Enter:(accept||hit(ax,ay,351,56)))){
         request(done?Action::PreviewCard:Action::Choose,preview());
         if(!c.playing)u.last=Page::Play;
     }
@@ -658,6 +868,12 @@ void confirmBar(int count){
             lang(TEXT("1 / 2 / 3    Select   •   Automatic pick in"),TEXT("1 / 2 / 3    Sélectionner   •   Choix automatique dans"));
         label(FString(msg)+TEXT("   ")+num(c.secondsLeft)+TEXT(" s"),800,850,23,c.secondsLeft<=5?ember:amber,.5f,1200);
         box(420,875,760,3,deep);box(420,875,760.f*c.secondsLeft/flight::PickSeconds,3,jade);
+    }else if(r.act.active){
+        label(lang(TEXT("1 / 2 / 3   Select or clear    •    Esc   Hide"),TEXT("1 / 2 / 3   Choisir ou retirer    •    Échap   Masquer")),590,796,23,pearl,.5f,785);
+        const auto* message=valid?lang(TEXT("Your selection applies in "),TEXT("Votre sélection s’applique dans ")):
+            lang(TEXT("Automatic pick in "),TEXT("Choix automatique dans "));
+        label(FString(message)+num(u.soloSeconds)+TEXT(" s"),800,850,22,u.soloSeconds<=5?ember:amber,.5f,875);
+        box(420,875,760,3,deep);box(420,875,760.f*u.soloSeconds/flight::PickSeconds,3,jade);
     }else{
         label(lang(TEXT("1 / 2 / 3    Select or clear     •     Esc    Pause"),TEXT("1 / 2 / 3    Choisir ou retirer     •     Échap    Pause")),585,812,23,fog,.5f,610);
         if(esc)set(Page::Pause);

@@ -99,10 +99,16 @@ void ActReel(){
         StopQA();
     }
 }
+// Fixed-menu clicks are in the centered 1600 x 900 HUD artboard. The
+// minimap is pinned to the viewport and uses viewport coordinates instead.
+FVector2D TourPoint(double x,double y)const{
+    const double unit=FMath::Min(ui.output.X/1600.,ui.output.Y/900.);
+    return FVector2D(ui.output.X*.5+(x-800.)*unit,ui.output.Y*.5+(y-450.)*unit);
+}
 TUniquePtr<FVoyage> beforeArmoryTour;
 void ArmoryTour(int tick){
     auto press=[&](double x,double y){
-        ui.mouse=FVector2D(ui.output.X*x/1600.,ui.output.Y*y/900.);
+        ui.mouse=TourPoint(x,y);
         Key(EKeys::LeftMouseButton);
     };
     constexpr int dawn=1|flight::schoolBits(0,1);
@@ -175,8 +181,43 @@ void ArmoryTour(int tick){
         const auto serial=d.Serial;
         d=*beforeArmoryTour;d.Serial=serial;beforeArmoryTour.Reset();
         Check(Save(),TEXT("Restore isolated ActTour record"));
-        StopQA();
     }
+}
+void AccessTour(int tick){
+    if(tick==0){ui.page=Page::Home;ui.access={};ui.accessOpen=false;ui.noticeUntil=0;Key(EKeys::Gamepad_Special_Right);}
+    if(tick==1){
+        Check(ui.page==Page::Options&&ui.back==Page::Home,TEXT("Controller Menu opens settings from home"));
+        Shot(TEXT("settings-access"));Key(EKeys::I);
+    }
+    if(tick==2){
+        Check(ui.page==Page::Options&&ui.accessOpen&&ui.focus==0,TEXT("Readability opens at profile"));
+        Key(EKeys::Gamepad_DPad_Right);
+    }
+    if(tick==3){
+        Check(ui.access.profile()==2&&Book.LoadAccess().numbers==3,TEXT("Detailed preset persists on the next tick"));
+        // Shot captures this frame's DrawHUD. Change section before the shot,
+        // never alter the active setting while capturing its displayed value.
+        ui.access.contrast=1;ui.access.cursor=3;ui.access.palette=1;ui.access.text=2;
+        Shot(TEXT("settings-text"));Key(EKeys::Gamepad_RightShoulder);
+    }
+    if(tick==4){ui.access.text=1;Key(EKeys::Right);}
+    if(tick==5){
+        Check(ui.access.text==2&&Book.LoadAccess().palette==1,TEXT("Keyboard changes text and retains high contrast"));
+        Shot(TEXT("settings-effects"));Key(EKeys::Tab);
+    }
+    if(tick==6){
+        Check(ui.accessTab==2,TEXT("Display effects tab accessible"));
+        ui.access.guideSeen=7;ui.focus=7;Key(EKeys::Gamepad_FaceButton_Bottom);
+    }
+    if(tick==7){
+        Check(ui.access.guideSeen==0&&ui.access.guide&&!Book.LoadAccess().guideSeen,TEXT("Reset tips only"));
+        Key(EKeys::Escape);
+    }
+    if(tick==8){
+        Check(!ui.accessOpen&&ui.page==Page::Options,TEXT("Esc returns to options"));
+        ui.access={};ui.accessDirty=true;Key(EKeys::Escape);
+    }
+    if(tick==9)Check(ui.page==Page::Home&&Book.LoadAccess().profile()==1,TEXT("Exit readability through normal settings"));
 }
 void ActTour(){
     if(frame==3){
@@ -326,6 +367,29 @@ void ActTour(){
         Check(growing&&scattering,TEXT("Oracle crystal crown grows then splinters"));
     }
     if(frame==14)Shot(TEXT("home"));
+    if(frame==15){
+        auto sandbox=MakeUnique<FLedger>();
+        sandbox->Folder=Book.Folder / TEXT("ReadabilityQA");
+        IFileManager::Get().MakeDirectory(*sandbox->Folder,true);
+        sandbox->Data.networkPrefs=12;
+        const auto main=Book.LoadAccess();
+        auto original=main;
+        original.apply(2);original.dps=0;original.hud=2;original.cursor=3;original.guideSeen=15;
+        original.guideVolume=0;original.palette=2;original.allyNumbers=1;
+        Check(sandbox->SaveAccess(original),TEXT("Write interface settings to isolated folder"));
+        auto loaded=sandbox->LoadAccess();
+        Check(loaded.valid()&&loaded.numbers==3&&!loaded.dps&&loaded.hud==2&&loaded.cursor==3&&loaded.guideSeen==15&&
+            loaded.palette==2&&loaded.allyNumbers&&!loaded.guideVolume,TEXT("Interface reload is separate from old combined preference"));
+        auto untouched=Book.LoadAccess();
+        Check(FMemory::Memcmp(&untouched,&main,sizeof(main))==0,TEXT("Separate readability profiles"));
+        auto invalid=original;invalid.hud=3;
+        Check(!sandbox->SaveAccess(invalid)&&sandbox->LoadAccess().hud==2,TEXT("Reject invalid display preference without replacing last good file"));
+        TArray<uint8> payload;
+        const bool ok=FFileHelper::LoadFileToArray(payload,*sandbox->AccessPath())&&payload.Num()==int32(sizeof(FLedger::ReadabilityFile));
+        if(ok)payload[11]^=1;
+        Check(ok&&FFileHelper::SaveArrayToFile(payload,*sandbox->AccessPath())&&!sandbox->LoadAccess().numbers&&
+            !sandbox->LoadAccess().dps,TEXT("Damaged sidecar falls back to legacy hidden preference"));
+    }
     if(frame==16){
         ui.page=Page::Options;ui.focus=11;
         if(!(d.networkPrefs&8)){ui.index=3;Handle(Action::NetworkPref);}
@@ -361,16 +425,15 @@ void ActTour(){
     if(frame==57)r.p=flight::land(r.act).sites[1].p;
     if(frame==62)Shot(TEXT("relay"));
     if(frame==71)r.xp=r.need;
-    if(frame==73||frame==74||frame==75)ui.mouse=FVector2D(ui.output.X*.889,ui.output.Y*.7855);
+    if(frame==73||frame==74||frame==75)ui.mouse=TourPoint(336.,279.);
     if(frame==75){
-        Check(ui.pickHover&&ui.previewCard<0,TEXT("Hover without selecting"));
+        Check(ui.pickHover&&ui.previewCard<0&&ui.focus==0&&flight::timedHand(r),TEXT("Solo timed hand, hover without selecting"));
         Shot(TEXT("hover"));
     }
     if(frame==77)Key(EKeys::One);
     if(frame>=79&&frame<=82){
-        // The localized word wraps to the second line in French.
-        ui.mouse=d.Options.french?FVector2D(ui.output.X*(853./1280.),ui.output.Y*(490./720.)):
-            FVector2D(ui.output.X*(1135./1280.),ui.output.Y*(464./720.));
+        // The centered comparison shows the selected card's glossary under the hand.
+        ui.mouse=TourPoint(336.,414.);
     }
     if(frame==82)Shot(TEXT("shield-note"));
     if(frame==84){
@@ -517,8 +580,19 @@ void ActTour(){
             auto item=flight::actPiece(38,k,0,dest,0,2);
             ui.collection.rack.deposit(dest,item);ui.collection.rack.deposit(dest,item);
         }
+        // One swap loses Ember's two-piece bonus and grants Bastion's.
+        // Reserve the capture for a real, non-empty comparison in both locales.
+        auto& rack=ui.collection.rack;
+        rack.worn[0]=1;rack.worn[1]=1;rack.worn[2]=2;
+        rack.piece(0)=uint16(1|(8<<6)|(1<<4));
+        rack.piece(3)=uint16(1|(7<<6)|(1<<4));
+        rack.piece(7)=uint16(2|(8<<6)|(1<<4));
+        rack.cellAt(0)={uint16(2|(14<<6)|(2<<4)),1};
     }
-    if(frame==760)Shot(TEXT("vault"));
+    if(frame==760){
+        Check(ui.collection.rack.at(160).index==0&&ui.collection.rack.at(0).index==1,TEXT("Gear preview preserves both items"));
+        Shot(TEXT("vault"));
+    }
     if(frame==761){
         ui.vaultTab=0;ui.selectedItem=165;ui.collection.rack.worn[5]=4;
         ui.collection.rack.receive(flight::Reliquary,uint16(4|(11<<6)|(2<<4)));
@@ -539,7 +613,12 @@ void ActTour(){
     }
     if(frame==773)Key(EKeys::Two);
     if(frame==774){ui.compareHand=true;r.choice[2]=flight::QuickReprieve;}
-    if(frame==777)Shot(TEXT("shared"));
+    if(frame==775)Key(EKeys::F);
+    if(frame==777){
+        Check(ui.lookupRune!=0&&ui.glossaryMask==ui.lookupRune&&ui.previewCard==-1,
+              TEXT("Keyboard inspects a term without choosing an art"));
+        Shot(TEXT("shared"));
+    }
     // Compose controlled, repeatable art and legibility probes. Real gameplay
     // above drives all progression checks. Do not write these poses to a slot.
     if(frame>=780&&frame<860){
@@ -626,7 +705,7 @@ void ActTour(){
     if(frame==942){Check(!ui.actChart&&ui.page==Page::Play,TEXT("Map closes before pause"));Key(EKeys::F8);}
     if(frame==943||frame==945){
         const auto pos=frame==943?FVector2D(395,248):FVector2D(464,315);
-        ui.mouse=FVector2D(ui.output.X*pos.X/1600.,ui.output.Y*pos.Y/900.);
+        ui.mouse=TourPoint(pos.X,pos.Y);
         Key(EKeys::LeftMouseButton);
     }
     if(frame==947){
@@ -732,7 +811,7 @@ void ActTour(){
     }
     if(extra==33||extra==34||extra==35){
         ui.heldMouse=extra!=35;
-        ui.mouse=FVector2D(ui.output.X*(extra==33?615.:143.)/1600.,ui.output.Y*302./900.);
+        ui.mouse=TourPoint((extra==33?615.:143.),302.);
         if(extra==33)Key(EKeys::LeftMouseButton);
     }
     if(extra==37){
@@ -788,4 +867,93 @@ void ActTour(){
         Shot(extra==92?TEXT("sight"):TEXT("sight-low"));
     }
     if(extra>=107&&extra<=151)ArmoryTour(extra-107);
+    // Readability fixtures run after the original isolated save is restored.
+    if(extra==152){
+        InFlight=false;ui.page=Page::Pilots;ui.noticeUntil=0;ui.access={};
+        ui.tips={};ui.access.guideSeen=0;ui.pilot=0;
+    }
+    if(extra>=153&&extra<180){
+        ui.pilot=(extra-153)/3;
+        if((extra-153)%3==2)Shot(*FString::Printf(TEXT("picker-%d"),ui.pilot));
+    }
+    if(extra==180){ui.page=Page::Guide;ui.back=Page::Home;}
+    if(extra==182)Key(EKeys::F2);
+    if(extra==184){
+        Check(ui.tips.review==0,TEXT("Decibelle replay from guide"));
+        Shot(TEXT("guide-replay"));Key(EKeys::Enter);
+    }
+    if(extra==185)Check(ui.tips.review==1,TEXT("One input one tip"));
+    if(extra==186)Key(EKeys::Escape);
+    if(extra==187)Check(ui.page==Page::Guide&&ui.tips.review==-1,TEXT("Skip consumes one key"));
+    if(extra==188){
+        flight::start(r,{},603711,5);flight::beginAct(r);
+        ui.page=Page::Play;ui.pickOpen=false;ui.callTime=ui.noticeUntil=0;
+        ui.completionAt=-10;ui.resetFigures();ui.access.guideSeen=0;d.Options.hints=true;
+        InFlight=true;hold=1;
+    }
+    if(extra==190)ui.tips.quietSince=ui.time-1.4f;
+    if(extra==192){
+        Check(ui.tips.current==0,TEXT("Personal greeting during quiet start"));
+        Shot(TEXT("advice"));
+    }
+    if(extra==193)Key(EKeys::F2);
+    if(extra==194){
+        Check((ui.access.guideSeen&1)&&ui.tips.current<0,TEXT("One personal tip marked seen"));
+        InFlight=false;hold=0;ui.page=Page::Results;ui.victoryAt=-10;
+        ui.chronicle={};
+        flight::Fx taken(flight::Hurt,{}, {30,4},{},34);
+        taken.recipient=0;taken.foe=6;taken.attack=2;taken.broken=1;
+        flight::Fx healed(flight::Heal,{},{},{},12);healed.recipient=0;
+        flight::Fx dealt(flight::Impact,{}, {0,10},{},52);dealt.owner=0;dealt.family=flight::FrostHit;
+        ui.contact(dealt);ui.contact(healed);ui.contact(taken);
+        ui.chronicle.record[1].at-=.6f;
+        ui.observedPairs[0]=1;
+    }
+    if(extra==196)Shot(TEXT("last-stand"));
+    if(extra==197)Key(EKeys::F);
+    if(extra==198){
+        Check(ui.showHistory&&ui.chronicle.count==2&&ui.chronicle.record[0].loss==30&&
+              ui.chronicle.record[1].heal==12&&ui.observedDamage[flight::FrostHit]==52,
+              TEXT("Personal history, shield, heal and attributed damage"));
+        Shot(TEXT("history"));
+    }
+    if(extra==199)Key(EKeys::Escape);
+    if(extra==200)Check(ui.page==Page::Results&&!ui.showHistory,TEXT("History closes without leaving results"));
+    if(extra==200){ui.page=Page::Home;ui.newFinds=2;ui.access.text=2;}
+    if(extra==202)Shot(TEXT("home-large"));
+    if(extra==203){ui.page=Page::Pilots;ui.pilot=8;}
+    if(extra==205)Shot(TEXT("picker-large"));
+    if(extra>=206&&extra<218){
+        if(extra==206){
+            ui.page=Page::Play;InFlight=true;hold=1;
+            ui.access={};ui.access.guide=0;ui.resetFigures();
+            r.nEnemies=1;r.enemies[0]={};auto& enemy=r.enemies[0];
+            enemy.p={r.p.x+3,r.p.y+1};enemy.uid=77;enemy.hp=enemy.maxHp=150;enemy.age=2;
+        }
+        const int style=(extra-206)/4;
+        ui.access.figureStyle=uint8(style);
+        if((extra-206)%4==0){
+            ui.resetFigures();
+            for(int j=0;j<3;++j){
+                flight::Fx impact(flight::Critical,r.enemies[0].p,{0,77},{},j==2?50.f:30.f);
+                impact.owner=0;ui.contact(impact);
+            }
+            flight::Fx taken(flight::Hurt,r.p,{30,0},{},30);taken.recipient=0;ui.contact(taken);
+            flight::Fx heal(flight::Heal,r.p,{},{},12);heal.recipient=0;ui.contact(heal);
+        }
+        if((extra-206)%4==3){
+            int signs=0;
+            for(const auto& glyph:ui.figures.entries){
+                if(!glyph.active(ui.time)||glyph.slot<0)continue;
+                if(glyph.kind==flight::NoticeKind::Heal&&glyph.amount==12)signs|=1;
+                if(glyph.kind==flight::NoticeKind::Loss&&glyph.amount==30)signs|=2;
+                if(glyph.uid==77&&glyph.amount==110&&glyph.count==3)signs|=4;
+            }
+            Check(signs==7,TEXT("Healing, loss and grouped hit placed beside bite"));
+            Shot(*FString::Printf(TEXT("figures-%d"),style));
+        }
+    }
+    if(extra==218){ui.page=Page::Home;InFlight=false;hold=0;ui.access={};ui.resetFigures();}
+    if(extra>=220&&extra<230)AccessTour(extra-220);
+    if(extra==230)StopQA();
 }

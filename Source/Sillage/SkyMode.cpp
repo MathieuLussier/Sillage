@@ -159,7 +159,7 @@ struct FSky
         flight::unlock(d.collection.rack,d.Profile.bosses,d.Profile.bestWave);
         if(ok)d.Checksum=d.Hash();
         ui.trophies=d.trophies;ui.charm=d.charm;
-        ui.collection=d.collection;ui.networkPrefs=d.networkPrefs;
+        ui.collection=d.collection;ui.networkPrefs=d.networkPrefs;ui.access=Book.LoadAccess();
         FMemory::Memcpy(ui.records,d.records,sizeof(d.records));
         OpenParty();
         Net.FindSave(ui.lobby,Book.Folder);
@@ -189,7 +189,14 @@ struct FSky
             Notice(d.Options.french?TEXT("Fort-Braise s’agrandit !"):TEXT("Emberhold has grown!"));
         }
         if(run.act.active){
+            const auto occupied=[](const flight::Arsenal& rack){
+                int n=0;
+                for(int j=0;j<rack.capacity();++j)n+=rack.cellAt(j).piece!=0;
+                return n;
+            };
+            const int before=run.act.won()?occupied(d.collection.rack):0;
             if(flight::bankAct(run,d.collection,d.Profile,awarded)){
+                ui.newFinds+=FMath::Max(0,occupied(d.collection.rack)-before);
                 ui.collection=d.collection;
                 ui.lobby.newItem=d.collection.latest;
             }
@@ -237,6 +244,11 @@ struct FSky
         }
         if(a==Action::NetworkPref){
             d.networkPrefs^=1u<<ui.index;ui.networkPrefs=d.networkPrefs;
+            if(ui.index==3){
+                ui.access.numbers=(d.networkPrefs&8)?0:2;
+                ui.access.dps=ui.access.vitalNumbers=ui.access.numbers!=0;
+                ui.accessDirty=true;
+            }
             if(!(d.networkPrefs&4))ui.lobby.resume=false;
             Save();return;
         }
@@ -327,7 +339,7 @@ struct FSky
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
             ui.noticeUntil=0;
             Stage.Focus=FVector2D(r.p.x*.86,r.p.y*.8);
-            ui.lastSample=-1;Stage.streaks.Reset();
+            ui.resetFigures();Stage.streaks.Reset();
             InFlight=true;
             ui.suspended=false;
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
@@ -376,6 +388,13 @@ struct FSky
     }
     void Key(FKey key)
     {
+        if(ui.page==Page::Play&&!ui.lobby.help&&ui.tips.current>=0){
+            bool bound=false;
+            for(int i=0;i<sail::BindCount;++i)if(d.Options.key(i)==EKeys::F2)bound=true;
+            if((key==EKeys::F2&&!bound)||(key==EKeys::LeftMouseButton&&ui.tips.over)){
+                ui.dismissTip=true;ui.key=FKey();return;
+            }
+        }
         if(ui.page==Page::Play&&!ui.lobby.help&&!ui.actChart&&!ui.pickHover&&
            (key==EKeys::MouseScrollUp||key==EKeys::MouseScrollDown)){
             ui.magnification=FMath::Clamp(ui.magnification+(key==EKeys::MouseScrollDown?.08f:-.08f),.72f,1.24f);
@@ -540,6 +559,10 @@ struct FSky
     void Tick(float delta)
     {
         ++frame;
+        if(ui.accessDirty){
+            ui.accessDirty=false;
+            if(!Book.SaveAccess(ui.access))Notice(d.Options.french?TEXT("Échec de sauvegarde des réglages d’interface"):TEXT("Could not save interface settings"));
+        }
         Net.Pump();
         if(applyOnTick)
         {
@@ -574,7 +597,7 @@ struct FSky
         if(!Net.wire && !QA && ui.page==Page::Play && !FSlateApplication::Get().IsActive()) ui.page=Page::Pause;
         ui.aiming=ui.combatCursor() && !ui.pickHover && Controller->IsInputKeyDown(d.Options.key(sail::Aim));
         // Only the surround expands. The centre and the world ray use the same raw sample.
-        if(hadPointer && ui.combatCursor() && dt>0 && d.Options.intensity>0)
+        if(hadPointer && ui.combatCursor() && dt>0 && d.Options.intensity>0 && !ui.access.reducedMotion)
         {
             const float scale=FMath::Min(ui.output.X/1600.f,ui.output.Y/900.f);
             const float speed=float((ui.mouse-ui.previous).Size())/(dt*scale);
@@ -630,6 +653,12 @@ struct FSky
         Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight||ui.finale());
         if(motionTiming&&frame>85&&frame<505)SampleMotionStats(renderStart);
         for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
+        if(InFlight&&ui.page==Page::Play&&Music.Alert<=0&&!Current().reward&&!Current().dead){
+            // One quiet return cue at most. Skip dash, which can reset many
+            // times per second, and let any immediate warning take priority.
+            if(ui.figures.ready[1]==ui.time)Music.Fire(16,1.19f,.44f);
+            else if(ui.figures.ready[2]==ui.time)Music.Fire(16,.91f,.38f);
+        }
         Music.Step(Current(),d.Options,InFlight,InFlight && (ui.page!=Page::Play||(!Net.wire&&flight::timedHand(Current()))),dt,ui.page==Page::Results&&Current().act.won());
     }
 };
@@ -662,6 +691,7 @@ void ASkyHelm::EndPlay(const EEndPlayReason::Type Reason)
     else if(Sky && Sky->InFlight && !Sky->QA) Sky->Save();
     if(Sky){
         if(sillage::probe::active==&Sky->motionProbe)sillage::probe::active=nullptr;
+        if(Sky->ui.accessDirty)Sky->Book.SaveAccess(Sky->ui.access);
         Sky->Music.Stop();
     }
     Sky.Reset();
@@ -694,6 +724,10 @@ void ASkyHud::DrawHUD()
     auto& sky=*c->Sky;
     if(sky.motionStudy||(sky.actReel&&FParse::Param(FCommandLine::Get(),TEXT("NoPanels"))))return;
     sail::draw(*this,Canvas,sky.ui,sky.Current(),sky.d.Profile,sky.d.Options,sky.Title.Get(),sky.Body.Get());
+    if(sky.ui.chirp){
+        sky.Music.familiarVoice.start(sky.ui.access.guideVolume);
+        sky.ui.chirp=false;
+    }
     if(sky.ui.sound) sky.Music.Fire(15+sky.ui.sound);
     sky.Handle(sky.ui.action);
     c->CurrentMouseCursor=sky.ui.page==Page::Play&&!sky.ui.lobby.help?EMouseCursor::Crosshairs:EMouseCursor::Default;

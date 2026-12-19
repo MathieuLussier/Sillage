@@ -163,6 +163,33 @@ struct FLedger
         uint32 Hash()const{return FCrc::MemCrc32(this,sizeof(Presets)-sizeof(Checksum));}
     };
     static_assert(sizeof(Presets)==8+4*flight::NPilots*flight::TalentBuilds::Count);
+    struct ReadabilityFile {
+        uint32 Format=0x31585553; // SUX1
+        sail::Readability Prefs;
+        uint32 Checksum=0;
+        uint32 Hash()const{return FCrc::MemCrc32(this,sizeof(ReadabilityFile)-sizeof(Checksum));}
+    };
+    static_assert(sizeof(ReadabilityFile)==36);
+    FString AccessPath()const{return Folder/TEXT("Interface.sav");}
+    sail::Readability LoadAccess()const{
+        const auto fallback=sail::Readability::migrate(Data.networkPrefs);
+        if(Folder.IsEmpty()||IFileManager::Get().FileSize(*AccessPath())!=int64(sizeof(ReadabilityFile)))return fallback;
+        TArray<uint8> raw;
+        ReadabilityFile file;
+        if(!FFileHelper::LoadFileToArray(raw,*AccessPath())||raw.Num()!=int32(sizeof(file)))return fallback;
+        FMemory::Memcpy(&file,raw.GetData(),sizeof(file));
+        if(file.Format!=0x31585553||file.Checksum!=file.Hash()||!file.Prefs.valid())return fallback;
+        return file.Prefs;
+    }
+    bool SaveAccess(const sail::Readability& prefs)const{
+        if(Folder.IsEmpty()||!prefs.valid())return false;
+        ReadabilityFile file;
+        file.Prefs=prefs;
+        file.Checksum=file.Hash();
+        const FString dest=AccessPath(),tmp=dest+TEXT(".tmp");
+        auto bytes=MakeArrayView(reinterpret_cast<const uint8*>(&file),int32(sizeof(file)));
+        return FFileHelper::SaveArrayToFile(bytes,*tmp)&&IFileManager::Get().Move(*dest,*tmp,true,false,false,true);
+    }
     FString BuildPath()const{return Folder/TEXT("Talents.sav");}
     void ReadBuilds(){
         Builds={};

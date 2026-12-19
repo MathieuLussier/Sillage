@@ -1,4 +1,5 @@
 // Four seats share the score table. The satchel is always personal.
+#include "HistoryUI.inl"
 void actResults(){
     auto& c=u.lobby;
     const bool coop=c.playing;
@@ -32,13 +33,25 @@ void actResults(){
     }
     title(actTitle(),1500,68,26,amber,1,656);
     label(clockLabel(r.seconds)+TEXT("    /    ")+lang(TEXT("Level  "),TEXT("Niveau  "))+num(r.level),1500,154,24,fog,1,466);
+    if(u.showHistory){historyPanel();return;}
     const int finds=FMath::CountBits(uint32(r.act.taken));
     const FString lineText=won?
         lang(TEXT("One by one the beacons answer. Across the water, a distant horn replies."),
              TEXT("Les relais se rallument un à un. Par-delà les eaux, un cor répond.")):
         lang(TEXT("The watchfires fade. Return to camp to prepare another attempt."),
              TEXT("Les feux de guet s’éteignent. Revenez au camp préparer une autre tentative."));
-    label(lineText,96,251,25,amber,0,1163);
+    int recent=0;
+    while(recent<u.chronicle.count&&u.chronicle.record[recent].loss<=0)++recent;
+    if(!won&&recent<u.chronicle.count){
+        const auto& e=u.chronicle.record[recent];
+        const FString cause=FString(lang(TEXT("Last hit   •   "),TEXT("Dernier coup   •   ")))+causeLine(e)+
+            TEXT("    −")+decimal(e.loss,e.loss<1?1:0)+lang(TEXT(" HP"),TEXT(" PV"));
+        label(cause,96,251,25,ember,0,1163);
+    }else label(lineText,96,251,25,amber,0,1163);
+    if(age<.24f)click=false;
+    if(link(954,555,554,lang(TEXT("F    Damage, healing and fusions"),TEXT("F    Dégâts, soins et fusions")))||u.key==EKeys::F){
+        u.showHistory=true;u.sound=1;return;
+    }
     label(FString(TEXT("+ "))+num(r.coins)+lang(TEXT(" shards"),TEXT(" éclats")),1500,251,24,jade,1,209);
     const TCHAR* stats[]={lang(TEXT("Damage"),TEXT("Dégâts")),lang(TEXT("Kills"),TEXT("Victimes")),
         lang(TEXT("Healing"),TEXT("Soins")),lang(TEXT("Bosses"),TEXT("Boss")),lang(TEXT("Revives"),TEXT("Secours")),lang(TEXT("Best hit"),TEXT("Record"))};
@@ -218,7 +231,7 @@ void combatExtras(){
     if(u.networkPrefs&1){
         FString stat=FString(c.host?lang(TEXT("Party max  "),TEXT("Max groupe  ")):TEXT(""))+num(c.ms)+TEXT(" ms");
         if(!c.host)stat+=TEXT("    /    ")+num(c.loss)+lang(TEXT("% missed"),TEXT(" % perdues"));
-        label(stat,44,156,19,jade);
+        label(stat,150-x0,161-y0,18,jade,0,272);
     }
     if(c.saveError)label(lang(TEXT("Checkpoint unavailable"),TEXT("Échec de sauvegarde coop")),802,265,26,ember,.5f);
     if((u.networkPrefs&2)&&c.pingOwner>=0&&c.pingTime>0){

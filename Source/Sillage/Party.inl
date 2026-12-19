@@ -178,6 +178,9 @@ void PartyTick(float dt){
     }
     if(c.finished){
         if(!wasFinished){
+            // Winning the act can also end the session on the killing hit.
+            // Read that last deduplicated frame once before opening the recap.
+            if(Net.changed)for(int i=0;i<Net.view.nFx;++i)ui.contact(Net.view.fx[i]);
             CreditParty();Save();InFlight=false;ui.noticeUntil=0;
             if(Net.view.act.won()){ui.victoryAt=ui.time;Music.Fire(49);}
         }
@@ -188,7 +191,7 @@ void PartyTick(float dt){
         ui.showDifficulty=false;
     c.camp=c.table=false;ui.practice.Reset();
         ui.lobby.again=false;
-        InFlight=true;ui.lastSample=-1;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
+        InFlight=true;ui.resetFigures();Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
         ui.redrawToken=-1;ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
     }
@@ -228,6 +231,6 @@ void PartyTick(float dt){
             }
         }
         if(guardianTrial&&fx.kind==flight::FrostBreak&&fx.b.x*fx.b.x+fx.b.y*fx.b.y>.98f)shatterSeen=true;
-        if(fx.kind!=flight::Level||!Net.view.act.active)Music.Effect(fx,Net.view);
+        if(fx.kind!=flight::Level||!Net.view.act.active)Music.Effect(fx,Net.view,c.seat);
     }
 }

@@ -141,7 +141,7 @@ void companyMenu()
     if(!room){
         label(actTitle(),1505,146,29,jade,1,597);
         label(lang(TEXT("2–4 players   •   Shared XP"),TEXT("2 à 4 joueurs   •   XP partagée")),333,647,24,jade,.5f,438);
-        label(lang(TEXT("Choose your upgrades at your own pace"),TEXT("Choisis tes améliorations à ton rythme")),333,687,21,pearl,.5f,442);
+        label(heroRhythm(selectedHero),333,687,21,pearl,.5f,442);
         label(lang(TEXT("Larger groups draw more enemies."),TEXT("La horde grandit avec le groupe.")),333,726,21,fog,.5f,438);
         const bool ok=!c.nick.IsEmpty();
         const bool saved=c.canResume&&(u.networkPrefs&4);
@@ -230,38 +230,86 @@ FString teamControls()const{
 FString teamHint()const{
     return lang(TEXT("Esc   •   Controls and party menu"),TEXT("Échap   •   Commandes et menu du groupe"));
 }
+bool captionAllowed[4]{};
+template<class Projection>
+void checkAllyCaptions(const flight::FigureLayout& exclusion,const Projection& project){
+    for(int i=0;i<4;++i)if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i))){
+        const auto& pose=u.lobby.party[i].pose;
+        if(pose.hp<=0)continue;
+        const XY at=project(pose.p,2.5f);
+        const float px=float(at.X),py=float(at.Y);
+        const flight::FigureRect caption{px-82,py-17,px+82,py+20};
+        bool clear=exclusion.free(caption);
+        for(int j=0;j<4&&clear;++j)if(j!=i&&j!=u.lobby.seat&&(u.lobby.mask&(1<<j))){
+            const auto& other=u.lobby.party[j].pose;
+            const XY feet=project(other.p),head=project(other.p,2.45f);
+            clear=!caption.intersects({float(head.X)-35,float(head.Y)-12,float(head.X)+35,float(feet.Y)+10});
+        }
+        if(!clear){
+            // Hide immediately. After a volley, wait for a short clear interval
+            // to avoid toggling back on between adjacent shots.
+            u.captionAfter[i]=u.time+.2f;
+        }else captionAllowed[i]=u.time>=u.captionAfter[i];
+    }
+}
 void companyHUD()
 {
     auto& c=u.lobby;
-    int rowNumber=0;
+    int rowNumber=0,shown=0;
+    XY captions[3]{};
+    const auto hero=hud.Project(FVector(r.p.x*100,r.p.y*100,140));
+    const XY local(hero.X/scale-x0,hero.Y/scale-y0);
     for(int i=0;i<4;++i)if(i!=c.seat&&!c.party[i].name.IsEmpty()){
-        auto& m=c.party[i];
-        bool on=(c.mask&(1<<i))!=0;
-        float y=192.f+43*rowNumber++;
+        const auto& m=c.party[i];
+        const bool on=(c.mask&(1<<i))!=0;
+        const float y=213.f-y0+62*rowNumber++,x=21.f-x0;
         const bool down=on&&m.pose.hp<=0;
         const auto& revive=c.rescues[i];
-        const auto color=!on?fog:down?ember:m.pose.hp<m.pose.max*.33f?amber:jade;
-        tablet(30,y-19,343,39,opacity(ink,.87f),down?ember:steel);
-        if(down)runeIcon(Life,48,y,.67f);else diamond(48,y,4,color);
-        label(m.name,64,y,20,pearl,0,119);
+        const auto hue=on?seatTint(i):fog;
+        const auto color=!on?fog:down?ember:m.pose.hp<m.pose.max*.33f?amber:pearl;
+        const float meters=on?marchDistance(m.pose.p):0;
+        tablet(x,y-27,408,56,opacity(ink,.92f),down?ember:steel);
+        seatMark(i,x+25,y,i==1?22:17,hue);
+        label(num(i+1),x+25,y+(i==1?4:0),16,hue,.5f,14);
+        weapon(x+63,y-2,13,m.pilot,hue);
+        label(m.name,x+89,y-11,18,pearl,0,139);
+        const bool silent=on&&!down&&r.event==flight::SilenceEvent;
+        const auto heroName=fr(flight::Pilots[FMath::Clamp(m.pilot,0,flight::NPilots-1)].name);
+        label(silent?FString(lang(TEXT("Silenced"),TEXT("Silence"))):heroName,x+89,y+9,16,silent?amber:hue,0,140);
         FString value=on?num(FMath::CeilToInt(m.pose.hp))+TEXT(" / ")+num(FMath::CeilToInt(m.pose.max))+lang(TEXT(" HP"),TEXT(" PV")):FString(lang(TEXT("Offline"),TEXT("Hors ligne")));
         if(down)value=revive.time>0?FString(lang(TEXT("Revive   "),TEXT("Secours   ")))+num(FMath::CeilToInt(revive.time))+TEXT(" s"):FString(lang(TEXT("Next beacon"),TEXT("Prochain relais")));
-        label(value,356,y,20,color,1,161);
-        if(on)gauge(49,y+14,301,2,down?revive.time:m.pose.hp,down?30.f:FMath::Max(1.f,m.pose.max),color);
-        if(!on||down)continue;
-        auto v=hud.Project(FVector(m.pose.p.x*100,m.pose.p.y*100,227.f));
-        float x=float(v.X/scale-x0),z=float(v.Y/scale-y0);
-        if(x<64||x>1536||z<118||z>785)continue;
+        label(value,x+390,y-11,19,color,1,151);
+        if(!on)continue;
+        gauge(x+89,y+21,301,3,down?revive.time:m.pose.hp,down?30.f:FMath::Max(1.f,m.pose.max),down?ember:hue);
+        if(!down&&m.pose.shield>.01f){
+            runeIcon(Guard,x+250,y+8,.58f);
+            label(num(FMath::CeilToInt(m.pose.shield)),x+264,y+8,16,hex(0x9acfff),0,48);
+        }
+        if(meters>=9||down){
+            const XY toward=XY(m.pose.p.y-r.p.y,r.p.x-m.pose.p.x).GetSafeNormal();
+            const XY side(-toward.Y,toward.X),tip(x+325,y+8);
+            tri(tip+toward*8,tip-toward*5+side*5,tip-toward*5-side*5,hue);
+            label(num(FMath::RoundToInt(meters))+TEXT(" m"),x+390,y+9,16,hue,1,53);
+        }
+        if(down||!captionAllowed[i]||u.actChart||u.termsOpen||u.trialPanel)continue;
+        const auto v=hud.Project(FVector(m.pose.p.x*100,m.pose.p.y*100,250));
+        const float px=float(v.X/scale-x0),py=float(v.Y/scale-y0);
+        if(px<82||px>1518||py<131||py>765||(px<519&&py<405)||(px>1246&&py<493))continue;
+        if(FMath::Abs(px-local.X)<121&&FMath::Abs(py-local.Y)<93)continue;
         bool obscure=false;
-        for(int k=0;k<4;++k)if(c.rescues[k].time>0){
+        for(int j=0;j<shown;++j)
+            if(FMath::Abs(px-captions[j].X)<163&&FMath::Abs(py-captions[j].Y)<37)obscure=true;
+        for(int k=0;k<4&&!obscure;++k)if(c.rescues[k].time>0){
             const auto& who=c.party[k].pose;
             auto centre=hud.Project(FVector(who.p.x*100,who.p.y*100,150));
-            if(FMath::Abs(x-centre.X/scale+x0)<214&&FMath::Abs(z-centre.Y/scale+y0)<79)obscure=true;
+            if(FMath::Abs(px-centre.X/scale+x0)<238&&FMath::Abs(py-centre.Y/scale+y0+58)<88)obscure=true;
         }
         if(obscure)continue;
-        box(x-60,z-12,120,25,opacity(ink,.84f));
-        label(m.name,x,z,17,pearl,.5f,114);
-        box(x-60,z+12,120*m.pose.hp/FMath::Max(1.f,m.pose.max),3,jade);
+        captions[shown++]=XY(px,py);
+        box(px-79,py-14,158,29,opacity(ink,.86f));
+        seatMark(i,px-63,py,i==1?12.f:9.f,hue);
+        label(m.name,px+10,py,17,pearl,.5f,124);
+        box(px-79,py+14,158*m.pose.hp/FMath::Max(1.f,m.pose.max),3,hue);
     }
     const TCHAR* msg=c.stale?lang(TEXT("Reconnecting…"),TEXT("Reconnexion…")):
         r.dead&&c.rescues[c.seat].time<=0?lang(TEXT("Return at the next beacon"),TEXT("Retour au prochain relais")):nullptr;

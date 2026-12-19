@@ -144,14 +144,44 @@ struct Zone {
     float r=0, time=0, total=0;
     int kind=0, source=0;
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
-enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire, ShardGain };
+enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire, ShardGain, Supplement };
 // Death occupies the same payload as earlier effects. 22 bits for the
 // serial and two for the element, exact in binary32. Never alias a long
 // run's actor by wrapping. Missing identity safely falls back to the impulse.
 inline float deathMark(int uid,int element){
     return float((uid>0&&uid<=4194303?uid*4:0)+element);
 }
-struct Fx { int kind=0; V p{}, b{}, c{}; float value=0; }; // PowerCast origin->focus; PowerWave center and radius; Dash/Chain p->b; Pulse radius value; Impact/Critical damage; Kill/Major radius
+// Preserve the 32-byte event and every offset in the saved Run. Old saves only
+// have the low byte set and no live FX are replayed on restoration.
+// Impact/Critical/Supplement use b=(attacking seat, enemy UID), c=impulse.
+// Hurt uses b=(actual HP lost, absorbed), c=direction toward the aggressor.
+// A Supplement is HUD-only. It never starts an extra sound or recoil.
+enum HitFamily { PhysicalHit, FlameHit, FrostHit, MinionHit, WoundHit, ArcHit,
+                 BlastHit, PowerHit, FusionHit, ShieldGain, ShieldEcho };
+struct Fx {
+    int kind:8=0;
+    unsigned owner:3=4,recipient:3=4,family:4=0,attack:3=0,foe:5=0,broken:1=0,guarded:1=0,spare:4=0;
+    V p{}, b{}, c{};
+    float value=0;
+    constexpr Fx()=default;
+    constexpr Fx(int k,V pos={},V to={},V impulse={},float amount=0)
+        :kind(k),p(pos),b(to),c(impulse),value(amount){}
+};
+static_assert(sizeof(Fx)==32);
+inline bool impactNumber(const Fx& f){
+    return f.kind==Impact||f.kind==Critical||(f.kind==Supplement&&f.family!=ShieldGain);
+}
+inline bool validNumber(const Fx& f){
+    if(f.owner>4||f.recipient>4||f.family>ShieldEcho||f.attack>6||f.foe>NTypes||f.spare)return false;
+    if(impactNumber(f)){
+        return f.family<ShieldGain&&f.owner<4&&f.b.x==float(f.owner)&&f.value>=0&&
+               f.b.y>=0&&f.b.y<=16777216.f&&f.b.y==float(int(f.b.y));
+    }
+    if(f.kind==Supplement)return f.family==ShieldGain&&f.recipient<4&&f.value>0;
+    if(f.kind==Hurt)return f.recipient<4&&f.b.x>=0&&f.b.y>=0&&f.b.x+f.b.y<=f.value+.01f;
+    if(f.kind==Heal)return f.recipient<4&&f.value>=0;
+    return true;
+}
 enum Gift { Normal, Evolution, Legendary, Calling, Caravan, Attunement };
 enum Relic { None, Fang, Comet, Hourglass, Emberbrand, Stormbow, Aegis, Frostmail, Wings, Briars, Chalice, Mend };
 struct Companion { V p{},dir{1,0};float life=0,wait=0; };

@@ -277,29 +277,47 @@ bool sharedForge(const Run& r,int index){
     for(int i=0;i<4;++i)if((group->connected&(1<<i))&&group->heroes[i].meta[index])return true;
     return false;
 }
-void emit(Run& r,int kind,V a,float value=0,V b={},V c={}){
+void emit(Run& r,int kind,V a,float value=0,V b={},V c={},int recipient=-1,int owner=-1,int family=PhysicalHit){
     if(group&&kind==Fire)++group->attacks[group->current];
     if(group&&kind==PowerCast)++group->spells[group->current];
     if(kind==PowerCast||kind==PowerWave)c.x=float(r.pilot+1);
-    queueFx(r.fx,r.nFx,{kind,a,b,c,value});
+    Fx fx{kind,a,b,c,value};
+    const int seat=owner>=0?owner:group?group->current:0;
+    if(kind==Fire||kind==PowerCast||kind==PowerWave||kind==Dash||kind==PetStrike||
+       kind==PetEnd||kind==BoneBurst||kind==Heal||kind==Supplement||kind==EmberPulse||
+       (kind>=SteamBurst&&kind<=SoulFire)||kind==ShardGain)fx.owner=seat;
+    if(kind==Heal||kind==Supplement)fx.recipient=recipient>=0?recipient:seat;
+    fx.family=family;
+    queueFx(r.fx,r.nFx,fx);
 }
 void zone(Run& r,int kind,V a,float radius,float delay,int source=-1,V b={}){
     if(r.nZones>=MaxZones)return;
     r.zones[r.nZones++]={a,b,radius,delay,delay,kind,source};
+}
+void protect(Run& r,float n){
+    if(r.pending==9)return;
+    const float before=r.shield;
+    r.shield=lower(r.shieldCap(),r.shield+n);
+    if(r.shield<=before)return;
+    int target=group?group->current:0;
+    // A ward may be cast directly on a teammate's personal record.
+    // The host still publishes from the one shared world queue.
+    if(group && &r!=&group->world)
+        for(int i=0;i<4;++i)if(&r==&group->heroes[i]){target=i;break;}
+    emit(group?group->world:r,Supplement,r.p,r.shield-before,{},{},target,-1,ShieldGain);
 }
 void heal(Run& r,float n){
     if(r.hp<=0)return;
     if(r.route.tier>=2)n*=.65f;
     if(r.route.flags&&r.route.trail[5]==2)n*=.5f;
     if(r.pilot==4&&r.art(0)&&r.pending!=9&&r.hp+n>r.maxHp)
-        r.shield=lower(r.shieldCap(),r.shield+(r.hp+n-r.maxHp)*(.01f*r.art(0)));
+        protect(r,(r.hp+n-r.maxHp)*(.01f*r.art(0)));
     if(r.hp>=r.maxHp)return;
     if(group)group->scores[group->current].heals+=lower(n,r.maxHp-r.hp);
     r.healing+=lower(n,r.maxHp-r.hp);
     emit(r,Heal,r.p,lower(n,r.maxHp-r.hp));
     r.hp=lower(r.maxHp,r.hp+n);
 }
-void protect(Run& r,float n){if(r.pending!=9)r.shield=lower(r.shieldCap(),r.shield+n);}
 void secret(Run& r,uint32_t bit){
     if((r.secrets&bit)!=0)return;
     r.secrets|=bit;
@@ -333,12 +351,14 @@ void combo(Run& r,int kind,V point){
     emit(r,Spark,point,2.7f);
 }
 #include "RelicHooks.inl"
-void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction=false){
+void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction=false,int family=PhysicalHit){
     if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance)||buried(r,e))return;
     // Test the facing before a hero consumes frost or fire for a combo.
     // Shattering a frozen guard should not restore its armour mid-hit.
     const bool guarded=e.type==5&&e.chill<=0&&e.burn<=0;
-    if(e.ward&&n>=5){e.ward=0;n*=.55f;emit(r,Spark,e.p,1.6f);}
+    const bool warded=e.ward&&n>=5;
+    bool resisted=warded;
+    if(warded){e.ward=0;n*=.55f;emit(r,Spark,e.p,1.6f);}
     if(n>=5&&!reaction)relicHit(r,e,n,crit,direct);
     if(e.mark>0)n*=1.5f;
     if(r.route.flags){
@@ -365,7 +385,7 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
     }
     if(guarded&&direct){
         const V toHero=normal(r.p-e.p);
-        if(!r.act.active||toHero.x*e.dir.x+toHero.y*e.dir.y>.25f)n*=.48f;
+        if(!r.act.active||toHero.x*e.dir.x+toHero.y*e.dir.y>.25f){n*=.48f;resisted=true;}
     }
     if(e.elite==3&&direct&&!wideFen(r.act))n*=.42f;
     // A pulse breaks the swarm's formation. A direct shot still has value
@@ -418,9 +438,13 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
     r.dealt+=real;
     if(group)group->attacker[&e-r.enemies]=uint8_t(group->current);
     e.hp-=n;
-    if(n>=2){
-        e.flash=.08f;
-        emit(r,crit?Critical:Impact,e.p,real,{group?float(group->current):0.f,e.uid<=16777216?float(e.uid):0.f},normal(e.p-r.p));
+    if(n>=2)e.flash=.08f;
+    if(real>0){
+        const int seat=group?group->current:0;
+        Fx fx{n>=2?(crit?Critical:Impact):Supplement,e.p,
+              {float(seat),e.uid<=16777216?float(e.uid):0.f},normal(e.p-r.p),real};
+        fx.owner=seat;fx.family=family;fx.guarded=resisted;
+        queueFx(r.fx,r.nFx,fx);
     }
 }
 // Contact means intersection with the target's footprint, including tangency.
@@ -435,7 +459,8 @@ void pulse(Run& r,V p,float radius,float dmg,bool chill=false,bool knock=false,i
         if(e.hp<=0||!touchesDisc(p,radius,e.p,e.r))continue;
         const float prior=e.hp;
         if(chill)e.chill=higher(e.chill,2.f);
-        hit(r,e,dmg);
+        hit(r,e,dmg,false,false,false,effect==BoneBurst?MinionHit:chill?FrostHit:
+            effect==EmberPulse?FlameHit:BlastHit);
         if(effect==BoneBurst)r.powerDamage+=lower(prior,prior-e.hp);
         if(effect==EmberPulse&&r.perks[45]&&e.hp>0)ignite(r,e,burnTime(r));
         if(knock&&e.type<15)e.vel=normal(e.p-p)*16.f;
@@ -461,7 +486,7 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
         // A burning foe must keep its fire until Thunder Oath can pair it.
         const bool oath=r.pilot==0&&r.art(3);
         if(oath&&e->burn>0)e->mark=higher(e->mark,2.f);
-        hit(r,*e,dmg,true);
+        hit(r,*e,dmg,true,false,false,ArcHit);
         if(r.perks[38]){ignite(r,*e,3);e->mark=higher(e->mark,float(r.rankValue(38)));}
         if(oath)e->mark=higher(e->mark,2.f);
         if(r.pilot==3&&r.art(3)){e->chill=higher(e->chill,float(r.art(3)));e->mark=higher(e->mark,2.f);}
@@ -470,7 +495,7 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
         previous=skip;skip=e->uid;
     }
 }
-void hurt(Run& r,float n,int source){
+void hurt(Run& r,float n,int source,int attack=0,V incoming={}){
     if(r.invuln>0||r.dead||guardianShot(r)>=0)return;
     n*=1+higher(0.f,difficulty(r)-1.8f)*.135f;
     const float stress=pressure(r);
@@ -493,11 +518,16 @@ void hurt(Run& r,float n,int source){
     r.flash=.2f;
     r.incoming+=n;
     r.lastHit=source;
+    const float loss=lower(r.hp,n-absorbed);
     r.hp-=n-absorbed;
     r.shield-=absorbed;
     if(r.perks[42])pulse(r,r.p,6,float(r.rankValue(42)),false,true);
     if(r.perks[43])r.frenzy=float(r.rankValue(43));
-    emit(r,Hurt,r.p,n);
+    Fx injury{Hurt,r.p,{loss,absorbed},normal(incoming,{}),n};
+    injury.recipient=group?group->current:0;
+    injury.attack=attack;injury.foe=source>=0&&source<NTypes?source+1:0;
+    injury.broken=absorbed>0&&r.shield<=0;
+    queueFx(r.fx,r.nFx,injury);
     if(r.hp<=0){
         if(r.perks[58]>r.rules.spent){
             ++r.rules.spent;
@@ -854,7 +884,7 @@ void projectiles(Run& r,float dt){
                     if(windingFen(r.act))parryArts(r);
                 }else{
                     s.life=0;
-                    hurt(r,s.dmg,s.source);
+                    hurt(r,s.dmg,s.source,1,s.vel*-1.f);
                     if(r.nShots==0)return; // resurrection clears all projectiles
                 }
             }
@@ -877,7 +907,7 @@ void projectiles(Run& r,float dt){
                 if(e.mark>0&&((k==3&&r.talent(9))||(k==8&&r.talent(6))))n*=1.3f;
                 if(k==6&&r.talent(9)&&frozen)n*=1.25f;
                 signatureHit(r,e,n);
-                hit(r,e,n,s.crit,true);
+                hit(r,e,n,s.crit,true,false,(k==6||u[6])&&s.style!=3?FrostHit:PhysicalHit);
                 if(s.crit){
                     if(k==2&&r.talent(9))e.mark=higher(e.mark,3.f);
                     if(k==3&&r.talent(0))e.mark=higher(e.mark,1.5f);
@@ -1394,7 +1424,7 @@ void foes(Run& r,float dt){
         if(e.burn>0){
             const int victim=group?group->current:0;
             if(group)group->select(group->igniter[i]);
-            hit(r,e,Dt*burnRate(r,e.mark>0));
+            hit(r,e,Dt*burnRate(r,e.mark>0),false,false,false,FlameHit);
             if(group)group->select(victim);
             decay(e.burn);
         }
@@ -1569,7 +1599,7 @@ void foes(Run& r,float dt){
                         if(r.act.active&&e.phase&&e.r>.75f){
                             zone(r,Blast,e.p,2.25f,1.27f,20);e.clock=3.6f;
                         }else if(r.act.active&&d2<sq(e.r+1.12f)){
-                            hurt(r,12,type);e.vel=d*-9.f;
+                            hurt(r,12,type,0,e.p-r.p);e.vel=d*-9.f;
                         }
                         break;
                     case 1:if(d2<196)rush(e,.57f);else e.clock=.2f;break;
@@ -1616,7 +1646,7 @@ void foes(Run& r,float dt){
         if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)&&melee){
             const bool shove=r.act.active&&type==12&&e.rush>0&&e.warn<=0&&r.invuln<=0;
             const float incoming=r.incoming;
-            hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type);
+            hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type,0,e.p-r.p);
             if(hunting&&e.elite==1&&e.hp>0&&r.incoming>incoming){
                 e.hp=lower(e.maxHp,e.hp+.09f*e.maxHp);
                 emit(r,Chain,r.p,0,e.p);
@@ -1666,7 +1696,7 @@ void areas(Run& r,float dt){
             if(d2<sq(dangerRadius(z))&&drainDelay(z)<0){
                 const float life=r.hp;
                 const bool royal=z.source==20&&wideFen(r.act);
-                hurt(r,royal?13.f:9.f,z.source);
+                hurt(r,royal?13.f:9.f,z.source,5,z.a-r.p);
                 if(royal&&life>r.hp)for(int j=0;j<r.nEnemies;++j){
                     auto& king=r.enemies[j];
                     if(king.type!=20||king.hp<=0)continue;
@@ -1688,7 +1718,7 @@ void areas(Run& r,float dt){
                     float power=z.kind==Beam?15.f:13.f;
                     if(r.act.active&&z.source==20)power+=3.f;
                     if(z.kind==Blast)power*=1+pressure(r)*1.85f;
-                    hurt(r,power,z.source);
+                    hurt(r,power,z.source,z.kind==Beam?3:z.kind==Mine?4:2,z.a-r.p);
                 }
             }
             break;
@@ -2324,7 +2354,7 @@ void spar(Run& r,V origin,V dummy,Input input){
     e.uid=1;e.p=dummy;e.vel={};e.hp=e.maxHp=100000;e.r=.7f;
     if(e.reactionTime)--e.reactionTime;
     decay(e.flash);decay(e.mark);decay(e.chill);
-    if(e.burn>0){hit(r,e,Dt*burnRate(r,e.mark>0));decay(e.burn);}
+    if(e.burn>0){hit(r,e,Dt*burnRate(r,e.mark>0),false,false,false,FlameHit);decay(e.burn);}
     input.hasTarget=true;input.target=dummy;
     pilot(r,input);
     projectiles(r,Dt);areas(r,Dt);

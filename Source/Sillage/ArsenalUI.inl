@@ -88,9 +88,9 @@ FString pieceEffect(int id,bool leg=false)const{
         lang(TEXT("Every 4th weapon hit ignites foes within {n} m for 3s."),TEXT("Chaque 4e coup embrase sur {n} m pendant 3 s.")),
         lang(TEXT("Every 4th weapon hit chills foes within {n} m for 2s."),TEXT("Chaque 4e coup givre sur {n} m pendant 2 s.")),
         lang(TEXT("7 hits summon {n} for 4s. Cooldown 2s. Reaper bleed restores 1 HP per tick, 2 at legendary."),TEXT("7 coups invoquent {n} pour 4 s. Délai 2 s. Plaies de la Faucheuse, +1 PV par pulsation, 2 au rang légendaire.")),
-        lang(TEXT("Critical shots call {n} for 23 damage each. Cooldown 1.5s."),TEXT("Un tir critique lance {n} de 23 dégâts. Délai 1,5 s.")),
-        lang(TEXT("Critical shots grant {n} shield. Cooldown 2s."),TEXT("Un tir critique donne {n} de bouclier. Délai 2 s.")),
-        lang(TEXT("Beyond 7 m, your projectiles mark foes for {n}s."),TEXT("Au-delà de 7 m, vos tirs marquent les ennemis pendant {n} s.")),
+        lang(TEXT("Weapon crits call {n} for 23 damage each. Cooldown 1.5s."),TEXT("Un critique d’arme lance {n} de 23 dégâts. Délai 1,5 s.")),
+        lang(TEXT("Weapon crits grant {n} shield. Cooldown 2s."),TEXT("Un critique d’arme donne {n} de bouclier. Délai 2 s.")),
+        lang(TEXT("Beyond 7 m, weapon hits mark foes for {n}s."),TEXT("Au-delà de 7 m, vos coups d’arme marquent les ennemis pendant {n} s.")),
         lang(TEXT("Taking a hit ignites foes within {n} m for 4s."),TEXT("Encaisser un coup embrase les ennemis sur {n} m pendant 4 s.")),
         lang(TEXT("Every 4th kill grants {n} shield."),TEXT("Chaque 4e victime vous donne {n} de bouclier.")),
         lang(TEXT("Taking a hit marks foes within {n} m for 3s."),TEXT("Encaisser un coup marque les ennemis sur {n} m pendant 3 s.")),
@@ -232,6 +232,99 @@ void achievements(){
     label(lang(TEXT("Equipment changes apply to new runs."),TEXT("Équipement modifié pour les nouvelles parties.")),1505,838,21,fog,1,622);
     if(back()||u.key==EKeys::H)set(Page::Home);
 }
+// A purchase goes to the vault. Project the optional equip without mutating
+// the real loadout, the saved run or the host's party state.
+void compareGear(int hero,int slot,int house,flight::Arsenal::Copy current,flight::Arsenal::Copy item,bool shop,bool store){
+    using namespace flight;
+    const Arsenal::Copy candidate=store?Arsenal::Copy{}:item;
+    previewRun(hero,false);
+    const auto change=equipmentSwap(*u.preview,slot,candidate.piece);
+    const bool oldLegend=current.piece&&grade(current.piece)==4;
+    const bool newLegend=candidate.piece&&grade(candidate.piece)==4;
+    const auto hue=rarityColor(grade(item.piece));
+    const auto* mode=shop?lang(TEXT("If equipped"),TEXT("Si équipé")):store?lang(TEXT("If stored"),TEXT("Si rangé")):
+        current.piece?lang(TEXT("Replacement"),TEXT("Remplacement")):lang(TEXT("If equipped"),TEXT("Si équipé"));
+    label(FString(gearSlot(slot))+TEXT("   /   ")+mode,1041,222,19,fog,0,297);
+    label(FString(houseName(house))+TEXT("   •   ")+rarity(grade(item.piece)),1495,222,19,hue,1,150);
+    const auto empty=lang(TEXT("Empty"),TEXT("Vide"));
+    label(current.piece?pieceName(current.index):FString(empty),1040,254,22,current.piece?pearl:fog,0,202);
+    arrow(1267,254,1,gilding,7);
+    label(candidate.piece?pieceName(candidate.index):FString(empty),1494,254,22,candidate.piece?jade:fog,1,202);
+    box(1041,274,455,1,steel);
+    auto row=[&](float ty,const TCHAR* name,const FString& from,const FString& to,float improvement){
+        label(name,1041,ty,19,fog,0,196);
+        label(from,1342,ty,19,pearl,1,99);
+        arrow(1361,ty,1,brass,5);
+        label(to,1494,ty,19,improvement>0?jade:improvement<0?ember:pearl,1,113);
+        box(1041,ty+14,455,1,steel);
+    };
+    const TCHAR* stats[]={lang(TEXT("Damage"),TEXT("Dégâts")),lang(TEXT("Critical chance"),TEXT("Chance de critique")),
+        lang(TEXT("Damage taken"),TEXT("Dégâts reçus")),lang(TEXT("Move speed"),TEXT("Déplacement")),
+        lang(TEXT("Attack speed"),TEXT("Cadence")),lang(TEXT("Power cooldown"),TEXT("Recharge du pouvoir"))};
+    auto bonus=[&](int value){
+        if(!value)return FString(TEXT("—"));
+        return FString(slot==2||slot==5?TEXT("−"):TEXT("+"))+measure(slot==1?value*.5f:float(value))+(slot==1?TEXT(" pts"):TEXT("%"));
+    };
+    const int oldRoll=roll(current.piece),newRoll=roll(candidate.piece);
+    row(291,stats[slot],bonus(oldRoll),bonus(newRoll),float(newRoll-oldRoll));
+    const TCHAR* totals[]={lang(TEXT("Gear bonus"),TEXT("Bonus d’équipement")),lang(TEXT("Auto crit"),TEXT("Critique auto")),
+        lang(TEXT("Reduction"),TEXT("Réduction")),lang(TEXT("Speed"),TEXT("Vitesse")),lang(TEXT("Attacks / s"),TEXT("Attaques / s")),
+        lang(TEXT("Cooldown"),TEXT("Recharge"))};
+    const float before=change.before.value(slot),after=change.after.value(slot);
+    const auto* unit=slot<3?TEXT("%"):slot==3?TEXT(" m/s"):slot==4?TEXT(""):TEXT(" s");
+    row(321,totals[slot],measure(before)+unit,measure(after)+unit,slot==5?before-after:after-before);
+
+    const auto oldText=current.piece?pieceEffect(current.index,oldLegend):FString();
+    const auto newText=candidate.piece?pieceEffect(candidate.index,newLegend):FString();
+    const bool retained=!newText.IsEmpty()&&oldText==newText;
+    const int bits=terms(oldText)|terms(newText);
+    const int reference=200000+10000*hero+100*item.index+int(current.index);
+    const int inspect=focusRune(reference,bits);
+    if(inspect){
+        tipName=pieceName(item.index);tipBits=inspect;tipX=1267;tipY=451;tipRun=u.preview.Get();
+    }
+    auto effect=[&](Arsenal::Copy piece,const FString& description,float ty,bool gain){
+        if(!piece.piece)return;
+        const bool inactive=piece.index==Reliquary&&hero!=8;
+        const auto tint=inactive?fog:retained?pearl:gain?jade:ember;
+        label(inactive?TEXT("!"):retained?TEXT("="):gain?TEXT("+"):TEXT("−"),1053,ty,24,tint,.5f);
+        cardParagraph(description,1074,ty,19,417,50,tint,0,false);
+        inspectArea(1040,ty-12,459,60,pieceName(piece.index),terms(description),description,u.preview.Get());
+    };
+    effect(candidate,newText,355,true);
+    if(!retained)effect(current,oldText,candidate.piece?417:355,false);
+    const TCHAR* effects[]={lang(TEXT("+25% damage against foes below 30% HP"),TEXT("+25 % de dégâts sur les cibles sous 30 % de PV")),
+        lang(TEXT("+25% critical damage"),TEXT("+25 % de dégâts critiques")),lang(TEXT("Dodge grants 3 shield"),TEXT("L’esquive donne 3 de bouclier")),
+        lang(TEXT("Dodge cooldown −25%"),TEXT("Recharge de l’esquive −25 %")),lang(TEXT("+25% attack speed at half HP or less"),TEXT("+25 % de cadence à mi-vie ou moins")),
+        lang(TEXT("Shift restores 6 HP"),TEXT("Maj rend 6 PV"))};
+    if(oldLegend||newLegend){
+        const bool kept=oldLegend&&newLegend;
+        label(FString(kept?TEXT("=   "):newLegend?TEXT("+   "):TEXT("−   "))+effects[slot],1041,474,18,kept?amber:newLegend?jade:ember,0,454);
+    }
+    auto setText=[&](int group,int required){
+        if(required==2)return group==1?lang(TEXT("Damage +8%"),TEXT("Dégâts +8 %")):group==2?lang(TEXT("Damage taken −8%"),TEXT("Dégâts reçus −8 %")):lang(TEXT("Power cooldown −8%"),TEXT("Recharge du pouvoir −8 %"));
+        return group==1?lang(TEXT("Kill • Power −0.15 s"),TEXT("Victime • Pouvoir −0,15 s")):group==2?lang(TEXT("Dodge • +5 shield"),TEXT("Esquive • +5 bouclier")):lang(TEXT("Power damage +25%"),TEXT("Dégâts du pouvoir +25 %"));
+    };
+    box(1041,489,455,1,steel);
+    int printed=0;
+    auto setRow=[&](int group,int threshold){
+        const int count=change.after.families[group-1];
+        const auto sign=threshold<0?TEXT("−   "):threshold>0?TEXT("+   "):TEXT("");
+        const int goal=threshold?FMath::Abs(threshold):count>=2?4:2;
+        const auto tint=threshold<0?ember:threshold>0?jade:count>=goal?pearl:fog;
+        label(FString(sign)+houseName(group-1)+TEXT("   ")+num(FMath::Min(count,goal))+TEXT("/")+num(goal)+TEXT("    •    ")+setText(group,goal),1041,505+24*printed++,18,tint,0,453);
+    };
+    for(int g=1;g<=Houses;++g)if(change.threshold(g))setRow(g,change.threshold(g));
+    if(printed<2){
+        const int group=house+1;
+        if(!change.threshold(group))setRow(group,0);
+        if(printed<2){
+            const int count=change.after.families[house];
+            const int other=change.threshold(group)?6-FMath::Abs(change.threshold(group)):count>=2?2:4;
+            label(FString(houseName(house))+TEXT("   ")+num(FMath::Min(count,other))+TEXT("/")+num(other)+TEXT("    •    ")+setText(group,other),1041,529,18,count>=other?jade:fog,0,452);
+        }
+    }
+}
 void arsenal(){
     using namespace flight;
     const auto& bag=u.collection.rack;
@@ -242,7 +335,7 @@ void arsenal(){
         for(int i=0;i<bag.capacity();++i)if(bag.at(i).piece&&bag.at(i).index+1==bag.last){u.selectedItem=i;u.shelfPage=i/16;}
     }
     int page=u.vaultTab;
-    if(u.key==EKeys::Tab)page=page==2?0:2;
+    if(u.key==EKeys::Tab||u.key==EKeys::Gamepad_LeftShoulder)page=page==2?0:2;
     if(hit(417,104,315,49))page=0;
     if(hit(743,104,267,49))page=2;
     if(page!=u.vaultTab){u.dragCell=-1;u.vaultTab=page;u.salvage=-1;u.batching=false;u.batch={};}
@@ -264,6 +357,9 @@ void arsenal(){
     const int atPage=u.shelfPage=FMath::Clamp(u.shelfPage,0,int(bag.pages)-1);
     int& sel=u.selectedItem;
     if(sel<0||(sel>=bag.capacity()&&sel<160)||sel>=166)sel=0;
+    dx+=int(u.key==EKeys::Gamepad_DPad_Right)-int(u.key==EKeys::Gamepad_DPad_Left);
+    dy+=int(u.key==EKeys::Gamepad_DPad_Down)-int(u.key==EKeys::Gamepad_DPad_Up);
+    const bool padAccept=u.key==EKeys::Gamepad_FaceButton_Bottom;
     if(shop)u.shopPos=(u.shopPos+6+dx+2*dy)%6;
     else if(dx||dy){const int cells=u.batching?16:22;int cursor=((sel>=160?sel-144:sel%16)+cells+dx+4*dy)%cells;sel=cursor>=16?144+cursor:atPage*16+cursor;u.salvage=-1;}
     auto go=[&](int j){
@@ -272,11 +368,11 @@ void arsenal(){
         u.salvage=-1;
     };
     if(!shop){
-        if(u.key==EKeys::PageUp)go(atPage-1);
-        if(u.key==EKeys::PageDown)go(atPage+1);
+        if(u.key==EKeys::PageUp||u.key==EKeys::Gamepad_LeftTrigger)go(atPage-1);
+        if(u.key==EKeys::PageDown||u.key==EKeys::Gamepad_RightTrigger)go(atPage+1);
         if(u.batching){
             if(sel>=160)sel=u.shelfPage*16;
-            if(accept&&!u.batch.toggle(bag,sel))u.sound=3;
+            if((accept||padAccept)&&!u.batch.toggle(bag,sel))u.sound=3;
         }
     }
     int hovered=-1;
@@ -365,7 +461,7 @@ void arsenal(){
         if(synergy==8)pairing+=TEXT(" / ")+fr(Arts[8][1].card.name);
         label(pairing,310,711,20,hero==synergy?jade:amber,.5f,434);
     }else if(item.piece&&gearSlotOf(item.index)<=1){
-        label(lang(TEXT("Only direct shots trigger this effect."),TEXT("Seuls les tirs directs déclenchent cet effet.")),310,711,20,fog,.5f,434);
+        label(lang(TEXT("Direct weapon hits only."),TEXT("Coups directs de votre arme uniquement.")),310,711,20,fog,.5f,434);
     }else label(lang(TEXT("All heroes can wear this gear."),TEXT("Tous les héros peuvent porter ces objets.")),310,711,20,fog,.5f,434);
     tablet(1020,198,498,559,deep,brass);
     auto transfer=[&](int a,int b){u.moveFrom=a;u.moveTo=b;u.salvage=-1;request(Action::Smith,0);};
@@ -388,47 +484,28 @@ void arsenal(){
         }
     }else if(item.piece){
         const int id=item.index,slot=gearSlotOf(id),house=family(gearHouseOf(id))-1;
-        const bool leg=grade(item.piece)==4;
-        const auto hue=rarityColor(grade(item.piece));
-        title(pieceName(id),1269,241,31,hue,.5f,449);
-        label(FString(gearSlot(slot))+TEXT("   •   ")+rarity(grade(item.piece))+TEXT("   •   ")+houseName(house),1269,282,20,hue,.5f,454);
         const int cap=6+4*grade(item.piece);
-        label(gearBonus(slot,roll(item.piece),cap),1269,319,21,pearl,.5f,465);
-    const TCHAR* effects[]={lang(TEXT("+25% damage against foes below 30% HP"),TEXT("+25 % de dégâts sur les cibles sous 30 % de PV")),
-        lang(TEXT("+25% critical damage"),TEXT("+25 % de dégâts critiques")),lang(TEXT("Dodge grants 3 shield"),TEXT("L’esquive donne 3 de bouclier")),
-        lang(TEXT("Dodge cooldown −25%"),TEXT("Recharge de l’esquive −25 %")),lang(TEXT("+25% attack speed at half HP or less"),TEXT("+25 % de cadence à mi-vie ou moins")),
-        lang(TEXT("Shift restores 6 HP"),TEXT("Maj rend 6 PV"))};
-    const FString special=pieceEffect(id,leg);
-    const auto* two=house==0?lang(TEXT("Damage +8%"),TEXT("Dégâts +8 %")):house==1?lang(TEXT("Damage taken −8%"),TEXT("Dégâts reçus −8 %")):lang(TEXT("Power cooldown −8%"),TEXT("Recharge du pouvoir −8 %"));
-    const auto* four=house==0?lang(TEXT("Kill   •   Power −0.15 s"),TEXT("Victime   •   Pouvoir −0,15 s")):house==1?lang(TEXT("Dodge   •   +5 shield"),TEXT("Esquive   •   +5 bouclier")):lang(TEXT("Power damage +25%"),TEXT("Dégâts du pouvoir +25 %"));
-        paragraph(special,1269,353,20,441,id==Reliquary&&hero!=8?fog:pearl,.5f,true);
-        if(leg)label(effects[slot],1269,431,19,amber,.5f,446);
-        const int n=setCount(worn,house+1);
-        label(FString(houseName(house))+TEXT("    ")+num(FMath::Min(n,2))+TEXT("/2    •    ")+two,1269,458,19,n>=2?jade:fog,.5f,449);
-        label(FString(houseName(house))+TEXT("    ")+num(FMath::Min(n,4))+TEXT("/4    •    ")+four,1269,482,19,n>=4?jade:fog,.5f,449);
-        auto current=bag.at(160+slot);
-        if(current.piece&&(shop||sel<160))label(FString(lang(TEXT("Worn   "),TEXT("Porté   ")))+pieceName(current.index)+TEXT("   •   ")+gearBonus(slot,roll(current.piece)),1269,516,20,jade,.5f,449);
-        inspectArea(1020,198,498,331,pieceName(id),terms(special),special);
+        compareGear(hero,slot,house,bag.at(160+slot),item,shop,!shop&&sel>=160);
         if(shop){
             int price=Arsenal::cost(item);
             if(hour<bag.rotation)label(lang(TEXT("Check the system clock"),TEXT("Vérifiez l’horloge du PC")),1269,611,22,amber,.5f);
             else if(hour==bag.rotation&&(bag.sold&(1<<u.shopPos)))label(lang(TEXT("Sold"),TEXT("Vendu")),1269,611,26,jade,.5f);
             else if(bag.emptyCell()<0)label(lang(TEXT("Vault full"),TEXT("Coffre plein")),1269,611,24,amber,.5f);
             else if(p.coins<price)label(FString(lang(TEXT("Need more shards    •    "),TEXT("Éclats requis    •    ")))+num(price),1269,611,22,amber,.5f);
-            else if(link(1062,592,414,FString(lang(TEXT("Buy for "),TEXT("Acheter pour ")))+num(price)+lang(TEXT(" shards"),TEXT(" éclats")))||accept){
+            else if(link(1062,592,414,FString(lang(TEXT("Buy for "),TEXT("Acheter pour ")))+num(price)+lang(TEXT(" shards"),TEXT(" éclats")))||accept||padAccept){
                 if(u.stockHour==hour)request(Action::Smith,2);
             }
             u.stockHour=hour;
         }else{
             const bool equip=sel<160;
             if(!equip&&bag.emptyCell()<0)label(lang(TEXT("Vault full"),TEXT("Coffre plein")),1269,584,22,amber,.5f);
-            else if(link(1062,551,414,equip?lang(TEXT("Enter   Equip"),TEXT("Entrée   Équiper")):lang(TEXT("Enter   Store"),TEXT("Entrée   Ranger")))||accept||twice){
+            else if(link(1062,551,414,equip?lang(TEXT("Enter   Equip"),TEXT("Entrée   Équiper")):lang(TEXT("Enter   Store"),TEXT("Entrée   Ranger")))||accept||padAccept||twice){
                 int dest=equip?160+slot:bag.emptyCell();if(!equip)u.shelfPage=dest/16;
                 transfer(sel,dest);
             }
             const int fee=6+2*roll(item.piece);
             if(roll(item.piece)<cap){
-                auto str=FString(lang(TEXT("U   Improve    •    "),TEXT("U   Renforcer    •    ")))+num(fee)+lang(TEXT(" shards"),TEXT(" éclats"));
+                auto str=FString(lang(TEXT("U   Improve   "),TEXT("U   Renforcer   ")))+num(roll(item.piece))+TEXT("/")+num(cap)+TEXT("   •   ")+num(fee)+lang(TEXT(" shards"),TEXT(" éclats"));
                 if(p.coins>=fee){if(link(1062,616,414,str)||u.key==EKeys::U){u.salvage=-1;request(Action::Smith,3);}}
                 else label(str,1269,641,20,fog,.5f);
             }else label(lang(TEXT("Maximum for this rarity"),TEXT("Maximum pour cette rareté")),1269,641,20,fog,.5f);
@@ -452,9 +529,9 @@ void arsenal(){
         }else if(u.dragMoved)slotBadge(mx,my,24,gearSlotOf(bag.at(u.dragCell).index),amber);
     }
     label(u.batching?lang(TEXT("Enter    Select / deselect    •    PgUp / PgDn"),TEXT("Entrée    Cocher / décocher    •    Page préc. / suiv.")):
-        lang(TEXT("Drag or double-click    •    Arrows + Enter    •    PgUp / PgDn    •    Tab"),TEXT("Glisser ou double-clic    •    Flèches + Entrée    •    Page préc. / suiv.    •    Tab")),1498,830,21,fog,1,1037);
+        lang(TEXT("F   Terms    •    Drag or double-click    •    Arrows + Enter    •    PgUp / PgDn    •    Tab"),TEXT("F   Lexique    •    Glisser ou double-clic    •    Flèches + Entrée    •    Page préc. / suiv.    •    Tab")),1498,830,21,fog,1,1037);
     preparationNote();
-    if(back()||u.key==EKeys::I){
+    if(back()||u.key==EKeys::I||u.key==EKeys::Gamepad_FaceButton_Right){
         if(u.batching){u.batch={};u.batching=false;}
         else set(u.back);
     }

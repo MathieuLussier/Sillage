@@ -56,18 +56,20 @@ void fieldTools(){
         label(lang(TEXT("F8    Playtest active"),TEXT("F8    Réglages de test")),36,186,20,gilding,0,214);
     }
     if(u.actChart){
-        tablet(398,66,804,768,opacity(ink,.985f),brass);
-        label(lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule")),442,103,28,gilding,0,548);
-        label(lang(TEXT("M    Close"),TEXT("M    Fermer")),1156,103,20,jade,1,136);
-        if(hit(1007,78,171,51)){u.actChart=false;return;}
+        // Max-size health and shield end at x=470, the objective starts at
+        // x=1182. Keep the lower edge above Ossuary, status and pouch hints.
+        tablet(482,32,684,698,opacity(ink,.985f),brass);
+        label(lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule")),505,63,28,gilding,0,468);
+        label(lang(TEXT("M    Close"),TEXT("M    Fermer")),1143,63,20,jade,1,136);
+        if(hit(994,37,158,51)){u.actChart=false;return;}
         const int goal=flight::nearestObjective(r.act,r.p);
-        marchChart(431,140,goal,true);
-        label(lang(TEXT("You"),TEXT("Vous")),497,786,20,pearl);
-        diamond(479,786,6,pearl);
-        label(lang(TEXT("Party"),TEXT("Groupe")),637,786,20,hex(0x85d4ff));diamond(619,786,6,hex(0x85d4ff));
-        label(lang(TEXT("Route"),TEXT("Route")),785,786,20,amber);diamond(766,786,6,amber);
-        label(lang(TEXT("Detours"),TEXT("Détours")),934,786,20,jade);diamond(914,786,6,jade);
-        if(over(398,66,804,768))u.pickHover=true;
+        marchChart(499,94,goal,true);
+        label(lang(TEXT("You"),TEXT("Vous")),562,693,20,pearl,0,100);
+        diamond(544,693,6,pearl);
+        label(lang(TEXT("Party"),TEXT("Groupe")),699,693,20,hex(0x85d4ff),0,112);diamond(681,693,6,hex(0x85d4ff));
+        label(lang(TEXT("Route"),TEXT("Route")),846,693,20,amber,0,114);diamond(828,693,6,amber);
+        label(lang(TEXT("Detours"),TEXT("Détours")),996,693,20,jade,0,129);diamond(978,693,6,jade);
+        if(over(482,32,684,698))u.pickHover=true;
         return;
     }
     if(!u.trialPanel){

@@ -143,7 +143,7 @@
                 Show(Bolt,centre,FVector(x,y,z),colour*tint,bias,gaze);
             };
             const C ivory=ink(0xead69b),dark=ink(0x302637);
-            const C danger=e.warn<.22f?ink(0xffe1a2,2.7f):red;
+            const C danger=e.warn<.22f?ink(0xffe1a2,2.7f):hazardHue;
             const V goal{e.p.x+e.dir.x*e.clock,e.p.y+e.dir.y*e.clock};
             if(winding){
                 if((e.breed==1||e.breed==2||e.breed==3||e.breed>=7)&&

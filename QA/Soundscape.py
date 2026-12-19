@@ -53,7 +53,7 @@ if __name__=='__main__':
         sys.path.insert(0,str(ROOT/'Tools'))
         import Chamber
         import Soundtrack
-        temp=ROOT/'Local/A17/audio/verify-score'
+        temp=ROOT/'Local/A18/audio/verify-score'
         temp.mkdir(parents=True,exist_ok=True)
         Chamber.SCORE=Soundtrack.SCORE=temp
         Soundtrack.render()

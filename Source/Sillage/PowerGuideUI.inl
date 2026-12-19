@@ -82,8 +82,8 @@ Lesson baseLesson(const flight::Run& run,const flight::PowerStats& v) const {
         return {{run.path==1?mobile:lang(TEXT("At your feet   •   Stays where you cast it"),TEXT("À vos pieds   •   Reste au point de lancement")),
             fill(lang(TEXT("For {sec} s the halo burns enemies and erases shots. Stay inside to receive {heal} HP and {shield} shield each second. Only you receive this healing."),
                       TEXT("Pendant {sec} s, le halo brûle les ennemis et dissipe les tirs. Restez dedans pour recevoir {heal} PV et {shield} de bouclier par seconde. Ce soin vous est réservé."))),hits},
-            {self,lang(TEXT("Instantly restore up to 20 HP to yourself and each living ally within 8 m. Works when playing solo, even outside the halo. It cannot revive a fallen ally."),
-                       TEXT("Rendez immédiatement jusqu’à 20 PV à votre héros et à chaque allié vivant à 8 m ou moins. Fonctionne en solo, même hors du halo. Ne ranime pas les alliés à terre.")),
+            {self,lang(TEXT("Restore 20 HP to yourself and each living ally within 8 m, even outside the halo. Their active skeletons hit 60% harder for 8 s. Cannot revive allies."),
+                       TEXT("Rendez 20 PV à vous et aux alliés vivants à 8 m, même hors du halo. Leurs squelettes actifs frappent 60 % plus fort pendant 8 s. Aucune résurrection.")),
              lang(TEXT("20 HP per hero   •   8 m radius   •   Instant"),TEXT("20 PV par héros   •   Rayon de 8 m   •   Instantané"))},
             lang(TEXT("Use the halo to hold your ground. Save Grace for a sudden hit to you or a nearby teammate. They do not need to enter the halo."),
                  TEXT("Tenez votre position dans le halo. Si vous ou un allié proche perdez beaucoup de PV, lancez Grâce. L’allié peut rester hors du halo."))};
@@ -247,7 +247,6 @@ void powerCard(float x,const flight::Run& run,const PowerLesson& lesson,bool shi
     diamond(x+37,389,5,accent);
     label(lesson.aim,x+56,389,24,accent,0,611);
     int rows=paragraph(lesson.effect,x+33,436,24,630,pearl,0,true);
-    if(over(x,240,697,387))inspectArea(x,240,697,387,fr(shift?flight::Skills[k].name:flight::Powers[k].name),terms(lesson.effect)|terms(lesson.fact)|Recovery,lesson.fact,&run);
     u.guideLines=FMath::Max(rows,u.guideLines);
     box(x+30,554,637,1,opacity(accent,.35f));
     label(lesson.fact,x+349,589,23,accent,.5f,636);
@@ -258,7 +257,17 @@ void powerOverview(const flight::Run& run,const flight::PowerStats& v,const Less
     powerCard(88,run,lesson.primary,false,v.delay);
     powerCard(815,run,lesson.shift,true,flight::techniqueDelay(run));
     tablet(88,649,1424,130,opacity(ink,.93f),brass);
-    label(lang(TEXT("TRY THIS COMBO"),TEXT("ENCHAÎNEMENT CONSEILLÉ")),125,685,20,amber,0,368);
+    const int bits=terms(lesson.primary.effect)|terms(lesson.shift.effect)|terms(lesson.primary.fact)|terms(lesson.shift.fact)|Recovery;
+    const int term=focusRune(100000+run.pilot,bits,hit(88,649,435,130));
+    if(term){
+        runeIcon(term,153,709,1.2f);
+        label(runeName(term),182,698,24,runeTone(term),0,315);
+        label(lang(TEXT("F   Next term"),TEXT("F   Terme suivant")),182,737,19,fog,0,315);
+        box(517,674,1,80,opacity(brass,.64f));
+        cardParagraph(runeText(term,run),555,695,23,913,77,pearl,0,false);
+        return;
+    }
+    label(lang(TEXT("TRY THIS COMBO    /    F   Terms"),TEXT("ENCHAÎNEMENT    /    F   Lexique")),125,685,20,amber,0,368);
     for(int j=0;j<2;++j){
         bool shift=lesson.shiftFirst==(j==0);
         float x=122.f+202*j;
@@ -273,47 +282,60 @@ void powerOverview(const flight::Run& run,const flight::PowerStats& v,const Less
 }
 void artBook(const flight::Run& run){
     u.guideLines=0;
-    if(link(1190,812,310,lang(TEXT("N    Next page    "),TEXT("N    Page suivante    "))+num(u.artPage+1)+TEXT(" / 3"))||u.key==EKeys::N){u.artPage=(u.artPage+1)%3;u.sound=1;}
+    const int rankKey=digit(u.key);
+    const int stepRank=dx+int(u.key==EKeys::Gamepad_DPad_Right)-int(u.key==EKeys::Gamepad_DPad_Left);
+    if(rankKey>=1&&rankKey<=flight::MaxRank)u.guideRank=rankKey;
+    else if(stepRank)u.guideRank=(u.guideRank+stepRank+flight::MaxRank+1)%(flight::MaxRank+1);
+    if(link(1190,812,310,lang(TEXT("N    Next page    "),TEXT("N    Page suivante    "))+num(u.artPage+1)+TEXT(" / 3"))||u.key==EKeys::N||u.key==EKeys::Gamepad_FaceButton_Bottom){u.artPage=(u.artPage+1)%3;u.sound=1;}
+    int pageBits=0;
     for(int jCard=0;jCard<4;++jCard){
         const int i=4*u.artPage+jCard;
         const auto& art=flight::Arts[run.pilot][i];
         const int rank=run.artRank(i);
-        const bool rare=flight::rareCard(flight::NPerks+i);
-        const auto tone=rare?gilding:jade;
+        const int quality=flight::powerRarity(flight::Normal,flight::NPerks+i);
+        const auto tone=rarityColor(quality);
         const float x=88+727*(i%2),y=240+279*(jCard/2);
         tablet(x,y,697,260,opacity(ink,.96f),opacity(tone,.68f));
         fade(x+12,y+10,673,77,opacity(tone,.14f),deep);
         ring(x+60,y+49,31,tone,4+i,0,1.5f);weapon(x+60,y+49,17,run.pilot,tone);
         label(fr(art.card.name),x+111,y+49,29,pearl,0,389);
-        label(rare?lang(TEXT("RARE"),TEXT("RARE")):lang(TEXT("COMMON"),TEXT("COMMUN")),x+662,y+49,20,tone,1,146);
-        int selected=FMath::Max(1,rank);
+        label(FString(rarity(quality)).ToUpper(),x+662,y+49,20,tone,1,146);
+        int selected=u.guideRank?u.guideRank:FMath::Max(1,rank);
         for(int j=1;j<=3;++j){
             const float xx=x+31+215*(j-1);
             const bool hot=over(xx,y+190,205,47);
-            if(hot)selected=j;
-            const auto color=hot||rank==j?tone:fog;
-            tablet(xx,y+190,205,47,opacity(tone,hot||rank==j?.13f:.025f),opacity(color,hot||rank==j?.9f:.26f));
+            if(hot){selected=j;if(click)u.guideRank=j;}
+            const auto color=hot||u.guideRank==j||(!u.guideRank&&rank==j)?tone:fog;
+            const bool highlighted=hot||u.guideRank==j||(!u.guideRank&&rank==j);
+            tablet(xx,y+190,205,47,opacity(tone,highlighted?.16f:.025f),opacity(color,highlighted?.94f:.30f));
+            if(highlighted)box(xx+22,y+233,161,2,tone);
             label(j==1?TEXT("I"):j==2?TEXT("II"):TEXT("III"),xx+32,y+214,21,color,.5f);
             if(j<=rank)diamond(xx+65,y+214,4,tone);
             label(num(art.amount[j-1]),xx+130,y+214,25,color,.5f,110);
         }
-        FString info=fr(art.card.desc).Replace(TEXT("{n}"),*num(art.amount[selected-1]));
-        int rows=paragraph(info,x+33,y+110,22,632,pearl,0,true);
+        FString info=artDescription(run,i,selected);
+        label(artScale(run.pilot,i,selected,false),x+111,y+80,19,jade,0,545);
+        int rows=paragraph(info,x+33,y+114,21,632,pearl,0,true);
         u.guideLines=FMath::Max(rows,u.guideLines);
-        inspectArea(x+18,y+89,661,96,fr(art.card.name),terms(info),FString(),&run);
+        pageBits|=terms(info);
     }
-    label(lang(TEXT("Hover over a rank to preview it. Diamonds show ranks you own."),TEXT("Survolez un rang pour le voir. Les losanges indiquent les rangs acquis.")),735,837,22,fog,.5f,861);
+    const int term=focusRune(100100+run.pilot*3+u.artPage,pageBits,hit(305,798,859,70));
+    if(term){
+        label(FString(TEXT("F    •    "))+runeName(term),735,815,20,runeTone(term),.5f,851);
+        label(runeText(term,run),735,845,21,pearl,.5f,854);
+    }else label(lang(TEXT("1 / 2 / 3   Preview rank    •    Diamonds show owned ranks    •    F   Terms"),
+        TEXT("1 / 2 / 3   Rang    •    Losanges des rangs acquis    •    F   Lexique")),735,837,21,fog,.5f,861);
 }
 void powerPage(const flight::Run& run){
     if(link(655,123,303,u.showArts?lang(TEXT("C    Powers"),TEXT("C    Pouvoirs")):
-        lang(TEXT("C    Class arts"),TEXT("C    Arts de classe")))||u.key==EKeys::C){
-        u.showArts=!u.showArts;u.sound=1;
+        lang(TEXT("C    Class arts"),TEXT("C    Arts de classe")))||u.key==EKeys::C||u.key==EKeys::Gamepad_FaceButton_Left){
+        u.showArts=!u.showArts;u.guideRank=0;u.sound=1;
     }
     if(u.showArts){artBook(run);return;}
     const auto stats=flight::powerStats(run);
     const auto lesson=explain(run,stats);
     if(link(1052,812,458,u.powerNumbers?lang(TEXT("D    How to play"),TEXT("D    Mode d’emploi")):
-        lang(TEXT("D    Numbers and evolution"),TEXT("D    Chiffres et évolution")))||u.key==EKeys::D){
+        lang(TEXT("D    Numbers and evolution"),TEXT("D    Chiffres et évolution")))||u.key==EKeys::D||u.key==EKeys::Gamepad_FaceButton_Top){
         u.powerNumbers=!u.powerNumbers;u.sound=1;
     }
     if(u.powerNumbers)powerBreakdown(run,stats,lesson);
@@ -325,16 +347,19 @@ void powerPage(const flight::Run& run){
         if(over(310,806,700,62))inspectArea(310,806,700,62,fr(role.name),terms(fr(role.desc)),fr(role.desc),&run);
         return;
     }
-    label(u.powerNumbers?lang(TEXT("Damage before equipment and enemy modifiers."),TEXT("Dégâts avant équipement et effets de la cible.")):
+    label(u.powerNumbers?lang(TEXT("Base damage before weapon and target modifiers."),TEXT("Dégâts de base avant bonus d’arme et effets sur la cible.")):
         lang(TEXT("Tap once per skill. Each has its own cooldown."),TEXT("Une pression par pouvoir. Chacun a sa propre recharge.")),656,837,22,fog,.5f,700);
 }
 const flight::Run& previewRun(int k,bool party){
     const bool saved=party&&u.lobby.resume;
     const auto kit=saved?u.lobby.savedKit:flight::training(p,k);
     const int talents=kit.talents;
-    if(!u.preview||u.preview->pilot!=k||u.preview->talents!=talents||age==0){
+    if(!u.preview||u.preview->pilot!=k||u.preview->talents!=talents||flight::training(*u.preview).forge!=kit.forge||age==0){
         u.preview=MakeShared<flight::Run>();
         flight::startTrained(*u.preview,kit,1,k);
+        // Act I uses its own early power growth curve. A vanilla Run would
+        // preview the historic arena damage and focus bonus.
+        flight::beginAct(*u.preview);
     }
     u.preview->charm=saved?u.lobby.savedCharm:u.charm;
     u.preview->gear=saved?u.lobby.savedGear:u.collection.worn();

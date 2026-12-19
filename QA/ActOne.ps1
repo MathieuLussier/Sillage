@@ -1,8 +1,8 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha17\Windows',
+    [string]$Root='Livraison\ActI-Alpha18\Windows',
     [ValidateSet('Solo','Duo','Trio','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
-    [switch]$UHD
+    [switch]$FullHD,[switch]$QHD,[switch]$Wide,[switch]$UHD
 )
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
@@ -11,7 +11,7 @@ if(!(Test-Path -LiteralPath "$windows\Sillage.exe")){throw 'Lanceur absent'}
 if($Mode -in 'Solo','All'){
     $log="$env:LOCALAPPDATA\Sillage\Saved\BancEssai\ActTour\run.log"
     $before=if(Test-Path -LiteralPath $log){@(Get-Content -LiteralPath $log).Count}else{0}
-    $width,$height=if($UHD){3840,2160}else{1280,720}
+    $width,$height=if($UHD){3840,2160}elseif($Wide){2560,1080}elseif($QHD){2560,1440}elseif($FullHD){1920,1080}else{1280,720}
     $start=[DateTime]::UtcNow
     $params="-SkyTest -ActTour -SkyLang=$Lang -windowed -ForceRes -ResX=$width -ResY=$height -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
     $game=Start-Process -FilePath "$windows\Sillage.exe" -ArgumentList $params -WorkingDirectory $windows -PassThru -WindowStyle Hidden
@@ -25,6 +25,9 @@ if($Mode -in 'Solo','All'){
     $captures+=@('achievements','talent-builds','multi-dismantle')
     $captures+=@('discovery','pin','redrawn','school','merchant','smith','sight','sight-low','tactics')
     foreach($hero in 0..8){$captures+="tree-$hero"}
+    $captures+=@('guide-replay','advice','last-stand','history','home-large','picker-large','settings-access','settings-text','settings-effects')
+    foreach($hero in 0..8){$captures+="picker-$hero"}
+    foreach($style in 0..2){$captures+="figures-$style"}
     foreach($shot in $captures){
         $png=Get-Item -LiteralPath (Join-Path (Split-Path -Parent $log) "$shot.png")
         if($png.LastWriteTimeUtc -lt $start){throw "Capture périmée $shot"}

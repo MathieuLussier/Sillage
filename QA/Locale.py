@@ -61,7 +61,7 @@ assert len(lessons)==42
 for (name_a, a),(name_b, b) in zip(lessons[:21],lessons[21:]):
     assert name_a and name_b and a.count("{n}")==b.count("{n}")>0
 pairs = len(inline)+21
-for name in ('FieldUI.inl','EncounterUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
+for name in ('CombatFiguresUI.inl','FirstRunUI.inl','HistoryUI.inl','FamiliarUI.inl','FieldUI.inl','ReadabilityUI.inl','EncounterUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
     extra = source(name)
     entries = re.findall(r'lang\(TEXT\("([^"]+)"\),\s*TEXT\("([^"]+)"\)\)',extra)
     calls = extra.count('lang(') - extra.count('const TCHAR* lang(')

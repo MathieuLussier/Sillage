@@ -4,6 +4,9 @@
 #include "InputCoreTypes.h"
 #include "Flight.h"
 #include "ArmoryTools.h"
+#include "Readability.h"
+#include "FirstSteps.h"
+#include "CombatFigures.h"
 #include "Haven.h"
 
 class AHUD;
@@ -125,8 +128,15 @@ struct Cabin
 struct UI
 {
     Cabin lobby;
-    struct HitText { flight::V p{}; float amount=0,at=-10;bool crit=false; };
-    HitText hits[20]{};
+    flight::FigureStream figures;
+    flight::VitalHistory chronicle;
+    float observedDamage[flight::ShieldGain]{};
+    int observedPairs[3]{};
+    void resetFigures(){
+        tips.startRun();figures={};chronicle={};lastSample=-1;nextHit=0;
+        for(auto& total:observedDamage)total=0;
+        for(auto& total:observedPairs)total=0;
+    }
     int nextHit=0;
     float victoryAt=-10;
     bool finale()const{return page==Page::Results&&time-victoryAt<3.f;}
@@ -139,9 +149,10 @@ struct UI
         const float amount=lobby.playing?lobby.scores[lobby.seat].damage:run.dealt;
         if(lastSample<0||tick<lastSample||amount<readings[(lastSample/15)%17].amount){
             for(auto& value:readings)value={};
-            for(auto& hit:hits)hit={};
+            if(lastSample>=0)resetFigures();
             dps=0;lastSample=-1;
         }
+        figures.refresh(run,time);
         if(lastSample>=0&&tick/15==lastSample/15)return;
         lastSample=tick;
         readings[(tick/15)%17]={tick,amount};
@@ -150,13 +161,16 @@ struct UI
         dps=(amount-oldest.amount)*60.f/FMath::Max(60,tick-oldest.tick);
     }
     void contact(const flight::Fx& fx){
-        if((networkPrefs&8)||(fx.kind!=flight::Critical&&fx.kind!=flight::Impact)||fx.value<.5f)return;
-        if(lobby.playing&&fx.b.x!=lobby.seat)return;
-        for(auto& hit:hits)if(time-hit.at<.13f&&FMath::Square(fx.p.x-hit.p.x)+FMath::Square(fx.p.y-hit.p.y)<.5f){
-            hit.amount+=fx.value;hit.crit|=fx.kind==flight::Critical;return;
+        if(int(fx.owner)==(lobby.playing?lobby.seat:0)){
+            if(flight::impactNumber(fx)&&flight::validNumber(fx))observedDamage[fx.family]+=fx.value;
+            if(fx.kind>=flight::SteamBurst&&fx.kind<=flight::SoulFire)++observedPairs[fx.kind-flight::SteamBurst];
         }
-        hits[nextHit++%20]={fx.p,fx.value,time,fx.kind==flight::Critical};
+        if(figures.push(fx,time,lobby.playing?lobby.seat:0,access,chronicle))++nextHit;
     }
+    Readability access;
+    bool accessDirty=false,accessOpen=false;
+    int accessTab=0;
+    float captionAfter[4]{};
     int quality=2;
     uint32 networkPrefs=0;
     flight::Collection collection;
@@ -164,6 +178,10 @@ struct UI
     bool showDifficulty=false, pickOpen=false,compareHand=false;
     int announcedOffer=0,redrawToken=-1;
     int seenSites=-1,completedSite=-1;
+    int newFinds=0;
+    bool showHistory=false;
+    FirstSteps tips;
+    bool chirp=false,dismissTip=false;
     float completionAt=-10;
     bool pickHover=false;
     int soloSeconds=0;
@@ -214,7 +232,7 @@ struct UI
     float callTime=0;
     uint32 eventSeed=0,boneUses=0;
     int eventWave=0,lastEvent=-1,endedEvent=-1,eventStartCount=0;
-    int glossaryMask=0;
+    int glossaryMask=0,lookupCard=-1,lookupRune=0;
     int actFind=0,actSeen=0;
     uint32 actSeed=0;
     float actFindUntil=0;
@@ -240,7 +258,7 @@ struct UI
     flight::Practice testPaths[2]{};
     int comparing=-1;
     int treeHero=0,guideHero=0,guideSection=0,guideWrap=0;
-    int artPage=0,vaultPage=0,vaultCell=0;
+    int artPage=0,guideRank=0,vaultPage=0,vaultCell=0;
     int guideLines=0; // Longest wrapped description in the current guide.
     Page returnTo=Page::Pause;
     FVector2D previous = FVector2D(-1000,-1000);

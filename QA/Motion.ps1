@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha17\Windows',
+    [string]$Root='Livraison\ActI-Alpha18\Windows',
     [ValidateSet('First','Sample','All','Batch','Perf','Combat')][string]$Mode='First',
     [string[]]$Case=@('H8'),
     [ValidateSet('Game','Profile')][string]$View='Game',
@@ -46,7 +46,7 @@ if($Editor){
 if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw "Missing executable $exe"}
 $log=Join-Path $folder 'run.log'
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
-$dest=(New-Item -ItemType Directory -Path "Local/A17/Motion/$stamp-$Mode-$View-Q$Quality" -Force).FullName
+$dest=(New-Item -ItemType Directory -Path "Local/A18/Motion/$stamp-$Mode-$View-Q$Quality" -Force).FullName
 "Output $dest"
 function Wait-MotionBatch([System.Diagnostics.Process]$Child,[datetime]$Started){
     # Don't read or lock run.log while Unreal is appending. A CSV appears

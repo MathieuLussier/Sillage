@@ -70,7 +70,7 @@ static void match(Stats& stats,int hero,int players,int index,bool trained,bool 
         if(read)for(int j=0;j<players;++j)if(players==1?w.dealt>0:party.scores[j].damage>0)struck[j]=1;
         if(frame%120==0)assert(valid(view));
         if((w.act.started&16)&&!first)first=frame;
-        for(int j=0;j<w.nFx;++j)stats.fusions+=w.fx[j].kind>=SteamBurst;
+        for(int j=0;j<w.nFx;++j)stats.fusions+=w.fx[j].kind>=SteamBurst&&w.fx[j].kind<=SoulFire;
     }
     if(frame>=60*limit){
         std::printf(" Hero %d, party %d, trained %d\n",hero,players,int(trained));

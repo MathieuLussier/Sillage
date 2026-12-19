@@ -16,10 +16,10 @@ FString classTip(int a)const{
         if(other>=0)return FString(lang(TEXT("Works with    /    "),TEXT("Se combine avec    /    ")))+fr(flight::Arts[r.pilot][other].card.name);
         return lang(TEXT("Class art for this run. You can still learn other arts."),TEXT("Art de classe pour cette partie. Les autres arts restent accessibles."));
     }
-    if(r.pilot==8&&a<2)return lang(TEXT("Four bones at most. With both arts, collect for shield or leave them for Shift."),TEXT("Quatre os au plus. Avec les deux arts, ramassez-les pour le bouclier ou gardez-les pour Maj."));
+    if(r.pilot==8&&a<2)return lang(TEXT("Kills and servants leave up to four bones for 8 s. Collect or detonate each bone once."),TEXT("Victimes et serviteurs laissent jusqu’à quatre os pendant 8 s. Ramassez ou faites exploser chaque os une fois."));
     if((r.pilot==0&&a==2)||(r.pilot==4&&!a)||(r.pilot==5&&!a)||(r.pilot==6&&a==2)||(r.pilot==8&&a==2)){
         if(r.pending==9)return lang(TEXT("Your oath blocks shield gain. Change oaths first."),TEXT("Le serment actuel bloque les gains de bouclier. Changez de serment."));
-        return lang(TEXT("Shield stops at 60, or 70 with Deep Reserve."),TEXT("Bouclier limité à 60 ou 70 avec Réserve profonde."));
+        return FString(lang(TEXT("Current shield cap   "),TEXT("Plafond actuel du bouclier   ")))+num(int(r.shieldCap()));
     }
     if(r.pilot==1&&a==1)return lang(TEXT("Build up shield before Earthsplitter. The base bonus works even at zero shield."),TEXT("Cherchez du bouclier avant Fendeterre. Le bonus de base fonctionne sans bouclier."));
     if(r.pilot==5&&a==1)return lang(TEXT("Keep facing the same enemy. Changing melee targets resets your streak."),TEXT("Gardez le même adversaire en face de vous. Changer de cible en mêlée interrompt la série."));
@@ -32,6 +32,7 @@ FString classTip(int a)const{
 void glossary(int slot){
     using namespace flight;
     int id=r.choice[slot];
+    const int nextRank=FMath::Min(r.stack(id)+1,flight::MaxRank);
     const auto* card=cardInfo(id).name;
     int fromTeam=0;
     if(u.lobby.playing)for(int i=0;i<4;++i)
@@ -104,8 +105,8 @@ void glossary(int slot){
             +lang(TEXT("     Cooldown  "),TEXT("     Recharge  "))+measure(now.delay)+TEXT(" → ")+measure(next.delay)+TEXT(" s     ")+shiftKey()+TEXT("   ")+measure(techniqueDelay(r))+TEXT(" → ")+measure(techniqueDelay(preview))+TEXT(" s");
         if(trigger.IsEmpty())trigger=lang(TEXT("Power upgrades also increase power damage and shorten both cooldowns. The bonus does not affect weapon damage."),TEXT("Ces choix augmentent aussi les dégâts du pouvoir et réduisent les deux recharges. Les dégâts de l’arme restent identiques."));
     }else if(id==22||id==44||id==48||id==50){
-        detail=lang(TEXT("Shield   •   Absorbs up to 60 damage."),TEXT("Bouclier   •   Absorbe jusqu’à 60 points de dégâts."));
-        if(trigger.IsEmpty())trigger=lang(TEXT("Invulnerability avoids the entire hit, including the portion that pierces shields."),TEXT("L’invulnérabilité évite tout le coup, y compris la part qui traverse le bouclier."));
+        detail=runeText(Guard,r,id,nextRank);
+        if(trigger.IsEmpty())trigger=lang(TEXT("Shield gains stop at your cap. Taking damage spends shield before HP."),TEXT("Une fois le plafond atteint, aucun gain. Les coups entament le bouclier avant les PV."));
     }else if(id<15||id==53||id==55){
         detail=FString(lang(TEXT("Current weapon   •   Attacks/s   "),TEXT("Arme actuelle   •   Attaques/s   ")))+measure(attackRate(r))
             +lang(TEXT("     Auto crit   "),TEXT("     Critique auto   "))+measure(100*critChance(r,false))+TEXT("%")
@@ -133,11 +134,16 @@ void glossary(int slot){
         state=r.stack(id)==2?lang(TEXT("Final rank"),TEXT("Dernier rang")):lang(TEXT("Upgrade"),TEXT("Amélioration"));
     }
     if(supplied)flag=hex(0x9cceff);
-    const int nextRank=FMath::Min(r.stack(id)+1,flight::MaxRank);
     int bits=cardTerms(id);
     const bool isolated=(bits&wordFocus)!=0;
     if(isolated)bits=wordFocus;
     u.glossaryMask=bits;
+    if(id==22&&r.pending!=9){
+        const float after=FMath::Min(r.shieldCap(),r.shield+rankValue(id,nextRank));
+        trigger=FString(lang(TEXT("Shield after your next dodge   "),TEXT("Bouclier après la prochaine esquive   ")))+
+            measure(r.shield)+TEXT(" → ")+measure(after)+TEXT(" / ")+num(int(r.shieldCap()));
+        if(r.shield>=r.shieldCap())state=lang(TEXT("Shield full"),TEXT("Bouclier plein"));
+    }
     if(id==38&&conductor(r)){
         state=lang(TEXT("Lightning ready"),TEXT("Foudre disponible"));
         trigger=FString(lang(TEXT("Your lightning inflicts Burn for 3 s and Mark for "),TEXT("Vos éclairs appliquent Brûlure pendant 3 s et Marque pendant ")))+num(rankValue(38,nextRank))+TEXT(" s.");
@@ -154,10 +160,11 @@ void glossary(int slot){
     if(id==58)trigger=FString(lang(TEXT("Revival charges left   "),TEXT("Résurrections restantes   ")))+num(r.perks[58]-r.rules.spent)+TEXT(" → ")+num(nextRank-r.rules.spent)+TEXT("    •    ")+detail;
     if(classArt(id)){
         const int a=id-NPerks;
-        state=rareCard(id)?lang(TEXT("Rare class art"),TEXT("Art rare")):lang(TEXT("Class art"),TEXT("Art de classe"));
-        flag=rareCard(id)?gilding:jade;
+        const int tier=powerRarity(Normal,id);
+        state=FString(rarity(tier))+TEXT("   •   ")+roleTag(id);
+        flag=rarityColor(tier);
         trigger=classTip(a);
-        detail=rankLine(id,r.stack(id),true)+lang(TEXT("    •    Personal   /   Works with both specializations"),TEXT("    •    Personnel   /   Compatible avec les deux spécialisations"));
+        detail=rankLine(id,r.stack(id),true)+lang(TEXT("    •    Personal   /   Any specialization"),TEXT("    •    Personnel   /   Toutes spécialisations"));
     }
     if(bits&&((!(id>=25&&id<=34)&&id!=56)||isolated)){
         tablet(143,592,1314,163,opacity(ink,.98f),brass);
@@ -174,7 +181,7 @@ void glossary(int slot){
             if(col>1)box(left,658,1,79,steel);
             runeIcon(t,left+27,668);
             label(runeName(t),left+50,668,22,runeTone(t));
-            paragraph(runeText(t,r,id,nextRank),left+15,698,20,cell-29,pearl);
+            cardParagraph(runeText(t,r,id,nextRank),left+15,695,20,cell-29,57,pearl,0,false);
         }
         return;
     }

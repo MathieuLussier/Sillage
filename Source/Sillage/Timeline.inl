@@ -188,7 +188,8 @@ struct Playback {
                 // with it as a tangent made every ordinary step stop at 20 Hz.
                 const V halfway=travel(e.p,n.p,t,span);
                 e.p=out.act.active?flight::walkRoom(out,e.p,halfway,.35f):halfway;
-                e.dir=facing(e.dir,n.dir,t);
+                const bool locked=flight::drawnBows(out.act,e)||(e.type==5&&e.warn>0&&!e.breed);
+                if(!locked)e.dir=facing(e.dir,n.dir,t);
                 e.age=FMath::Lerp(e.age,n.age,t);
                 // Decay clocks only within the same action. New attacks and
                 // hits must wait for the host frame carrying their effects.

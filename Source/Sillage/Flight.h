@@ -318,6 +318,15 @@ bool vaultMatch(const Run& r,int pad);
 V pillar(int index);
 V walkRoom(const Run& r,V from,V point,float margin);
 bool crossesWall(const Act& act,V from,V to,float margin);
+// An aimed shot uses the replicated facing and warning. No local target lookup.
+inline bool rankArcher(const Enemy& e){
+    return !e.breed&&e.elite<0&&(e.type==2||e.type==9||(!e.type&&e.phase&&e.r>.75f));
+}
+inline int drawnBows(const Act& a,const Enemy& e){
+    return windingFen(a)&&e.warn>0&&!e.rush&&rankArcher(e)?(e.type==9?3:1):0;
+}
+struct ArrowPath { V end,axis;float distance; };
+ArrowPath arrowPath(const Act& a,const Enemy& e,int ray);
 float guardianShot(const Run& r);
 V constrainRoom(const Run& r,V point,float margin=0);
 void arrive(Run& h,int seat);

@@ -677,5 +677,36 @@ void ActTour(){
     }
     if(extra==51)ui.page=Page::Workshop;
     if(extra==53)Shot(TEXT("smith"));
-    if(extra==56)StopQA();
+    // The guide initializes to Controls on entry. Use the same topic key as
+    // a player on the next frame, then inspect every class in that topic.
+    if(extra==56){InFlight=false;ui.page=Page::Guide;ui.back=Page::Home;}
+    if(extra==57)Key(EKeys::Nine);
+    if(extra>=57&&extra<84){
+        if((extra-57)%3==0)ui.guideHero=(extra-57)/3;
+        if((extra-57)%3==2){
+            Check(ui.page==Page::Guide&&ui.guideSection==8&&ui.guideHero==(extra-57)/3&&
+                  ui.guideWrap>0&&ui.guideWrap<=2,TEXT("Tactics fit for this hero"));
+            if(ui.guideHero==8)Shot(TEXT("tactics"));
+        }
+    }
+    if(extra==84||extra==96){
+        flight::start(r,{},603711,0);flight::beginAct(r);
+        ui.page=Page::Play;ui.pickOpen=false;ui.previewCard=-1;ui.compareHand=false;
+        ui.quality=extra==96?0:2;InFlight=true;
+        r.p=flight::land(r.act).sites[1].p;
+        r.act.started=r.act.done=2;r.fire=30;r.artRank(3)=1;r.line.ember=10;
+        r.nEnemies=4;
+        for(int j=0;j<4;++j){
+            auto& foe=r.enemies[j];foe={};foe.uid=++r.serial;
+            foe.type=j==0?9:j==1?5:0;foe.hp=foe.maxHp=300;foe.age=1;
+            foe.p={r.p.x+(j==0?4.f:j==1?-1.f:-2.f),r.p.y+(j==0?-6.f:3.f+j*.8f)};
+            foe.dir=j==0?flight::V{-.5547f,.83205f}:flight::V{.2545f,-.9671f};
+            foe.clock=3;foe.warn=j<2?.83f:0;foe.ward=j==2?66:0;
+        }
+    }
+    if(extra==92||extra==104){
+        Check(flight::drawnBows(r.act,r.enemies[0])==3,TEXT("Three telegraphed shots"));
+        Shot(extra==92?TEXT("sight"):TEXT("sight-low"));
+    }
+    if(extra==107)StopQA();
 }

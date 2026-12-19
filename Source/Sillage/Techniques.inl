@@ -180,6 +180,12 @@ void technique(Run& r,const Input& input){
             if(!(target->powerHit&heroBit())){
                 target->powerHit|=uint16_t(heroBit());
                 ++r.power.hits;r.bestPower=higher(r.bestPower,int(r.power.hits));
+                // Close support trades reach for protection. Count distinct
+                // targets, even at range, so stepping back cannot bank hits.
+                if(windingFen(r.act)&&r.power.hits<=3&&
+                   len2(target->p-r.p)<=sq(6)&&!crossesWall(r.act,target->p,r.p,.18f)){
+                    protect(r,2);emit(r,Chain,target->p,0,r.p);
+                }
                 if(r.perks[26]&&r.power.hits<=5)heal(r,float(r.rankValue(26)));
                 if(r.perks[28]&&r.power.hits==r.rankValue(28))r.dashCD=0;
             }

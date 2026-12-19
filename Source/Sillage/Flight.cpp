@@ -334,6 +334,9 @@ void combo(Run& r,int kind,V point){
 #include "RelicHooks.inl"
 void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction=false){
     if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance)||buried(r,e))return;
+    // Test the facing before a hero consumes frost or fire for a combo.
+    // Shattering a frozen guard should not restore its armour mid-hit.
+    const bool guarded=e.type==5&&e.chill<=0&&e.burn<=0;
     if(e.ward&&n>=5){e.ward=0;n*=.55f;emit(r,Spark,e.p,1.6f);}
     if(n>=5&&!reaction)relicHit(r,e,n,crit,direct);
     if(e.mark>0)n*=1.5f;
@@ -359,7 +362,7 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
             e.burn=0;n+=85;e.chill=higher(e.chill,3.f);combo(r,5,e.p);
         }
     }
-    if(e.type==5&&e.chill<=0&&e.burn<=0&&direct){
+    if(guarded&&direct){
         const V toHero=normal(r.p-e.p);
         if(!r.act.active||toHero.x*e.dir.x+toHero.y*e.dir.y>.25f)n*=.48f;
     }
@@ -838,6 +841,7 @@ void projectiles(Run& r,float dt){
                     if(group)s.owner=uint8_t(group->current);
                     s.hostile=false;s.vel=s.vel*-2.f;s.dmg*=r.rankValue(19);s.style=1;s.life=1.4f;
                     count(r.parries);
+                    if(windingFen(r.act))parryArts(r);
                 }else{
                     s.life=0;
                     hurt(r,s.dmg,s.source);
@@ -1103,6 +1107,21 @@ void defeat(Run& r){
             if(lord)count(group->scores[group->current].bosses);
         }
         if(!e.secondary&&r.pilot==8&&(r.art(0)||r.art(1)))traceAt(r,p,8);
+        // A skeleton that contributed still leaves a personal bone if a
+        // partner finishes the victim. Never evict a saved detonation for it.
+        // No seat switch, kill credit, secondary loop or shared resource.
+        if(group&&windingFen(r.act)&&!e.secondary&&e.powerHit){
+            for(int seat=0;seat<4;++seat){
+                if(seat==group->current||!(e.powerHit&group->connected&(1<<seat)))continue;
+                auto& h=group->heroes[seat];
+                if(h.dead||h.pilot!=8||!(h.art(0)||h.art(1))||len2(h.p-p)>sq(14))continue;
+                for(const auto& node:h.line.nodes)if(!node.life){
+                    const int owner=group->current;
+                    group->select(seat);traceAt(r,p,8);group->select(owner);
+                    break;
+                }
+            }
+        }
         if(r.pilot==2&&r.art(3)&&e.mark>0&&!r.line.guard){
             spread(r,p,r.art(3),28,24);r.line.guard=.5f;
             chillRing(r,p,3);
@@ -1206,6 +1225,30 @@ void salvo(Run& r,const Enemy& e,int n,float speed,float turn=.22f){
     for(int i=0;i<n;++i)shoot(r,e.p,rot(e.dir,(i-(n-1)*.5f)*turn)*speed,10,5,e.type);
 }
 void rush(Enemy& e,float time){e.warn=time;e.rush=.54f;}
+static void looseRank(Run& r,Enemy& e,int rays){
+    count(e.action);
+    for(int i=0;i<rays;++i){
+        const auto lane=arrowPath(r.act,e,i);
+        if(lane.distance>.35f)shoot(r,e.p,lane.axis*8.f,10,lane.distance/8.f,e.type);
+    }
+    e.clock=!e.type?2.75f:1.78f;
+}
+// A planted shield offers a single ward to the closest ally behind it.
+// Flanking still bypasses the shield's own frontal reduction.
+static void braceRank(Run& r,Enemy& e){
+    e.warn=1.38f;e.clock=2.6f;e.vel={};
+    Enemy* guard=nullptr;
+    float best=sq(4.8f);
+    for(int i=0;i<r.nEnemies;++i){
+        auto& ally=r.enemies[i];
+        const V delta=ally.p-e.p;
+        if(ally.hp<=0||ally.ward||ally.type>=15||ally.type==5||len2(delta)>=best||
+           dot(delta,e.dir)>-.35f||std::abs(dot(delta,side(e.dir)))>1.85f||
+           crossesWall(r.act,e.p,ally.p,.18f))continue;
+        best=len2(delta);guard=&ally;
+    }
+    if(guard){guard->ward=83;emit(r,Chain,e.p,0,guard->p);}
+}
 #include "FenRulers.inl"
 void ruler(Run& r,Enemy& e){
     int k=e.type;
@@ -1468,6 +1511,8 @@ void foes(Run& r,float dt){
                 }
                 e.clock=1.f;
             }
+        }else if(const int rays=drawnBows(r.act,e)){
+            if(!decay(e.warn,delta))looseRank(r,e,rays);
         }else if(e.warn>0)decay(e.warn,delta);
         else if(e.rush>0){
             e.p=e.p+e.dir*(delta*(type>=15?25.f:21.f));
@@ -1476,8 +1521,10 @@ void foes(Run& r,float dt){
             e.dir=d;
             if(type==12)e.dir=normal(r.p+r.velocity*.42f-e.p);
             V drift=enemyDrift(e,d,d2,e.dir,r.act.active);
-            const bool archer=hunting&&(type==2||type==9||(type==6&&e.phase));
+            const bool lockShot=windingFen(r.act)&&rankArcher(e)&&(type||!(e.action%2));
+            const bool archer=lockShot||(hunting&&(type==2||type==9||(type==6&&e.phase)));
             const bool occluded=archer&&crossesWall(r.act,e.p,r.p,.22f);
+            if(lockShot&&d2>sq(13))drift=d*2.65f;
             if(occluded)drift=d*2.f+side(d)*(e.uid%2?2.65f:-2.65f);
             if(r.act.active&&type==0&&d2<sq(2.4f)){
                 e.clock=lower(e.clock,.5f);
@@ -1490,7 +1537,17 @@ void foes(Run& r,float dt){
             // crowned caster can keep weaving while their feet are rooted.
             const bool casting=r.act.active&&(type>=15||(type==11&&r.act.origins[i]==2));
             if(occluded)e.clock=higher(.44f,e.clock-delta);
-            else if(hunting&&e.clock<=delta&&(type==1||type==8||type==12||type==14)&&!pressureLane(r,e,r.p))
+            else if(lockShot&&e.clock<=delta){
+                if(d2>sq(13)||!pressureLane(r,e,r.p))e.clock=.24f+.04f*(e.uid%5);
+                else{
+                    e.dir=normal(r.p-e.p,d);e.vel={};
+                    e.warn=type==2?.72f:.94f;
+                    e.clock=.65f;
+                }
+            }else if(windingFen(r.act)&&type==5&&e.elite<0&&e.clock<=delta&&
+                     e.chill<=0&&e.burn<=0&&d2<sq(8)&&!crossesWall(r.act,e.p,r.p,.25f)){
+                braceRank(r,e);
+            }else if(hunting&&e.clock<=delta&&(type==1||type==8||type==12||type==14)&&!pressureLane(r,e,r.p))
                 e.clock=.28f+.03f*(e.uid%7);
             else if(decay(e.clock,casting?.5f*(dt+delta):delta)==0){
                 count(e.action);
@@ -2140,6 +2197,26 @@ bool adjustTrial(Run& run,int actor,int action){return applyTrial(run,actor,acti
 #include "Ranks.inl"
 #include "Progression.inl"
 #include "Trail.inl"
+// Terrain shared by shot, off-screen bearing and ground inlay. Measure once
+// per ray at release. A stopped bolt cannot damage through the opposite bank.
+ArrowPath arrowPath(const Act& a,const Enemy& e,int ray){
+    const V aim=rot(e.dir,e.type==9?(ray-1)*.26f:0);
+    float reach=15.f;
+    for(int i=1;i<=30;++i){
+        if(!onTrail(a,e.p+aim*(i*.5f),-.6f)){reach=(i-1)*.5f;break;}
+    }
+    if(crossesWall(a,e.p,e.p+aim*reach,.18f)){
+        float safe=0;
+        for(int i=0;i<8;++i){
+            const float mid=(safe+reach)*.5f;
+            if(crossesWall(a,e.p,e.p+aim*mid,.18f))reach=mid;
+            else safe=mid;
+        }
+        reach=safe;
+    }
+    return {e.p+aim*reach,aim,reach};
+}
+
 #include "Catacombs.inl"
 #include "Expedition.inl"
 bool canRedraw(const Run& r,int allies,const Run* scene){

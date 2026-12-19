@@ -76,6 +76,39 @@ void guideArena(){
         lang(TEXT("A purple Silence warning blocks normal attacks, even when aiming. Your main power deals double damage. Dodge and Shift still work."),
              TEXT("L’alerte violette de silence bloque les tirs, même en visant. Les dégâts du pouvoir doublent. L’esquive et Maj restent disponibles.")),5,hex(0xd8aaff));
 }
+void guideTactics(int k){
+    guideEntry(0,lang(TEXT("Read the shot"),TEXT("Lire le tir")),
+        lang(TEXT("Dashes lock the aim. Step aside or parry the arrow with a sword. Solid beams still hit."),
+             TEXT("La visée en pointillés est fixe. Décalez-vous ou parez la flèche à l’épée. Évitez les rayons pleins.")),9,ember);
+    guideEntry(1,lang(TEXT("Turn the shield"),TEXT("Déborder le bouclier")),
+        lang(TEXT("The blue arc guards the front. Circle behind the planted shield or break its defense with fire or frost."),
+             TEXT("L’arc bleu montre le côté protégé. Passez derrière le garde immobile ou brisez sa défense par le feu ou le givre.")),6,jade);
+    const TCHAR* positions[]={
+        lang(TEXT("Parry an arrow and strike the front rank, or sidestep and wait for the pack to close in."),TEXT("Parez une flèche puis attaquez le premier rang, ou décalez-vous et laissez les ennemis se rapprocher.")),
+        lang(TEXT("Hit three foes with one axe swing for 3 shield. Aim your ground eruptions down a file."),TEXT("De face, touchez trois ennemis d’un coup de hache pour gagner 3 de bouclier. Visez une colonne avec vos éruptions.")),
+        lang(TEXT("Shoot along a file. If the pack splits, aim your volley at the wing that blocks your escape."),TEXT("Tirez dans l’axe de la colonne. Si la troupe se divise, lancez votre volée sur l’aile qui bloque la sortie.")),
+        lang(TEXT("Blink through a file to slow it. Against two wings, leave the gap open so you can walk out between them."),TEXT("Sautez à travers la colonne pour la ralentir. Entre deux groupes, gardez un passage pour sortir à pied.")),
+        lang(TEXT("Place your halo on the route of the next pack. If a shooter aims at you, move around the rim to keep healing."),TEXT("Posez le halo sur le trajet des ennemis. Longez son bord intérieur pour esquiver les tirs sans perdre le soin.")),
+        lang(TEXT("Sweep across both wings to heal once per foe. Against a lone captain, keep a path open to retreat."),TEXT("Traversez les deux ailes en frappant pour vous soigner sur chaque ennemi. En duel, gardez une voie de repli.")),
+        lang(TEXT("Drop Blizzard between you and an archer to destroy incoming arrows, or across the front rank to slow it."),TEXT("Placez le blizzard entre le tireur et vous pour détruire les flèches ou sur la première ligne pour la ralentir.")),
+        lang(TEXT("Pull two groups together with a rift. Sweep your scythe across them before they spread out again."),TEXT("Réunissez les deux groupes dans une faille. Balayez-les de votre faux avant qu’ils se dispersent.")),
+        lang(TEXT("Stay within 6 m of the first three foes hit by your skeletons for 2 shield each. Sacrifice early if you need space."),TEXT("À moins de 6 m, les trois premières cibles de vos squelettes donnent chacune 2 de bouclier."))
+    };
+    const TCHAR* arts[]={
+        lang(TEXT("Thunder Oath shows two chevrons on a parry, one after three shielded hits. Strike to release the charge."),TEXT("Serment du tonnerre donne deux chevrons par parade ou un après trois coups sous bouclier. Frappez ensuite.")),
+        lang(TEXT("Dodge with Lodestone to gather stragglers. With Twin Fault, hold the pack near the second eruption."),TEXT("Magnétite regroupe les ennemis à l’esquive. Avec Faille jumelle, retenez-les près du second impact.")),
+        lang(TEXT("Mail Piercer rewards a long line. Ricochet needs a nearby target. With Lookout, stay beyond 7 m until impact."),TEXT("Perce-maille traverse la file. Ricochet vise un voisin. Avec Œil du guet, restez au-delà de 7 m à l’impact.")),
+        lang(TEXT("With Astral Echo, wait for pursuers to reach you before blinking away. Your starting point erupts after 0.8 s."),TEXT("Avec Reflet astral, attendez les poursuivants avant de sauter. Le point de départ explose après 0,8 s.")),
+        lang(TEXT("With Ember Road, dodge along the path of the pack. The three fires ignite after 0.6 s."),TEXT("Avec Chemin des braises, esquivez dans l’axe des poursuivants. Les trois foyers s’allument après 0,6 s.")),
+        lang(TEXT("With Blood Duel, keep striking one foe. After two stacks, dodge away from that foe to spend them."),TEXT("Avec Duel sanglant, frappez la même cible. Dès deux cumuls, esquivez en reculant pour les dépenser.")),
+        lang(TEXT("With Living Prism, intercept shots to create crystals. Trigger them within 10 m with your skill or wait one second."),TEXT("Prisme vivant transforme les tirs dissipés en cristaux. Déclenchez-les à 10 m ou attendez une seconde.")),
+        lang(TEXT("With Open Wound, finish a marked foe beside another target. Half the wounds travel up to 10 m."),TEXT("Avec Plaie ouverte, achevez une cible marquée près d’une autre. La moitié des plaies passe à un voisin à 10 m.")),
+        lang(TEXT("With both bone arts, collect bones for shield or detonate within 8 s. Full shield leaves bones in place."),TEXT("Avec les deux arts, ramassez les os ou faites-les exploser avant 8 s. À pleine garde, ils restent au sol."))
+    };
+    static_assert(UE_ARRAY_COUNT(positions)==flight::NPilots&&UE_ARRAY_COUNT(arts)==flight::NPilots);
+    guideEntry(2,fr(flight::Pilots[k].name),positions[k],0,amber);
+    guideEntry(3,lang(TEXT("If the right art appears"),TEXT("Si l’art se présente")),arts[k],7,hex(0xd8aaff));
+}
 void guideGrowth(){
     guideEntry(0,lang(TEXT("Level up    /    Choose your card"),TEXT("Gain de niveau    /    Choisir une carte")),
         lang(TEXT("Two class arts and one shared pick when available. Select or clear with 1–3. Enter confirms. Esc then Tab compares all three."),
@@ -189,27 +222,28 @@ void guide(){
         lang(TEXT("Co-op"),TEXT("Coopération")),
         lang(TEXT("Gear and talents"),TEXT("Butin et talents")),
         lang(TEXT("Exploration"),TEXT("Exploration")),
-        lang(TEXT("Fusions"),TEXT("Fusions"))
+        lang(TEXT("Fusions"),TEXT("Fusions")),
+        lang(TEXT("Field tactics"),TEXT("Tactiques"))
     };
     constexpr int total=UE_ARRAY_COUNT(topics);
     int section=(u.guideSection+total+dy+int(u.key==EKeys::Tab))%total;
     const int number=digit(u.key);
     if(number>=1&&number<=total)section=number-1;
-    for(int i=0;i<total;++i)if(hit(88,240+i*67,390,60))section=i;
+    for(int i=0;i<total;++i)if(hit(88,240+i*59,390,53))section=i;
     if(section!=u.guideSection){u.guideSection=section;u.sound=1;}
     for(int i=0;i<total;++i){
-        const float y=240+67.f*i;
+        const float y=240+59.f*i;
         const bool active=section==i;
         const Color accent=active?ink:amber;
-        tablet(88,y,390,60,active?gilding:opacity(deep,.96f),active||over(88,y,390,60)?amber:brass);
-        if(active)fade(97,y+6,371,48,opacity(amber,.8f),opacity(gilding,.5f));
-        if(i==1)barredBlade(137,y+30,20,accent);
+        tablet(88,y,390,53,active?gilding:opacity(deep,.96f),active||over(88,y,390,53)?amber:brass);
+        if(active)fade(97,y+6,371,41,opacity(amber,.8f),opacity(gilding,.5f));
+        if(i==1)barredBlade(137,y+26,20,accent);
         else{
-            constexpr int icons[]={0,0,4,1,2,3,1,4};
-            modeIcon(137,y+30,icons[i],accent);
+            constexpr int icons[]={0,0,4,1,2,3,1,4,0};
+            modeIcon(137,y+26,icons[i],accent);
         }
-        label(topics[i],185,y+30,26,active?ink:pearl,0,232);
-        label(num(i+1),445,y+30,21,active?ink:fog,.5f);
+        label(topics[i],185,y+26,26,active?ink:pearl,0,232);
+        label(num(i+1),445,y+26,21,active?ink:fog,.5f);
     }
     tablet(505,240,1006,530,opacity(deep,.96f),brass);
     u.guideWrap=0;
@@ -223,9 +257,10 @@ void guide(){
     case 5:guideLoadout();break;
     case 6:guideDepths();break;
     case 7:guideFusions();break;
+    case 8:guideTactics(k);break;
     }
     if(!tipName.IsEmpty())tipRun=&hero;
-    label(lang(TEXT("1–8    Choose a topic     /     Scroll to browse"),TEXT("1–8    Choisir une rubrique     /     Molette    Parcourir")),678,837,22,fog,.5f,681);
+    label(lang(TEXT("1–9    Choose a topic     /     Scroll to browse"),TEXT("1–9    Choisir une rubrique     /     Molette    Parcourir")),678,837,22,fog,.5f,681);
     inspectButton(1057,812,453);
     if(back()||u.key==EKeys::G){
         if(online){u.partyGuide=false;u.sound=2;}

@@ -219,7 +219,7 @@ static void secureMarch(Run& r,int site,V point){
     }else r.xp+=objectiveXP(a,site);
     collectMarch(r);
 }
-static void marchPulse(Run& r,int site,int amount){
+static void legacyPulse(Run& r,int site,int amount){
     const auto& place=land(r.act).sites[site];
     // A different formation and read on each front. The first watch teaches
     // side-stepping a charge, the crossing opens ranged lanes and the siege
@@ -251,6 +251,7 @@ static void marchPulse(Run& r,int site,int amount){
         enlist(r,site,type,p,badge);
     }
 }
+#include "Tactics.inl"
 #include "Encounters.inl"
 // Fire each room only once for the party. An explorer on another branch
 // remains in the same simulation. The horde may follow through the arch.
@@ -532,6 +533,8 @@ static void marchStep(Run& r,bool interact=false){
                 a.progress[i]=float(a.beat[i])/beats;
                 // Short supply windows between assaults, never after the last kill.
                 a.next[i]=((local==1?6.28f:5.85f)+(a.beat[i]%6==0?1.25f:0.f))/r.survey.scale(3);
+                // The returning rank crosses the same ground while remains are fresh.
+                if(windingFen(a)&&i==3&&a.beat[i]%6==4)a.next[i]=3.55f/r.survey.scale(3);
                 // Only heroes holding this relay get its short reprieve.
                 // A lone adventurer cannot be revived. Keep the shield cap.
                 if(a.beat[i]%6==0){

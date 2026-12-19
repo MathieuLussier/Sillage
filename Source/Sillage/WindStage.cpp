@@ -803,15 +803,31 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     using namespace flight;
     if(r.act.active)Beacons(r,effects);
     else Depths(r,effects);
+    // The two notches are a stored parry. A single notch is the lesser
+    // charge from guarded hits. Readable even with both numbers and FX off.
+    if(windingFen(r.act)&&r.pilot==0&&r.art(3)&&r.line.ember>0){
+        const bool parried=r.line.ember>5;
+        const auto hue=parried?ink(0x8effff,2.25f):gold;
+        for(int n=0;n<(parried?2:1);++n){
+            const float x=r.p.x-1.08f-.29f*n;
+            for(float sign:{-1.f,1.f}){
+                const V tip{x+.21f,r.p.y},end{x-.06f,r.p.y+sign*.41f};
+                Line(tip,end,.205f,.165f,ink(0x15213c));
+                Line(tip,end,.116f,.182f,hue);
+            }
+        }
+    }
     // Own ground markers stay readable independently of the effects slider.
     for(const auto& node:r.line.nodes)if(node.life>0){
         const bool bones=r.pilot==8;
         const auto centre=pt(node.p,.12f);
         auto tone=ink(bones?(node.life<1.5f?0xffad52:0x71ffd0):r.pilot==4?0xff7927:r.pilot==6||r.pilot==2?0x74e3ff:r.pilot==7?0xde91ff:0xffce79,1.6f);
         const bool canGather=bones&&r.art(0)&&r.pending!=9&&r.shield<r.shieldCap();
-        if(bones&&!canGather)tone=r.art(1)?ink(0xc782ff,1.45f):ink(0x839897,.65f);
+        if(bones&&!canGather&&node.life>=1.5f)tone=r.art(1)?ink(0xc782ff,1.45f):ink(0x839897,.65f);
         Show(Ring,centre,bones?.59f:.68f,tone);
         if(bones){
+            if(canGather)Show(Arc,centre,1.25f,tone*.54f,black,spin(63*time));
+            if(node.life<1.5f)Show(Ring,centre,.73f+.18f*node.life,tone);
             if(r.art(1))Show(Seal,centre,.83f,tone*.55f,black,spin(time*32));
             if(r.hollow())Show(Ring,centre,.74f,gold);
             if(canGather){
@@ -988,7 +1004,42 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Arc,pt(e.p,-.155f),e.r*1.25f,hue,black,spin(time*65));
             if(e.elite>=0)Show(Bolt,p+FVector(0,0,e.r*2.28f),FVector(.06,.06,.12),hue);
         }
-        if(e.warn>0)
+        if(e.warn>0&&windingFen(r.act)&&e.type==5&&e.elite<0){
+            // Show the resistant facing, never imply a circular damage zone.
+            if(e.chill<=0&&e.burn<=0){
+                V prev{};
+                for(int rib=-4;rib<=4;++rib){
+                    const float a=rib*.3295f;
+                    const float f=FMath::Cos(a)*(e.r+.47f),s=FMath::Sin(a)*(e.r+.47f);
+                    const V at{e.p.x+e.dir.x*f-e.dir.y*s,e.p.y+e.dir.y*f+e.dir.x*s};
+                    if(rib!=-4){
+                        Line(prev,at,.24f,.149f,ink(0x17233d));
+                        Line(prev,at,.12f,.168f,ink(0x91e7ff,1.68f));
+                    }
+                    prev=at;
+                }
+            }
+        }else if(const int rays=drawnBows(r.act,e)){
+            const float drawn=1.f-e.warn/(e.type==2?.72f:.94f);
+            const auto point=ink(0xffe6a5,2.23f),shaft=ink(0xff5632,1.64f);
+            Show(Ring,pt(e.p,.168f),e.r*(2.1f-.94f*drawn),point);
+            for(int ray=0;ray<rays;++ray){
+                const auto lane=arrowPath(r.act,e,ray);
+                auto notch=[&](float d,float offset=0.f)->V{
+                    return {e.p.x+lane.axis.x*d-lane.axis.y*offset,e.p.y+lane.axis.y*d+lane.axis.x*offset};
+                };
+                // Dark line under warm dashes. The bright edge advances to
+                // the exact cutoff used by the simulation, on every preset.
+                for(float d=e.r+.13f;d<lane.distance-.08f;d+=1.21f){
+                    const V tail=notch(d),tip=notch(FMath::Min(d+.86f,lane.distance));
+                    Line(tail,tip,.19f,.159f,ink(0x341323));
+                    Line(tail,tip,.096f,.174f,d<drawn*lane.distance?point:shaft);
+                }
+                const float head=FMath::Min(lane.distance,1.f+drawn*lane.distance);
+                if(head>.55f)for(float sign:{-1.f,1.f})
+                    Line(notch(head-.43f,.28f*sign),notch(head),.136f,.197f,point);
+            }
+        }else if(e.warn>0)
         {
             // Charge direction is locked when the enemy winds up. Mark it all the way
             // to the arena boundary, not just at the monster's feet.

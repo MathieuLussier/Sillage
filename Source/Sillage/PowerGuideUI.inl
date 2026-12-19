@@ -130,8 +130,8 @@ Lesson baseLesson(const flight::Run& run,const flight::PowerStats& v) const {
             return s;
         };
         return {{lang(TEXT("At your side   •   Automatic targeting"),TEXT("À vos côtés   •   Ciblage automatique")),
-            info(lang(TEXT("Summon {count} skeletons for {sec} s. They chase the nearest enemy and strike every 0.75 s. Recasting replaces them without a blast."),
-                      TEXT("Invoquez {count} squelettes pour {sec} s. Ils poursuivent la cible la plus proche et frappent toutes les 0,75 s. Relancer les remplace sans explosion."))),
+            info(lang(TEXT("Summon {count} skeletons for {sec} s. They strike every 0.75 s. Each of the first 3 targets grants 2 shield if within 6 m of you. Recasting replaces them."),
+                      TEXT("Invoquez {count} squelettes pour {sec} s. Frappe toutes les 0,75 s. Les 3 premières cibles donnent 2 de bouclier si vous êtes à 6 m. Relancer les remplace."))),
             info(lang(TEXT("{count} skeletons   •   {damage} damage per strike"),TEXT("{count} squelettes   •   {damage} dégâts par coup")))},
             {lang(TEXT("At each skeleton   •   At your feet if none remain"),TEXT("Sur chaque squelette   •   Sur vous si aucun ne reste")),
              info(rule.keep?lang(TEXT("Each skeleton releases a blast for {blast} damage. They keep fighting. You do not heal. With no skeletons, deal {empty} damage around yourself."),

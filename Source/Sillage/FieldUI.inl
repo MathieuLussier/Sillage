@@ -63,16 +63,25 @@ void threatCue(XY pos){
             a+=seg*FMath::Clamp(XY::DotProduct(at-a,seg)/seg.SizeSquared(),0.,1.);
         if((at-a).SizeSquared()<=FMath::Square(flight::dangerRadius(z)))soon=remaining;
     }
-    // Only flag a charge intersecting this player. At most one offscreen cue.
+    // A single bearing for a charge or an unobstructed physical shot.
     float nearest=1.e9f;
     const flight::Enemy* threat=nullptr;
     for(int i=0;i<r.nEnemies;++i){
         const auto& e=r.enemies[i];
-        if(e.warn<=0||e.hp<=0||e.rush<=0)continue;
-        XY delta(r.p.x-e.p.x,r.p.y-e.p.y),axis(e.dir.x,e.dir.y);
-        double distance=XY::DotProduct(delta,axis);
-        if(distance<=0||distance>=nearest||distance>e.rush*(e.type>=15?25:21)+e.r+.34f)continue;
-        if((delta-axis*distance).SizeSquared()>FMath::Square(e.r+.34f))continue;
+        if(e.warn<=0||e.hp<=0)continue;
+        const int rays=flight::drawnBows(r.act,e);
+        if(!rays&&e.rush<=0)continue;
+        XY delta(r.p.x-e.p.x,r.p.y-e.p.y);
+        double distance=1.e9;
+        for(int ray=0;ray<(rays?rays:1);++ray){
+            const auto lane=rays?flight::arrowPath(r.act,e,ray):flight::ArrowPath{{},e.dir,e.rush*(e.type>=15?25.f:21.f)};
+            const XY axis(lane.axis.x,lane.axis.y);
+            const double along=XY::DotProduct(delta,axis);
+            const float radius=(rays?.18f:e.r)+.34f;
+            if(along<=0||along>=distance||along>lane.distance+radius)continue;
+            if((delta-axis*along).SizeSquared()<=FMath::Square(radius))distance=along;
+        }
+        if(distance>=nearest)continue;
         const FVector point=hud.Project(FVector(100*e.p.x,100*e.p.y,0));
         const XY here(point.X/scale-x0,point.Y/scale-y0);
         if(here.X>=-x0&&here.X<=1600+x0&&here.Y>=-y0&&here.Y<=900+y0)continue;

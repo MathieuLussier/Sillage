@@ -133,6 +133,18 @@ void glossary(int slot){
         trigger=rankLine(id,r.stack(id),true);
         state=r.stack(id)==2?lang(TEXT("Final rank"),TEXT("Dernier rang")):lang(TEXT("Upgrade"),TEXT("Amélioration"));
     }
+    if(id==50&&r.act.active&&r.pending!=9){
+        const int left=3-threeBits(r.act.done>>1);
+        if(!left){
+            flag=amber;state=lang(TEXT("No beacons left"),TEXT("Aucun relais restant"));
+            trigger=lang(TEXT("All three battles are over. Banner cannot grant any more shield this act."),
+                TEXT("Les trois combats sont terminés. Bannière ne donnera plus de bouclier dans cet acte."));
+        }else{
+            state=FString(lang(TEXT("Beacons left   "),TEXT("Relais restants   ")))+num(left)+TEXT(" / 3");
+            trigger=lang(TEXT("Each win lights a beacon once. Banner adds shield up to your cap."),
+                TEXT("Chaque victoire allume un relais une fois. Le bouclier reste plafonné."));
+        }
+    }
     if(supplied)flag=hex(0x9cceff);
     int bits=cardTerms(id);
     const bool isolated=(bits&wordFocus)!=0;

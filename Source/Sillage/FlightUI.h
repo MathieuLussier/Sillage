@@ -175,8 +175,8 @@ struct UI
     uint32 networkPrefs=0;
     flight::Collection collection;
     int tier=0,challenge=0,previewCard=-1,records[2][4]{};
-    bool showDifficulty=false, pickOpen=false,compareHand=false;
-    int announcedOffer=0,redrawToken=-1;
+    bool showDifficulty=false, pickOpen=false;
+    int announcedOffer=0;
     int seenSites=-1,completedSite=-1;
     int newFinds=0;
     bool showHistory=false;
@@ -191,7 +191,7 @@ struct UI
     int savedFocus=0;
     Action vigil=Action::None;
     bool journalOpen=false;
-    bool deferNotice()const{return (page==Page::Draft||page==Page::Roads||page==Page::Results)&&lobby.confirm<=time;}
+    bool deferNotice()const{return ((page==Page::Play&&pickOpen)||page==Page::Draft||page==Page::Roads||page==Page::Results)&&lobby.confirm<=time;}
     bool campaign=false;
     int savedWave[2]{},savedHero[2]{};
     int trophies=0,charm=0;

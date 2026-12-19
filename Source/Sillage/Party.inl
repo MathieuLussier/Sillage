@@ -119,7 +119,7 @@ void LeaveParty(bool silent=false){
     c.help=false;c.confirm=0;c.unreadySeq=0;
     if(ui.back==Page::Lobby)ui.back=Page::Home;
     c.pending=c.playing=c.ready=c.stale=c.resume=c.finished=c.again=false;
-    c.wantPublic=true;ui.pickOpen=false;
+    c.wantPublic=true;c.tuneAction=0;ui.pickOpen=false;
     Net.FindSave(c,Book.Folder);
     ui.page=Page::Home;ui.suspended=d.Active!=0;ui.pilot=d.Pilot;
     InFlight=cast=dash=skill=false;acc=hold=ui.callTime=0;Stage.streaks.Reset();
@@ -128,7 +128,7 @@ void PartyTick(float dt){
     auto& c=ui.lobby;
     const bool playing=c.playing;
     flight::Input input;
-    if(playing&&!c.help&&!c.secondsLeft&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
+    if(playing&&!c.help&&!c.secondsLeft&&!ui.pickOpen&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
         input=Sample();input.cast=cast;input.dash=dash;input.skill=skill;
     }
     if(peerTest&&playing&&!c.help){
@@ -174,7 +174,7 @@ void PartyTick(float dt){
     if(council&&(!playing||ui.page!=Page::Draft||oldRound!=c.round)){
         c.help=false;c.confirm=0;ui.inspectPowers=ui.partyGuide=false;
         ui.termsOpen=ui.actChart=ui.trialPanel=false;
-        ui.last=Page::Play;ui.key=FKey();ui.compareHand=false;
+        ui.last=Page::Play;ui.key=FKey();
     }
     if(c.finished){
         if(!wasFinished){
@@ -193,13 +193,14 @@ void PartyTick(float dt){
         ui.lobby.again=false;
         InFlight=true;ui.resetFigures();Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
-        ui.redrawToken=-1;ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
+        ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
     }
     // Announce each hand exactly once, even if the same snapshot arrives
     // again or the player dismisses the panel and returns later.
     if(Net.view.act.active&&Net.view.reward&&!Net.view.dead&&!ui.pickOpen&&!c.help&&
        flight::guardianShot(Net.view)<0&&flight::handNumber(Net.view.act)>ui.announcedOffer){
-        ui.pickOpen=true;ui.compareHand=false;
+        ui.termsOpen=ui.actChart=ui.trialPanel=false;
+        ui.pickOpen=true;
         ui.announcedOffer=flight::handNumber(Net.view.act);
         ui.offerAt=ui.time;
         Music.Fire(44);

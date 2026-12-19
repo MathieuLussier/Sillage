@@ -1,4 +1,4 @@
-param([string]$Root='Livraison\ActI-Alpha18\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
+param([string]$Root='Livraison\ActI-Alpha18.1\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -18,7 +18,7 @@ if($MotionTrace){
     if($Mode -notin '2','3','4','Effects'){throw 'MotionTrace requires 2, 3, 4 or Effects'}
     $link=if($SimLag){'Lag'}else{'Direct'}
     $video=if($Render -or $Mode -eq 'Effects'){'Render'}else{'Headless'}
-    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A18/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
+    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A181/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
     "Motion archive $motionFolder"
 }
 $start=[DateTime]::UtcNow
@@ -41,7 +41,7 @@ function Start-PartyPeer([int]$Id){
     if($MotionTrace -and $Id -le $size){
         $flags+=' -MotionTrace'
         if($Render -or $Mode -eq 'Effects'){$flags+=' -PartyPreview -RenderOffscreen'}else{$flags+=' -nullrhi'}
-    }elseif($Mode -notin 'Guardian','Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview -RenderOffscreen'}
+    }elseif($Mode -notin 'Guardian','Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag -and $Mode -ne 'FenTrial'))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview -RenderOffscreen'}
     if($Mode -in 'Epic','Directory'){$flags+=' -EpicProbe'}
     if($Mode -in '2','3','4'){$flags+=' -MarchPeers'}
     if($Mode -eq 'Pair'){$flags+=" -DirectoryPair=$pair"}
@@ -56,7 +56,10 @@ function Read-PartyLog([int]$Id){
     if(Test-Path -LiteralPath $path){Get-Content -LiteralPath $path|Select-Object -Skip $before[$Id]}
 }
 function Wait-Party([string]$Message){
-    for($j=0;$j -lt 120;$j++){
+    # A cold Windows launch can take over 30 s before the QA host starts.
+    # This does not change any connection or combat timeout in the game.
+    $polls=if($Message -eq '^LISTEN'){360}else{120}
+    for($j=0;$j -lt $polls;$j++){
         if($Message -eq '^LISTEN'){
             # Observe the actual invitation. Reading run.log continually can contend
             # with the one-shot UE append that announces a new QA host.
@@ -127,6 +130,14 @@ foreach($id in ($processes.Keys|Sort-Object)){
     "Peer $id"
     $rows
     if($proc.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ')){$failed=$true}
+    if($Mode -eq 'FenTrial' -and $Render){
+        $pick=Get-Item -LiteralPath "$bench\Peer$id\bonus-pick.png" -ErrorAction SilentlyContinue
+        if(!$pick -or $pick.LastWriteTimeUtc -lt $start -or
+           !($rows -match '^PASS Personal bonus full hand') -or !($rows -match '^PASS Personal event skill confirmed once')){
+            $failed=$true
+            "FAIL missing live personal offer or receipt for peer $id"
+        }
+    }
     if($MotionTrace -and $id -le $size){
         $trace=Get-Item -LiteralPath "$bench\Peer$id\motion.csv" -ErrorAction SilentlyContinue
         if(!$trace -or $trace.LastWriteTimeUtc -lt $start -or !$trace.Length -or !($rows -match '^PASS Motion chronology')){

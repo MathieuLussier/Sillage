@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha18\Windows',
+    [string]$Root='Livraison\ActI-Alpha18.1\Windows',
     [ValidateSet('Solo','Duo','Trio','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
     [switch]$FullHD,[switch]$QHD,[switch]$Wide,[switch]$UHD
@@ -20,7 +20,7 @@ if($Mode -in 'Solo','All'){
     $rows
     if($game.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ') -or
        !($rows -match '^PASS Act I sealed') -or !($rows -match '^PASS Act I isolated')){throw 'Solo ActTour failed'}
-    $captures=@('settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','rival','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared','banks','grove','tempest','village','abbey','heart','invitation','annex','pack','pack-low','passives','callings','evolutions','rare-hand','cedar','leaf','tide','night','sun','map','playtest','glossary','brazier','shield-note','map-start','fork')
+    $captures=@('settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','rival','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared','banks','grove','tempest','village','abbey','heart','invitation','annex','pack','pack-low','passives','callings','evolutions','rare-hand','cedar','leaf','tide','night','sun','map','playtest','banner-hand','glossary','brazier','shield-note','map-start','fork')
     $captures+='rival-input'
     $captures+=@('achievements','talent-builds','multi-dismantle')
     $captures+=@('discovery','pin','redrawn','school','merchant','smith','sight','sight-low','tactics')

@@ -75,6 +75,22 @@ int main(){
             ++observed;
         }
     }
+    // Banner is paid on first completion, after the standard beacon reward.
+    for(int hero=0;hero<NPilots;++hero)for(int rank=1;rank<=3;++rank){
+        startTrained(preview,{},91321,hero);beginAct(preview);
+        preview.perks[50]=uint8_t(rank);
+        for(int site=1;site<=3;++site){
+            const V center=land(preview.act).sites[site].p;
+            preview.shield=0;
+            secureMarch(preview,site,center);
+            assert(preview.shield==lower(preview.shieldCap(),20.f*site+float(rankValue(50,rank))));
+            assert(3-threeBits(preview.act.done>>1)==3-site);
+            preview.shield=0;
+            secureMarch(preview,site,center);
+            assert(preview.shield==0);
+        }
+    }
+    std::puts("PASS Banner, nine heroes, three ranks, three main sites, cap and no duplicate");
     assert(cardCap(DeepReserve)==1&&cardCap(QuickReprieve)==1);
     std::printf("PASS %d rank values, 2 single-use tools, %d gear previews + removals, double set transitions\n",observed,projected);
 }

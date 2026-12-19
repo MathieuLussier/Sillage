@@ -1910,18 +1910,18 @@ struct Grimoire
                 if(u.partyGuide)guide();
                 else partyHelp();
             }
-            else if(!u.lobby.playing&&u.pickOpen&&flight::timedHand(r)&&!u.actChart&&!u.termsOpen&&!u.trialPanel){
-                // Keep the same full-screen comparison as co-op while the
-                // simulation is paused. A personal discovery still uses the HUD.
+            else if(u.pickOpen&&r.act.active&&r.reward&&!r.dead&&flight::guardianShot(r)<0&&
+                    !u.actChart&&!u.termsOpen&&!u.trialPanel){
                 u.pickHover=true;
-                if(r.act.active&&tabFree()&&u.key==EKeys::Tab){u.pickOpen=false;u.sound=1;}
+                if(tabFree()&&u.key==EKeys::Tab){u.pickOpen=false;u.sound=1;}
                 councilDraft();
             }
-            else{play();combatExtras();if(u.lobby.playing)companyHUD();if(!u.actChart&&!u.termsOpen&&!u.trialPanel)pendingPick();
-                if(r.act.active&&u.pickOpen&&wordFocus&&tipName.IsEmpty()){
-                    tipBits=wordFocus;tipName=runeName(wordFocus);tipX=mx;tipY=my;tipRun=&r;u.pickHover=true;
-                }
-                fieldTools();firstAdvice();}
+            else{
+                play();combatExtras();
+                if(u.lobby.playing)companyHUD();
+                if(!u.actChart&&!u.termsOpen&&(!u.trialPanel||flight::timedHand(r)))pendingPick();
+                fieldTools();firstAdvice();
+            }
             break;
         case Page::Draft: draft(); break;
         case Page::Pause: case Page::Dead: report(); break;

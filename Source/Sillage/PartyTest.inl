@@ -8,7 +8,7 @@ int returnProbe=0,councilProbe=0;
 bool editSnap=false;
 bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
 bool fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
-int fenSteps=0,fenSkill=-1;
+int fenSteps=0,fenSkill=-1,fenPickStep=0;
 bool fenLearned=false;
 bool effectsTrial=false,burstShot=false,iceShot=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
@@ -425,7 +425,22 @@ void PartyTest(){
                     fenSkill=Net.view.choice[choice];
                     Check(int(c.round)==flight::handNumber(here),TEXT("Event hand token matches the seat"));
                 }
-                if(!flight::redrawn(here))Net.Choose(choice+3);
+                if(FParse::Param(FCommandLine::Get(),TEXT("PartyPreview"))){
+                    // Drive both rendered seats through the same controls as a human.
+                    if(ui.time-ui.offerAt<.25f)return;
+                    if(fenPickStep==0){
+                        Check(ui.pickOpen&&ui.pickHover&&ui.page==Page::Play&&!c.secondsLeft,
+                            TEXT("Personal bonus full hand without stopping the party"));
+                        ui.mouse=TourPoint(330.+470.*choice,529.);Key(EKeys::LeftMouseButton);++fenPickStep;
+                    }else if(fenPickStep==1&&c.chosen==choice){
+                        Shot(TEXT("bonus-pick"));Key(EKeys::R);++fenPickStep;
+                    }else if(fenPickStep==2&&flight::redrawn(here)){
+                        Check(Net.view.choice[choice]==fenSkill,TEXT("Redraw keeps the personal card"));
+                        ui.mouse=TourPoint(330.+470.*choice,529.);Key(EKeys::LeftMouseButton);++fenPickStep;
+                    }else if(fenPickStep==3&&c.chosen==choice){
+                        ui.mouse=TourPoint(1280.,796.);Key(EKeys::LeftMouseButton);++fenPickStep;
+                    }
+                }else if(!flight::redrawn(here))Net.Choose(choice+3);
                 else{
                     Check(Net.view.choice[choice]==fenSkill,TEXT("Redraw keeps the personal card"));
                     Net.Choose(choice);
@@ -488,10 +503,11 @@ void PartyTest(){
                 // Use the actual click, key and acknowledgement paths on a rendered host.
                 if(councilProbe==0){
                     Check(ui.page==Page::Draft,TEXT("Group offer occupies the full council screen"));
-                    ui.mouse=FVector2D(ui.output.X*.5,ui.output.Y*.37);
+                    ui.mouse=TourPoint(800.,529.);
                     Key(EKeys::LeftMouseButton);++councilProbe;
                 }else if(councilProbe==1&&c.chosen==1){
-                    Key(EKeys::Enter);++councilProbe;
+                    Check(!(c.answered&1),TEXT("Clicking a card only selects it"));
+                    ui.mouse=TourPoint(1280.,796.);Key(EKeys::LeftMouseButton);++councilProbe;
                 }else if(councilProbe==2&&(c.answered&1)){
                     Check(!currentRun.stack(currentRun.choice[1]),TEXT("Confirmed choice is reversible"));
                     Shot(TEXT("offer-confirmed"));++councilProbe;
@@ -506,7 +522,7 @@ void PartyTest(){
                 }else if(councilProbe==7&&c.chosen==0){
                     Key(EKeys::Enter);++councilProbe;
                 }else if(councilProbe==8&&(c.answered&1)&&c.chosen==0){
-                    Check(true,TEXT("Revised selection through click, Enter, clear, new card and Enter"));
+                    Check(true,TEXT("Revised selection through card, footer click, edit, clear, new card and Enter"));
                     ++councilProbe;
                 }
                 if(councilProbe<9&&elapsed>3.35){

@@ -74,10 +74,8 @@ FString rankEffect(int id,bool upgrading=false)const{
     if(flight::classArt(id)){
         int rank=FMath::Clamp(r.stack(id)+int(upgrading||u.page==Page::Draft),1,3);
         FString effect=artDescription(r,id-flight::NPerks,rank);
-        if(!u.compareHand||!upgrading||flight::timedHand(r)||u.page==Page::Draft){
-            if(r.pilot==5&&id==flight::NPerks+1)effect+=lang(TEXT(" Within 7 m, each spent stack deals 25 damage in 4 m and marks for 3 s."),TEXT(" À 7 m du rival, 25 dégâts par cumul et Marque 3 s sur 4 m."));
-            if(r.pilot==8&&id==flight::NPerks+1)effect+=lang(TEXT(" With no servants, recover 1 s of power cooldown per bone, up to 2 s."),TEXT(" Sans serviteur, récupérez 1 s de recharge du pouvoir par os, maximum 2 s."));
-        }
+        if(r.pilot==5&&id==flight::NPerks+1)effect+=lang(TEXT(" Within 7 m, each spent stack deals 25 damage in 4 m and marks for 3 s."),TEXT(" À 7 m du rival, 25 dégâts par cumul et Marque 3 s sur 4 m."));
+        if(r.pilot==8&&id==flight::NPerks+1)effect+=lang(TEXT(" With no servants, recover 1 s of power cooldown per bone, up to 2 s."),TEXT(" Sans serviteur, récupérez 1 s de recharge du pouvoir par os, maximum 2 s."));
         return effect;
     }
     switch(id){
@@ -135,7 +133,8 @@ FString rankEffect(int id,bool upgrading=false)const{
     case 47:return lang(TEXT("Raise your maximum HP and heal fully."),TEXT("Augmentez vos PV maximum et retrouvez toute votre vie."));
     case 48:return lang(TEXT("Each shrine you collect grants shield and deals 85 damage within 8 m."),TEXT("Chaque autel collecté donne du bouclier et inflige 85 dégâts sur 8 m."));
     case 49:return lang(TEXT("Collect shrines from farther away. Each restores 15 HP instead of 9."),TEXT("Collectez les autels à distance. Chacun rend 15 PV au lieu de 9."));
-    case 50:return lang(TEXT("When a beacon lights, gain shield."),TEXT("À chaque relais allumé, gagnez du bouclier."));
+    case 50:return lang(TEXT("Gain shield when you clear The Watch, The Crossroads or The Ramparts."),
+        TEXT("Gagnez du bouclier quand vous libérez le Guet, le Carrefour ou les Remparts."));
     case 51:return r.act.active?lang(TEXT("Move 22% faster and gain attack speed away from the trail."),TEXT("Loin du sentier, courez 22 % plus vite et gagnez en cadence.")):
         lang(TEXT("Within 3.5 m of the edge, move 22% faster and gain attack speed."),TEXT("À moins de 3,5 m du bord, courez 22 % plus vite et gagnez en cadence."));
     case 52:return lang(TEXT("Stand still to attack faster."),TEXT("Restez immobile pour attaquer plus vite."));
@@ -340,7 +339,7 @@ FString cardCue(int id)const{
     case 45:case 59:return lang(TEXT("Every second"),TEXT("Chaque seconde"));
     case 46:return lang(TEXT("Every second"),TEXT("Chaque seconde"));
     case 48:case 49:return lang(TEXT("Collect a shrine"),TEXT("À la collecte d’un autel"));
-    case 50:return lang(TEXT("Activate a beacon"),TEXT("À l’activation d’un relais"));
+    case 50:return lang(TEXT("Main battle won"),TEXT("Combat principal gagné"));
     case 51:return r.act.active?lang(TEXT("Off the trail"),TEXT("Hors du sentier")):lang(TEXT("Within 3.5 m of the edge"),TEXT("À moins de 3,5 m du bord"));
     case 52:return lang(TEXT("While standing still"),TEXT("Quand vous êtes immobile"));
     case 53:return lang(TEXT("At low HP"),TEXT("Quand vos PV sont bas"));
@@ -412,252 +411,17 @@ void pendingPick(){
         box(550,229,500.f*seconds/flight::PickSeconds,3,accent);
     }
     if(!r.act.active||!r.reward||r.dead||u.page!=Page::Play||flight::guardianShot(r)>=0)return;
-    const int count=r.choice[0]==r.choice[1]?1:r.choice[0]==r.choice[2]?2:3;
-    const bool passive=r.gift==flight::Attunement;
-    const bool regular=r.gift==flight::Normal&&!flight::overdrive(r);
-    const auto source=flight::discovery(r.act);
-    const int waiting=flight::threeBits(flight::outstanding(r.act));
-    const int levels=FMath::Max(1,r.level-r.act.offered+1+waiting);
-    const TCHAR* origin=source==flight::Discovery::Tale?lang(TEXT("Side quest"),TEXT("Quête annexe")):
-        source==flight::Discovery::Vault?lang(TEXT("Dungeon"),TEXT("Donjon")):
-        source==flight::Discovery::Hunt?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):nullptr;
-    const float elapsed=u.time-u.offerAt;
-    const float left=1266+x0,cy=707+y0,base=cy+59;
-    const bool tab=tabFree()&&u.key==EKeys::Tab;
-    if(tab){
-        if(u.pickOpen&&u.compareHand)u.compareHand=false;
-        else{u.pickOpen=true;u.compareHand=true;}
-        u.sound=1;return;
-    }
-    const bool newRoll=flight::redrawn(r.act)&&u.redrawToken==flight::handNumber(r.act);
-    if(elapsed<3.4f){
-        const float alpha=1-FMath::SmoothStep(2.8f,3.4f,elapsed);
-        const float y=(u.time-u.completionAt<3.35f?140.f:105.f)-14*(1-FMath::SmoothStep(0.f,.28f,elapsed));
-        tablet(555,y-31,490,62,opacity(ink,.94f*alpha),opacity(gilding,alpha));
-        for(float x:{578.f,1022.f})star(x,y,13,opacity(gilding,alpha));
-        if(newRoll){
-            label(lang(TEXT("Two new choices"),TEXT("Deux nouveaux choix")),800,y,27,opacity(jade,alpha),.5f,417);
-        }else if(origin){
-            label(FString(origin)+lang(TEXT("   /   Bonus skill"),TEXT("   /   Compétence bonus")),800,y,27,opacity(jade,alpha),.5f,417);
-        }else label(levels==1?FString(lang(TEXT("LEVEL "),TEXT("NIVEAU ")))+num(r.act.offered)+lang(TEXT("   /   New choice"),TEXT("   /   Nouveau choix")):
-            num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),800,y,27,opacity(gilding,alpha),.5f,417);
-    }
-    if(u.lobby.playing&&u.lobby.stale){
-        tablet(left,base,310,41,ink,brass);
-        label(lang(TEXT("Reconnecting…"),TEXT("Reconnexion…")),left+155,base+20,21,amber,.5f,270);
-        return;
-    }
-    bool bound=false;
-    for(int j=0;j<BindCount;++j)bound|=s.key(j)==u.key;
-    const int key=bound?-1:digit(u.key)-1;
-    const bool selecting=key>=0&&key<count;
-    if(selecting)u.pickOpen=true;
-    if(!u.pickOpen){
-        u.pickHover=over(left,base,310,41);
-        tablet(left,base,310,41,ink,u.pickHover?jade:brass);
-        label((tabFree()?FString(TEXT("Tab   ")):FString())+
-            (origin?origin:lang(TEXT("Show upgrades"),TEXT("Voir les améliorations")))+TEXT("  (")+num(levels)+TEXT(")"),left+155,base+20,21,gilding,.5f,284);
-        if(u.pickHover&&click){u.pickOpen=true;u.compareHand=true;}
-        return;
-    }
-    int picked=preview(),hover=-1;
-    const bool valid=picked>=0&&picked<count;
-    for(int i=0;i<count;++i){
-        const float cx=left+155+(i-(count-1)*.5f)*107;
-        const bool hot=FMath::Square(mx-cx)+FMath::Square(my-cy)<=48*48||over(cx-15,cy+35,30,20);
-        if(hot)hover=i;
-        const int id=r.choice[i];
-        const auto& card=passive?flight::Pilots[r.pilot]:flight::offering(r,i);
-        const int bits=passive?terms(passiveEffect(id)):regular?cardTerms(id):terms(fr(card.desc));
-        const int sign=bits&-bits;
-        const bool art=regular&&flight::classArt(id);
-        const auto tone=art?gilding:sign?runeTone(sign):i==0?hex(0xe4acff):i==1?hex(0x89ddff):gilding;
-        const bool chosen=i==picked;
-        const auto border=chosen?jade:hot?pearl:rarityColor(flight::powerRarity(r.gift,id));
-        disc(cx,cy,47,chosen?azure:art?hex(0x37281e):ink);
-        ring(cx,cy,46,border,48,0,chosen?3:1.6f);
-        ring(cx,cy,40,opacity(chosen?jade:tone,hot||chosen?.94f:.52f),48,0,1.3f);
-        // A hero's weapon always identifies their art, even if its first
-        // translated keyword is a common effect like a shield or a dash.
-        if(art){
-            const int artId=id-flight::NPerks;
-            if(artId<6)weapon(cx,cy-2,24,r.pilot,tone);
-            else skillPortrait(cx,cy-2,(artId-6)/2,r.pilot,tone,true);
-            if(artId%2)ring(cx,cy-2,30,opacity(tone,.67f),6,.15f,1.4f);
-            for(int side:{-1,1})diamond(cx+side*40,cy,5,gilding);
-        }else if(sign)runeIcon(sign,cx,cy-2,1.73f);
-        else emblem(cx,cy-2,27,regular?id:100+(passive?id:r.pilot*4+id),tone);
-        if(regular){
-            const int rank=r.stack(id)+1;
-            for(int j=0;j<rank;++j){
-                const float x=cx+(j-(rank-1)*.5f)*12;
-                diamond(x,cy-39,6,ink);
-                diamond(x,cy-39,4,chosen?jade:tone);
-            }
-        }
-        if(chosen){
-            diamond(cx+32,cy-30,12,jade);
-            line({cx+27,cy-30},{cx+31,cy-26},ink,2.3f);
-            line({cx+31,cy-26},{cx+37,cy-34},ink,2.3f);
-        }
-        disc(cx,cy+40,14,ink);
-        ring(cx,cy+40,14,border,24,0,1.5f);
-        label(num(i+1),cx,cy+39,19,chosen?jade:gilding,.5f);
-    }
-    const bool later=over(left,base,132,40),ok=over(left+136,base,174,40);
-    u.pickHover=hover>=0||later||ok;
-    tablet(left,base,132,40,ink,later?jade:brass);
-    box(left+8,base+7,48,26,later?jade:brass);
-    label(lang(TEXT("Esc"),TEXT("Échap")),left+32,base+20,16,ink,.5f,43);
-    label(lang(TEXT("Hide"),TEXT("Masquer")),left+93,base+20,18,pearl,.5f,62);
-    tablet(left+136,base,174,40,valid?(ok?pearl:jade):deep,valid?jade:steel);
-    box(left+145,base+7,62,26,valid?ink:steel);
-    label(lang(TEXT("Enter"),TEXT("Entrée")),left+176,base+20,17,valid?jade:pearl,.5f,56);
-    label(lang(TEXT("Confirm"),TEXT("Confirmer")),left+256,base+20,19,valid?ink:fog,.5f,88);
-    if(levels>1){
-        disc(left-27,base+20,20,ink);
-        label(FString(TEXT("+"))+num(levels-1),left-27,base+20,19,gilding,.5f,36);
-    }
-    if(hover>=0)u.inspectChoice=hover;
-    int detail=hover>=0?hover:valid?picked:over(left-265,cy-375,575,338)&&u.inspectChoice<count?u.inspectChoice:-1;
-    if(u.compareHand&&(regular||passive||r.gift==flight::Calling||r.gift==flight::Evolution)){
-        // Explicit comparison stays in the side column. The centre, dodge,
-        // ability keys and the per-seat confirm button all remain available.
-        constexpr float widthPanel=529.f;
-        const float right=left+310,tx=right-widthPanel;
-        for(int i=0;i<count;++i){
-            const int id=r.choice[i];
-            const auto& card=flight::offering(r,i);
-            const float ty=cy-60-(count-i)*146;
-            const bool hot=over(tx,ty,widthPanel,140);
-            if(hot){hover=i;u.pickHover=true;}
-            const auto tone=picked==i?jade:hot||hover==i?pearl:rarityColor(flight::powerRarity(r.gift,id));
-            tablet(tx,ty,widthPanel,140,picked==i?opacity(azure,.99f):opacity(ink,.975f),tone);
-            label(num(i+1)+TEXT("    ")+(passive?passiveName(id):fr(card.name)),tx+19,ty+28,26,picked==i?jade:gilding,0,368);
-            if(!regular){
-                const auto tier=flight::powerRarity(r.gift,id);
-                const auto kind=passive?lang(TEXT("Passive"),TEXT("Passif")):
-                    r.gift==flight::Calling?lang(TEXT("Specialization"),TEXT("Spécialisation")):
-                    lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir"));
-                label(picked==i?lang(TEXT("Selected"),TEXT("Sélection")):lang(TEXT("New"),TEXT("Nouveau")),right-21,ty+28,20,
-                    picked==i?jade:rarityColor(tier),1,111);
-                box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
-                label(FString(kind)+TEXT("   /   ")+rarity(tier),tx+20,ty+64,18,rarityColor(tier),0,widthPanel-40);
-                cardParagraph(namedAction(passive?passiveEffect(id):fr(card.desc)),tx+20,ty+84,20,widthPanel-40,52,pearl);
-                continue;
-            }
-            label(picked==i?FString(lang(TEXT("Selected"),TEXT("Sélection"))):num(r.stack(id)+1)+TEXT(" / ")+num(flight::cardCap(id)),right-21,ty+28,21,picked==i?jade:pearl,1,111);
-            box(tx+20,ty+49,widthPanel-40,1,opacity(tone,.45f));
-            const FString tag=FString(flight::classArt(id)?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("General"),TEXT("Général")))+TEXT("  /  ")+roleTag(id)+
-                TEXT("  /  ")+rarity(flight::powerRarity(r.gift,id));
-            label(tag,tx+20,ty+63,17,rarityColor(flight::powerRarity(r.gift,id)),0,222);
-            label(rankLine(id,r.stack(id),true),right-18,ty+63,17,fog,1,244);
-            cardParagraph(namedAction(rankEffect(id,true)),tx+20,ty+84,20,widthPanel-40,52,pearl);
-        }
-    }else if(detail>=0){
-        const int id=r.choice[detail];
-        FString name,info,sub;
-        if(passive){
-            name=passiveName(id);info=passiveEffect(id);
-            sub=lang(TEXT("Passive   /   One of two slots"),TEXT("Passif   /   Un des deux emplacements"));
-        }else{
-            const auto& card=flight::offering(r,detail);
-            name=fr(card.name);info=regular?rankEffect(id,true):fr(card.desc);
-            sub=regular?(r.stack(id)?FString(lang(TEXT("Rank "),TEXT("Rang ")))+num(r.stack(id))+TEXT(" → "):FString(lang(TEXT("New  •  "),TEXT("Nouveau  •  "))))+num(r.stack(id)+1)+TEXT("/")+num(flight::cardCap(id))+TEXT("    •    ")+rankLine(id,r.stack(id),true):
-                r.gift==flight::Calling?lang(TEXT("Specialization"),TEXT("Spécialisation")):
-                r.gift==flight::Evolution?lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir")):
-                lang(TEXT("This run only"),TEXT("Pour cette partie"));
-        }
-        const bool art=regular&&flight::classArt(id);
-        const auto accent=rarityColor(flight::powerRarity(r.gift,id));
-        const int branch=id-flight::NPerks;
-        FString family=art?(branch<4?lang(TEXT("Class art"),TEXT("Art de classe")):
-            branch<6?lang(TEXT("Weapon"),TEXT("Arme")):branch<8?lang(TEXT("Dodge"),TEXT("Esquive")):
-            branch<10?*fr(flight::Powers[r.pilot].name):*fr(flight::Skills[r.pilot].name)):
-            regular?lang(TEXT("General upgrade"),TEXT("Amélioration générale")):
-            lang(TEXT("This run only"),TEXT("Pour cette partie"));
-        if(regular){
-            family=FString(art?lang(TEXT("Class"),TEXT("Classe")):lang(TEXT("General"),TEXT("Général")))+TEXT("  /  ")+roleTag(id)+
-                TEXT("  /  ")+rarity(flight::powerRarity(r.gift,id));
-        }
-        if(regular&&flight::needs(id)){
-            const int missing=flight::needs(id)&~flight::elements(r);
-            if(missing){
-                int allies=0;
-                if(u.lobby.playing)for(int i=0;i<4;++i)
-                    if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))allies|=u.lobby.party[i].pose.elements;
-                family=flight::hasCardSource(r,id,allies)?
-                    lang(TEXT("Ally supplies"),TEXT("Effet allié")):lang(TEXT("Still needed"),TEXT("Effet manquant"));
-                for(int bit=Flame;bit<=Brand;bit*=2)if(missing&bit)family+=FString(TEXT("   /   "))+runeName(bit);
-            }
-        }
-        if(!regular||(flight::needs(id)&~flight::elements(r)))family+=FString(TEXT("  /  "))+rarity(flight::powerRarity(r.gift,id));
-        info=namedAction(info);
-        constexpr float textSize=27.f, panel=568.f, fit=panel-40.f;
-        TArray<FString> words;
-        info.ParseIntoArrayWS(words);
-        int rows=1;
-        FString row;
-        for(const auto& word:words){
-            FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
-            if(!row.IsEmpty()&&width(next,textSize)>fit){++rows;row=word;}
-            else row=next;
-        }
-        const FString synergy=regular?cardLink(id):FString();
-        const float h=168+(rows-1)*textSize*1.22f+(synergy.IsEmpty()?0:38);
-        const float tx=left+310-panel,ty=cy-57-h;
-        tablet(tx,ty,panel,h,opacity(ink,.98f),accent);
-        fade(tx+12,ty+9,panel-24,57,opacity(accent,.11f),opacity(accent,0),true);
-        diamond(tx+22,ty+23,4,accent);
-        label(family,tx+34,ty+23,19,accent,0,290);
-        label(detail==picked?FString(lang(TEXT("Selected"),TEXT("Sélection"))):TEXT("[")+num(detail+1)+TEXT("]"),
-            tx+panel-20,ty+23,19,detail==picked?jade:fog,1,97);
-        label(name,tx+20,ty+54,31,pearl,0,fit);
-        box(tx+20,ty+75,fit,1,opacity(accent,.45f));
-        label(sub,tx+20,ty+95,20,accent,0,fit);
-        paragraph(info,tx+20,ty+130,textSize,fit,pearl,0,true);
-        if(over(tx,ty,panel,h)){
-            u.pickHover=true;
-            if(wordFocus){
-                tipBits=wordFocus;tipName=runeName(wordFocus);tipX=tx+panel*.5f;tipY=ty+h*.5f;tipRun=&r;
-            }
-        }
-        if(!synergy.IsEmpty()){
-            box(tx+19,ty+h-43,fit,1,opacity(jade,.52f));
-            diamond(tx+25,ty+h-23,5,jade);
-            label(synergy,tx+41,ty+h-23,19,jade,0,fit-22);
-        }
-    }
-    if(regular&&valid&&!flight::redrawn(r.act)){
-        int partySources=0;
-        if(u.lobby.playing)for(int i=0;i<4;++i)
-            if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))partySources|=u.lobby.party[i].pose.elements;
-        if(flight::canRedraw(r,partySources)){
-            // Leave the central loot ribbon readable when a dungeon awards
-            // an item and an optional hand on the same frame.
-            const float x=left-208,y=cy-48;
-            const bool hot=over(x,y,194,68);
-            u.pickHover|=hot;
-            tablet(x,y,194,68,opacity(ink,.97f),hot?jade:brass);
-            const FString hint=FString(lang(TEXT("Keep "),TEXT("Garder ")))+num(picked+1)+
-                lang(TEXT(" • Redraw two"),TEXT(" • Relancer 2"));
-            label(hint,x+97,y+21,19,hot?jade:gilding,.5f,176);
-            bool freeKey=true;
-            for(int i=0;i<BindCount;++i)if(s.key(i)==EKeys::R)freeKey=false;
-            label((freeKey?FString(TEXT("[R]  ")):FString())+lang(TEXT("Once per run"),TEXT("Une fois par partie")),
-                x+97,y+47,17,pearl,.5f,176);
-            if((hot&&click&&elapsed>.16f)||(freeKey&&u.key==EKeys::R)){
-                u.redrawToken=flight::handNumber(r.act)+1;
-                request(Action::Choose,3+picked);return;
-            }
-        }
-    }
-    if(later&&click){u.pickOpen=false;return;}
-    if(selecting||(click&&hover>=0&&elapsed>.16f))previewChoice(selecting?key:hover);
-    else if(valid&&((ok&&click)||(!bound&&u.key==EKeys::Enter)))request(Action::Choose,picked);
+    // A folded offer only reopens the full hand. Never spend a choice from combat.
+    const float left=1266+x0,base=766+y0;
+    const bool tab=tabFree(),bonus=!flight::timedHand(r);
+    u.pickHover=over(left,base,310,41);
+    tablet(left,base,310,41,ink,u.pickHover?jade:brass);
+    const auto hint=bonus?lang(TEXT("Choose bonus"),TEXT("Choisir le bonus")):
+        lang(TEXT("Show upgrades"),TEXT("Voir les améliorations"));
+    label((tab?FString(TEXT("Tab   ")):FString())+hint,left+155,base+20,21,gilding,.5f,284);
+    if((tab&&u.key==EKeys::Tab)||(u.pickHover&&click)){u.trialPanel=false;u.pickOpen=true;u.sound=1;}
 }
-// Timed Act I decisions reuse the large card layout. The hand stays
-// visible after confirmation until the host seals the entire group.
+// All Act I rewards use the same hand. Only a shared council blocks the party.
 void councilDraft(){
     auto& c=u.lobby;
     const auto origin=flight::discovery(r.act);
@@ -669,7 +433,10 @@ void councilDraft(){
     const bool valid=picked>=0&&picked<count;
     const bool done=confirmed();
     const int seconds=c.playing?c.secondsLeft:u.soloSeconds;
-    const bool enabled=!c.playing||(!c.stale&&seconds>0);
+    const bool council=c.playing&&u.page==Page::Draft;
+    const bool live=c.playing&&!council;
+    const bool timed=council||flight::timedHand(r);
+    const bool enabled=!c.playing||(!c.stale&&(!council||seconds>0));
     const float elapsed=u.time-u.offerAt;
     box(-x0,-y0,1600+2*x0,900+2*y0,opacity(ink,.84f));
     fade(-x0,0,1600+2*x0,900,opacity(ink,.05f),opacity(ink,.65f),true);
@@ -677,24 +444,29 @@ void councilDraft(){
         lang(TEXT("Specialization"),TEXT("Spécialisation")):lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir"));
     const auto source=origin==flight::Discovery::Hunt?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):
         origin==flight::Discovery::Vault?lang(TEXT("Dungeon"),TEXT("Donjon")):lang(TEXT("Side quest"),TEXT("Quête annexe"));
-    const auto headline=early?FString(source)+lang(TEXT("   •   Bonus first"),TEXT("   •   Bonus en premier")):
+    const auto headline=early?FString(source)+(council?lang(TEXT("   •   Bonus first"),TEXT("   •   Bonus en premier")):
+        lang(TEXT("   •   Bonus skill"),TEXT("   •   Compétence bonus"))):
         SKY_TEXT("NIVEAU  ")+num(r.act.offered);
     label(headline,800,28,23,gilding,.5f,430);
     title(early?lang(TEXT("Choose your bonus"),TEXT("Choisissez votre bonus")):
         regular?SKY_TEXT("Choisissez un sort"):FString(kind),800,82,51,pearl,.5f,963);
-    label(lang(TEXT("Combat paused"),TEXT("Combat en pause")),1395,55,21,jade,.5f,259);
-    label(c.playing&&c.stale?FString(lang(TEXT("Reconnecting…"),TEXT("Reconnexion…"))):num(seconds)+TEXT(" s"),1395,88,28,seconds<=8?ember:pearl,.5f,250);
+    label(live?lang(TEXT("Combat continues"),TEXT("Combat en cours")):lang(TEXT("Combat paused"),TEXT("Combat en pause")),
+        1395,55,21,live?amber:jade,.5f,259);
+    if(c.playing&&c.stale)label(lang(TEXT("Reconnecting…"),TEXT("Reconnexion…")),1395,88,23,amber,.5f,250);
+    else if(timed)label(num(seconds)+TEXT(" s"),1395,88,28,seconds<=8?ember:pearl,.5f,250);
+    else label(lang(TEXT("Esc   Hide"),TEXT("Échap   Masquer")),1395,88,21,pearl,.5f,250);
     const int hotkey=digit(u.key);
     if(!c.playing&&elapsed<.05f&&preview()<0)u.focus=0;
     auto left=[&](int slot){return 108.f+(3-count)*235.f+slot*470.f;};
     const int padStep=int(u.key==EKeys::Gamepad_DPad_Right)-int(u.key==EKeys::Gamepad_DPad_Left);
     const bool padPick=u.key==EKeys::Gamepad_FaceButton_Bottom;
     const bool padClear=u.key==EKeys::Gamepad_FaceButton_Right;
-    if(enabled&&padClear&&valid){request(Action::PreviewCard,-1);return;}
+    if(enabled&&padClear&&valid)request(Action::PreviewCard,-1);
     if(dx||dy||padStep)focus((u.focus+count+dx+dy+padStep)%count);
     if(hotkey>0&&hotkey<=count)focus(hotkey-1);
     else if((moved||age==0)&&!dx&&!dy){
-        for(int i=0;i<count;++i)if(over(left(i),132,444,443))focus(i);
+        if(valid&&!over(108,130,1384,450))focus(picked);
+        else for(int i=0;i<count;++i)if(over(left(i),132,444,443))focus(i);
     }
     if(valid&&done&&!moved&&!dx&&!dy&&!padStep&&hotkey<1&&!over(108,130,1384,450))focus(picked);
     const int active=FMath::Clamp(int(u.focus),0,count-1);
@@ -773,26 +545,20 @@ void councilDraft(){
             runeIcon(t,tx,y+328,.82f);
             if(over(tx-12,y+314,24,28))wordFocus=t;
         }
-        const bool onButton=over(x+56,y+362,332,49);
-        const auto prompt=chosen?(done?lang(TEXT("Change pick"),TEXT("Modifier")):lang(TEXT("Confirm"),TEXT("Confirmer"))):
+        const auto prompt=chosen?(done?lang(TEXT("Confirmed"),TEXT("Confirmé")):lang(TEXT("Selected"),TEXT("Sélectionné"))):
             lang(TEXT("Select"),TEXT("Choisir"));
-        const auto keyHint=!chosen&&(!hot||valid)?num(i+1):FString(lang(TEXT("Enter"),TEXT("Entrée")));
-        actionFace(x+56,y+362,332,49,keyHint+TEXT("   ")+prompt,enabled&&(chosen||hot),chosen&&!done?jade:gilding);
+        actionFace(x+56,y+362,332,49,num(i+1)+TEXT("   ")+prompt,enabled&&(chosen||hot),chosen?jade:gilding);
         if(!enabled||age<=0)continue;
-        if(chosen&&((elapsed>.18f&&click&&onButton)||(padPick&&hot))){
-            request(done?Action::PreviewCard:Action::Choose,i);
-            if(!c.playing)u.last=Page::Play;
-        }else if((elapsed>.18f&&hit(x,y,444,433))||hotkey==i+1||(hot&&((u.key==EKeys::Enter&&!valid)||padPick)))previewChoice(i);
+        // Clicking the card or its caption always previews or clears it.
+        if((elapsed>.18f&&hit(x,y,444,433))||hotkey==i+1||
+            (hot&&((u.key==EKeys::Enter&&!valid)||(padPick&&!chosen))))previewChoice(i);
     }
     if(!over(left(active),130,444,450))wordFocus=0;
     const int id=r.choice[active];
     const int termsHere=regular?cardTerms(id):terms(passive?passiveEffect(id):fr(flight::offering(r,active).desc));
     if(termsHere){
-        const float lexX=c.playing?1105.f:1064.f;
-        const bool hot=over(lexX,768,351,56);
-        wordFocus=focusRune(int(r.gift)*10000+r.pilot*100+id,termsHere,hot&&click);
-        actionFace(lexX,768,351,56,wordFocus?lang(TEXT("F    Next term"),TEXT("F    Terme suivant")):
-            lang(TEXT("F    Inspect terms"),TEXT("F    Voir les termes")),hot,jade);
+        wordFocus=focusRune(int(r.gift)*10000+r.pilot*100+id,termsHere,hit(143,592,1314,163));
+        label(lang(TEXT("F   Terms"),TEXT("F   Termes")),1395,118,17,fog,.5f,250);
     }
     if(regular&&id<flight::ArtEnd)glossary(active);
     else{
@@ -817,29 +583,27 @@ void councilDraft(){
         label(FString(lang(TEXT("R   Keep "),TEXT("R   Garder ")))+num(picked+1)+lang(TEXT(" • Redraw two"),TEXT(" • Relancer 2")),246,59,19,gilding,.5f,250);
         label(lang(TEXT("Once per run"),TEXT("Une fois par partie")),246,84,17,fog,.5f,240);
         if(enabled&&elapsed>.18f&&((click&&hot)||u.key==EKeys::R)){
-            u.redrawToken=flight::handNumber(r.act)+1;request(Action::Choose,3+picked);return;
+            request(Action::Choose,3+picked);
         }
     }
-    confirmBar(count);
+    confirmBar(count,enabled,padPick&&picked==active);
 }
-void confirmBar(int count){
+void confirmBar(int count,bool enabled=true,bool padConfirm=false){
     auto& c=u.lobby;
-    const bool valid=preview()>=0&&preview()<count&&(!c.playing||!r.act.active||(!c.stale&&c.secondsLeft>0));
+    const bool valid=enabled&&preview()>=0&&preview()<count;
+    const bool council=c.playing&&(!r.act.active||u.page==Page::Draft);
     const bool done=confirmed();
     const float ax=c.playing?1105:r.act.active?1064:907;
     const float ay=c.playing||r.act.active?768:784;
     const TCHAR* text=done?lang(TEXT("Enter    Change pick"),TEXT("Entrée    Modifier")):lang(TEXT("Enter    Confirm"),TEXT("Entrée    Confirmer"));
-    // Timed hands carry a single confirmation action on the selected
-    // card. The old footer remains only on historical arena drafts.
-    if(!r.act.active){
-        actionFace(ax,ay,351,56,text,valid,done?amber:jade);
-        if(!valid)box(ax,ay,351,56,opacity(ink,.45f));
-    }
-    if(valid&&age>0&&(r.act.active?u.key==EKeys::Enter:(accept||hit(ax,ay,351,56)))){
+    actionFace(ax,ay,351,56,text,valid,done?amber:jade);
+    if(!valid)box(ax,ay,351,56,opacity(ink,.45f));
+    const bool submit=r.act.active?(u.key==EKeys::Enter||padConfirm):accept;
+    if(valid&&age>0&&u.action==Action::None&&(submit||hit(ax,ay,351,56))){
         request(done?Action::PreviewCard:Action::Choose,preview());
         if(!c.playing)u.last=Page::Play;
     }
-    if(c.playing){
+    if(council){
         int players=0,column=0;
         for(int i=0;i<4;++i)players+=(c.mask>>i)&1;
         for(int i=0;i<4;++i)if(c.mask&(1<<i)){
@@ -870,6 +634,7 @@ void confirmBar(int count){
         box(420,875,760,3,deep);box(420,875,760.f*c.secondsLeft/flight::PickSeconds,3,jade);
     }else if(r.act.active){
         label(lang(TEXT("1 / 2 / 3   Select or clear    •    Esc   Hide"),TEXT("1 / 2 / 3   Choisir ou retirer    •    Échap   Masquer")),590,796,23,pearl,.5f,785);
+        if(!flight::timedHand(r))return;
         const auto* message=valid?lang(TEXT("Your selection applies in "),TEXT("Votre sélection s’applique dans ")):
             lang(TEXT("Automatic pick in "),TEXT("Choix automatique dans "));
         label(FString(message)+num(u.soloSeconds)+TEXT(" s"),800,850,22,u.soloSeconds<=5?ember:amber,.5f,875);

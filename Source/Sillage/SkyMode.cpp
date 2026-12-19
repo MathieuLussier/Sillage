@@ -334,7 +334,7 @@ struct FSky
                 Save();
             }
             if(!d.Active) break;
-            ui.redrawToken=-1;ui.soloDeadline=0;ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
+            ui.soloDeadline=0;ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
             acc=hold=ui.callTime=ui.silenceLifted=0; dash=cast=skill=false;
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
             ui.noticeUntil=0;
@@ -374,7 +374,7 @@ struct FSky
             if(ui.index>=3)flight::redraw(r,ui.index-3);
             else{flight::choose(r,ui.index);ui.soloDeadline=0;}
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
-            dash=cast=false; acc=0; Save();
+            ui.pickOpen=false;dash=cast=skill=false; acc=0; Save();
             break;
         case Action::Settings:
             applyOnTick=persistOnTick=true;
@@ -408,7 +408,8 @@ struct FSky
             if(key==EKeys::Escape&&ui.pickOpen){
                 ui.pickOpen=false;ui.key=FKey();return;
             }
-            if(ui.pickHover&&key==EKeys::LeftMouseButton){ui.key=key;return;}
+            if((ui.pickOpen&&!ui.termsOpen&&!ui.actChart&&!ui.trialPanel)||
+                (ui.pickHover&&key==EKeys::LeftMouseButton)){ui.key=key;return;}
         }
         if(Net.wire&&ui.lobby.playing&&key==EKeys::Escape){
             // Settings, rebinding and co-op options own Esc. Closing a nested
@@ -475,10 +476,6 @@ struct FSky
         if(hold>0 && !Marathon){ hold-=dt;return; }
         acc+=dt;
         flight::Input in=Sample();
-        if(ui.lobby.tuneAction&&!ui.lobby.playing){
-            if(flight::adjustTrial(r,0,int(ui.lobby.tuneAction)))sail::LogTrial(r,FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai/Solo"):TEXT("Solo")));
-            ui.lobby.tuneAction=0;
-        }
         for(;acc>=flight::Dt;acc-=flight::Dt)
         {
             in.cast=cast;in.dash=dash;in.skill=skill;
@@ -564,6 +561,14 @@ struct FSky
             if(!Book.SaveAccess(ui.access))Notice(d.Options.french?TEXT("Échec de sauvegarde des réglages d’interface"):TEXT("Could not save interface settings"));
         }
         Net.Pump();
+        // F8 belongs to the interface. A level can stop Sim for 45 s, and
+        // postponing these clicks would overwrite every action but the last.
+        if(!Net.wire&&ui.lobby.tuneAction){
+            const int action=int(ui.lobby.tuneAction);
+            ui.lobby.tuneAction=0;
+            if(InFlight&&ui.page==Page::Play&&!r.dead&&flight::adjustTrial(r,0,action))
+                sail::LogTrial(r,FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai/Solo"):TEXT("Solo")));
+        }
         if(applyOnTick)
         {
             applyOnTick=false;
@@ -622,14 +627,19 @@ struct FSky
                 }
             }else{
                 ui.soloDeadline=0;ui.soloSeconds=0;
-                Sim(Marathon?6.f*flight::Dt:dt);
+                // A personal discovery has no deadline. In solo, showing it
+                // pauses the world; folding it gives control back immediately.
+                if(ui.pickOpen&&r.act.active&&r.reward&&!r.dead&&flight::guardianShot(r)<0){
+                    dash=cast=skill=false;acc=0;r.nFx=0;
+                }else Sim(Marathon?6.f*flight::Dt:dt);
             }
         }
         else {dash=cast=skill=false;}
 
         if(!Net.wire&&ui.page==Page::Play&&r.act.active&&r.reward&&!r.dead&&
             flight::guardianShot(r)<0&&flight::handNumber(r.act)>ui.announcedOffer){
-            ui.announcedOffer=flight::handNumber(r.act);ui.offerAt=ui.time;ui.pickOpen=true;ui.compareHand=false;
+            ui.termsOpen=ui.actChart=ui.trialPanel=false;
+            ui.announcedOffer=flight::handNumber(r.act);ui.offerAt=ui.time;ui.pickOpen=true;
             ui.previewCard=-1;Music.Fire(44);
         }
         if(InFlight&&Current().act.active){
@@ -659,7 +669,7 @@ struct FSky
             if(ui.figures.ready[1]==ui.time)Music.Fire(16,1.19f,.44f);
             else if(ui.figures.ready[2]==ui.time)Music.Fire(16,.91f,.38f);
         }
-        Music.Step(Current(),d.Options,InFlight,InFlight && (ui.page!=Page::Play||(!Net.wire&&flight::timedHand(Current()))),dt,ui.page==Page::Results&&Current().act.won());
+        Music.Step(Current(),d.Options,InFlight,InFlight && (ui.page!=Page::Play||(!Net.wire&&(flight::timedHand(Current())||(ui.pickOpen&&Current().reward)))),dt,ui.page==Page::Results&&Current().act.won());
     }
 };
 ASkyMode::ASkyMode()

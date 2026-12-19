@@ -219,7 +219,11 @@ void AccessTour(int tick){
     }
     if(tick==9)Check(ui.page==Page::Home&&Book.LoadAccess().profile()==1,TEXT("Exit readability through normal settings"));
 }
+int bonusTick=-1;
 void ActTour(){
+    auto clickCard=[&](double x,double y){
+        ui.mouse=TourPoint(x,y);Key(EKeys::LeftMouseButton);
+    };
     if(frame==3){
         d.Active=d.otherActive=0;d.Profile.pilots=511;
         // Synthetic old record, never access a personal save during tests.
@@ -430,27 +434,30 @@ void ActTour(){
         Check(ui.pickHover&&ui.previewCard<0&&ui.focus==0&&flight::timedHand(r),TEXT("Solo timed hand, hover without selecting"));
         Shot(TEXT("hover"));
     }
-    if(frame==77)Key(EKeys::One);
+    if(frame==76){ui.offerAt=ui.time-.5f;clickCard(1240.,796.);}
+    if(frame==77){Check(r.reward&&ui.previewCard<0,TEXT("Empty footer cannot confirm"));clickCard(336.,529.);}
     if(frame>=79&&frame<=82){
         // The centered comparison shows the selected card's glossary under the hand.
         ui.mouse=TourPoint(336.,414.);
     }
     if(frame==82)Shot(TEXT("shield-note"));
     if(frame==84){
-        Check(ui.previewCard==0,TEXT("Select medallion without confirming"));
+        Check(ui.previewCard==0,TEXT("Single click selects card without confirming"));
         Check(ui.page==Page::Play&&r.reward&&ui.pickOpen,TEXT("Act I upgrade"));
         Shot(TEXT("choices"));
     }
-    if(frame==86)Key(EKeys::One);
-    if(frame==88){Check(ui.previewCard==-1,TEXT("Clear medallion"));Key(EKeys::Escape);}
+    if(frame==85){clickCard(800.,529.);}
+    if(frame==86){Check(ui.previewCard==1&&r.reward,TEXT("Card click changes pending selection"));clickCard(800.,529.);}
+    if(frame==88){Check(ui.previewCard==-1,TEXT("Click selected caption again clears without confirming"));Key(EKeys::Escape);}
     if(frame==89){Check(!ui.pickOpen&&r.reward,TEXT("Fold and retain"));Key(EKeys::Tab);}
-    if(frame==90){Check(ui.compareHand&&ui.pickOpen,TEXT("Tab compares the three offers"));Key(EKeys::One);}
+    if(frame==90){Check(ui.pickOpen,TEXT("Tab restores the full hand"));Key(EKeys::One);}
     if(frame==91)Shot(TEXT("compare"));
-    if(frame==92)Key(EKeys::Enter);
-    if(frame==94){Check(!r.reward,TEXT("Explicit confirmation"));r.xp=r.need;}
+    if(frame==92)clickCard(1240.,796.);
+    if(frame==94){Check(!r.reward&&!ui.pickOpen,TEXT("Single footer click confirms"));r.xp=r.need;}
     if(frame==101)Key(EKeys::Two);
     if(frame==106)Shot(TEXT("passives"));
-    if(frame==116){ui.index=0;Handle(Action::Choose);r.p=flight::chamber(r.act,7,0);}
+    if(frame==114)Key(EKeys::Enter);
+    if(frame==116){Check(!r.reward&&!ui.pickOpen,TEXT("Enter confirms passive"));r.p=flight::chamber(r.act,7,0);}
     if(frame==119)Shot(TEXT("gateway"));
     if(frame==121)r.p=flight::chamber(r.act,7,1);
     if(frame==125){
@@ -603,7 +610,7 @@ void ActTour(){
         r.gear.pieces[5]=uint16(4|(11<<6)|(2<<4));
         r.artRank(0)=1;r.level=r.act.offered=4;r.reward=true;
         r.choice[0]=60;r.choice[1]=61;r.choice[2]=flight::DeepReserve;
-        ui.compareHand=false;ui.pickOpen=true;ui.previewCard=-1;
+        ui.pickOpen=true;ui.previewCard=-1;
     }
     // Let the offer notification clear the previous selection before input.
     if(frame==770)Key(EKeys::Two);
@@ -612,7 +619,7 @@ void ActTour(){
         Shot(TEXT("links"));
     }
     if(frame==773)Key(EKeys::Two);
-    if(frame==774){ui.compareHand=true;r.choice[2]=flight::QuickReprieve;}
+    if(frame==774){r.choice[2]=flight::QuickReprieve;}
     if(frame==775)Key(EKeys::F);
     if(frame==777){
         Check(ui.lookupRune!=0&&ui.glossaryMask==ui.lookupRune&&ui.previewCard==-1,
@@ -627,7 +634,7 @@ void ActTour(){
             TEXT("heart"),TEXT("invitation"),TEXT("annex"),TEXT("pack"),TEXT("pack-low")};
         if((frame-780)%8==0){
             flight::start(r,d.Profile,603711,5);flight::beginAct(r);
-            ui.page=Page::Play;ui.pickOpen=false;ui.previewCard=-1;ui.compareHand=false;
+            ui.page=Page::Play;ui.pickOpen=false;ui.previewCard=-1;
             ui.quality=scene==9?0:2;InFlight=true;
             constexpr int sites[]={0,2,3,5,7,4,0,7,1,1};
             constexpr int skies[]={0,1,2,3,0,4,0,1,0,0};
@@ -666,10 +673,10 @@ void ActTour(){
             r.level=levels[part];r.act.offered=r.level-1;
             flight::step(r,{});
             Check(r.reward&&r.act.offered==levels[part]&&flight::valid(r),TEXT("Validated live card IDs"));
-            ui.page=Page::Play;ui.pickOpen=true;ui.compareHand=true;ui.previewCard=-1;ui.quality=2;
+            ui.page=Page::Play;ui.pickOpen=true;ui.previewCard=-1;ui.quality=2;
         }
         if((frame-860)%8==5){
-            ui.pickOpen=true;ui.compareHand=true;
+            ui.pickOpen=true;
         }
         if((frame-860)%8==6){
             Check(r.reward&&r.gift==(part==0?flight::Attunement:part==1?flight::Calling:part==2?flight::Evolution:flight::Normal),
@@ -686,7 +693,7 @@ void ActTour(){
             for(;seed<300000;++seed)if(flight::fenPlan(seed)==flight::fenPlan(91321)&&
                 flight::grade(flight::actPiece(seed,7,0,slot,0,flight::actSource(7)))==grade)break;
             flight::start(r,d.Profile,seed,6);flight::beginAct(r);
-            ui.page=Page::Play;ui.pickOpen=false;ui.compareHand=false;
+            ui.page=Page::Play;ui.pickOpen=false;
             r.p=flight::chamber(r.act,7,2);r.act.done=r.act.started=r.act.loot=128;
             r.act.beat[5]=12;r.act.cache[7]=r.p;r.act.cache[7].y-=5.25f;
             Check(seed<300000&&r.act.quality[7]==grade,TEXT("Coffer grade matches personal drop"));
@@ -696,6 +703,7 @@ void ActTour(){
     }
     if(frame==932){
         flight::start(r,d.Profile,91321,6);flight::beginAct(r);
+        ui.announcedOffer=0;ui.pickOpen=false;ui.soloDeadline=0;
         ui.completionAt=-10;ui.completedSite=-1;ui.seenSites=-1;
         Check(!r.survey.knows(flight::land(r.act).sites[2].p),TEXT("Opposite bank initially hidden"));
         ui.mouse=FVector2D(ui.output.X*.92,ui.output.Y*.30);Key(EKeys::LeftMouseButton);
@@ -711,11 +719,32 @@ void ActTour(){
     if(frame==947){
         Check(ui.trialPanel,TEXT("Playtest shortcut"));
         Check(r.survey.enabled&&r.survey.factor[0]==110&&r.survey.revision==2,TEXT("Host granted playtest and scaled life by click"));
+        // Reproduce a level earned with the playtest panel already open.
+        r.xp=r.need;
+    }
+    if(frame==948){
+        // Preview Banner before the first beacon to verify the remaining count.
+        r.choice[0]=50;r.choice[1]=1;r.choice[2]=2;
+        Key(EKeys::One);Shot(TEXT("banner-hand"));
+    }
+    if(frame==949){
+        Check(r.reward&&ui.pickOpen&&!ui.trialPanel&&ui.soloSeconds>0,TEXT("Level takes priority over F8"));
+        Key(EKeys::Escape);
+    }
+    if(frame==950)Key(EKeys::F8);
+    // Button centres at y=315 + 53 * row. Leave both health rows unchanged.
+    if(frame>=951&&frame<=953)clickCard(464.,315.+53.*(frame-949));
+    if(frame==954){
+        Check(ui.trialPanel&&r.reward&&!ui.pickOpen&&r.survey.revision==5&&
+            r.survey.factor[0]==110&&r.survey.factor[1]==100&&
+            r.survey.factor[2]==110&&r.survey.factor[3]==110&&r.survey.factor[4]==110,
+            TEXT("F8 damage, assault rate and patrol clicks applied while level paused"));
         Shot(TEXT("playtest"));
     }
-    if(frame==949)Key(EKeys::F1);
-    if(frame==955){Check(ui.termsOpen&&!ui.trialPanel,TEXT("Combat glossary shortcut"));Shot(TEXT("glossary"));}
+    if(frame==955)Key(EKeys::F1);
+    if(frame==956){Check(ui.termsOpen&&!ui.trialPanel,TEXT("Combat glossary shortcut"));Shot(TEXT("glossary"));}
     if(frame==957)Key(EKeys::Escape);
+    if(frame==958){ui.index=0;Handle(Action::Choose);}
     if(frame==959){
         flight::start(r,d.Profile,91321,6);flight::beginAct(r);
         const auto a=flight::chamber(r.act,7,0),b=flight::chamber(r.act,7,1);
@@ -773,16 +802,18 @@ void ActTour(){
     if(extra==0){
         flight::start(r,{},891,2);flight::beginAct(r);
         ui.page=Page::Play;InFlight=true;ui.pickOpen=false;ui.previewCard=-1;
-        ui.announcedOffer=0;ui.compareHand=false;ui.actChart=false;
+        ui.announcedOffer=0;ui.actChart=false;
         r.act.done=r.act.started=r.act.loot=128;r.act.progress[7]=1;r.act.cache[7]=r.p;
         flight::step(r,{});
         Check(r.reward&&flight::discovery(r.act)==flight::Discovery::Vault&&flight::valid(r),TEXT("Vault bonus from a collected chest"));
     }
+    if(extra==4)bonusTick=r.seconds*60+r.tick;
     if(extra==6){
+        Check(ui.pickHover&&ui.soloSeconds==0&&r.seconds*60+r.tick==bonusTick,TEXT("Solo bonus uses full hand and pauses without deadline"));
         Check(ui.announcedOffer==2&&ui.pickOpen&&r.level==1&&r.xp==0,TEXT("Bonus announced once without XP"));
         Shot(TEXT("discovery"));
     }
-    if(extra==8)Key(EKeys::One);
+    if(extra==8){ui.offerAt=ui.time-.5f;clickCard(330.,529.);}
     if(extra==10){Check(ui.previewCard==0,TEXT("Redraw preview"));Shot(TEXT("pin"));}
     if(extra==12)Key(EKeys::R);
     if(extra==16){
@@ -790,8 +821,11 @@ void ActTour(){
               flight::discovery(r.act)==flight::Discovery::Vault,TEXT("Redraw preserves the bonus"));
         Shot(TEXT("redrawn"));
     }
-    if(extra==18)Key(EKeys::One);
-    if(extra==20)Key(EKeys::Enter);
+    if(extra==17){ui.offerAt=ui.time-.5f;clickCard(330.,529.);}
+    if(extra==18)Key(EKeys::Escape);
+    if(extra==19){Check(!ui.pickOpen&&ui.previewCard==0&&r.reward,TEXT("Folded discovery preserves preview"));Key(EKeys::Tab);}
+    if(extra==20)Check(ui.pickOpen&&r.reward&&ui.previewCard==0,TEXT("Discovery reopens on selected card"));
+    if(extra==21)clickCard(1240.,796.);
     if(extra==23){
         Check(!r.reward&&r.stack(r.choice[0])==1&&!flight::outstanding(r.act),TEXT("Single discovery confirmation"));
         r.xp=r.need;
@@ -849,7 +883,7 @@ void ActTour(){
     }
     if(extra==84||extra==96){
         flight::start(r,{},603711,0);flight::beginAct(r);
-        ui.page=Page::Play;ui.pickOpen=false;ui.previewCard=-1;ui.compareHand=false;
+        ui.page=Page::Play;ui.pickOpen=false;ui.previewCard=-1;
         ui.quality=extra==96?0:2;InFlight=true;
         r.p=flight::land(r.act).sites[1].p;
         r.act.started=r.act.done=2;r.fire=30;r.artRank(3)=1;r.line.ember=10;

@@ -151,6 +151,11 @@ struct Playback {
             if(i==c.seat){p=latest.members[i].pose;continue;}
             if(t<=0||p.hp<=0)continue;
             const auto& next=b.members[i].pose;
+            // Presentation never anticipates a replacement or a new life.
+            // A changed mask clears history in push(), but two snapshots can
+            // also straddle an in-place roster change or a counter reset.
+            if(p.pilot!=next.pilot||next.hp<=0||next.shots<p.shots||next.casts<p.casts||
+               next.skill.uses<p.skill.uses)continue;
             const bool dash=p.dash>0||next.dash>0;
             // A dash starts and stops abruptly. Never bend a walking path
             // backwards with a 42 m/s endpoint tangent.
@@ -159,8 +164,16 @@ struct Playback {
                 flight::walkRoom(out,p.p,halfway,.4f):halfway;
             for(int k=0;k<5;++k){
                 auto& m=p.skill.minions[k];const auto& n=next.skill.minions[k];
-                if(m.life>0&&n.life>0&&n.life<=m.life){
-                    m.p=mix(m.p,n.p,t);m.dir=facing(m.dir,n.dir,t);
+                // A sacrifice can replace a 12 s soldier with a 4 s echo in
+                // the same slot on one tick, even without an empty snapshot.
+                // Never draw that soldier lunging across the entire map.
+                const float reach=12.f*span+.035f;
+                if(m.life>0&&n.life>0&&n.life<=m.life&&m.life-n.life<=span+.001f&&
+                   length2(sub(n.p,m.p))<=reach*reach&&
+                   (p.pilot!=8||p.casts==next.casts)){
+                    const V position=mix(m.p,n.p,t);
+                    m.p=out.act.active?flight::walkRoom(out,m.p,position,.3f):position;
+                    m.dir=facing(m.dir,n.dir,t);
                     if(n.wait<=m.wait)m.wait=FMath::Lerp(m.wait,n.wait,t);
                 }
             }
@@ -180,7 +193,10 @@ struct Playback {
             for(int i=0;i<out.nEnemies;++i){
                 auto& e=out.enemies[i];
                 const int j=foes.find(i,b.run.nEnemies,[&](int k){return b.run.enemies[k].uid;},uint32(e.uid),
-                    [&](int k){return b.run.enemies[k].uid==e.uid&&b.run.enemies[k].type==e.type;});
+                    [&](int k){
+                        const auto& candidate=b.run.enemies[k];
+                        return candidate.uid==e.uid&&candidate.type==e.type&&candidate.breed==e.breed&&candidate.age>=e.age;
+                    });
                 if(j==b.run.nEnemies)continue;
                 ++monsterBlends;
                 const auto& n=b.run.enemies[j];

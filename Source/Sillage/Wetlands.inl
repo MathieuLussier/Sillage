@@ -294,7 +294,6 @@ void FWindStage::Wetlands(const flight::Run& r){
     auto haven=pt(map.sites[0].p);
     const auto& walls=map.solids[0];
     const auto hut=pt(walls.p)-up*.24;
-    const auto front=pt(walls.axis);
     auto portal=[&](int first,auto mesh,double size,double h){
         const auto& post=map.solids[first];
         const FVector center=.5*(pt(post.p)+pt(map.solids[first+1].p));
@@ -302,8 +301,8 @@ void FWindStage::Wetlands(const flight::Run& r){
     };
     if(wide)shadeBank(hut,5.41f,5.16f,.74f);
     else Show(Disc,hut-up*.011,FVector(4.4,4.3,1),pool);
-    Show(MarshLodge,hut,1.36,silk,ink(0x0a0a13),front.Rotation());
-    Show(Glimmer,hut-front*2.86+up*1.96,3.4,ink(0xffa53f,.55f));
+    // The lodge and its light switch to a floor section in Frame when
+    // the local camera is looking through the roof. Its shadow stays here.
     for(int k=0;k<9;++k)Show(Ray,haven+FVector(-.81*k,.2*k,-.052+.002*k),FVector(.76,3.5,1),wood*(.77f+.18f*(k%3)),black,spin(-14));
     for(int side:{-1,1}){
         Show(Brazier,haven+FVector(2,3.4*side,-.14),.78,silk);

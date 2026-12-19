@@ -1,7 +1,7 @@
 // Driven by replicated attack clocks and pose counters. These silhouettes
 // never predict hits or turn a visual target into a gameplay target.
 void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,float size,
-    FLinearColor tint,FLinearColor bias,float draw,float strike,float effects)
+    FLinearColor tint,FLinearColor bias,float draw,float strike,float effects,bool animated)
 {
     const int type=foe.type;
     const int first=type==11?Cast11_0:type==15?Cast15_0:type==16?Cast16_0:type==17?Cast17_0:Regent;
@@ -31,7 +31,7 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
         if(fury)Show(Glimmer,joint(.27,0,1.13),1.1*size,flare*.22f*effects);
     }
     if(lich){bias*=.39f;tint*=ink(0xb9c1dc);}
-    Show(first,origin,size,tint,bias,torso.Rotator());
+    if(!animated)Show(first,origin,size,tint,bias,torso.Rotator());
     for(int side:{-1,1}){
         auto socket=shoulder,hand=grip;
         socket.Y*=side;hand.Y*=side;
@@ -48,10 +48,15 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
         const FQuat arm=angle.Quaternion();
         const FVector pivot=origin+torso.RotateVector(socket-arm.RotateVector(socket))*size;
         const FQuat rot=torso*arm;
-        Show(first+(side>0?2:1),pivot,size,tint,bias+flare*(.14f*focus),rot.Rotator());
+        if(!animated)Show(first+(side>0?2:1),pivot,size,tint,bias+flare*(.14f*focus),rot.Rotator());
         if(lich&&side>0)hand=FVector(.36,.54,2.14);
         if(type==11&&side>0)hand=FVector(.60,.54,2.74);
-        const FVector flame=pivot+rot.RotateVector(hand)*size;
+        FVector flame=pivot+rot.RotateVector(hand)*size;
+        if(animated){
+            const auto& pose=castRig->pose;
+            auto at=pose.joint(side>0?TEXT("hand.R"):TEXT("hand.L")).TransformPosition(FVector3f(hand));
+            flame=origin+torso.RotateVector(FVector(pose.joint(TEXT("chest")).InverseTransformPosition(at)))*size;
+        }
         if(focus>.04f||strike>.04f){
             const float charge=(focus+.51f*strike)*size;
             Show(Glimmer,flame,1.83*charge,flare*(.36f+.42f*effects));
@@ -152,7 +157,8 @@ void FWindStage::Mantle(const sail::Avatar& hero,Motion& pose,float dt,float eff
     if(id==8){
         // A will-o'-the-wisp with a skull inhabits the free shoulder.
         const auto ghost=local(-.23,-.69-.17*cast,1.53+rise+.25*cast);
-        Show(WardenMask,ghost,.66,ink(0xbfffd2,gain),ink(0x42ffad,.23f),spin(178+19*FMath::Sin(now*2)));
+        if(!castRig.IsValid()||!castRig->Draw(FMovingCast::Wisp,0xa00000000ull+actingSeat,ghost,178+19*FMath::Sin(now*2),.66f,ink(0xbfffd2,gain),ink(0x42ffad,.23f),{}))
+            Show(WardenMask,ghost,.66,ink(0xbfffd2,gain),ink(0x42ffad,.23f),spin(178+19*FMath::Sin(now*2)));
         if(detail)Show(Glimmer,ghost,1.73,ink(0x77ffe1,.47f*effects));
         Show(SoulRibbon,ghost,FVector(.82,.68,.42),ink(0x85ffec),ink(0x5dffba,.15f),FRotator(74+rise*90,pose.yaw,0));
     }

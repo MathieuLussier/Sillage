@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20150;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20160;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -129,7 +129,10 @@ bool validState(const State& data){
     if(!flight::valid(r)||r.rules.challenge!=data.challenge||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
     for(int i=0;i<r.nFx;++i){
         const auto& f=r.fx[i];
-        if(f.kind<0||f.kind>flight::ShardGain||!point(f.p)||!point(f.c)||!(FMath::Abs(f.value)<1.e7f))return false;
+        if(f.kind<0||f.kind>flight::ShardGain||!point(f.p)||!(FMath::Abs(f.value)<1.e7f))return false;
+        if(f.kind==flight::Kill||f.kind==flight::Major){
+            if(!(f.c.x>=0&&f.c.x<=33&&f.c.y>=0&&f.c.y<=16777215.f&&f.c.y==float(int(f.c.y))))return false;
+        }else if(!point(f.c))return false;
         if(f.kind==flight::Impact||f.kind==flight::Critical){
             // Hit payload is (attacker seat, enemy uid), not a position.
             // Bound both values before conversion; floats represent all integers up to 2^24.
@@ -281,7 +284,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.15";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.16";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);

@@ -613,6 +613,8 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             if(age<1.5f)Show(GreatBlade,start+up*(1+3*wave),2.1*(1-wave)+.18,amber,black,FRotator(150,a*57,0));
             if(quality&&effects>.1f){
                 const auto bird=boss+radial(a,3+age*(3+k%4))+up*(1.2+age*(2.1+.28*k));
+                FMovingCast::FInput wing;wing.cycle=(17*age+k)/UE_TWO_PI;
+                if(castRig->Draw(FMovingCast::Rook,0x600000000ull+k,bird,a*57.29578f,1,silk,black,wing))continue;
                 for(int side:{-1,1})Show(RookWing,bird,FVector(1,side,1),silk,black,
                     FRotator(7,a*57.29578f,side*51*FMath::Sin(17*age+k)));
             }
@@ -914,6 +916,8 @@ void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
                 const float flutter=FMath::Sin(31*time+phi+7*m);
                 const auto bug=light+radial(orbit,.55f+.26f*m)+up*(.36*FMath::Sin(2*orbit)+.054*flutter-.17*m);
                 const float size=.43f+.093f*m;
+                FMovingCast::FInput wing;wing.cycle=(31*time+phi+7*m)/UE_TWO_PI;
+                if(castRig->Draw(FMovingCast::Moth,0x900000000ull+site*10+(side+1)*2+m,bug,90+57.296f*orbit,size,m?ink(0xffe4c1):silk,black,wing))continue;
                 for(int hand:{-1,1})Show(FenMoth,bug,FVector(size,size*hand,size),
                     m?ink(0xffe4c1):silk,black,FRotator(8,90+57.296f*orbit,hand*(49*flutter-14)));
             }

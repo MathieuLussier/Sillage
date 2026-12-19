@@ -4,6 +4,7 @@
 #include "HAL/PlatformApplicationMisc.h"
 #include "Orchestre.h"
 #include "WindStage.h"
+#include "MotionSkin.h"
 #include "Engine/Font.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -12,6 +13,9 @@
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
 #include "RHI.h"
+#include "DynamicRHI.h"
+#include "RHIStats.h"
+#include "RenderTimer.h"
 #include "Misc/CommandLine.h"
 #include "Framework/Application/SlateApplication.h"
 
@@ -120,7 +124,8 @@ struct FSky
     {
         Controller=c;
         QA=FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
-        actReel=QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel"));
+        motionStudy=QA&&FParse::Param(FCommandLine::Get(),TEXT("MotionStudy"));
+        actReel=QA&&!motionStudy&&FParse::Param(FCommandLine::Get(),TEXT("ActReel"));
         DisplayTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyDisplay"));
         Benchmark=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyBench"));
         Gallery=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyTour"));
@@ -163,7 +168,8 @@ struct FSky
         Title.Reset(Typeface(TEXT("Cinzel.ttf"),106));
         Body.Reset(Typeface(TEXT("Outfit.ttf"),32));
         Stage.Init(c->GetWorld());
-        Music.capture=actReel;
+        if(QA)OpenMotionStudy();
+        Music.capture=actReel||(motionStudy&&!motionPerf);
         Stage.measure=QA;
         Stage.closeup=actReel&&FParse::Param(FCommandLine::Get(),TEXT("FeetStudy"));
         Music.Init(c->GetWorld());
@@ -516,6 +522,7 @@ struct FSky
     #include "Party.inl"
     #include "PartyTest.inl"
     #include "ActTrial.inl"
+    #include "MotionLab.inl"
     void Tick(float delta)
     {
         ++frame;
@@ -532,6 +539,8 @@ struct FSky
         }
         UpdateOutput();
         float dt=QA && !Benchmark && !peerTest ? flight::Dt : FMath::Clamp(delta,0.f,.08f);
+        if(motionStudy){ui.time+=dt;MotionFrame();return;}
+        if(motionTrace)BeginMotionTrace(dt);
         if(ui.deferNotice()&&ui.noticeUntil>ui.time)ui.noticeUntil+=dt;
         ui.time+=dt;
         if(ui.page==Page::Home){
@@ -601,7 +610,11 @@ struct FSky
         Controller->GetViewportSize(x,y);
         if(QA&&InFlight&&Current().act.active&&frame>40&&delta>0)ActMs.Add(1000*delta);
         if(InFlight&&ui.page==Page::Play)ui.sample(Current());
+        RefreshMotionRoster();
+        if(motionTrace)ObserveMotion(Current(),ui.lobby.playing&&Net.changed);
+        const double renderStart=motionTiming?FPlatformTime::Seconds():0;
         Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight||ui.finale());
+        if(motionTiming&&frame>85&&frame<505)SampleMotionStats(renderStart);
         for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
         Music.Step(Current(),d.Options,InFlight,InFlight && ui.page!=Page::Play,dt,ui.page==Page::Results&&Current().act.won());
     }
@@ -633,7 +646,10 @@ void ASkyHelm::EndPlay(const EEndPlayReason::Type Reason)
 {
     if(Sky&&Sky->Net.wire)Sky->LeaveParty();
     else if(Sky && Sky->InFlight && !Sky->QA) Sky->Save();
-    if(Sky) Sky->Music.Stop();
+    if(Sky){
+        if(sillage::probe::active==&Sky->motionProbe)sillage::probe::active=nullptr;
+        Sky->Music.Stop();
+    }
     Sky.Reset();
     Super::EndPlay(Reason);
 }
@@ -650,7 +666,10 @@ bool ASkyHelm::InputKey(const FInputKeyEventArgs& k)
 }
 void ASkyHelm::CalcCamera(float dt,FMinimalViewInfo& v)
 {
-    if(Sky) Sky->Stage.View(v);
+    if(Sky){
+        Sky->Stage.View(v);
+        if(Sky->motionProfile)Sky->MotionCamera(v);
+    }
     else Super::CalcCamera(dt,v);
 }
 void ASkyHud::DrawHUD()
@@ -659,7 +678,7 @@ void ASkyHud::DrawHUD()
     auto* c=Cast<ASkyHelm>(PlayerOwner);
     if(!c || !c->Sky || !Canvas) return;
     auto& sky=*c->Sky;
-    if(sky.actReel&&FParse::Param(FCommandLine::Get(),TEXT("NoPanels")))return;
+    if(sky.motionStudy||(sky.actReel&&FParse::Param(FCommandLine::Get(),TEXT("NoPanels"))))return;
     sail::draw(*this,Canvas,sky.ui,sky.Current(),sky.d.Profile,sky.d.Options,sky.Title.Get(),sky.Body.Get());
     if(sky.ui.sound) sky.Music.Fire(15+sky.ui.sound);
     sky.Handle(sky.ui.action);

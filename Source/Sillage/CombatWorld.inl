@@ -39,7 +39,8 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     const bool stopping=pose.idle>.072f;
     pose.impact=FMath::Max(0.f,pose.impact-9.f*dt);
     pose.strike=FMath::Max(0.f,pose.strike-4.4f*dt);
-    if(pet.wait>pose.wait+.14f)pose.strike=1;
+    const auto actor=sillage::probe::Minion(actingSeat,slot);
+    if(pet.wait>pose.wait+.14f){pose.strike=1;if(sillage::probe::active)sillage::probe::Gesture(actor,5);}
     pose.wait=pet.wait;
     const auto jade=hero.blessed>0?gold:ink(0x54ffbd,1.37f);
     const auto steel=ink(0x21404a),trim=ink(0xe0b36e);
@@ -72,7 +73,7 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
                 pose.toes[i]=face;
                 if(moving&&speed>.83f){
                     pose.impact=drive;
-                    cueAt(82,pose.feet[i],9,1.f,mix*.91f);
+                    if(!castRig->models[FMovingCast::Foe].batch.Mesh)cueAt(82,pose.feet[i],9,1.f,mix*.91f);
                 }
             }else locked[i]=true;
         }else if(dt>0){
@@ -96,6 +97,34 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
     const auto dye=ink(0xc3ffe9,1.21f),shade=ink(0x051811);
     Show(Disc,p+up*.021,FVector(.58,.4,1),ink(0x162228),black,spin(pose.yaw));
     Show(Ring,p+up*.08,.61,jade*.69f);
+    FMovingCast::FInput act;
+    act.attack=pose.strike;act.prepare=wind;act.reset=reset;
+    if(castRig->Draw(FMovingCast::Foe,actor,p,pose.yaw,scale,dye,shade,act)){
+        if(castRig->pose.landed&&speed>.83f)cueAt(82,p,9,1.f,mix*.91f);
+        const FQuat root=spin(pose.yaw).Quaternion();
+        auto socketAt=[&](FName name,FVector point){
+            return p+root.RotateVector(FVector(castRig->pose.joint(name).TransformPosition(FVector3f(point))))*scale;
+        };
+        const auto cuirass=(root*FQuat(castRig->pose.joint(TEXT("chest")).GetRotation())).Rotator();
+        const auto skull=(root*FQuat(castRig->pose.joint(TEXT("head")).GetRotation())).Rotator();
+        const auto chest=socketAt(TEXT("chest"),{-.113,0,1.481});
+        Show(Bolt,chest,FVector(.29,.46,.221),steel,black,cuirass);
+        Show(Bolt,socketAt(TEXT("chest"),{-.274,0,1.486}),FVector(.132,.142,.186),trim,black,cuirass);
+        Show(Bolt,socketAt(TEXT("chest"),{-.337,0,1.506}),FVector(.112,.096,.147),jade,black,cuirass);
+        for(int side:{-1,1}){
+            Show(Bolt,socketAt(TEXT("head"),{.466,side*.171,1.846}),FVector(.084,.077,.087),jade,black,skull);
+            joint(socketAt(TEXT("chest"),{-.23,side*.109,1.43}),socketAt(TEXT("chest"),{-.37-.28*drive,side*(.18+.049*rock),.87+.15*drive}),.145,ink(0x238b73));
+        }
+        if(hero.blessed>0)Show(Ring,socketAt(TEXT("head"),{.15,0,2.24}),.39,gold);
+        const auto guard=socketAt(TEXT("hand.L"),{.493,-.573,1.106});
+        const auto normal=(root*FQuat(castRig->pose.joint(TEXT("hand.L")).GetRotation())).RotateVector(FVector(.82,-.45,.34).GetSafeNormal());
+        const auto disk=FRotationMatrix::MakeFromZ(normal).Rotator();
+        Show(Disc,guard,.356,trim,black,disk);
+        Show(Disc,guard+normal*.017,.308,steel,black,disk);
+        Show(Disc,guard-normal*.017,.308,steel,black,disk);
+        Show(Bolt,guard,FVector(.147,.186,.19),jade,black,disk);
+        return;
+    }
     Show(Reach0_0,origin,scale,dye,shade,spine.Rotator());
     // A cold mantle and matching targe stay visible from behind. The warm
     // bronze rim and emerald eyes distinguish allies from the red patrol.
@@ -118,6 +147,7 @@ void FWindStage::Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float d
         Show(Bolt,knee,FVector(.111,.108,.13),trim);
         auto tip=foot+toe*.238;
         joint(foot-toe*.105,tip,.127,steel);
+        if(sillage::probe::active)sillage::probe::Foot(actor,i,foot-toe*.105-up*.098,tip-up*.098,pose.planted[i]||stopping);
         if(measure){
             if(!reset&&locked[i])allied.sample(pose.contact[i],tip,dt);
             pose.contact[i]=tip;
@@ -145,7 +175,9 @@ void FWindStage::Fall(const FWavelet& wave,float effects)
 {
     const auto& f=wave.fx;
     const int type=int(f.c.x)-1;
-    const bool frozen=f.c.y==1,burning=f.c.y==2;
+    const int element=int(f.c.y)%4;
+    const bool frozen=element==1,burning=element==2;
+    const uint64 key=0xb00000000ull+wave.serial;
     if(type>=25&&type<33){
         // These creatures are assembled, never index a legacy rig by death ID.
         constexpr int hues[]={0xd5b68b,0x4aafa8,0xefe891,0x989982,0xd48cf9,0xeac99b,0x9fd34e,0x63ced2};
@@ -154,6 +186,8 @@ void FWindStage::Fall(const FWavelet& wave,float effects)
         const auto dye=ink(frozen?0x9eefff:burning?0xff842e:hues[breed]);
         const auto root=pt(f.p,.06f)+pt(f.b)*(.49*u);
         const bool airy=breed==2||breed==4;
+        FMovingCast::FInput fall;fall.death=u;fall.cycle=u*2;
+        if(tail>.01f)castRig->Draw(FMovingCast::Breed+breed,key,root,wave.facing,tail,silk,dye*.18f,fall);
         const int pieces=effects>.65f?8:4;
         const float radius=FMath::Clamp(f.value,.34f,1.24f);
         for(int j=0;j<pieces;++j){
@@ -201,7 +235,11 @@ void FWindStage::Fall(const FWavelet& wave,float effects)
         const auto tint=(frozen?tone:silk)*(.44f+.55f*fade);
         const auto glow=tone*((frozen?.82f:burning?.65f:.31f)*effects*y);
         const int parts=armSocket(type);
-        if(parts<0){
+        FMovingCast::FInput fall;fall.death=FMath::Min(1.f,x*1.45f);
+        const int model=wave.model>=0?wave.model:type==20?FMovingCast::Regent:FMovingCast::Foe+type;
+        if(castRig->Draw(model,key,at+push,wave.facing,(model==FMovingCast::Iron?1.f:size)*fade,tint,glow,fall)){
+            // Keep the elemental fragments on the original clock below.
+        }else if(parts<0){
             Show(Foe+type,origin,size*fade,tint,glow,q.Rotator());
         }else{
             Show(parts,origin,size*fade,tint,glow,q.Rotator());

@@ -12,6 +12,7 @@ void Check(bool ok,const TCHAR* label)
 TArray<float> ActMs;
 void StopQA()
 {
+    if(motionTiming||motionTrace)FinishMotionStudy();
     if(Stage.measure&&ActMs.Num()){
         ActMs.Sort();
         Log(FString::Printf(TEXT("MARCH samples=%d p50=%.2fms p95=%.2fms hostile=%d peak=%.6fm/s allied=%d peak=%.6fm/s"),

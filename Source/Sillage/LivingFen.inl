@@ -207,6 +207,8 @@ void FWindStage::LivingFen(const flight::Run& r,float dt,float effects){
                 const auto landing=radial(yaw*.0174533f,1.19f*u);
                 const auto body=p+landing+up*(.053+.55*jump-.09*u);
                 const double size=s*(1-u*u);
+                FMovingCast::FInput frogPose;frogPose.dodge=u;frogPose.flying=true;
+                if(!castRig->Draw(FMovingCast::Toad,0x700000000ull+(&detail-bankLife.GetData()),body,yaw,size,silk,black,frogPose)){
                 Show(Bolt,body,FVector(.19,.17,.138)*size,ink(0x77a24e));
                 for(int k:{-1,1}){
                     const auto eye=body+FVector(-.074,.086*k,.082)*size;
@@ -215,11 +217,14 @@ void FWindStage::LivingFen(const flight::Run& r,float dt,float effects){
                     Show(Bolt,body+FVector(.11,.121*k,-.061)*size,
                         FVector(.13,.074,.081)*size,ink(0x4c7246));
                 }
+                }
                 if(u>.62f)Show(Edge,p+landing-up*.055,FVector(.82,1.26,1)*(u-.53),ink(0x87ccc5)*(1-u));
             }else{
                 const float turn=yaw*.0174533f+.12f*t;
                 const auto bird=p+radial(turn,5.18f*t)+up*(.14+2.31*t+.62*FMath::Sin(.97f*t));
                 const float size=s*(1-FMath::SmoothStep(1.79f,2.85f,t));
+                FMovingCast::FInput birdPose;birdPose.flying=t>0;birdPose.cycle=(17*t+theta)/UE_TWO_PI;
+                if(castRig->Draw(FMovingCast::Crow,0x700000000ull+(&detail-bankLife.GetData()),bird,turn*57.3f,size,silk,black,birdPose))break;
                 const auto beak=radial(turn,size);
                 Show(Bolt,bird,FVector(.33,.148,.19)*size,ink(0x465978),black,spin(turn*57.3f));
                 Show(Bolt,bird+beak*.21+up*.109*size,.15*size,ink(0x263852));
@@ -246,6 +251,8 @@ void FWindStage::LivingFen(const flight::Run& r,float dt,float effects){
                 const auto mote=p+radial(k*2.29f+wave,.48f+k*.13f)+FVector(.32*sway,.17*wind,(hot?.06:.41)+t*1.39);
                 if(hot)Show(Glimmer,mote,FVector(.54,1.16,1)*size,ink(0xe6ac87,.19f*size));
                 else if(detail.model==Wisp&&k==0){
+                    FMovingCast::FInput wing;wing.cycle=(28*time+theta)/UE_TWO_PI;
+                    if(castRig->Draw(FMovingCast::Moth,0x800000000ull+(&detail-bankLife.GetData()),mote,wind*42,.71f*size,silk,black,wing))continue;
                     for(int hand:{-1,1})Show(FenMoth,mote,FVector(1,hand,1)*(.71*size),silk,black,
                         FRotator(7,wind*42,hand*(51*FMath::Sin(28*time+theta)-15)));
                 }else Show(Bolt,mote,FVector(.043,.039,.092)*size,hue*1.67f);

@@ -3,6 +3,11 @@
 #include "Misc/CommandLine.h"
 #if WITH_EDITOR
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionLinearInterpolate.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialExpressionVertexColor.h"
@@ -81,6 +86,51 @@ UMaterial* Enamel(bool luminous=false,UTexture2D* veil=nullptr,FString variant={
         mix->B.Connect(0,sample);
         colour=mix;
     }
+    if(variant==TEXT("M_Motion")){
+        // UV6.y marks the named weapon group, independent of polygon order.
+        auto* gear=node.operator()<UMaterialExpressionTextureCoordinate>(-1120,570);
+        gear->CoordinateIndex=6;
+        auto* mask=node.operator()<UMaterialExpressionComponentMask>(-935,570);
+        mask->Input.Connect(0,gear);mask->G=true;mask->R=mask->B=mask->A=false;
+        auto* metal=node.operator()<UMaterialExpressionPerInstanceCustomData3Vector>(-730,430);
+        metal->DataIndex=7;metal->ConstDefaultValue=FLinearColor::Black;
+        auto* dye=node.operator()<UMaterialExpressionLinearInterpolate>(-510,390);
+        dye->A.Connect(0,plus);dye->B.Connect(0,metal);dye->Alpha.Connect(0,mask);
+        add->B.Connect(0,dye);
+        auto* glaze=node.operator()<UMaterialExpressionMultiply>(250,50);
+        glaze->A.Connect(0,colour);glaze->ConstB=2;
+        colour=glaze;
+        auto* offset=node.operator()<UMaterialExpressionCustom>(-150,850);
+        offset->OutputType=CMOT_Float3;
+        offset->Description=TEXT("Skin in metres, displace in world centimetres");
+        offset->Inputs.Reset();
+        auto input=[offset](const TCHAR* name,UMaterialExpression* expr){
+            auto& arg=offset->Inputs.AddDefaulted_GetRef();
+            arg.InputName=FName(name);arg.Input.Connect(0,expr);
+        };
+        auto* rows=node.operator()<UMaterialExpressionTextureObjectParameter>(-650,520);
+        rows->ParameterName=TEXT("BoneRows");rows->Texture=veil;
+        rows->SamplerType=SAMPLERTYPE_LinearColor;
+        input(TEXT("BonesTex"),rows);
+        auto* index=node.operator()<UMaterialExpressionPerInstanceCustomData>(-650,780);
+        index->DataIndex=6;
+        input(TEXT("PaletteIndex"),index);
+        const TCHAR* names[]={TEXT("J01"),TEXT("J23"),TEXT("W01"),TEXT("W23"),TEXT("PXY"),TEXT("PZ")};
+        int channel=0;
+        for(auto name:names){
+            auto* uv=node.operator()<UMaterialExpressionTextureCoordinate>(-650,960+channel*170);
+            uv->CoordinateIndex=++channel;
+            input(name,uv);
+        }
+        offset->Code=TEXT(
+            "float4 p=float4(PXY,PZ.x,1.0),j=float4(J01,J23),w=float4(W01,W23);\n"
+            "float3 delta=0;\n"
+            "[unroll] for(int i=0;i<4;i++) if(w[i]>0.000001){\n"
+            " int3 at=int3(int(j[i])*3,int(PaletteIndex+0.5),0);\n"
+            " delta+=w[i]*float3(dot(p,BonesTex.Load(at)),dot(p,BonesTex.Load(at+int3(1,0,0))),dot(p,BonesTex.Load(at+int3(2,0,0))));\n"
+            "}\nreturn delta;\n");
+        UMaterialEditingLibrary::ConnectMaterialProperty(offset,TEXT(""),MP_WorldPositionOffset);
+    }
     UMaterialEditingLibrary::ConnectMaterialProperty(colour,TEXT(""),MP_EmissiveColor);
     M->PostEditChange();
     return Store(M)? M:nullptr;
@@ -101,7 +151,8 @@ bool ReadFacet(const FString& line,TArray<Face>& faces)
     f.glow=FCString::Atof(*cols[12]);
     return true;
 }
-bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
+struct FMotionUV { FVector2f uv[7]; };
+bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat,const FMotionUV* skin=nullptr)
 {
     UStaticMesh* mesh=Asset<UStaticMesh>(name);
     mesh->GetStaticMaterials().Add(FStaticMaterial(mat,TEXT("Silk"),TEXT("Silk")));
@@ -119,7 +170,12 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
     auto normals=attrs.GetVertexInstanceNormals();
     auto colors=attrs.GetVertexInstanceColors();
     auto uv=attrs.GetVertexInstanceUVs();
-    uv.SetNumChannels(1);
+    uv.SetNumChannels(skin?7:1);
+    if(skin){
+        src.BuildSettings.bUseFullPrecisionUVs=true;
+        mesh->SetPositiveBoundsExtension(FVector(160));
+        mesh->SetNegativeBoundsExtension(FVector(160));
+    }
     auto tangent=attrs.GetVertexInstanceTangents();
     auto sign=attrs.GetVertexInstanceBinormalSigns();
     for (const Face& f:faces)
@@ -146,7 +202,10 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
             }
             tangent[vi]=a;
             sign[vi]=1;
-            uv.Set(vi,0,name.StartsWith(TEXT("fxVeil"))?FVector2f(.5f+.5f*f.p[j].X,.5f+.5f*f.p[j].Y):FVector2f(j==1,j==2));
+            if(skin){
+                const auto& entry=skin[3*(&f-faces.GetData())+j];
+                for(int k=0;k<7;++k)uv.Set(vi,k,entry.uv[k]);
+            }else uv.Set(vi,0,name.StartsWith(TEXT("fxVeil"))?FVector2f(.5f+.5f*f.p[j].X,.5f+.5f*f.p[j].Y):FVector2f(j==1,j==2));
         }
         data->CreateTriangle(group,MakeArrayView(ids));
     }
@@ -156,6 +215,7 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat)
     return Store(mesh);
 }
 #include "SpellInk.inl"
+#include "MotionBake.inl"
 }
 #endif
 
@@ -169,6 +229,8 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("MotionCheck")))return CheckMotion()?0:13;
+    if(FParse::Param(FCommandLine::Get(),TEXT("MotionOnly")))return BakeMotion()?0:12;
     if(FParse::Param(FCommandLine::Get(),TEXT("SpellsOnly")))return spellInk()?0:7;
     const bool marshOnly=FParse::Param(FCommandLine::Get(),TEXT("MarshOnly"));
     const bool reliefsOnly=FParse::Param(FCommandLine::Get(),TEXT("ReliefsOnly"));
@@ -296,7 +358,9 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
         }
     }
     if(!faces.Num()||!storePart())return 5;
-    return reliefsOnly||fenOnly||campOnly||vaultOnly||watchOnly||rigCount==MarchRig::Count?0:6;
+    if(reliefsOnly||fenOnly||campOnly||vaultOnly||watchOnly)return 0;
+    if(rigCount!=MarchRig::Count)return 6;
+    return rigOnly||accentsOnly||dynastyOnly||BakeMotion()?0:12;
 #else
     return 1;
 #endif

@@ -145,6 +145,12 @@ struct Zone {
     int kind=0, source=0;
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
 enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire, ShardGain };
+// Death occupies the same payload as earlier effects. 22 bits for the
+// serial and two for the element, exact in binary32. Never alias a long
+// run's actor by wrapping. Missing identity safely falls back to the impulse.
+inline float deathMark(int uid,int element){
+    return float((uid>0&&uid<=4194303?uid*4:0)+element);
+}
 struct Fx { int kind=0; V p{}, b{}, c{}; float value=0; }; // PowerCast origin->focus; PowerWave center and radius; Dash/Chain p->b; Pulse radius value; Impact/Critical damage; Kill/Major radius
 enum Gift { Normal, Evolution, Legendary, Calling, Caravan, Attunement };
 enum Relic { None, Fang, Comet, Hourglass, Emberbrand, Stormbow, Aegis, Frostmail, Wings, Briars, Chalice, Mend };

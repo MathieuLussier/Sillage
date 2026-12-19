@@ -1,4 +1,5 @@
 #pragma once
+#include "MotionProbe.h"
 #include "FlightUI.h"
 #include "ActMusic.h"
 #include "FenAtmosphere.h"
@@ -162,6 +163,7 @@ struct FOrchestre
         // Only the hard, repetitive contacts lose top end. Never smear the warning bus.
         const float rounding=family==9||family==10||family==11?.51f:family>=0&&family<9?.3f:0;
         Voices.Add({id,sample,0,pitch*drift,scalar*gain,FMath::Clamp(pan,-.7f,.7f),0,0,rounding});
+        if(sillage::probe::active)sillage::probe::Sound(id);
     }
     void Effect(const flight::Fx& event,const flight::Run& listener){
         const float dx=event.p.x-listener.p.x,dy=event.p.y-listener.p.y;

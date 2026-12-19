@@ -1090,7 +1090,7 @@ void defeat(Run& r){
         if(!e.type&&e.phase&&wideFen(r.act)){
             // The king's dead don't grant coins, XP, kill streaks, minions
             // or a second cascade of on-kill effects. They own no objective.
-            emit(r,Kill,e.p,e.r,e.dir,{1,0});
+            emit(r,Kill,e.p,e.r,e.dir,{1,deathMark(e.uid,0)});
             removeFallen(r,i);
             continue;
         }
@@ -1149,7 +1149,7 @@ void defeat(Run& r){
         }
         if(design(r.gear.cloak)==7&&(r.kills+1)%10==0)heal(r,3);
         if(wideFen(r.act)&&!lord)salvageBone(r,e);
-        emit(r,lord?Major:Kill,p,e.r,normal(p-r.p),{float(e.breed&&e.breed<=8?25+e.breed:type+1),float(e.chill>0?1:e.burn>0?2:0)});
+        emit(r,lord?Major:Kill,p,e.r,normal(p-r.p),{float(e.breed&&e.breed<=8?25+e.breed:type+1),deathMark(e.uid,e.chill>0?1:e.burn>0?2:0)});
         count(r.kills);count(r.streak);count(r.slain[type]);
         if(r.weapon==Hourglass)decay(r.power.cooldown,.08f);
         if(r.armour==Chalice&&r.kills%12==0)heal(r,4);

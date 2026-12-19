@@ -7,7 +7,9 @@
             Show(Disc,p+FVector(0,0,.04),FVector(.72,.51,1),ink(0x241426));
             Show(Arc,p+FVector(0,0,.1),.63,burial,black,spin(e.uid*27+rise*167));
             if(wake>.04f){
-                Show(Foe,p+FVector(0,0,(rise-1)*1.56),size,ink(0xd4ebca),burial*.08f,
+                FMovingCast::FInput summon;summon.rise=rise;
+                if(!castRig->Draw(FMovingCast::Foe,sillage::probe::Foe(e.uid),p+FVector(0,0,(rise-1)*1.56),deg(e.dir),size,ink(0xd4ebca),burial*.08f,summon))
+                    Show(Foe,p+FVector(0,0,(rise-1)*1.56),size,ink(0xd4ebca),burial*.08f,
                     FRotator(57*(1-rise),deg(e.dir),0));
                 if(quality)for(int bit=0;bit<3;++bit)
                     Show(Bolt,p+radial(bit*2.094f+e.uid,.46f+rise*.35f)+FVector(0,0,.14+1.7*rise*(1-rise)),
@@ -63,6 +65,17 @@
             gait.advance(pt(e.p),yaw,dt,.52f,.18f,false);
             gait.species=e.type;
             const float pull=FMath::Clamp(1-e.clock/.59f,0.f,1.f);
+            FMovingCast::FInput special;
+            special.prepare=pull;
+            if(gait.action>=0&&gait.action<e.action){
+                gait.release=1;if(sillage::probe::active)sillage::probe::Gesture(sillage::probe::Foe(e.uid),4);
+            }
+            gait.action=e.action;gait.release=FMath::Max(0.f,gait.release-2.5f*dt);
+            special.attack=gait.release;special.hit=e.flash>0?.6f:0;
+            if(castRig->Draw(FMovingCast::Iron,sillage::probe::Foe(e.uid),pt(e.p),yaw,1,tint,bias,special)){
+                if(pull>0)Show(Arc,pt(e.p,.154f),.67,red,black,spin(135*e.age));
+                continue;
+            }
             const float h=1.14f+.055f*sway+.15f*pull;
             const auto cowl=spin(yaw);
             const auto chest=p+FVector(0,0,h-.42);
@@ -108,7 +121,7 @@
             gait.species=e.type;
             if(winding&&!gait.warning)cueAt(52+e.breed,pt(e.p),18);
             gait.warning=winding;
-            if(gait.action>=0&&gait.action!=e.action)gait.release=1;
+            if(gait.action>=0&&gait.action<e.action){gait.release=1;if(sillage::probe::active)sillage::probe::Gesture(sillage::probe::Foe(e.uid),4);}
             gait.action=e.action;
             gait.release=FMath::Max(0.f,gait.release-2.25f*dt);
             gait.recoil=FMath::Max(0.f,gait.recoil-dt*4);
@@ -166,6 +179,22 @@
                 }
                 case 5:case 6:Show(Arc,pt(e.p,.15f),6.,ink(0xb1edfc,.73f),black,spin(28*e.age));break;
                 }
+            }
+            FMovingCast::FInput breedPose;
+            breedPose.attack=gait.release;breedPose.prepare=braceUp;breedPose.hit=gait.recoil;
+            breedPose.spell=e.breed==5||e.breed==6;
+            const float vault=e.breed==7&&surging?FMath::Min(1.55f,38.f*(1-gait.release)*e.rush*.41f):0.f;
+            breedPose.flying=surging;
+            if(e.breed!=3&&castRig->Draw(FMovingCast::Breed+e.breed-1,sillage::probe::Foe(e.uid),pt(e.p)+FVector(0,0,vault),bearing,1,tint,bias,breedPose)){
+                if(e.breed==1){
+                    const double h=.45+.048*stride-.12*braceUp+.16*lash;
+                    Show(Ring,local(-.13,0,h+.41),.31,ivory);
+                    Show(Arc,local(-.13,0,h+.43),.22,gold,black,spin(640*e.age*(winding?.29f:1.f)));
+                }
+                if(e.breed==2&&winding)Show(Arc,pt(e.p,.17f),1.3+e.warn,ice,black,spin(e.age*90));
+                if(e.breed==4&&castRig->pose.landed)cueAt(46,p,12,.69f,.51f);
+                if(breedPose.spell&&winding)Show(Arc,local(0,0,1.42+.12*tremor+.2*braceUp-.12*lash),.83+.11*sway,ice,black,spin(101*e.age));
+                continue;
             }
             // Fiddler with a ratcheting spool and asymmetric pincers.
             if(e.breed==1){
@@ -233,6 +262,12 @@
                     const float az=bug*2.4f+e.age*4.7f;
                     const float flightTime=winding&&bug%2?FMath::Clamp(1-e.warn/.94f,0.f,1.f):0.f;
                     const auto back=p+(pt(goal)-p)*flightTime+radial(az,width)+FVector(0,0,.85+.42*FMath::Sin(az+e.age));
+                    breedPose.cycle=(az+e.age*39)/UE_TWO_PI;
+                    const uint64 bugKey=bug?0x500000000ull+(uint64(e.uid)<<3)+bug:sillage::probe::Foe(e.uid);
+                    if(castRig->Draw(FMovingCast::Breed+2,bugKey,back,az*57.3f,1,tint,bias,breedPose)){
+                        if(winding)Show(Bolt,back+FVector(0,0,.12),.1,danger);
+                        continue;
+                    }
                     shell(back,.23,.16,.15,ink(0x512544));
                     Show(Bolt,back+FVector(0,0,.12),.098,winding?danger:gold);
                     const float beat=52*FMath::Sin(az+e.age*39);

@@ -95,6 +95,37 @@ static void dodge(){
     assert(pose.velocity.y==0&&pose.dash==0);
     std::cout<<"Dodge directions, stops and local prediction OK"<<std::endl;
 }
+static void identity(){
+    first=State{};timeline.size=0;
+    auto& src=first.members[0].pose;src.pilot=8;src.shots=10;
+    src.skill.minions[0].life=11;
+    src.skill.minions[1].life=4;
+    src.skill.minions[2].life=5;
+    first.run.nEnemies=2;
+    for(int i=0;i<2;++i){auto& e=first.run.enemies[i];e.uid=i+1;e.age=5;}
+    second=first;second.run.tick=3;
+    auto& dst=second.members[0].pose;
+    dst.p={.3f,0};
+    dst.skill.minions[0].p={.35f,0};dst.skill.minions[0].life=4;
+    dst.skill.minions[1].p={1.2f,0};dst.skill.minions[1].life=3.95f;
+    dst.skill.minions[2].p={.45f,0};dst.skill.minions[2].life=4.95f;
+    second.run.enemies[0].age=0;
+    second.run.enemies[1].breed=3;
+    for(int i=0;i<2;++i)second.run.enemies[i].p={.6f,0};
+    auto blend=[](){
+        timeline.size=0;timeline.push(first,10);timeline.push(second,10.05);sample(.5f);
+    };
+    blend();
+    auto& shown=cabin.party[0].pose;
+    assert(shown.skill.minions[0].p.x==0&&shown.skill.minions[1].p.x==0);
+    assert(std::abs(shown.skill.minions[2].p.x-.225f)<.0001f);
+    assert(out.enemies[0].p.x==0&&out.enemies[1].p.x==0);
+    dst.casts=1;blend();assert(shown.skill.minions[2].p.x==0);
+    dst.pilot=2;blend();assert(shown.p.x==0&&shown.pilot==8);
+    dst.pilot=8;dst.shots=0;blend();assert(shown.p.x==0&&shown.shots==10);
+    sample(1);assert(shown.p.x==.3f&&shown.shots==0&&shown.skill.minions[0].life==4);
+    std::cout<<"Party identity, counter reset, summon replacement and uid reuse OK"<<std::endl;
+}
 static void telegraph(){
     first=State{};timeline.size=0;timeline.played=0;
     auto& a=first.run;
@@ -152,6 +183,7 @@ int main(){
     playback_test::swapStress(false);
     playback_test::swapStress(true);
     playback_test::movement();
+    playback_test::identity();
     playback_test::dodge();
     playback_test::telegraph();
     playback_test::catchup();

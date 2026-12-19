@@ -5,8 +5,14 @@
         constexpr int palette[]={0,0xff7043,0x67ebdb,0xa790ff};
         C hue=ink(palette[flight::family(flight::design(item))]);
         C glow=hue*(.04f+flight::grade(item)*.076f);
-        if(slot!=3){point=jointAt(point);orientation=(spine*orientation.Quaternion()).Rotator();}
-        point.Z+=bob;
+        if(rigged){
+            auto t=castRig->pose.joint(slot==1?TEXT("head"):slot==2?(point.Y<0?TEXT("clavicle.L"):TEXT("clavicle.R")):
+                slot==3?(point.Y<0?TEXT("foot.L"):TEXT("foot.R")):slot==4?TEXT("upper_arm.L"):TEXT("chest"));
+            if(slot==3){point=FVector(0,point.Y,.18*h);orientation=FRotator::ZeroRotator;}
+            point=FVector(t.TransformPosition(FVector3f(point)));
+            orientation=(FQuat(t.GetRotation())*orientation.Quaternion()).Rotator();
+        }else if(slot!=3){point=jointAt(point);orientation=(spine*orientation.Quaternion()).Rotator();}
+        if(!rigged)point.Z+=bob;
         Show(mesh,pos+root.RotateVector(point)*scale,size*scale,hue*.69f+silk*.29f,light+glow,(root*orientation.Quaternion()).Rotator());
     };
     fitting(1,CrestHelm,{0,0,1.78*h},w,FRotator::ZeroRotator);
@@ -22,6 +28,13 @@
     // Class silhouettes, anchored to the animated shoulder line even in the
     // camp and equipment preview. Preserve clear space in front of the hands.
     auto insignia=[&](int model,FVector socket,FVector dims,C hue,FRotator attitude){
+        if(rigged){
+            auto t=castRig->pose.joint(id==0?TEXT("head"):(id==1||id==2||id==5||id==8)?
+                (socket.Y<0?TEXT("clavicle.L"):TEXT("clavicle.R")):TEXT("chest"));
+            Show(model,pos+root.RotateVector(FVector(t.TransformPosition(FVector3f(socket))))*scale,dims*scale,hue,light*.58f,
+                (root*FQuat(t.GetRotation())*attitude.Quaternion()).Rotator());
+            return;
+        }
         const auto anchor=jointAt(socket)+FVector(0,0,bob);
         Show(model,pos+root.RotateVector(anchor)*scale,dims*scale,hue,light*.58f,
              (root*spine*attitude.Quaternion()).Rotator());

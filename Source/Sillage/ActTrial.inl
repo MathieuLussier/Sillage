@@ -276,8 +276,8 @@ void ActTour(){
             test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
         raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
         auto oldSurvey=[&](){
-            int extra=sample->Version==24?0:sizeof(flight::Survey);
-            raw.Reset();append(0,a-extra);append(a,b-FVoyage::ChestDelta);append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
+            int extra=sizeof(flight::ShardPouch)+(sample->Version<24?sizeof(flight::Survey):0);
+            raw.Reset();append(0,a-extra);append(a,b-(sample->Version<25?FVoyage::ChestDelta:0));append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
             uint32 oldCRC=FCrc::MemCrc32(raw.GetData(),raw.Num());
             raw.Append(reinterpret_cast<uint8*>(&oldCRC),4);while(raw.Num()%8)raw.Add(0);
         };
@@ -287,7 +287,7 @@ void ActTour(){
         sample->collection.rack.store(0,uint16(1|(3<<6)));
         sample->Checksum=sample->Hash();
         oldSurvey();
-        Check(test->ReadBytes(raw)&&test->Version==25&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
+        Check(test->ReadBytes(raw)&&test->Version==FVoyage::CurrentVersion&&test->Run.act.legacyLoot()&&test->other.act.legacyLoot()&&test->Options.master==33&&
             test->collection.rack.pages==3&&test->collection.rack.reserve[0].piece&&
             test->collection.worn().pieces[flight::gearSlotOf(drop)]&&test->Active&&test->otherActive,
             TEXT("v21 preserves equipment, vault, preferences and both slots"));
@@ -296,7 +296,7 @@ void ActTour(){
         sample->Run.rules.reserved[1]=3;
         sample->collection.rack.reliquary=uint16(4|(11<<6)|(2<<4));
         sample->Checksum=sample->Hash();oldSurvey();
-        Check(test->ReadBytes(raw)&&test->Version==25&&test->Run.shieldCap()==70&&
+        Check(test->ReadBytes(raw)&&test->Version==FVoyage::CurrentVersion&&test->Run.shieldCap()==70&&
               test->collection.rack.at(2).index==flight::Reliquary&&test->Run.act.terrain==0x6fea&&!flight::wideFen(test->Run.act)&&
               test->Active&&test->otherActive,TEXT("v22 keeps both save slots, tools, fourth amulet and previous banks"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v22 rejects damaged record"));
@@ -316,15 +316,23 @@ void ActTour(){
         sample->Version=24;sample->Run.survey.reveal({55,4});sample->Checksum=sample->Hash();
         oldSurvey();
         Check(test->ReadBytes(raw)&&test->Run.survey.knows({55,4}),TEXT("v24 personal map survives a save"));
-        sample->Version=25;
+        sample->Version=25;sample->collection.rack.pages=4;
+        sample->Run.coins=79;oldSurvey();
+        Check(test->ReadBytes(raw)&&test->Version==FVoyage::CurrentVersion&&test->Run.coins==79&&
+              !test->Run.shards.size&&!test->other.shards.size&&test->collection.rack.pages==4&&test->Run.survey.knows({55,4}),
+              TEXT("v25 imports both slots with no retroactive drops"));
+        raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v25 rejects damaged record"));
+        sample->Version=FVoyage::CurrentVersion;
         flight::start(sample->Run,sample->Profile,89,7);flight::beginAct(sample->Run);
         sample->Run.xp=sample->Run.need;flight::step(sample->Run,{});
         Check(flight::redraw(sample->Run,1),TEXT("Redraw before saving"));
+        sample->Run.shards.drop({2,3},7);sample->other.shards.drop({-8,4},2);
         sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
-        Check(test->ReadBytes(raw)&&flight::redrawn(test->Run.act)&&!flight::canRedraw(test->Run)&&
+        Check(test->ReadBytes(raw)&&test->Run.shards.size==1&&test->Run.shards.piles[0].amount==7&&
+              test->other.shards.size==1&&test->other.shards.piles[0].amount==2&&flight::redrawn(test->Run.act)&&!flight::canRedraw(test->Run)&&
               test->Run.reward&&test->Run.choice[0]==sample->Run.choice[0]&&
               test->Run.choice[1]==sample->Run.choice[1]&&test->Run.choice[2]==sample->Run.choice[2],
-              TEXT("v24 redraw and three offers survive together"));
+              TEXT("v26 personal piles, redraw and three offers survive together"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }
@@ -346,15 +354,12 @@ void ActTour(){
             pose.shift=0;pose.gesture=.5f;
             sample->Hero(pose,hero,FVector::ZeroVector,1,FLinearColor::Black,false);
             gestures&=!shift.Equals(weapon.Last().GetRotation(),.02);
-            for(int house=1;house<=flight::Houses;++house){
-                flight::Loadout gear{};
-                gear.pieces[0]=uint16((3<<6)|house);
-                sample->Hero({},hero,FVector::ZeroVector,1,FLinearColor::Black,false,0,0,gear);
-            }
-            held=held&&count(FWindStage::Weapon+hero)==flight::Houses+2&&count(FWindStage::Guard+hero)==flight::Houses+2;
+            held=held&&count(FWindStage::Weapon+hero)==2&&count(FWindStage::Guard+hero)==2;
         }
         Check(gestures,TEXT("9 distinct Shift and power weapon rotations"));
-        Check(!count(FWindStage::GreatBlade)&&held,TEXT("All 9 heroes keep both hands and no back sword across 3 weapon families"));
+        Check(held&&!count(FWindStage::GreatBlade)&&!count(FWindStage::CrestHelm)&&
+            !count(FWindStage::Pauldrons)&&!count(FWindStage::Sabatons)&&!count(FWindStage::Gem),
+            TEXT("Nine class silhouettes, both hands and no gear overlays"));
         // Pose and batch probes use a detached stage. No synthetic hit, cue
         // or actor is sent to the active world or to a network peer.
         bool articulated=true;
@@ -931,12 +936,25 @@ void ActTour(){
     if(extra==152){
         InFlight=false;ui.page=Page::Pilots;ui.noticeUntil=0;ui.access={};
         ui.tips={};ui.access.guideSeen=0;ui.pilot=0;
+        // Compare the same nine portrait shots with and without a full rack.
+        // Only the QA view is changed. The saved collection stays intact.
+        auto& rack=ui.collection.rack;
+        rack=flight::Arsenal{};
+        const bool equipped=FParse::Param(FCommandLine::Get(),TEXT("GearPortraits"));
+        for(int slot=0;slot<flight::Slots;++slot){
+            if(equipped){
+                const int house=1+slot%flight::Houses;
+                rack.receive(flight::gearIndex(slot,house),uint16(house|(3<<6)));
+                rack.worn[slot]=uint8(house);
+            }
+            Check(bool(ui.collection.worn().pieces[slot])==equipped,TEXT("Portrait equipment slot"));
+        }
     }
     if(extra>=153&&extra<180){
         ui.pilot=(extra-153)/3;
         if((extra-153)%3==2)Shot(*FString::Printf(TEXT("picker-%d"),ui.pilot));
     }
-    if(extra==180){ui.page=Page::Guide;ui.back=Page::Home;}
+    if(extra==180){ui.collection=d.collection;ui.page=Page::Guide;ui.back=Page::Home;}
     if(extra==182)Key(EKeys::F2);
     if(extra==184){
         Check(ui.tips.review==0,TEXT("Decibelle replay from guide"));

@@ -7,7 +7,7 @@ bool fateProbe=false,fateShop=false,fateRoad=false,fateDone=false;
 int returnProbe=0,councilProbe=0;
 bool editSnap=false;
 bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
-bool fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
+bool shardSeen=false,fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
 int fenSteps=0,fenSkill=-1,fenPickStep=0;
 bool fenLearned=false;
 bool effectsTrial=false,burstShot=false,iceShot=false;
@@ -58,7 +58,7 @@ void TestEnd(){
     if(done)return;
     Log(TEXT("NETWORK ")+Net.error);
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
-    else if(fenTrial)Check(trialSeen&&fenSteps==14&&fenPaid&&fenLearned&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
+    else if(fenTrial)Check(shardSeen&&trialSeen&&fenSteps==14&&fenPaid&&fenLearned&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
     else if(guardianTrial)Check(entranceSeen&&lanesSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
     else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==1&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
@@ -404,6 +404,12 @@ void PartyTest(){
     if(fenTrial){
         const auto& here=Net.view.act;
         const auto& trial=Net.view.survey;
+        if(!shardSeen&&Net.view.tick>4&&Net.view.shards.collected>0){
+            shardSeen=true;
+            const auto& pouch=Net.view.shards;
+            Check(pouch.collected==11+c.seat&&pouch.size==1&&pouch.piles[0].amount==21+c.seat&&
+                  Net.view.coins>=pouch.collected,TEXT("Personal shard balance and remaining pile per seat"));
+        }
         if(!trialSent&&Net.view.tick>12&&(c.host||trial.enabled)){
             trialSent=true;c.tuneAction=c.host?1:4;++c.tuneSerial;
         }
@@ -451,7 +457,7 @@ void PartyTest(){
             }else if(Net.view.reward&&fenSkill<0)Net.Choose(0);
         }
         if(c.host&&now-combatAt>24.5){
-            Check(trialSeen&&fenSteps==14&&fenPaid&&fenLearned,TEXT("host saw all bell phases and local receipt"));
+            Check(shardSeen&&trialSeen&&fenSteps==14&&fenPaid&&fenLearned,TEXT("host saw all bell phases and local receipt"));
             LeaveParty();done=true;
         }
         return;

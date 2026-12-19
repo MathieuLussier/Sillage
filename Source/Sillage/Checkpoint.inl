@@ -1,6 +1,6 @@
 // Private host checkpoint. No transport handles, addresses or invitations are stored.
 struct CompanySave {
-    static constexpr uint32 Format=2010;
+    static constexpr uint32 Format=2011;
     uint32 magic=0x53475631,version=Format;
     FGuid session,ids[4];
     uint32 users[4]{};
@@ -19,7 +19,9 @@ struct CompanySave {
         constexpr int32 old9=STRUCT_OFFSET(flight::Run,survey);
         constexpr int32 end=STRUCT_OFFSET(CompanySave,crc);
         constexpr int32 start=STRUCT_OFFSET(CompanySave,team)+STRUCT_OFFSET(flight::Team,world);
-        const int32 prefix=size==end+4-5*(sizeof(flight::Run)-old5)?old5:old9;
+        constexpr int32 old10=STRUCT_OFFSET(flight::Run,shards);
+        const int32 prefix=size==end+4-5*(int32(sizeof(flight::Run))-old10)?old10:
+            size==end+4-5*(int32(sizeof(flight::Run))-old5)?old5:old9;
         const int32 prior=end-5*(int32(sizeof(flight::Run))-prefix);
         if((size!=sizeof(CompanySave)&&size!=prior+4)||!FFileHelper::LoadFileToArray(bytes,*path)||bytes.Num()!=size)return false;
         if(size==prior+4){
@@ -28,10 +30,10 @@ struct CompanySave {
             if(FCrc::MemCrc32(src,prior)!=old)return false;
             auto* dest=reinterpret_cast<uint8*>(this);
             FMemory::Memcpy(dest,src,start);
-            if(prefix==old5?version!=2005:(version<2007||version>2009))return false;
+            if(prefix==old10?version!=2010:prefix==old5?version!=2005:(version<2007||version>2009))return false;
             for(int i=0;i<5;++i){
                 auto& run=i?team.heroes[i-1]:team.world;
-                run.signature={};run.survey={};
+                run.signature={};run.survey={};run.shards={};
                 FMemory::Memcpy(static_cast<void*>(&run),src+start+prefix*i,prefix);
             }
             FMemory::Memcpy(dest+start+5*sizeof(flight::Run),src+start+5*prefix,prior-start-5*prefix);

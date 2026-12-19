@@ -1,8 +1,8 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha19\Windows',
+    [string]$Root='Livraison\ActI-Alpha19.1\Windows',
     [ValidateSet('Solo','Duo','Trio','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
-    [switch]$FullHD,[switch]$QHD,[switch]$Wide,[switch]$UHD
+    [switch]$GearPortraits,[switch]$FullHD,[switch]$QHD,[switch]$Wide,[switch]$UHD
 )
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
@@ -14,6 +14,7 @@ if($Mode -in 'Solo','All'){
     $width,$height=if($UHD){3840,2160}elseif($Wide){2560,1080}elseif($QHD){2560,1440}elseif($FullHD){1920,1080}else{1280,720}
     $start=[DateTime]::UtcNow
     $params="-SkyTest -ActTour -SkyLang=$Lang -windowed -ForceRes -ResX=$width -ResY=$height -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
+    if($GearPortraits){$params+=" -GearPortraits"}
     $game=Start-Process -FilePath "$windows\Sillage.exe" -ArgumentList $params -WorkingDirectory $windows -PassThru -WindowStyle Hidden
     if(!$game.WaitForExit(120000)){throw "ActTour timeout, PID $($game.Id)"}
     $rows=Get-Content -LiteralPath $log|Select-Object -Skip $before

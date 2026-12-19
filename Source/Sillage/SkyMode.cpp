@@ -484,6 +484,9 @@ struct FSky
             if(QA&&!peerTest&&frame>=573&&FParse::Param(FCommandLine::Get(),TEXT("ActTour"))){
                 in={};in.skill=frame>=575;
             }
+            if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy"))){
+                in={};in.cast=frame==213;in.skill=frame==231;
+            }
             if(actReel){
                 const int step=frame-25;
                 in={};
@@ -554,6 +557,7 @@ struct FSky
     #include "PartyTest.inl"
     #include "ActTrial.inl"
     #include "MotionLab.inl"
+    #include "AmberStudy.inl"
     void Tick(float delta)
     {
         ++frame;
@@ -596,7 +600,8 @@ struct FSky
         const bool hadPointer=ui.combatCursor();
         ui.heldMouse=!QA&&Controller->IsInputKeyDown(EKeys::LeftMouseButton);
         if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
-        if(actReel)ActReel();
+        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))AmberStudy();
+        else if(actReel)ActReel();
         else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))ActTour();
         else if(peerTest)PartyTest();
         else if(QA) Test();

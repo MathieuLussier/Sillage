@@ -184,7 +184,7 @@ struct Playback {
             out.line=hand.line;out.resonance=hand.resonance;out.signature=hand.signature;
             out.rules=hand.rules;out.spec=hand.spec;out.path=hand.path;out.pending=hand.pending;
             out.hp=hand.hp;out.maxHp=hand.maxHp;out.shield=hand.shield;out.dead=hand.dead;
-            out.coins=hand.coins;out.xp=hand.xp;out.need=hand.need;
+            out.coins=hand.coins;out.shards=hand.shards;out.xp=hand.xp;out.need=hand.need;
             out.power.cooldown=hand.power.cooldown;out.skill.cooldown=hand.skill.cooldown;
             out.dashCD=hand.dashCD;out.dashMax=hand.dashMax;out.frenzy=hand.frenzy;
             for(int i=0;i<3;++i)out.choice[i]=hand.choice[i];
@@ -293,9 +293,12 @@ struct Playback {
             const auto& frame=history[cursor];
             const uint32 start=frame.effectEnd-uint32(frame.run.nFx);
             for(uint32 seqFx=FMath::Max(played,start);seqFx<frame.effectEnd;++seqFx){
+                // Skip foreign fly-ins without shifting the shared event sequence.
+                const auto& fx=frame.run.fx[seqFx-start];
+                if(fx.kind==flight::ShardGain&&int(fx.owner)!=c.seat)continue;
                 // Impacts append or are refused at capacity (rank zero).
                 if(contacts&&out.nFx<flight::MaxFx)sequence[out.nFx]=seqFx;
-                flight::queueFx(out.fx,out.nFx,frame.run.fx[seqFx-start]);
+                flight::queueFx(out.fx,out.nFx,fx);
             }
             // Usually every pending event is newer than every visible birth.
             if(contacts&&out.nFx&&firstUnplayed<lives[cursor].newestStartFx)

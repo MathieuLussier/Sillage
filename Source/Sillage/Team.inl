@@ -40,6 +40,18 @@ void Team::begin(uint32_t seed,const int* classes,const Training* kits){
 void Team::view(int seat,Run& dest) const{
     dest=world;
     personal(dest,heroes[seat]);
+    dest.shards=heroes[seat].shards;
+    // Checkpoint validation also builds a view. Keep malformed counts for
+    // valid() to reject before indexing FX or adding untrusted currency.
+    if(dest.nFx<0||dest.nFx>MaxFx||dest.coins<0||dest.coins>MaxCounter||
+       dest.shards.collected<0||dest.shards.collected>MaxCounter)return;
+    flight::count(dest.coins,dest.shards.collected);
+    int visible=0;
+    for(int i=0;i<dest.nFx;++i){
+        const auto& fx=dest.fx[i];
+        if(fx.kind!=ShardGain||int(fx.owner)==seat)dest.fx[visible++]=fx;
+    }
+    dest.nFx=visible;
     if(world.act.active){
         const auto& h=heroes[seat];
         dest.act.seat=seat;
@@ -275,6 +287,7 @@ void Team::tick(int mask){
         select(lead);
         defeat(r);
         select(lead);
+        gatherShards(r);
         draft(r);
     }
     select(0);

@@ -52,7 +52,9 @@ void actResults(){
     if(link(954,555,554,lang(TEXT("F    Damage, healing and fusions"),TEXT("F    Dégâts, soins et fusions")))||u.key==EKeys::F){
         u.showHistory=true;u.sound=1;return;
     }
-    label(FString(TEXT("+ "))+num(r.coins)+lang(TEXT(" shards"),TEXT(" éclats")),1500,251,24,jade,1,209);
+    const FString collected=FString(TEXT("+ "))+num(r.coins)+lang(TEXT(" shards"),TEXT(" éclats"));
+    shardIcon(1484-FMath::Min(193.f,width(collected,24*u.access.textScale())),251,15);
+    label(collected,1500,251,24,jade,1,193);
     const TCHAR* stats[]={lang(TEXT("Damage"),TEXT("Dégâts")),lang(TEXT("Kills"),TEXT("Victimes")),
         lang(TEXT("Healing"),TEXT("Soins")),lang(TEXT("Bosses"),TEXT("Boss")),lang(TEXT("Revives"),TEXT("Secours")),lang(TEXT("Best hit"),TEXT("Record"))};
     label(lang(TEXT("Hero"),TEXT("Héros")),124,305,21,fog);

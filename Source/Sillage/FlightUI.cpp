@@ -619,6 +619,24 @@ struct Grimoire
             trim(30-x0,30-y0,w-60,h-60,opacity(amber,.55f),61);
         }
     }
+    // The same off-centre tips and cleavage plane as the pickup in the field.
+    void shardIcon(float x,float y,float h)
+    {
+        auto at=[=](float a,float b){return XY(x+a*h,y+b*h);};
+        const XY tip=at(.49f,-1),cap=at(.34f,-.57f),left=at(-.33f,-.42f),
+            side=at(-.46f,-.05f),ridge=at(-.08f,.01f),edge=at(.38f,-.09f),
+            low=at(.15f,.61f),base=at(-.42f,1);
+        const Color sun=hex(0xfff0b0),lit=hex(0xffd56a),ore=hex(0xe8ac32),
+            shade=hex(0xb87316),dark=hex(0x79400d);
+        tri(tip,cap,left,sun);
+        tri(tip,edge,cap,ore);
+        tri(left,cap,ridge,lit,lit,sun);
+        tri(cap,edge,ridge,lit,ore,lit);
+        tri(left,ridge,side,ore);
+        tri(side,ridge,base,shade,lit,ore);
+        tri(ridge,edge,low,shade,dark,shade);
+        tri(ridge,low,base,shade,ore,lit);
+    }
     void bank()
     {
         float tx=1510;
@@ -627,7 +645,7 @@ struct Grimoire
         float w=width(text,25*u.access.textScale());
         if (u.page==Page::Home || u.page==Page::Pilots)
             tablet(tx-w-63,41,w+93,58,opacity(ink,.86f),opacity(brass,.86f));
-        star(tx-w-24,70,15,amber);
+        shardIcon(tx-w-24,70,18);
         label(text,tx,70,25,amber,1);
     }
     void top(const FString& str,bool showBank=true,bool divider=true)
@@ -1164,9 +1182,7 @@ struct Grimoire
         }
         tablet(t-298,b-52,312,62,opacity(ink,.74f),opacity(amber,.64f));
         label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-274,b-21,23,pearl,0,137);
-        diamond(t-138,b-22,10,amber);
-        tri({t-138,b-32},{t-138,b-12},{t-131,b-22},gilding);
-        star(t-141,b-26,6,pearl);
+        shardIcon(t-138,b-22,14);
         label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,110);
         if(r.act.active&&u.page==Page::Play)actPouch(b);
         if (r.pending>0&&!(r.act.active&&r.reward))
@@ -1199,7 +1215,8 @@ struct Grimoire
             bind(Power)+((r.pilot>=1&&r.pilot<=3)||r.pilot==6||r.pilot==7?SKY_TEXT("    /    Visez avec la souris"):SKY_TEXT("    /    Lancez votre pouvoir")),
             bind(Dash)+SKY_TEXT("    Esquivez pour traverser les ennemis"),
             lang(TEXT("M    Field map    /    Hover a symbol to inspect it"),TEXT("M    Carte    /    Survolez un symbole pour l’examiner")),
-            SKY_TEXT("Rejoignez les autels dorés pour gagner des éclats."),
+            lang(TEXT("Your shards fly to you within 3.2 m. Keep moving!"),
+                 TEXT("À 3,2 m, vos éclats viennent à vous sans vous arrêter.")),
             SKY_TEXT("Échap    Pause, sorts et art du combat")};
         const int tip=s.hints?int((u.time-u.entered)/6)%(u.lobby.playing?5:6):0;
         label(hints[tip],x+346,y+121,21,fog,.5f,651);
@@ -1438,8 +1455,8 @@ struct Grimoire
         backdrop();
         crest(800,250,65,amber);
         title(quit ? SKY_TEXT("Quitter le jeu ?") : SKY_TEXT("Abandonner la partie ?"),800,368,59,pearl,.5f);
-        label(quit ? SKY_TEXT("Vos progrès sont enregistrés sur cet appareil.") : lang(TEXT("Your shards are safe. Unsecured gear from this act will be lost."),
-            TEXT("Vos éclats sont conservés. Vous perdrez le butin en attente de cet acte.")),800,450,27,fog,.5f,1372);
+        label(quit ? SKY_TEXT("Vos progrès sont enregistrés sur cet appareil.") : lang(TEXT("You keep collected shards. Ground drops and unsecured gear will be lost."),
+            TEXT("Vous gardez les éclats ramassés. Les éclats au sol et le butin en attente seront perdus.")),800,450,27,fog,.5f,1372);
         if (dx || dy) focus(1-u.focus);
         if (button(0,SKY_TEXT("Annuler"),442,545,343,65) || esc) set(quit ? Page::Home : Page::Pause);
         if (button(1,quit ? SKY_TEXT("Quitter") : SKY_TEXT("Abandonner"),816,545,343,65,true,ember))

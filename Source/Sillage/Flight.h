@@ -269,6 +269,17 @@ constexpr int lessonSize(int event,int depth){
 }
 int lesson(int hero,int event,int depth);
 const Text& lessonText(int index,bool english);
+// Personal ground currency is independent of encounter zones and XP.
+// On a team the host stores it in heroes[seat], never in the active avatar.
+inline constexpr float ShardReach=3.2f;
+struct ShardPouch {
+    struct Pile { V p; int amount=0; };
+    static constexpr int Capacity=128;
+    int size=0,collected=0;
+    Pile piles[Capacity]{};
+    void drop(V p,int amount);
+    bool sound()const;
+};
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -317,6 +328,7 @@ struct Run {
         Wound wounds[16]{};
     } signature;
     Survey survey;
+    ShardPouch shards;
     uint8_t& artRank(int i){return i<4?line.ranks[i]:signature.ranks[i-4];}
     int artRank(int i)const{return i<4?line.ranks[i]:signature.ranks[i-4];}
     int stack(int id)const{

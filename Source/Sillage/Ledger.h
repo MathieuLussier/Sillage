@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=25;
+    static constexpr uint32 CurrentVersion=26;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -60,7 +60,7 @@ struct FVoyage
         FMemory::Memcpy(dest+a,src+a-RunDelta,b-a-RackDelta);
         FMemory::Memcpy(dest+b,src+b-RunDelta-RackDelta,c-b-RunDelta);
         FMemory::Memcpy(dest+c,src+c-2*RunDelta-RackDelta,STRUCT_OFFSET(FVoyage,Checksum)-c);
-        Run.signature={};other.signature={};Run.survey={};other.survey={};
+        Run.signature={};other.signature={};Run.survey={};other.survey={};Run.shards={};other.shards={};
         const auto buildings=collection.rack.buildings;
         const auto endings=collection.endings;
         collection=flight::Collection{};collection.rack.buildings=buildings;collection.endings=endings;
@@ -72,25 +72,28 @@ struct FVoyage
             FMemory::Memcpy(this,bytes.GetData(),sizeof(FVoyage));
             return Version==CurrentVersion&&Sound();
         }
-        // v24 already has both maps. Earlier versions omit one at the end of each run.
+        // v25 and earlier have no shard tail. Only v24+ contain both maps.
         uint32 version=0;
         if(bytes.Num()<8)return false;
         const auto* src=bytes.GetData();
         FMemory::Memcpy(&version,src+4,4);
-        if(version<21||version>24)return false;
-        const int32 extra=version==24?0:sizeof(flight::Survey);
-        if(bytes.Num()!=sizeof(FVoyage)-2*extra-ChestDelta)return false;
+        if(version<21||version>25)return false;
+        const int32 chest=version<25?ChestDelta:0;
+        const int32 extra=sizeof(flight::ShardPouch)+(version<24?sizeof(flight::Survey):0);
+        if(bytes.Num()!=sizeof(FVoyage)-2*extra-chest)return false;
         constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),b=STRUCT_OFFSET(FVoyage,granted),c=STRUCT_OFFSET(FVoyage,otherActive);
-        const int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*extra-ChestDelta;
+        const int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*extra-chest;
         uint32 crc=0;FMemory::Memcpy(&crc,src+end,4);
         if(FCrc::MemCrc32(src,end)!=crc)return false;
         auto* dest=reinterpret_cast<uint8*>(this);
         FMemory::Memcpy(dest,src,a-extra);
-        FMemory::Memcpy(dest+a,src+a-extra,b-a-ChestDelta);
-        FMemory::Memzero(dest+b-ChestDelta,ChestDelta);
-        FMemory::Memcpy(dest+b,src+b-extra-ChestDelta,c-b-extra);
-        FMemory::Memcpy(dest+c,src+c-2*extra-ChestDelta,STRUCT_OFFSET(FVoyage,Checksum)-c);
-        if(extra){Run.survey={};other.survey={};}
+        FMemory::Memcpy(dest+a,src+a-extra,b-a-chest);
+        if(chest)FMemory::Memzero(dest+b-chest,chest);
+        FMemory::Memcpy(dest+b,src+b-extra-chest,c-b-extra);
+        FMemory::Memcpy(dest+c,src+c-2*extra-chest,STRUCT_OFFSET(FVoyage,Checksum)-c);
+        Run.shards={};other.shards={};
+        if(version<24){Run.survey={};other.survey={};}
+        if(version==25){Version=CurrentVersion;Checksum=Hash();return Sound();}
         if(collection.rack.pages>3||!collection.rack.sound())return false;
         if(Version==22&&(flight::wideFen(Run.act)||flight::wideFen(other.act)))return false;
         if(Version==21&&(collection.rack.reliquary||Run.rules.reserved[1]||other.rules.reserved[1]))return false;
@@ -216,6 +219,7 @@ struct FLedger
     bool Open(bool QA)
     {
         Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet6"));
+        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))Folder/=TEXT("AmberStudy");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
         int32 slot=0;

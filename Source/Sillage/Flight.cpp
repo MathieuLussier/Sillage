@@ -243,10 +243,13 @@ float random01(Run& r){return static_cast<float>(draw(r)>>8)/16777216.f;}
 V randomPos(Run& r,float m){return angle(Tau*random01(r))*m;}
 float difficulty(const Run& r){return std::sqrt(static_cast<float>(lower(100,r.wave)-1));}
 thread_local Team* group=nullptr;
-void earn(Run& r,int base=1){
+int rewardValue(Run& r,int base){
     int extra=base*r.challenge().loot+r.rules.carry;
-    count(r.coins,base+extra/100);
     r.rules.carry=extra%100;
+    return base+extra/100;
+}
+void earn(Run& r,int base=1){
+    count(r.coins,rewardValue(r,base));
 }
 // Only the world pays kills. Time, occupancy, pickups and damage never
 // enter the XP budget. Preserve the old bank field solely for save layout.
@@ -1122,6 +1125,28 @@ static void removeFallen(Run& r,int i){
         group->igniter[i]=group->igniter[last];
     }
 }
+static void scatterShards(Run& r,V p,int amount){
+    if(!group){r.shards.drop(p,amount);return;}
+    for(int seat=0;seat<4;++seat)if(group->connected&(1<<seat))
+        group->heroes[seat].shards.drop(p,amount);
+}
+static void gatherShards(Run& r){
+    for(int seat=0;seat<(group?4:1);++seat){
+        if(group&&!(group->connected&(1<<seat)))continue;
+        const auto& h=group&&seat!=group->current?group->heroes[seat]:r;
+        if(h.dead||h.hp<=0)continue;
+        auto& bag=group?group->heroes[seat].shards:r.shards;
+        for(int i=bag.size-1;i>=0;--i){
+            const auto pile=bag.piles[i];
+            if(len2(pile.p-h.p)>sq(ShardReach))continue;
+            if(r.act.active&&crossesWall(r.act,h.p,pile.p,0.f))continue;
+            count(group?bag.collected:r.coins,pile.amount);
+            bag.piles[i]=bag.piles[--bag.size];
+            bag.piles[bag.size]={};
+            emit(r,ShardGain,pile.p,float(pile.amount),h.p,{0,1},-1,seat);
+        }
+    }
+}
 void defeat(Run& r){
     auto u=r.perks;
     for(int i=r.nEnemies-1;i>=0;--i){
@@ -1195,9 +1220,9 @@ void defeat(Run& r){
         if(r.armour==Chalice&&r.kills%12==0)heal(r,4);
         r.maxStreak=higher(r.streak,r.maxStreak);
         float value=type==6?1.f:2.f;
-        int before=r.coins;
+        int bounty=0;
         if(lord){
-            earn(r,type>=20?15:7);
+            bounty=rewardValue(r,type>=20?15:7);
             if(type>=20){
                 count(r.bosses);
                 ++r.queued;
@@ -1216,13 +1241,19 @@ void defeat(Run& r){
         }
         if(e.elite>=0){
             count(r.eliteKills);
-            earn(r);
+            bounty+=rewardValue(r,1);
             value+=sharedForge(r,14)?5:2;
             if(u[44]&&r.grace<=0){heal(r,float(r.rankValue(44)));protect(r,3);r.grace=4;}
         }
-        if(r.kills%13==0)earn(r);
-        if(r.pending==5){value*=2;count(r.coins,r.coins-before);}
-        if(wideFen(r.act)&&r.coins>before)emit(r,ShardGain,p,float(r.coins-before),r.p);
+        if(r.kills%13==0)bounty+=rewardValue(r,1);
+        if(r.pending==5){value*=2;bounty*=2;}
+        // The last guardian closes the act on this very tick. His bounty
+        // belongs to the completion payout, not an unreachable ground pile.
+        const bool finale=r.act.active&&r.act.origins[i]==4&&r.act.live[4]==1;
+        if(bounty){
+            if(r.act.active&&!finale)scatterShards(r,p,bounty);
+            else count(r.coins,bounty);
+        }
         experience(r,value*(r.event==14?2:1));
         if(type==3){
             // Normal spawn consumes a wave budget, which is zero in the act.
@@ -2239,6 +2270,7 @@ bool adjustTrial(Run& run,int actor,int action){return applyTrial(run,actor,acti
 #include "Ranks.inl"
 #include "Progression.inl"
 #include "Trail.inl"
+#include "GroundShards.inl"
 // Terrain shared by shot, off-screen bearing and ground inlay. Measure once
 // per ray at release. A stopped bolt cannot damage through the opposite bank.
 ArrowPath arrowPath(const Act& a,const Enemy& e,int ray){
@@ -2391,6 +2423,7 @@ void step(Run& r,Input input){
     projectiles(r,r.event==7?.43f*dt:dt);
     areas(r,dt);
     defeat(r);
+    gatherShards(r);
     draft(r);
 }
 void choose(Run& r,int slot){
@@ -2515,7 +2548,7 @@ bool valid(const Profile& p){
 }
 bool valid(const Run& r){
     auto finite=[](V v){return len2(v)<=1000000;};
-    if(!r.resonance.valid()||!r.survey.sound())return false;
+    if(!r.resonance.valid()||!r.survey.sound()||!r.shards.sound())return false;
     if(r.act.active){
         const Act& a=r.act;
         if(!r.route.active||r.route.choosing||r.route.tier||r.rules.challenge||r.wave>5||

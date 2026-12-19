@@ -73,7 +73,7 @@ void FSilk::Flush()
 }
 void FWindStage::Init(UWorld* world)
 {
-    static const TCHAR* names[]={TEXT("Court"),TEXT("Moss"),TEXT("Grave"),TEXT("Pine"),TEXT("Elder"),TEXT("Crystal"),TEXT("Spire"),TEXT("Rampart"),TEXT("Keep"),TEXT("Standard"),TEXT("Brazier"),TEXT("Ridge"),TEXT("Bastion"),TEXT("Crypt"),TEXT("Winter"),TEXT("Rift"),TEXT("fxSky"),TEXT("fxSlash"),TEXT("fxRing"),TEXT("fxArc"),TEXT("fxDisc"),TEXT("fxEdge"),TEXT("fxSeal"),TEXT("fxBolt"),TEXT("fxRay"),TEXT("fxHaze"),TEXT("fxNeedle"),TEXT("Haven"),TEXT("Smithy"),TEXT("Hall"),TEXT("Outfit"),TEXT("Bazaar"),TEXT("WarTable"),TEXT("Straw"),TEXT("CrestHelm"),TEXT("Pauldrons"),TEXT("Sabatons"),TEXT("Gem"),TEXT("GreatBlade"),TEXT("Underhall"),TEXT("Archway"),TEXT("Coffer"),TEXT("Spikes"),TEXT("Obelisk"),TEXT("Ruin"),TEXT("Diadem"),TEXT("Dais"),TEXT("WatchTower"),TEXT("CurfewBell"),TEXT("IronGate"),TEXT("Briar"),TEXT("RookWing"),TEXT("Willow"),TEXT("Snag"),TEXT("Sedge"),TEXT("Lily"),TEXT("FenGrave"),TEXT("FenWater"),TEXT("Mire"),TEXT("fxGlimmer"),TEXT("WardenMask"),TEXT("Cairn"),TEXT("Reach0_0"),TEXT("Reach0_1"),TEXT("Reach0_2"),TEXT("Reach1_0"),TEXT("Reach1_1"),TEXT("Reach1_2"),TEXT("Reach2_0"),TEXT("Reach2_1"),TEXT("Reach2_2"),TEXT("Reach5_0"),TEXT("Reach5_1"),TEXT("Reach5_2"),TEXT("Reach7_0"),TEXT("Reach7_1"),TEXT("Reach7_2"),TEXT("Reach9_0"),TEXT("Reach9_1"),TEXT("Reach9_2"),TEXT("Reach10_0"),TEXT("Reach10_1"),TEXT("Reach10_2"),TEXT("FenStalk"),TEXT("FenMoth"),TEXT("FenBell"),TEXT("FenReef"),TEXT("MarshCedar"),TEXT("MarshRoot"),TEXT("MarshOrchid"),TEXT("MarshLantern"),TEXT("MarshLodge"),TEXT("MarshCap"),TEXT("MarshRush"),TEXT("MarshGate"),TEXT("fxVeilMist"),TEXT("fxVeilRime"),TEXT("fxVeilCinder"),TEXT("fxVeilOath"),TEXT("fxVeilWarning"),TEXT("fxVeilSpire"),TEXT("fxReliquary"),TEXT("fxPlume"),TEXT("fxSoulRibbon"),TEXT("fxGlaive"),TEXT("Cast11_0"),TEXT("Cast11_1"),TEXT("Cast11_2"),TEXT("Cast15_0"),TEXT("Cast15_1"),TEXT("Cast15_2"),TEXT("Cast16_0"),TEXT("Cast16_1"),TEXT("Cast16_2"),TEXT("Cast17_0"),TEXT("Cast17_1"),TEXT("Cast17_2"),TEXT("Cast20_0"),TEXT("Cast20_1"),TEXT("Cast20_2"),TEXT("CacheWood"),TEXT("CacheLeaf"),TEXT("CacheTide"),TEXT("CacheNight"),TEXT("CacheSun"),TEXT("Regent"),TEXT("RegentLeft"),TEXT("RegentRight"),TEXT("FlightAxe"),TEXT("FlightQuarrel"),TEXT("HollowEyes")};
+    static const TCHAR* names[]={TEXT("Court"),TEXT("Moss"),TEXT("Grave"),TEXT("Pine"),TEXT("Elder"),TEXT("Crystal"),TEXT("Spire"),TEXT("Rampart"),TEXT("Keep"),TEXT("Standard"),TEXT("Brazier"),TEXT("Ridge"),TEXT("Bastion"),TEXT("Crypt"),TEXT("Winter"),TEXT("Rift"),TEXT("fxSky"),TEXT("fxSlash"),TEXT("fxRing"),TEXT("fxArc"),TEXT("fxDisc"),TEXT("fxEdge"),TEXT("fxSeal"),TEXT("fxBolt"),TEXT("fxRay"),TEXT("fxHaze"),TEXT("fxNeedle"),TEXT("Haven"),TEXT("Smithy"),TEXT("Hall"),TEXT("Outfit"),TEXT("Bazaar"),TEXT("WarTable"),TEXT("Straw"),TEXT("CrestHelm"),TEXT("Pauldrons"),TEXT("Sabatons"),TEXT("Gem"),TEXT("GreatBlade"),TEXT("Underhall"),TEXT("Archway"),TEXT("Coffer"),TEXT("Spikes"),TEXT("Obelisk"),TEXT("Ruin"),TEXT("Diadem"),TEXT("Dais"),TEXT("WatchTower"),TEXT("CurfewBell"),TEXT("IronGate"),TEXT("Briar"),TEXT("RookWing"),TEXT("Willow"),TEXT("Snag"),TEXT("Sedge"),TEXT("Lily"),TEXT("FenGrave"),TEXT("FenWater"),TEXT("Mire"),TEXT("fxGlimmer"),TEXT("WardenMask"),TEXT("Cairn"),TEXT("Reach0_0"),TEXT("Reach0_1"),TEXT("Reach0_2"),TEXT("Reach1_0"),TEXT("Reach1_1"),TEXT("Reach1_2"),TEXT("Reach2_0"),TEXT("Reach2_1"),TEXT("Reach2_2"),TEXT("Reach5_0"),TEXT("Reach5_1"),TEXT("Reach5_2"),TEXT("Reach7_0"),TEXT("Reach7_1"),TEXT("Reach7_2"),TEXT("Reach9_0"),TEXT("Reach9_1"),TEXT("Reach9_2"),TEXT("Reach10_0"),TEXT("Reach10_1"),TEXT("Reach10_2"),TEXT("FenStalk"),TEXT("FenMoth"),TEXT("FenBell"),TEXT("FenReef"),TEXT("MarshCedar"),TEXT("MarshRoot"),TEXT("MarshOrchid"),TEXT("MarshLantern"),TEXT("MarshLodge"),TEXT("MarshCap"),TEXT("MarshRush"),TEXT("MarshGate"),TEXT("fxVeilMist"),TEXT("fxVeilRime"),TEXT("fxVeilCinder"),TEXT("fxVeilOath"),TEXT("fxVeilWarning"),TEXT("fxVeilSpire"),TEXT("fxReliquary"),TEXT("fxPlume"),TEXT("fxSoulRibbon"),TEXT("fxGlaive"),TEXT("Cast11_0"),TEXT("Cast11_1"),TEXT("Cast11_2"),TEXT("Cast15_0"),TEXT("Cast15_1"),TEXT("Cast15_2"),TEXT("Cast16_0"),TEXT("Cast16_1"),TEXT("Cast16_2"),TEXT("Cast17_0"),TEXT("Cast17_1"),TEXT("Cast17_2"),TEXT("Cast20_0"),TEXT("Cast20_1"),TEXT("Cast20_2"),TEXT("CacheWood"),TEXT("CacheLeaf"),TEXT("CacheTide"),TEXT("CacheNight"),TEXT("CacheSun"),TEXT("Regent"),TEXT("RegentLeft"),TEXT("RegentRight"),TEXT("FlightAxe"),TEXT("FlightQuarrel"),TEXT("HollowEyes"),TEXT("fxRawAmber"),TEXT("fxEmberPool")};
     static const TCHAR* parts[]={TEXT("body"),TEXT("left"),TEXT("right"),TEXT("sword"),TEXT("guard")};
     static_assert(UE_ARRAY_COUNT(names)==Runner-Court);
     AActor* scene=world->SpawnActor<AActor>();
@@ -105,13 +105,14 @@ void FWindStage::Init(UWorld* world)
             return m;
         };
         batch[i].Mesh=instance();
-        if(i>Sky&&i<Runner){
+        if(i>Sky&&i<RawAmber){
             auto* prop=instance();
             prop->SetCullDistances(0,7200);
             terrain[i-Sky-1].Mesh=prop;
         }
         ++loaded;
     }
+    amberReady=batch[RawAmber].Mesh&&batch[EmberPool].Mesh;
 }
 void FWindStage::Show(int i,FVector p,FVector s,C dye,C bias,FRotator rot)
 {
@@ -355,7 +356,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
                     Show(Disc,position,.79,ink(0x231b26));
                     Show(Arc,position+FVector(0,0,.09),.95*arrive,gold,black,spin(90*time+60*seat));
                     actingSeat=seat;
-                    Hero(pose,actor.pilot,position,1.27f*arrive,ink(0xffbe75,.09f),false,actor.weapon,actor.armour,actor.gear);
+                    Hero(pose,actor.pilot,position,1.27f*arrive,ink(0xffbe75,.09f),false);
                 }
             }
         }
@@ -449,7 +450,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
                 Show(Foe+id,FVector(0,0,.02),scale,silk,black,FRotator(0,178+17*FMath::Sin(time*.63f),2*FMath::Sin(time*2)));
             Show(Ring,FVector(0,0,.03),1.3,gold);
             Show(Arc,FVector(0,0,.04),1.18,ice,black,spin(time*23));
-        }else Hero(solo,ui.pilot,FVector::ZeroVector,ui.pilot==1?1.06f:1.f,black,false,0,0,ui.collection.worn());
+        }else Hero(solo,ui.pilot,FVector::ZeroVector,ui.pilot==1?1.06f:1.f,black,false);
         ResetEffects();
     }
     castRig->End();
@@ -499,7 +500,7 @@ FQuat FWindStage::StepPair::joint(FVector pos,int leg,float height,float lateral
     const auto drop=FMath::Sqrt(FMath::Max(.001,double(height*height)-reach.SizeSquared()));
     return FQuat::FindBetweenNormals(-FVector::UpVector,(reach-FVector(0,0,drop)).GetSafeNormal());
 }
-void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C light,bool dodge,int weapon,int armour,flight::Loadout heirlooms)
+void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C light,bool dodge)
 {
     const auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,shifts,walkers,steps,windup,stagger,shift,balance]=motion;
     const float h=(id==1?.82f:1.f), w=id==1?1.12f:1.f;
@@ -545,18 +546,9 @@ void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C ligh
     FMovingCast::FInput input;
     input.attack=swing;input.prepare=windup;input.cast=gesture;input.skill=shift;
     input.hit=stagger;input.dodge=drive;input.guard=id==0&&gesture>.05f?.65f:0;
-    auto hueFor=[&](int model){
-        constexpr int hue[]={0,0xcce7ff,0x72c9ff,0xffce68,0xff7034,0xac86ff,0xf7c879,0x73e6ff,0xb2fff0,0x92ea69,0xff6a84};
-        const int gear=model==Weapon?weapon:armour;
-        const auto item=model==Weapon?heirlooms.blade:heirlooms.cloak;
-        constexpr int jewels[]={0,0xff563a,0xffde68,0x5be7ff,0xad54ff,0x42f4bf,0xffbb25,0xef2b5e,0x48aaff};
-        const C dye=item?ink(jewels[flight::design(item)],(.23f+flight::grade(item)*.17f)*(model==Weapon?1.2f:.52f)):black;
-        const C glint=gear?ink(hue[gear],model==Weapon?.27f:model==Guard?.19f:.078f):black;
-        return light+glint+dye;
-    };
     if(balance.returnTime>0)input.rise=1-balance.returnTime;
-    input.weapon=hueFor(Weapon);input.weapon.A=1;
-    const bool rigged=castRig.IsValid()&&castRig->Draw(id,actor,pos,yaw+turn,scale,pigment,hueFor(Body),input);
+    input.weapon=light;input.weapon.A=1;
+    const bool rigged=castRig.IsValid()&&castRig->Draw(id,actor,pos,yaw+turn,scale,pigment,light,input);
     const auto part=[&](int model,FVector pivot,FRotator rot,float z)
     {
         const FQuat q=rot.Quaternion();
@@ -570,18 +562,15 @@ void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C ligh
             auto sole=[&](double x,double y){return pos+root.RotateVector(anchor+q.RotateVector(FVector(x,y*w*side,0)))*scale;};
             sillage::probe::Foot(actor,j,sole(-.16553,.21091),sole(.25673,.16120),drive<=.05f&&(!steps.planted||steps.phase>=1||steps.moving!=j));
         }
-        Show(model+id,pos+root.RotateVector(anchor)*scale,scale,pigment,hueFor(model),(root*q).Rotator());
+        Show(model+id,pos+root.RotateVector(anchor)*scale,scale,pigment,light,(root*q).Rotator());
     };
     Show(Disc,pos+FVector(.1,.04,.006),FVector(.54,.432,1)*scale,ink(0x121621));
     Show(Disc,pos+FVector(.52,.19,.003)*scale,FVector(.91,.37,1)*scale,ink(0x1a2530),black,spin(20));
     part(Body,waist,torso,bob);
-    FQuat legs[2];
-    double raises[2]{};
     for(int j=0;j<2;++j){
         const double y=(j?.18:-.18)*w;
         const FVector pivot(0,y,.84*h);
-        auto& leg=legs[j];
-        leg=steps.joint(pos,j,.84f*h,float(y));
+        auto leg=steps.joint(pos,j,.84f*h,float(y));
         if(drive>.001f){
             // Extend the leading foot and draw the trailing knee up. Never
             // move the contact anchors used for the next planted step.
@@ -590,9 +579,9 @@ void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C ligh
         }
         const auto toe=leg.RotateVector(FVector(.256,0,0));
         const double clearance=FMath::Abs(toe.Z)*(toe.Z>0?.65:1.);
-        raises[j]=(steps.planted?steps.ground[j].Z:0)+clearance-(pivot-leg.RotateVector(pivot)).Z;
-        raises[j]+=drive*(style.lift+(j?0.f:.054f));
-        part(j?RightLeg:LeftLeg,pivot,leg.Rotator(),float(raises[j]));
+        double raise=(steps.planted?steps.ground[j].Z:0)+clearance-(pivot-leg.RotateVector(pivot)).Z;
+        raise+=drive*(style.lift+(j?0.f:.054f));
+        part(j?RightLeg:LeftLeg,pivot,leg.Rotator(),float(raise));
     }
     auto sword=id==2 || id==3? FRotator(8*cut+bend,-12*wind,3*cut):FRotator(bend-21*cut+10*wind-7*foot,-60*wind-15*cut,24*cut);
     const FRotator poses[]={{8,-61,31},{-46,-14,9},{38,17,-22},{30,-32,31},{54,13,-26}};
@@ -778,7 +767,7 @@ void FWindStage::Burst(const flight::Fx& fx)
         if(at<0)return;
         streaks.RemoveAtSwap(at,1,EAllowShrinking::No);
     }
-    float life=fx.kind==Heal&&fx.c.y==-11?1.55f:fx.kind==ShardGain?1.04f:fx.kind==Major?.88f:fx.kind==PowerWave?(fx.c.x==7?.58f:.42f):fx.kind==PowerCast?.45f:fx.kind==Kill?.56f:fx.kind==Pulse?.45f:
+    float life=fx.kind==Heal&&fx.c.y==-11?1.55f:fx.kind==ShardGain?(fx.c.y==1?.24f:1.04f):fx.kind==Major?.88f:fx.kind==PowerWave?(fx.c.x==7?.58f:.42f):fx.kind==PowerCast?.45f:fx.kind==Kill?.56f:fx.kind==Pulse?.45f:
         fx.kind==Chain?.29f+.083f*FMath::Clamp(fx.c.x,0.f,11.f):fx.kind==BoneBurst?.76f:fx.kind==PetEnd?.5f:
         fx.kind==SteamBurst?.64f:fx.kind==StarPrison?.83f:fx.kind==SoulFire?.76f:
         fx.kind==FrostBreak?.53f:fx.kind==EmberPulse||fx.kind==Detonate?.37f:contact::impact(fx)?contact::Duration:.2f;
@@ -952,7 +941,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         if(balance.fallen){balance.returnTime=1;balance.fallen=false;balance.downTime=0;}
         balance.returnTime=FMath::Max(0.f,balance.returnTime-2.6f*dt);
         if(r.dash>0||swing>.5f||gesture>.5f||shift>.5f||stride>.5f)balance.returnTime=0;
-        Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*(viewPrefs.reducedFlash?.1f:.36f):black,r.dash>0,r.weapon,r.armour,r.gear);
+        Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*(viewPrefs.reducedFlash?.1f:.36f):black,r.dash>0);
         if(castRig->models[r.pilot].batch.Mesh?castRig->pose.landed:steps.landed&&stride>.18f)footfall();
         Mantle(r,motion,dt,effects,remote);
     }
@@ -1047,6 +1036,22 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     const auto hazardHue=viewPrefs.palette?ink(viewPrefs.dangerColor(),2.f):red;
     const auto caution=viewPrefs.palette?ink(viewPrefs.warningColor(),1.64f):ink(0xff9162);
     const bool heavyEdge=viewPrefs.hazardContrast!=0;
+    // The host sends only this seat's outstanding currency. Never create a
+    // combat zone for a shard or inherit the party shrine's heal / radius.
+    for(int i=0;i<r.shards.size;++i){
+        const auto p=r.shards.piles[i].p;
+        if(FMath::Square(p.x-r.p.x)+FMath::Square(p.y-r.p.y)>25.f*25.f)continue;
+        if(amberReady){
+            const float phase=FMath::Frac(.317f*p.x+.163f*p.y)*UE_TWO_PI;
+            const C cycle(viewPrefs.reducedMotion?0.f:time,phase,1.f);
+            const C pulse(viewPrefs.reducedMotion?0.f:1.f,viewPrefs.reducedFlash?0.f:effects,0);
+            Show(RawAmber,pt(p,.91f),1.,cycle,pulse);
+            Show(EmberPool,pt(p,.085f),.79,ink(0xffab32,.49f));
+        }else{
+            Show(Gem,pt(p,.91f),4.2,ink(0xffad26,1.55f),ink(0xffe27b,.63f),spin(68*time));
+            Show(Glimmer,pt(p,.08f),1.2,ink(0xffc649,.44f));
+        }
+    }
     bool foregroundWarning=false;
     for(int i=0;i<r.nZones;++i)
     {
@@ -1125,20 +1130,18 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                     Show(Needle,arrow+radial(a+side*.69f,.21f),FVector(.59,.11,1),
                         swirl*FMath::Min(1.f,u*(1-u)*7),black,spin(57.296f*a+side*39));
             }
-        }else{
+        }else if(z.kind!=Shrine){
             Show(Edge,pt(z.a,-.32f),radius,col,black,spin(time*22));
             Show(z.r>4.f?Seal:Ring,pt(z.a,-.29f),radius*(.8f+.08f*FMath::Sin(time*6)),col*.64f,black,spin(-time*24));
         }
         if(z.kind==Shrine){
-            const auto jewel=pt(z.a,1.04f+.11f*FMath::Sin(3*time));
-            Show(Gem,jewel,5.8,ink(0xffad26,1.55f),ink(0xffe27b,.63f),spin(68*time));
-            Show(Glimmer,jewel,2.18,ink(0xffc649,.44f));
-            Show(Edge,pt(z.a,.096f),z.r+.45f+r.rankValue(49),ink(0xffde82,1.15f));
-            Show(Ring,jewel,.55f,ink(0xffedb0,1.45f),black,FRotator(61,52*time,0));
-            if(quality)for(int j=0;j<3;++j){
-                const float rise=FMath::Frac(.53f*time+j*.33333f);
-                Show(Bolt,pt(z.a,rise*1.5f)+radial(2*time+j*2.094f,.51f),FVector(.09,.09,.24)*(1-rise),gold);
-            }
+            // Shared healing altars have a fixed pedestal and a larger stone.
+            Show(Seal,pt(z.a,.096f),.78,ink(0xffde82,1.15f));
+            if(amberReady){
+                Show(RawAmber,pt(z.a,1.09f),1.25,C(viewPrefs.reducedMotion?0.f:time,0,1.25f),
+                     C(viewPrefs.reducedMotion?0.f:1.f,viewPrefs.reducedFlash?0.f:effects,0));
+                Show(EmberPool,pt(z.a,.085f),1.,ink(0xffab32,.49f));
+            }else Show(Gem,pt(z.a,1.09f),5.8,gold);
         }
         else if(z.kind==Sanctuary)
         {
@@ -1666,23 +1669,32 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             continue;
         }
         if(f.kind==ShardGain){
-            // The currency has already been credited. It should never look like
-            // loot another player could take.
+            if(f.c.y==1){
+                // A quick pull follows the moving hero, including during a dash.
+                const float u=FMath::SmoothStep(0.f,1.f,x);
+                const auto here=pt(f.p,.91f)*(1-u)+pt(r.p,1.08f)*u;
+                const float size=1-u;
+                if(size>.005f){
+                    const float phase=FMath::Frac(.317f*f.p.x+.163f*f.p.y)*UE_TWO_PI;
+                    if(amberReady)Show(RawAmber,here,size,C(viewPrefs.reducedMotion?0.f:time,phase,size));
+                    else Show(Gem,here,4.2*size,gold);
+                }
+                continue;
+            }
+            // Separate shared shrine payout.
             const auto origin=pt(f.p,.27f);
             if((origin-pt(r.p)).SizeSquared()>400)continue;
             const float travel=FMath::SmoothStep(.25f,1.f,x);
             const auto goal=(pt(f.b)-pt(r.p)).SizeSquared()<16?pt(r.p,1.1f):pt(f.b,1.1f);
             const auto centre=origin+(goal-origin)*travel+FVector::UpVector*(1.22*FMath::Sin(x*UE_PI));
             const float weight=FMath::SmoothStep(0.f,.11f,x)*(1-FMath::SmoothStep(.72f,1.f,x));
-            const auto honey=ink(0xffab35,1.52f);
-            const auto turn=FRotator(7,53+385*x,16);
-            Show(Gem,centre,3.13*weight,honey,ink(0xffd081,.29f),turn);
-            Show(Ring,centre,.32*weight,ink(0xffecaa,2),black,FRotator(58,turn.Yaw,0));
-            Show(Glimmer,centre,1.39*weight,honey*.38f);
-            if(quality&&effects>.25f)for(int k=1;k<=3;++k){
-                const auto trail=centre-(goal-origin)*(.025*k*travel)-FVector(0,0,.09*k);
-                Show(Bolt,trail,FVector(.084,.084,.145)*weight*(1-.19*k),gold,black,turn);
+            if(amberReady){
+                // Short, already-credited fly-in. No ground marker or duplicate pickup.
+                const float size=.54f*weight;
+                if(size>.005f)Show(RawAmber,centre,size,C(viewPrefs.reducedMotion?0.f:time,1.1f,size));
+                continue;
             }
+            Show(Gem,centre,3.13*weight,gold);
             continue;
         }
         if(f.kind==Pulse&&f.c.x>=15){

@@ -184,8 +184,8 @@ void guideLoadout(){
         lang(TEXT("Drag or double-click to equip. U improves. Press X twice to dismantle. Merchant stock changes hourly. Saved runs keep their gear."),
              TEXT("Glisser ou double-clic pour équiper. U renforce, deux X démontent. Le stock change chaque heure. Les sauvegardes gardent leur équipement.")),3,amber);
     guideEntry(1,lang(TEXT("Keep your finds"),TEXT("Conserver ses trouvailles")),
-        lang(TEXT("Hover over your satchel to inspect pending gear. Finish the act to keep it. Each item goes to the vault or yields 5 shards if full. A defeat or abandonment loses pending gear."),
-             TEXT("Survolez la besace pour examiner le butin. Finissez l’acte pour le garder. Les objets vont au coffre ou donnent 5 éclats si plein. Défaite ou abandon perd le sac.")),6,jade);
+        lang(TEXT("Only you see your shard drops. Pass within 3.2 m to collect them. Finish the act to keep gear in your satchel. A full vault gives 5 shards per item."),
+             TEXT("Vous seul voyez vos éclats. Passez à 3,2 m pour les ramasser. Finissez l’acte pour garder le butin de la besace. Coffre plein, 5 éclats par objet.")),6,jade);
     guideEntry(2,lang(TEXT("T    /    Hero talents"),TEXT("T    /    Talents des héros")),
         lang(TEXT("Kills earn points. Q / E or drag to browse schools. Pick one school per branch. Backspace refunds one branch. R resets the whole hero for free."),
              TEXT("Les victimes donnent des points. Q / E ou glisser pour voir les écoles. Une par branche. Retour arrière rembourse la branche. R réinitialise gratuitement le héros.")),4,amber);

@@ -473,8 +473,8 @@ def register():
         "l’interruption, la réaction et les transitions d’apparition ou de mort disponibles. "
         "Au camp, vérifier l’armurerie et les gestes d’entraînement. En groupe, contrôler le relevage et la réutilisation des sièges. "
         "Le mannequin de paille fixe reçoit un changement de couleur. Les statues, boucliers posés et effigies de décor "
-        "restent immobiles. Lanternes, particules et signes magiques sont des accessoires. Les masques, sabatons, gantelets "
-        "et couvre-chefs restent à tester sur le porteur via [Fittings](../../Source/Sillage/Fittings.inl).",
+        "restent immobiles. Lanternes, particules et signes magiques sont des accessoires. Les insignes de classe "
+        "se vérifient dans [Fittings](../../Source/Sillage/Fittings.inl). Comparer les neuf portraits avec et sans équipement, à pose identique.",
         "",
         "## Couverture par usage", "",
         "| Cas | Source et anatomie | Apparition | Geste distinctif | Témoin et correction visée | "+" | ".join(LABELS)+" | Preuves disponibles |",

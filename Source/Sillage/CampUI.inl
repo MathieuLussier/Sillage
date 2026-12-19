@@ -105,7 +105,10 @@ void campMenu(){
         label(lang(TEXT("Solo"),TEXT("Solo")),545,58,27,pearl,.5f);
     }
     tablet(1252,24,318,71,opacity(ink,.94f),brass);
-    label(num(p.coins)+lang(TEXT("  shards"),TEXT("  éclats")),1411,59,26,gilding,.5f,282);
+    const FString balance=num(p.coins)+lang(TEXT("  shards"),TEXT("  éclats"));
+    const float half=FMath::Min(122.f,.5f*width(balance,26*u.access.textScale()));
+    shardIcon(1407-half,59,18);
+    label(balance,1426,59,26,gilding,.5f,244);
     if(u.practice){
         const auto& test=*u.practice;
         tablet(404,646,792,191,opacity(ink,.95f),brass);

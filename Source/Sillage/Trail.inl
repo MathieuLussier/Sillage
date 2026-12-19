@@ -229,7 +229,7 @@ uint16_t expeditionPiece(const Run& r,int site,int& index){
     return item;
 }
 void beginAct(Run& r,int seat){
-    r.survey=Survey{};
+    r.survey=Survey{};r.shards={};
     r.act={};r.act.active=true;r.act.terrain=0x6fed;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
     r.act.quality[0]=2; // 0 and 1 retain their original loot tables on resume.
     r.act.patrol=1.8f;

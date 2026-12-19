@@ -3,6 +3,7 @@
 #include "Misc/CommandLine.h"
 #if WITH_EDITOR
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
@@ -170,7 +171,13 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat,const FM
     auto normals=attrs.GetVertexInstanceNormals();
     auto colors=attrs.GetVertexInstanceColors();
     auto uv=attrs.GetVertexInstanceUVs();
-    uv.SetNumChannels(skin?7:1);
+    const bool amber=name==TEXT("fxRawAmber");
+    uv.SetNumChannels(skin?7:amber?2:1);
+    if(amber){
+        // WPO rotates a centred crystal in world space and lifts it by up to 8 cm.
+        mesh->SetPositiveBoundsExtension(FVector(58,58,22));
+        mesh->SetNegativeBoundsExtension(FVector(58,58,22));
+    }
     if(skin){
         src.BuildSettings.bUseFullPrecisionUVs=true;
         mesh->SetPositiveBoundsExtension(FVector(160));
@@ -196,13 +203,16 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat,const FM
             ids[(3-j)%3]=vi;
             normals[vi]=n;
             colors[vi]=FVector4f(rgb.R,rgb.G,rgb.B,FMath::Clamp(value/6.f,.02f,1.f));
-            if(name==TEXT("fxGlimmer")){
+            if(name==TEXT("fxGlimmer")||name==TEXT("fxEmberPool")){
                 const float fall=FMath::Clamp(1.f-f.p[j].Size(),0.f,1.f);
                 colors[vi]=FVector4f(1,1,1,fall*fall*fall/6.f);
             }
             tangent[vi]=a;
             sign[vi]=1;
-            if(skin){
+            if(amber){
+                uv.Set(vi,0,FVector2f(f.p[j].X,f.p[j].Y));
+                uv.Set(vi,1,FVector2f(f.p[j].Z,0));
+            }else if(skin){
                 const auto& entry=skin[3*(&f-faces.GetData())+j];
                 for(int k=0;k<7;++k)uv.Set(vi,k,entry.uv[k]);
             }else uv.Set(vi,0,name.StartsWith(TEXT("fxVeil"))?FVector2f(.5f+.5f*f.p[j].X,.5f+.5f*f.p[j].Y):FVector2f(j==1,j==2));
@@ -214,6 +224,7 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat,const FM
     UE_LOG(LogTemp,Display,TEXT("Silk %s : %d faces"),*name,faces.Num());
     return Store(mesh);
 }
+#include "AmberBake.inl"
 #include "SpellInk.inl"
 #include "MotionBake.inl"
 }
@@ -229,6 +240,7 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("AmberOnly")))return BakeAmber()?0:14;
     if(FParse::Param(FCommandLine::Get(),TEXT("MotionCheck")))return CheckMotion()?0:13;
     if(FParse::Param(FCommandLine::Get(),TEXT("MotionOnly")))return BakeMotion()?0:12;
     if(FParse::Param(FCommandLine::Get(),TEXT("SpellsOnly")))return spellInk()?0:7;
@@ -360,7 +372,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
     if(!faces.Num()||!storePart())return 5;
     if(reliefsOnly||fenOnly||campOnly||vaultOnly||watchOnly)return 0;
     if(rigCount!=MarchRig::Count)return 6;
-    return rigOnly||accentsOnly||dynastyOnly||BakeMotion()?0:12;
+    return rigOnly||accentsOnly||dynastyOnly||(BakeAmber()&&BakeMotion())?0:12;
 #else
     return 1;
 #endif

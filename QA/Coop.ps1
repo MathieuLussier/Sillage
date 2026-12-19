@@ -1,4 +1,4 @@
-param([string]$Root='Livraison\ActI-Alpha19\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
+param([string]$Root='Livraison\ActI-Alpha19.1\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -18,7 +18,7 @@ if($MotionTrace){
     if($Mode -notin '2','3','4','Effects'){throw 'MotionTrace requires 2, 3, 4 or Effects'}
     $link=if($SimLag){'Lag'}else{'Direct'}
     $video=if($Render -or $Mode -eq 'Effects'){'Render'}else{'Headless'}
-    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A19/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
+    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A191/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
     "Motion archive $motionFolder"
 }
 $start=[DateTime]::UtcNow
@@ -131,6 +131,10 @@ foreach($id in ($processes.Keys|Sort-Object)){
     $rows
     if($proc.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ')){$failed=$true}
     if($Mode -eq 'FenTrial' -and $Render){
+        if(!($rows -match '^PASS Personal shard balance and remaining pile per seat')){
+            $failed=$true
+            "FAIL missing personal shard check for peer $id"
+        }
         $pick=Get-Item -LiteralPath "$bench\Peer$id\bonus-pick.png" -ErrorAction SilentlyContinue
         if(!$pick -or $pick.LastWriteTimeUtc -lt $start -or
            !($rows -match '^PASS Personal bonus full hand') -or !($rows -match '^PASS Personal event skill confirmed once')){

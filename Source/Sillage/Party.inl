@@ -122,7 +122,13 @@ void LeaveParty(bool silent=false){
     c.wantPublic=true;c.tuneAction=0;ui.pickOpen=false;
     Net.FindSave(c,Book.Folder);
     ui.page=Page::Home;ui.suspended=d.Active!=0;ui.pilot=d.Pilot;
-    InFlight=cast=dash=skill=false;acc=hold=ui.callTime=0;Stage.streaks.Reset();
+    InFlight=cast=dash=skill=false;acc=hold=ui.callTime=0;Stage.ResetEffects();
+}
+void BeginPartyEffects(const flight::Run& view,bool changed,const sillage::contact::GuestContacts& contacts){
+    // Playback can cross a silent replacement between two packet arrivals.
+    // Only the stage needs that notification; leave receipts and audio alone.
+    const auto* breaks=!ui.lobby.host&&contacts.hasReplacements?&contacts:nullptr;
+    if(changed||breaks)Stage.BeginEffects(ui,view,breaks);
 }
 void PartyTick(float dt){
     auto& c=ui.lobby;
@@ -191,7 +197,7 @@ void PartyTick(float dt){
         ui.showDifficulty=false;
     c.camp=c.table=false;ui.practice.Reset();
         ui.lobby.again=false;
-        InFlight=true;ui.resetFigures();Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
+        InFlight=true;ui.resetFigures();Stage.ResetEffects();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
         ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
     }
@@ -212,11 +218,13 @@ void PartyTick(float dt){
     if(!(c.help&&(ui.page==Page::Options||ui.page==Page::Keys||ui.page==Page::Network)))
         ui.page=Net.view.route.choosing?Page::Roads:(council||(Net.view.reward&&!Net.view.act.active))?Page::Draft:Page::Play;
     checkpoint+=dt;
+    BeginPartyEffects(Net.view,Net.changed,Net.contacts);
     if(!Net.changed)return;
     CreditParty();
     for(int i=0;i<Net.view.nFx;++i){
         auto& fx=Net.view.fx[i];
-        ui.contact(fx);Stage.Burst(fx);
+        ui.contact(fx);
+        if(c.host||!Net.contacts.retired[i])Stage.Burst(fx);
         if(effectsTrial){
             if(fx.kind==flight::StarPrison){
                 Check(fx.value==3&&FMath::Abs(fx.p.x-4.f)<.25f,TEXT("one stellar fusion at the host impact"));

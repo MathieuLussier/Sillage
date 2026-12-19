@@ -339,7 +339,7 @@ struct FSky
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
             ui.noticeUntil=0;
             Stage.Focus=FVector2D(r.p.x*.86,r.p.y*.8);
-            ui.resetFigures();Stage.streaks.Reset();
+            ui.resetFigures();Stage.ResetEffects();
             InFlight=true;
             ui.suspended=false;
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
@@ -514,6 +514,7 @@ struct FSky
             if(r.route.choosing){ui.page=Page::Roads;Save();break;}
             if(wasSilent && r.event!=flight::SilenceEvent && !r.dead) ui.silenceLifted=1.35f;
             if(arrival && r.rest<=0 && (r.wave%5==0 || r.wave%3==0)) Music.Fire(29,r.wave%5==0?.88f:1.17f);
+            Stage.BeginEffects(ui,r);
             for(int i=0;i<r.nFx;++i)
             {
                 const auto& fx=r.fx[i];
@@ -662,7 +663,7 @@ struct FSky
         const double renderStart=motionTiming?FPlatformTime::Seconds():0;
         Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight||ui.finale());
         if(motionTiming&&frame>85&&frame<505)SampleMotionStats(renderStart);
-        for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
+        for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan,cue.personal);
         if(InFlight&&ui.page==Page::Play&&Music.Alert<=0&&!Current().reward&&!Current().dead){
             // One quiet return cue at most. Skip dash, which can reset many
             // times per second, and let any immediate warning take priority.

@@ -12,10 +12,12 @@ static Playback timeline;
 static State first,second;
 static Run out;
 static sail::Cabin cabin;
+static sillage::contact::GuestContacts contacts;
+static auto& retired=contacts.retired;
 
 static void sample(float t){
     timeline.playAt=Playback::stamp(first)+double(t)*(Playback::stamp(second)-Playback::stamp(first));
-    timeline.render(second,cabin,out,1,{},0,false,10.11);
+    timeline.render(second,cabin,out,1,{},0,false,10.11,&contacts);
 }
 static void swapStress(bool collisions){
     first=State{};second=State{};timeline.size=0;
@@ -102,7 +104,7 @@ static void identity(){
     src.skill.minions[1].life=4;
     src.skill.minions[2].life=5;
     first.run.nEnemies=2;
-    for(int i=0;i<2;++i){auto& e=first.run.enemies[i];e.uid=i+1;e.age=5;}
+    for(int i=0;i<2;++i){auto& e=first.run.enemies[i];e.uid=i+1;e.age=5;e.hp=100;}
     second=first;second.run.tick=3;
     auto& dst=second.members[0].pose;
     dst.p={.3f,0};
@@ -120,11 +122,189 @@ static void identity(){
     assert(shown.skill.minions[0].p.x==0&&shown.skill.minions[1].p.x==0);
     assert(std::abs(shown.skill.minions[2].p.x-.225f)<.0001f);
     assert(out.enemies[0].p.x==0&&out.enemies[1].p.x==0);
+    // The old snapshot still owns both impacts until playback crosses the
+    // replacement. Neither a younger body nor a new breed inherits the kick.
+    sillage::contact::Response body[2];
+    for(int i=0;i<2;++i){
+        body[i].start({Critical,{}, {0,float(i+1)}, {1,0},20},1);
+        assert(body[i].advance(out.enemies[i],Dt,false)>0);
+    }
     dst.casts=1;blend();assert(shown.skill.minions[2].p.x==0);
     dst.pilot=2;blend();assert(shown.p.x==0&&shown.pilot==8);
     dst.pilot=8;dst.shots=0;blend();assert(shown.p.x==0&&shown.shots==10);
     sample(1);assert(shown.p.x==.3f&&shown.shots==0&&shown.skill.minions[0].life==4);
+    const float younger=body[0].advance(out.enemies[0],Dt,false);
+    const float breed=body[1].advance(out.enemies[1],Dt,false);
+    std::cout<<"Inherited response after age reset: "<<younger<<", breed change: "<<breed<<std::endl;
+    assert(younger==0&&breed==0&&!body[0].uid&&!body[1].uid);
+    for(int i=0;i<2;++i){
+        sillage::contact::Response next;
+        next.observe(first.run.enemies[i]);
+        assert(next.start({Critical,{}, {0,float(i+1)}, {1,0},20},1));
+        assert(next.observe(out.enemies[i]));
+        assert(next.start({Impact,{}, {1,float(i+1)}, {-1,0},5},.38f));
+        assert(next.advance(out.enemies[i],Dt,false)>0&&next.axis.x==-1&&next.age==Dt);
+    }
     std::cout<<"Party identity, counter reset, summon replacement and uid reuse OK"<<std::endl;
+}
+static void skippedLife(){
+    // Two snapshots crossed without a render. Only one replacement was hit.
+    first=State{};timeline.size=0;timeline.played=0;
+    auto& a=first.run;
+    a.nEnemies=a.nFx=first.effectEnd=4;
+    for(int i=0;i<4;++i){
+        auto& e=a.enemies[i];e.uid=i+1;e.age=5;e.hp=100;
+        a.fx[i]={Critical,{}, {0,float(i+1)}, {1,0},20};
+        a.fx[i].owner=0;
+    }
+    second=first;second.run.tick=3;
+    second.run.enemies[0].age=0;second.run.enemies[1].breed=3;
+    second.run.enemies[2].age+=Dt;
+    --second.run.nEnemies; // UID 4's mark may finish where it was recorded.
+    second.run.nFx=1;second.effectEnd=5;
+    auto& f=second.run.fx[0];
+    f={Impact,{}, {1,1}, {-1,0},5};f.owner=1;f.family=MinionHit;
+    timeline.push(first,10);timeline.push(second,10.05);
+    sample(1);
+    assert(out.nFx==5); // Keep the original events for sound and numbers.
+    assert(retired[0]&&retired[1]&&!retired[2]&&!retired[3]&&!retired[4]);
+    sillage::contact::Response bodies[4];
+    for(int i=0;i<3;++i)bodies[i].observe(out.enemies[i]);
+    for(int j=0;j<out.nFx;++j){
+        if(retired[j])continue;
+        const auto& hit=out.fx[j];
+        bodies[sillage::contact::victim(hit)-1].start(hit,1,0);
+    }
+    std::cout<<"Crossed snapshots: first axis "<<bodies[0].axis.x<<", quiet uid "<<bodies[1].uid<<std::endl;
+    assert(bodies[0].advance(out.enemies[0],Dt,false)>0&&bodies[0].axis.x==-1&&!bodies[1].uid);
+    assert(bodies[2].advance(out.enemies[2],Dt,false)>0&&bodies[2].axis.x==1);
+    sample(1);assert(!out.nFx);
+
+    // A full queue can reuse the first retired slot for a warning or death.
+    // Reorder and collide two UIDs in the playback index at the same time.
+    timeline.size=0;timeline.head=9;timeline.played=0;
+    a.nEnemies=2;a.enemies[1].uid=257;
+    a.nFx=MaxFx;first.effectEnd=MaxFx;
+    for(int j=0;j<MaxFx;++j)a.fx[j]={Impact,{},{0,j%2?257.f:1.f},{0,1},20};
+    second=first;second.run.tick=3;
+    second.run.enemies[0]=a.enemies[1];
+    second.run.enemies[1]=a.enemies[0];second.run.enemies[1].type=2;
+    second.run.nFx=1;second.effectEnd=MaxFx+1;second.run.fx[0]={Major};
+    timeline.push(first,10);timeline.push(second,10.05);
+    sample(1);
+    assert(out.nFx==MaxFx&&out.fx[0].kind==Major&&!retired[0]);
+    for(int j=1;j<MaxFx;++j)assert(retired[j]==(j%2==0));
+}
+// A was already drawn. Its strong contact lives in the stage, outside the
+// effect window that Playback will collect while crossing B and C.
+enum class Break { Younger, Absent, Breed, Flush, SameTick, Epoch, HitAtB };
+static void priorDraw(Break change,bool quiet){
+    first=State{};timeline.size=0;timeline.head=9;timeline.played=0;
+    auto& a=first.run;
+    a.nEnemies=a.nFx=first.effectEnd=2;
+    for(int i=0;i<2;++i){
+        auto& e=a.enemies[i];e.uid=1+i*256;e.age=2*Dt;e.hp=100;
+        a.fx[i]={Critical,{}, {1,float(e.uid)}, {1,0},20};
+        a.fx[i].owner=1;
+    }
+    second=first;
+    timeline.push(first,10);sample(0);
+    assert(out.nFx==2);
+    sillage::contact::Response target,neighbor;
+    assert(target.start(out.fx[0],1,cabin.seat)&&neighbor.start(out.fx[1],1,cabin.seat));
+    assert(target.advance(out.enemies[0],Dt,false)>0&&neighbor.advance(out.enemies[1],Dt,false)>0);
+
+    auto& r=second.run;
+    const bool absent=change==Break::Absent;
+    const bool breed=change==Break::Breed||change==Break::Flush;
+    const bool epoch=change==Break::Epoch;
+    const bool pending=breed&&!quiet;
+    auto weakPair=[&](){
+        for(int uid:{257,1}){
+            auto& f=r.fx[r.nFx++];f={Impact,{}, {0,float(uid)}, {-1,0},5};
+            f.owner=0;f.family=MinionHit;
+            ++second.effectEnd;
+        }
+    };
+    r.tick=3;r.nFx=0;
+    if(absent){r.nEnemies=1;r.enemies[0]=a.enemies[1];}
+    else if(breed)r.enemies[0].breed=3;
+    else if(!epoch)r.enemies[0].age=0;
+    // A new critical from B also appears in C's overlapping effect window.
+    if(pending){r.nFx=1;second.effectEnd=3;}
+    // A strike on the new life at B is still valid at C.
+    if(change==Break::HitAtB)weakPair();
+    timeline.push(second,10.05);
+    if(epoch){timeline.size=0;timeline.played=0;second.effectEnd=0;}
+    if(change==Break::Flush)second.online=7; // third seat joins; the observing guest stays
+    r.tick=change==Break::SameTick?3:6;
+    r.nEnemies=2;r.enemies[0]=a.enemies[1];r.enemies[1]=a.enemies[0];
+    r.enemies[1].age=3*Dt;r.enemies[1].p.y=1;
+    if(!quiet&&change!=Break::HitAtB)weakPair();
+    timeline.push(second,10.10);
+    if(change!=Break::Flush&&!epoch){
+        sample(.25f);
+        assert(out.tick==0&&!out.nFx&&!contacts.hasReplacements&&target.advance(out.enemies[0],Dt,false)>0);
+        // Replacing the future sample at the same tick must not make A
+        // start moving towards C when B already broke the link.
+        if(change==Break::SameTick)std::cout<<"Before C: A.y "<<out.enemies[0].p.y<<std::endl;
+        assert(out.enemies[0].p.y==0);
+    }else assert(timeline.size==1); // history was discarded, not traversed
+    sample(1);
+    assert(out.tick==r.tick&&out.nFx==r.nFx&&contacts.hasReplacements);
+    assert(contacts.replaced[1]&&contacts.replaced[0]==epoch);
+    neighbor.observe(out.enemies[0],contacts.replaced[0]);
+    target.observe(out.enemies[1],contacts.replaced[1]);
+    assert(!target.uid&&target.rank<0);
+    if(!quiet){
+        if(pending)assert(retired[0]&&out.fx[0].kind==Critical&&out.fx[0].value==20);
+        const int hit=pending?1:0;
+        assert(!retired[hit]&&!retired[hit+1]);
+        assert(neighbor.start(out.fx[hit],.38f,cabin.seat)==epoch);
+        assert(target.start(out.fx[hit+1],.38f,cabin.seat));
+        assert(target.advance(out.enemies[1],Dt,false)>0&&target.axis.x==-1);
+    }else assert(!target.advance(out.enemies[1],Dt,false));
+    if(!epoch)assert(neighbor.advance(out.enemies[0],Dt,false)>0&&neighbor.axis.x==1&&neighbor.age==2*Dt);
+    sample(1);
+    assert(!out.nFx&&!contacts.hasReplacements&&!contacts.replaced[0]&&!contacts.replaced[1]);
+    if(!quiet)assert(target.advance(out.enemies[1],Dt,false)>0&&target.age==2*Dt);
+    const char* names[]={"age","missing","breed","flush","same tick","epoch","hit at B"};
+    std::cout<<"Prior draw A -> B -> C: "<<names[int(change)]<<", quiet "<<quiet
+             <<", axis "<<target.axis.x<<", neighbor "<<neighbor.axis.x<<", pending "<<pending<<std::endl;
+}
+static void overwrittenHistory(){
+    // Fill the ring until both A and B are gone. The first UID changed at B,
+    // the second just after the volley. Only the second's effects are stale.
+    first=State{};
+    auto& a=first.run;
+    a.nEnemies=MaxEnemies;
+    for(int i=0;i<MaxEnemies;++i){
+        auto& e=a.enemies[i];e.uid=1+i/2+256*(i&1);e.age=2*Dt;
+    }
+    const auto start=std::chrono::steady_clock::now();
+    for(int trial=0;trial<100;++trial){
+        timeline.size=0;timeline.played=0;second=first;
+        timeline.push(first,10);sample(0);
+        auto& r=second.run;
+        for(int n=1;n<=11;++n){
+            r.tick=n*3;
+            r.enemies[0].age=n==1?0:3*Dt;
+            if(n==10){
+                r.nFx=second.effectEnd=MaxFx;
+                for(int i=0;i<MaxFx;++i)r.fx[i]={Impact,{},{0,i%2?257.f:1.f},{1,0},5};
+            }
+            if(n==11)r.enemies[1].breed=3;
+            timeline.push(second,10+n*.05);
+        }
+        sample(1);
+        assert(out.nFx==MaxFx&&contacts.hasReplacements);
+        for(int i=0;i<MaxEnemies;++i)assert(contacts.replaced[i]==(i<2));
+        for(int i=0;i<MaxFx;++i)assert(retired[i]==(i%2!=0));
+        sample(1);assert(!out.nFx&&!contacts.hasReplacements);
+    }
+    const auto elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+    std::cout<<"100 ring overwrites, 180 enemies, 192 effects: "<<elapsed<<" ms; history metadata "
+             <<sizeof(timeline.lives)<<", view masks "<<sizeof(contacts)<<" bytes"<<std::endl;
 }
 static void telegraph(){
     first=State{};timeline.size=0;timeline.played=0;
@@ -184,6 +364,12 @@ int main(){
     playback_test::swapStress(true);
     playback_test::movement();
     playback_test::identity();
+    playback_test::skippedLife();
+    using playback_test::Break;
+    for(auto change:{Break::Younger,Break::Absent,Break::Breed,Break::Flush,Break::SameTick,Break::Epoch})
+        for(bool quiet:{false,true})playback_test::priorDraw(change,quiet);
+    playback_test::priorDraw(Break::HitAtB,false);
+    playback_test::overwrittenHistory();
     playback_test::dodge();
     playback_test::telegraph();
     playback_test::catchup();

@@ -51,6 +51,32 @@ void ActReel(){
     // Exercise the shipping mixer separately from the unmodified traversal.
     // Recorded offline, three simultaneous heroes and a burst of 12 kills.
     if(frame==508&&FParse::Param(FCommandLine::Get(),TEXT("MeasureRun"))){
+        // Same class, two seats. Test both orders before mixing, then an
+        // already audible partner four ticks ahead. No samples are consumed.
+        bool foreground=true;
+        const auto savedPilot=r.pilot;
+        for(int hero=0;hero<9;++hero)for(int order=0;order<3;++order){
+            FOrchestre test;
+            test.capture=true;test.Files=FOrchestre::FileCount;
+            r.pilot=hero;
+            flight::Fx mine{flight::Fire,r.p,{},{},float(hero)};
+            mine.owner=1;
+            auto ally=mine;ally.p.y+=6;ally.owner=0;
+            test.Effect(order==0?mine:ally,r,1);
+            if(test.Voices.Num()!=1){foreground=false;continue;}
+            if(order==2){
+                test.Voices[0].cursor=1;
+                test.Cool[89+hero]-=4*flight::Dt;
+            }
+            test.Effect(order==0?ally:mine,r,1);
+            test.Effect(mine,r,1);
+            foreground&=test.Voices.Num()==(order==2?2:1)&&test.Voices.Last().pan==0
+                &&test.Voices.Last().id==89+hero&&test.Voices.Last().gain>.2f;
+            test.Fire(86);
+            foreground&=test.Voices.Last().id==86;
+        }
+        r.pilot=savedPilot;
+        Check(foreground,TEXT("Nine local attacks, both orders, audible partner, repeats and alarm"));
         Music.recordTick=0;Music.recording.Reset();Music.Voices.Reset();
         int peakVoices=0;
         auto mixOptions=d.Options;

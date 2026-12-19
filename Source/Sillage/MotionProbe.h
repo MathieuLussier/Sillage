@@ -41,6 +41,7 @@ struct Study {
     FVector focus{};
     TMap<uint64,Contact> feet;
     TMap<uint64,int> models;
+    TSet<int> bends;
     TArray<Record> events;
     Drift phase[3][motion::Sections]{};
 };

@@ -11,15 +11,16 @@ version = re.search(r'(?m)^ProjectVersion=(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\
 base, _, stage = version.partition('-')
 parts = stage.split('.')
 revision = int(parts[1]) if len(parts)>1 else 0
-if len(parts)==3:
-    revision = revision*100 + int(parts[2])
+if len(parts)==3 or (parts[0]=='alpha' and revision>=16):
+    revision = revision*100 + (int(parts[2]) if len(parts)==3 else 0)
 resource_version = f'{base}.{revision}'
 if f'"{version}"' not in source('ExpeditionUI.inl') or 'actVersion()' not in source('CompanyUI.inl'):
     raise ValueError('Wrong lobby version')
 launcher = (root / 'Tools/PortableLauncher.rc').read_text(encoding='utf-8-sig')
 if (f'init.ProductVersion="{version}"' not in source('Company.cpp')
         or f'"ProductVersion", "{version}"' not in launcher
-        or f"PRODUCTVERSION {resource_version.replace('.',',')}" not in launcher):
+        or any(not re.search(r'(?m)^'+field+r'\s+'+resource_version.replace('.',',')+r'[ \t]*$',launcher)
+               for field in ('FILEVERSION','PRODUCTVERSION'))):
     raise ValueError('Check the Epic and Windows version numbers')
 print(f'Matching lobby, Epic and launcher versions {version}')
 

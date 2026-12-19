@@ -374,6 +374,18 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
     if(f.kind==FrostBreak){
         // Scatter along the recorded incoming heading. No persistent hazard ring.
         const bool shatter=f.c.y<0;
+        if(!shatter&&(f.b.x||f.b.y)){
+            // A volley has one break event per projectile, without a UID.
+            // Keep a small sliver per heading; the damage cue owns the flash.
+            if(effects>.08f&&x<.58f){
+                const float fade=1-x/.58f;
+                const float travel=viewPrefs.reducedMotion?.34f:.3f+.72f*(1-fade*fade);
+                const float a=FMath::Atan2(f.b.y,f.b.x);
+                const auto tip=p+radial(a,travel)+up*(.84+.36*fade);
+                Show(RimeSpire,tip,FVector(.085,.084,.34)*fade,silk*glow,black,FRotator(-54,a*57.296,0));
+            }
+            return true;
+        }
         const float scale=shatter?(.67f+.73f*f.value):.83f;
         // Flash at contact, then split the core. Motion along the incoming
         // ray belongs to flying fragments only, never the target itself.
@@ -423,8 +435,30 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
         return true;
     }
     if(f.kind==PetStrike){
-        Show(Slash,pt(f.p,.83f),1.55,ink(0x88ffb9,2)*y,black,spin(deg({f.b.x-f.p.x,f.b.y-f.p.y})+132*x-49));
-        Show(Bolt,pt(f.b,.8f),.39*y,gold);
+        // Motion belongs to the pet. The separate Impact supplies the UID.
+        const float sweep=viewPrefs.reducedMotion?0.f:92*x-38;
+        if(effects>.08f)Show(Slash,pt(f.p,.53f),1.12,ink(0x88ffb9)*effects*y,black,
+            spin(deg({f.b.x-f.p.x,f.b.y-f.p.y})+sweep));
+        return true;
+    }
+    if(f.kind==BoneBurst&&f.c.y>0){
+        // Each detonation retains its own centre, radius and colour. Leave
+        // room above the ground for the victim and the melee warning.
+        const auto tone=ink(f.c.x==1?0xc883ff:0x41ffa8)*glow;
+        const auto rim=pt(f.p,.048f);
+        // A dashed, two-pixel rim at gameplay zoom survives reduced flash.
+        Show(Seal,rim,f.value,tone*y);
+        if(quality&&effects>.12f)for(int j=0;j<6;++j){
+            const float a=j*UE_PI/3+.19f;
+            Show(Needle,rim+radial(a,f.value*.91f),FVector(.086*f.value,.076*y,1),
+                tone*y,black,spin(a*57.296f));
+        }
+        if(effects>.12f)for(int j=0;j<3;++j){
+            const float a=j*UE_TWO_PI/3+piece.number;
+            const float spread=viewPrefs.reducedMotion?.34f:.18f+.61f*(1-y*y);
+            Show(Bolt,p+radial(a,spread)+up*(.2+.45*y),FVector(.099,.12,.34)*y,
+                j?tone*y:silk*y,black,FRotator(-36,a*57.296,0));
+        }
         return true;
     }
     if(f.kind==PetEnd||f.kind==BoneBurst||f.kind==EmberPulse||f.kind==Detonate){
@@ -476,9 +510,10 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
         source==4?gold:source==5?ink(0xff9035,2.1f):source==6?ink(0x91dcff,1.8f):
         source==7?ink(0xba6eff,2.2f):ink(0x6bffbb,2))*glow;
     // The full-size outline is the simulation footprint. Only interior accents move.
-    if(radius>0&&source>=0&&quality){
+    if(radius>0&&source>=0&&quality&&(source!=6||f.c.y<0)){
         const int sigil=source==6||source==3?Rime:source==5||source==1?Cinder:Oath;
-        Show(sigil,p+up*.062,radius,accent*(y*(radius>6?.12f:.30f)*effects),black,spin(sigil==Rime?0.f:x*24));
+        const float fill=radius>6||source==4?.12f:.30f;
+        Show(sigil,p+up*.062,radius,accent*(y*fill*effects),black,spin(sigil==Rime?0.f:x*24));
     }
     if(radius>0)Show(Edge,p,radius,accent*(.22f+.78f*y));
     if(f.c.y<0){
@@ -516,26 +551,26 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
         // Fractured floor, crown of crystal, snap and falling slivers.
         // Leave the central target and its wind-up readable during each beat.
         const float bearing=FMath::Atan2(f.p.y-f.b.y,f.p.x-f.b.x);
-        const int facets=effects>.26f&&quality?7:4;
-        Show(Rime,p+up*.016,radius*(.65+.35*(1-y*y)),accent*(.54f*y),black,spin(bearing*57.296f));
+        const int facets=effects>.5f&&quality?7:4;
+        if(effects>.08f)Show(Rime,p+up*.016,radius,accent*(.25f*effects*y),black,spin(bearing*57.296f));
         for(int i=0;i<facets;++i){
             const float a=i*UE_TWO_PI/facets+bearing;
             const float age=FMath::Clamp((x-.023f*(i%4))*1.12f,0.f,1.f);
             if(age<=0||age>=1)continue;
             const float rise=FMath::SmoothStep(0.f,.24f,age)*(1-FMath::SmoothStep(.39f,.64f,age));
             const float split=FMath::Clamp((age-.34f)/.66f,0.f,1.f);
-            const auto root=p+radial(a,radius*(.41f+.085f*(i%4)));
+            const auto root=p+radial(a,radius*(.70f+.052f*(i%4)));
             if(rise>.001f){
-                float h=rise*(1.22f+.45f*(i%3))*(.56f+.44f*effects);
+                float h=rise*(1.22f+.45f*(i%3))*(.26f+.58f*effects);
                 float w=h*.233f;
                 Show(RimeSpire,root,FVector(w,w,h),silk*glow,black,FRotator(-18,a*57.296,0));
-                if(effects>.23f){
+                if(effects>.5f){
                     Show(RimeSpire,root+radial(a+.72f,w*.69f),FVector(w*.8,w*.7,h*.73),silk,black,
                         FRotator(-39,a*57.296+26,0));
                     Show(Vapour,root+up*.29,1.51*rise,accent*(.46f*effects*y),black,spin(a*57.296f));
                 }
             }
-            if(split>0){
+            if(split>0&&effects>.12f&&!viewPrefs.reducedMotion){
                 for(int j=0;j<(effects>.34f?3:1);++j){
                     const auto spray=root+radial(a+(j-1)*1.27f,split*(.82f+.22f*j));
                     float z=.86f+split*(1.99f+.88f*j)-5.f*split*split;
@@ -551,28 +586,29 @@ bool FWindStage::Signature(const FWavelet& piece,float effects)
             const float reach=radius*(source==7?y:.53f+.47f*x);
             // During a nearby warning these arcs pass *under* the damage
             // outline. Never scale the blade's depth by the spell radius.
-            const bool edgeOnly=effects<.46f;
+            const bool edgeOnly=effects<.46f||(source==7&&x>.38f);
             const auto centre=edgeOnly?p-up*.038:p+up*(.31+j*.17);
             Show(source==7&&!edgeOnly?Glaive:Slash,centre,FVector(reach,reach,edgeOnly?.1:1.),
-                accent*y,black,spin(j*(35+260*x)));
+                accent*y*(source==7?.68f:1.f),black,spin(j*(35+260*x)));
         }
-        if(source==7){
-            Show(WardenMask,p+up*(.28+1.26*x),1.32*y,ash,accent*.21f,spin(180+32*y));
+        if(source==7&&effects>.46f){
+            Show(WardenMask,p+up*(.28+.61*x),.78*y,ash,accent*.14f,spin(180+32*y));
             for(int j=0;j<3;++j){
                 const float a=UE_TWO_PI*j/3+3*x;
-                Show(SoulRibbon,p+radial(a,.61f*radius*y)+up*(.15+1.21*x),FVector(1.27,1,1)*y,silk,black,
+                Show(SoulRibbon,p+radial(a,.61f*radius*y)+up*(.15+.61*x),FVector(.76,.63,.62)*y,silk,black,
                     FRotator(21,a*57.296+141,28));
             }
         }
         return true;
     }
     if(source==0||source==4||source==8){
-        const int count=source==8?5:source==4?12:8;
-        Show(Seal,p,radius,accent*y,black,spin(70*x));
+        const int count=source==8?5:source==4&&effects<.46f?4:8;
+        // The persistent aura already carries a seal for the paladin.
+        if(source!=4)Show(Seal,p,radius,accent*y,black,spin(70*x));
         for(int i=0;i<count;++i){
             float a=i*2*UE_PI/count;
-            auto at=p+radial(a,radius*(source==4?.55:1)*(.7+.3*x));
-            if(source==4)Show(Needle,at,FVector(.44*radius,.093*y,1),accent*y,black,spin(a*57.296));
+            auto at=p+radial(a,radius*(source==4?.67+.12*x:.7+.3*x));
+            if(source==4)Show(Needle,at,FVector(.19*radius,.071*y,1),accent*y,black,spin(a*57.296));
             else Show(Bolt,at+up*(x*y*3),FVector(.12,.29,1.4*y),accent*y,black,spin(a*57.296));
         }
         return true;

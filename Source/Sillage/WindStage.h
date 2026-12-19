@@ -1,5 +1,6 @@
 #pragma once
 #include "FlightUI.h"
+#include "ContactResponse.h"
 #include "MarchRig.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Camera/CameraTypes.h"
@@ -37,12 +38,12 @@ struct FWindStage
         float phase=0,life=0,yaw=0,speed=0,idle=0,impact=0,wait=0,strike=0;
         bool planted[2]{},occluded=false;
     };
-    struct Sound { int id;float pitch,gain,pan; };
+    struct Sound { int id;float pitch,gain,pan;bool personal=false; };
     TArray<Sound,TInlineAllocator<16>> sounds;
     FVector listener{};
     float mix=1;
     bool audible=false;
-    void cueAt(int id,FVector at,float radius,float pitch=1,float loudness=1);
+    void cueAt(int id,FVector at,float radius,float pitch=1,float loudness=1,bool personal=false);
     // Compare the rendered shoe tip with its previous world position, excluding
     // a step in flight, a new actor or a discontinuous network correction.
     struct Contacts {
@@ -58,14 +59,16 @@ struct FWindStage
         float phase=1,yaw=0,weight=0,toe[2]{},startYaw=0;
         int moving=0,action=-1;
         float release=0;
-        int species=-1;
-        FVector impact=FVector::ZeroVector;
-        float recoil=0;
+        sillage::contact::Response response;
+        uint32 batch=0;
         bool planted=false,seen=false,landed=false,warning=false;
         void advance(FVector pos,float facing,float dt,float hip,float width,bool slide);
         FQuat joint(FVector pos,int leg,float height,float lateral)const;
     };
     TMap<int,StepPair> tracks;
+    uint32 effectBatch=0;
+    StepPair& Track(const flight::Enemy& enemy,uint32 previous,bool crossedLife=false);
+    void ResetEffects();
     float gust=0,insect=0,ambience=0;
     flight::Act soundMap{};
     int region=-1;
@@ -145,6 +148,7 @@ struct FWindStage
     void Scenery(int biome,uint32 seed,bool game);
     void Depths(const flight::Run& r,float effects);
     void Combat(const flight::Run& run,float dt,float effects,const sail::Cabin& lobby);
+    void BeginEffects(const sail::UI& ui,const flight::Run& run,const sillage::contact::GuestContacts* breaks=nullptr);
     void Burst(const flight::Fx& fx);
     void View(FMinimalViewInfo& v);
 };

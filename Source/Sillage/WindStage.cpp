@@ -152,6 +152,59 @@ void FWindStage::View(FMinimalViewInfo& v)
 #include "CampWorld.inl"
 #include "VaultWorld.inl"
 #include "Marches.inl"
+// Share the camera cut with the effect pass. A cut must discard the previous
+// scene before its first Burst, never the first impact of the new scene.
+static FVector2D ActFocus(const flight::Run& r,float approach){
+    FVector2D target(r.p.x+.65,r.p.y);
+    for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].type>=20){
+        const auto& boss=r.enemies[i].p;
+        const FVector2D delta(boss.x-r.p.x,boss.y-r.p.y);
+        const double weight=1.-FMath::SmoothStep(14.,20.,delta.Size());
+        target+=delta*((.22+.13*approach)*weight);
+        break;
+    }
+    return target;
+}
+static float GuardianApproach(const flight::Run& r,const flight::Enemy& guardian){
+    return FMath::SmoothStep(4.f,10.f,guardian.p.x-r.p.x)*(1-FMath::SmoothStep(16.f,21.f,guardian.p.x-r.p.x));
+}
+void FWindStage::ResetEffects(){
+    if(castRig)for(const auto& pair:tracks)castRig->tracks.Remove(sillage::probe::Foe(pair.Key));
+    tracks.Reset();streaks.Reset();effectBatch=0;
+}
+FWindStage::StepPair& FWindStage::Track(const flight::Enemy& e,uint32 previous,bool crossedLife){
+    auto& pose=tracks.FindOrAdd(e.uid);
+    // A gap also breaks continuity when a victim dies and the ID reappears
+    // between renders. A mark for an already removed body has no live batch.
+    if(pose.batch!=previous||pose.response.observe(e,crossedLife)){
+        pose={};
+        pose.response.observe(e);
+        if(castRig)castRig->tracks.Remove(sillage::probe::Foe(e.uid));
+    }
+    pose.batch=effectBatch;
+    return pose;
+}
+void FWindStage::BeginEffects(const sail::UI& ui,const flight::Run& r,const sillage::contact::GuestContacts* breaks){
+    // Even a quiet simulation step can separate two occupants of one ID.
+    if(!r.nFx&&!effectBatch&&tracks.IsEmpty())return;
+    if(!effectBatch){
+        const bool act=r.act.active&&!ui.inCamp();
+        const int sector=act?MarchesSector:r.vault.room?-4:flight::guardianFloor(r)?-5:r.biome;
+        float approach=0;
+        if(act)for(int j=0;j<r.nEnemies;++j)if(r.enemies[j].type==20){
+            approach=GuardianApproach(r,r.enemies[j]);
+        }
+        if(LastBiome!=sector||(act&&(LastSeed!=r.seed||(Focus-ActFocus(r,approach)).SizeSquared()>100))){
+            ResetEffects();
+        }
+    }
+    viewPrefs=ui.access;
+    viewSeat=ui.lobby.playing?ui.lobby.seat:-1;
+    // One pass per batch, including multiple simulation steps before Frame.
+    // The last rendered yaw of a removed enemy remains available to Fall.
+    const uint32 previous=effectBatch++;
+    for(int i=0;i<r.nEnemies;++i)Track(r.enemies[i],previous,breaks&&breaks->replaced[i]);
+}
 void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& o,float dt,float aspect,bool game)
 {
     sounds.Reset();audible=false;
@@ -166,7 +219,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     const bool act=game&&r.act.active&&!ui.inCamp();
     if(loam)loam->SetVisibility(act&&flight::wildFen(r.act));
     if(!act&&LastBiome==MarchesSector)for(auto& layer:terrain)layer.Flush();
-    if(ui.inCamp()){Village(ui,dt,aspect);castRig->End();return;}
+    if(ui.inCamp()){ResetEffects();Village(ui,dt,aspect);castRig->End();return;}
     const bool cellar=game&&!act&&r.vault.room;
     const bool throne=game&&!act&&flight::guardianFloor(r);
     const float opening=throne&&r.nEnemies?FMath::SmoothStep(0.f,.68f,r.vault.entrance):0.f;
@@ -180,7 +233,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         const auto& guardian=r.enemies[j];
         // At the western threshold the crown would sit under the health bar.
         // Widen only for the approach, retaining the close reveal for melee.
-        approach=FMath::SmoothStep(4.f,10.f,guardian.p.x-r.p.x)*(1-FMath::SmoothStep(16.f,21.f,guardian.p.x-r.p.x));
+        approach=GuardianApproach(r,guardian);
         throneFocus=pt(guardian.p,2.35f+.78f*(1-arc));
     }
     const float ending=act&&ui.finale()?ui.time-ui.victoryAt:0.f;
@@ -194,18 +247,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     if(opening>0)target=target*(1-opening)+FVector2D(r.enemies[0].p.x,r.enemies[0].p.y)*opening;
     // World-space tracking. The old arena camera recentred the hero towards
     // the origin, which puts a hero at the edge of an extended map off-screen.
-    if(act){
-        target=FVector2D(r.p.x+.65,r.p.y);
-        // Let a nearby guardian clear the nameplate without taking the camera
-        // away from its owner. Players exploring a side path are unaffected.
-        for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].type>=20){
-            const auto& boss=r.enemies[i].p;
-            const FVector2D delta(boss.x-r.p.x,boss.y-r.p.y);
-            const double weight=1.-FMath::SmoothStep(14.,20.,delta.Size());
-            target+=delta*((.22+.13*approach)*weight);
-            break;
-        }
-    }
+    if(act)target=ActFocus(r,approach);
     const bool snap=act&&(LastBiome!=MarchesSector || LastSeed!=r.seed || (Focus-target).SizeSquared()>100);
     Focus=game&&!snap?FMath::Vector2DInterpTo(Focus,target,dt,11):target;
     float j=viewPrefs.reducedMotion?0.f:rumble*o.shake*.008f;
@@ -220,7 +262,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     Camera=(focal-Pitch.Vector()*dist)*100;
     const int sector=act?MarchesSector:cellar?-4:throne?-5:game?r.biome:-1;
     BuildDecor=quality!=ui.quality || LastBiome!=sector || LastSeed!=r.seed || (act&&(terrainKey!=r.act.terrain||soundMap.plan!=r.act.plan));
-    if(LastBiome!=sector||snap){streaks.Reset();tracks.Reset();}
+    if(!effectBatch&&(LastBiome!=sector||snap))ResetEffects();
     quality=ui.quality;
     LastBiome=sector;
     LastSeed=r.seed;
@@ -295,6 +337,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         if(act&&!ui.finale())MarchLife(r,step,effects*viewPrefs.decorGain());
         if(!ui.finale())Combat(r,step,effects,ui.lobby);
         else{
+            ResetEffects();
             // Final tableau. Keep the actual party and equipment, but stage
             // the portraits independently of distance, death or spectator mode.
             const int mask=ui.lobby.playing&&ui.lobby.mask?ui.lobby.mask:1;
@@ -407,7 +450,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             Show(Ring,FVector(0,0,.03),1.3,gold);
             Show(Arc,FVector(0,0,.04),1.18,ice,black,spin(time*23));
         }else Hero(solo,ui.pilot,FVector::ZeroVector,ui.pilot==1?1.06f:1.f,black,false,0,0,ui.collection.worn());
-        streaks.Reset();
+        ResetEffects();
     }
     castRig->End();
     for(int m=0;m<Count;++m) if(m<Court || m>Sky || BuildDecor) batch[m].Flush();
@@ -708,15 +751,22 @@ void FWindStage::Burst(const flight::Fx& fx)
     if(!fromTeammate&&(fx.kind==PowerCast || fx.kind==Dash))rumble=FMath::Max(.14f,rumble);
     if(fx.kind==Fire){if(sillage::probe::active&&!sillage::probe::active->team)sillage::probe::Gesture(sillage::probe::Hero(0),1);solo.swing=1;++solo.shots;if(fx.c.x<=0) return;}
     if(fx.kind==Storm || fx.kind==Alarm) return;
-    // b.x is the attacking seat, b.y the struck uid. Never kick a nearby
-    // bystander because the snapshot has moved since damage was resolved.
-    if((fx.kind==Impact||fx.kind==Critical)&&fx.b.y>0&&fx.b.y<=16777216.f){
-        if(auto* target=tracks.Find(int(fx.b.y))){
-            target->impact=pt(fx.c).GetSafeNormal();
-            target->recoil=fx.kind==Critical?1.f:.72f;
+    if(fromTeammate&&!viewPrefs.allyFX&&(fx.kind==Fire||fx.kind==Dash||fx.kind==Impact||fx.kind==Critical||fx.kind==PetStrike))return;
+    namespace contact=sillage::contact;
+    if(fx.kind==Impact||fx.kind==Critical){
+        if(!contact::impact(fx))return;
+        if(const int uid=contact::victim(fx)){
+            auto& body=tracks.FindOrAdd(uid).response;
+            if(!body.start(fx,fromTeammate?viewPrefs.allyGain():1.f,viewSeat))return;
+            // An old mark can finish at its recorded location after a death.
+            // No spatial reassignment, even when two victims overlap.
+            for(int i=streaks.Num()-1;i>=0;--i){
+                if(contact::victim(streaks[i].fx)!=uid)continue;
+                streaks.RemoveAtSwap(i,1,EAllowShrinking::No);
+                break;
+            }
         }
     }
-    if(fromTeammate&&!viewPrefs.allyFX&&(fx.kind==Fire||fx.kind==Dash||fx.kind==Impact||fx.kind==Critical||fx.kind==PetStrike))return;
     if(streaks.Num()>=(quality==0?66:quality==1?122:190)){
         int rank=fxRank(fx.kind), at=-1;
         float oldest=-1;
@@ -731,14 +781,15 @@ void FWindStage::Burst(const flight::Fx& fx)
     float life=fx.kind==Heal&&fx.c.y==-11?1.55f:fx.kind==ShardGain?1.04f:fx.kind==Major?.88f:fx.kind==PowerWave?(fx.c.x==7?.58f:.42f):fx.kind==PowerCast?.45f:fx.kind==Kill?.56f:fx.kind==Pulse?.45f:
         fx.kind==Chain?.29f+.083f*FMath::Clamp(fx.c.x,0.f,11.f):fx.kind==BoneBurst?.76f:fx.kind==PetEnd?.5f:
         fx.kind==SteamBurst?.64f:fx.kind==StarPrison?.83f:fx.kind==SoulFire?.76f:
-        fx.kind==FrostBreak?.53f:fx.kind==EmberPulse||fx.kind==Detonate?.37f:.2f;
+        fx.kind==FrostBreak?.53f:fx.kind==EmberPulse||fx.kind==Detonate?.37f:contact::impact(fx)?contact::Duration:.2f;
     float facing=0;
     int lastModel=-1;
     if((fx.kind==Kill||fx.kind==Major)&&fx.c.x>=1&&fx.c.x<=33){
         facing=deg(fx.b)+180;
         const int uid=int(fx.c.y)/4;
-        if(uid>0)if(const auto* last=tracks.Find(uid))facing=last->yaw;
-        if(uid>0)if(const auto* last=castRig->tracks.Find(sillage::probe::Foe(uid)))lastModel=last->model;
+        // A lethal hit can create a response before the first rendered pose.
+        if(uid>0)if(const auto* last=tracks.Find(uid);last&&last->seen)facing=last->yaw;
+        if(uid>0&&castRig)if(const auto* last=castRig->tracks.Find(sillage::probe::Foe(uid)))lastModel=last->model;
     }
     const int serial=marker++;
     streaks.Add({fx,0,life,serial%43,facing,lastModel,serial});
@@ -817,7 +868,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
             const auto bank=sampleMarsh(layout,r.p.x,r.p.y);
             if(bank.shore<1.2f&&bank.road>1.4f&&!inMarshHall(soundMap,layout,r.p.x,r.p.y))foot=116;
         }
-        cueAt(foot,pt(r.p),10,1-r.pilot*.019f,remote?.35f:.84f);
+        cueAt(foot,pt(r.p),10,1-r.pilot*.019f,remote?.29f:.84f,!remote);
     };
     if(windup<=0&&r.reload>0&&r.reload<.13f)cueAt(47,pt(r.p),9,1-r.pilot*.012f,.72f);
     windup=r.reload>0&&r.reload<.13f?1-r.reload/.13f:0;
@@ -1100,6 +1151,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Needle,pt(z.a,-.2f),FVector(.25,.06,1),col,black,spin(-45));
         }
     }
+    const uint32 previousBatch=effectBatch;
+    effectBatch=0;
     for(auto& track:tracks)track.Value.seen=false;
     for(int i=0;i<r.nEnemies;++i)
     {
@@ -1202,8 +1255,24 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
         C tint=e.chill>0?ink(0x72cbff):silk;
         C bias=e.burn>0?ink(0x76200c):e.chill>0?ink(0x144b71):black;
-        if(e.flash>0) bias+=ink(0xffe0b5)*FMath::Square(FMath::Min(1.f,e.flash*12.5f))*effects*(r.nEnemies>36?.24f:.49f);
         if(r.act.active&&e.type==12&&(e.uid&0xffffff)==encounterTarget(r.act)&&mimicAwake(r.act))continue; // EncounterWorld draws both jaws.
+        auto& pose=Track(e,previousBatch);
+        const float reaction=pose.response.advance(e,dt,viewPrefs.reducedMotion!=0);
+        // Grounded rotation shared by the puppet and rigid fallback. Leave
+        // the telegraph and the beginning of a released attack in control.
+        auto bendAt=[&](float yaw,float prepare,float release){
+            if(!reaction)return FRotator::ZeroRotator;
+            const auto axis=spin(yaw).UnrotateVector(pt(pose.response.axis)).GetSafeNormal();
+            const float amount=15*reaction*(1-.73f*FMath::Max(prepare,release));
+            if(sillage::probe::active&&amount>0&&!axis.IsZero())sillage::probe::active->bends.Add(e.uid);
+            return FRotator(-axis.X*amount,0,axis.Y*amount);
+        };
+        if(e.flash>0){
+            const float gain=e.warn>0||e.rush>0||r.nEnemies>36?.09f:.22f;
+            bias+=ink(0xffe0b5)*FMath::Square(FMath::Min(1.f,e.flash*12.5f))*effects*gain;
+        }
+        // Covers the full 15 m of an archer lane near the player.
+        if((e.warn>0||e.rush>0)&&!e.breed&&(pt(r.p)-p).SizeSquared()<256.)foregroundWarning=true;
 #include "FenCreatures.inl"
         float lift=0,tilt=0;
         if(e.type>=20 && e.phase&&!(r.act.active&&e.type==20)){
@@ -1275,9 +1344,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
         if(r.vault.room==3&&e.type>15&&e.type<20)Show(Diadem,pt(e.p,1.98f),.79,silk,gold*.15f,spin(time*26));
         const int rig=MarchRig::index(e.type);
-        const float recoil=FMath::Clamp(e.flash/.08f,0.f,1.f);
         const float brace=e.warn>0?FMath::Min(1.f,3*e.warn):0;
-        auto& pose=tracks.FindOrAdd(e.uid);
         const float hip=rig>=0?MarchRig::rigs[rig].hip:.6f;
         if(r.act.active&&!e.type&&e.phase&&e.age<.88f){
             const float rise=FMath::SmoothStep(.05f,.83f,e.age);
@@ -1303,18 +1370,12 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             facing=FMath::UnwindDegrees(pose.yaw+FMath::FindDeltaAngleDegrees(pose.yaw,facing)*FMath::Min(1.f,dt*20));
         const bool bones=e.type==0||e.type==2;
         const double span=hip*size;
-        const bool probe=measure&&bones&&pose.planted&&!e.rush&&
+        // advance plants a fresh pair after Track drops the prior occupant.
+        // The sole probe must close that interval even when the UID is reused.
+        const bool samePose=pose.planted;
+        const bool probe=measure&&bones&&samePose&&!e.rush&&
             (base-pose.previous).SizeSquared()<=FMath::Square(1.28*span);
         pose.advance(base,facing,dt,hip*size,.19f*hip*size,e.rush>0);
-        pose.species=e.type;
-        // Flex around the pelvis, then return through the neutral pose. A
-        // charge retains its heading, even under a barrage of critical hits.
-        const FVector impulse=spin(facing).UnrotateVector(pose.impact);
-        const float resistance=e.warn>0||e.rush>0||e.type>=20?.18f:e.type>=15||e.type==5?.53f:1.f;
-        const float recoilArc=pose.recoil*(2*pose.recoil-1)*resistance;
-        const float hitPitch=-float(impulse.X)*19*recoilArc;
-        const float hitRoll=float(impulse.Y)*19*recoilArc;
-        pose.recoil=FMath::Max(0.f,pose.recoil-dt*3.8f);
         auto stomp=[&](){
             if(e.type>=15&&FVector::DistSquared(base,pt(r.p))<121.){
                 rumble=FMath::Max(.073f,rumble);
@@ -1333,8 +1394,9 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         pose.action=e.action;
         pose.release=FMath::Max(0.f,pose.release-3.3f*dt);
         const float strike=pose.release*pose.release;
-        const float pitch=tilt+hitPitch+(aimed?9*strike-5*draw:7*draw-12*strike)
-            +(e.rush>0?-17.f:11*brace+(pose.impact.IsNearlyZero()?10:2)*recoil-5*pose.weight);
+        const auto bend=bendAt(facing,draw,pose.release);
+        const float pitch=tilt+float(bend.Pitch)+(aimed?9*strike-5*draw:7*draw-12*strike)
+            +(e.rush>0?-17.f:11*brace-5*pose.weight);
         if(e.type<15&&e.warn<=0&&e.rush<=0&&draw>.08f&&(aimed||e.type==8||e.type==7)){
             const auto source=base+spin(facing).Vector()*.52+FVector(0,0,1.62*span);
             const auto cue=aimed?gold:ink(0xdf7dff,1.54f);
@@ -1342,6 +1404,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Bolt,source,.14*draw,cue,black,spin(time*180));
         }
         if(r.act.active&&e.type==0&&draw>.08f&&(pt(r.p)-base).SizeSquared()<12){
+            foregroundWarning=true;
             Show(Edge,base+FVector(0,0,.06),e.r+1.12f,red*(.26f+.62f*draw));
             Show(Arc,base+FVector(0,0,.08),(e.r+1.12f)*draw,red*.82f,black,spin(facing));
         }
@@ -1349,7 +1412,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Arc,base+FVector(0,0,.7),.93,gold,black,spin(facing));
         FMovingCast::FInput actPose;
         actPose.prepare=e.warn>0?FMath::Clamp(1.f-.58f*e.warn,.15f,.97f):e.rush>0?0.f:draw;
-        actPose.attack=pose.release;actPose.hit=pose.recoil*resistance;
+        actPose.attack=pose.release;actPose.bend=bend;
         actPose.spell=caster;actPose.guard=e.type==5&&e.chill<=0&&e.burn<=0?.54f:0.f;
         actPose.flying=e.rush>0;
         if(e.type==20&&r.act.active&&e.age<Entrance)actPose.rise=FMath::Clamp(e.age/Entrance,0.f,1.f);
@@ -1393,7 +1456,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const FVector hinge(0,0,hip*size);
             const bool beast=e.type==4||e.type==6||e.type==18;
             const float bound=beast?rock*rock:0.f;
-            const auto bodyQ=FRotator(pitch+7*bound,facing,(beast?6:4)*rock+hitRoll).Quaternion();
+            const auto bodyQ=FRotator(pitch+7*bound,facing,(beast?6:4)*rock+bend.Roll).Quaternion();
             const float bob=hip*size*(.055f*FMath::Abs(rock)+.15f*bound-.11f*brace);
             const auto origin=base+hinge-bodyQ.RotateVector(hinge)+FVector(0,0,bob);
             if(e.type==4){
@@ -1437,7 +1500,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 else if(e.type==1)arm=FRotator(j?(e.warn>0?-32:e.rush>0?-46:7*rock):20*brace,0,0);
                 else if(!j&&e.type==5)arm=FRotator(e.chill>0||e.burn>0?-28:24,17,8*rock);
                 else if(j||e.type==10)arm+=FRotator(36*draw-49*strike,23*draw-50*strike,13*draw);
-                arm+=FRotator(11*recoilArc,hitRoll*.52f,(cross?0:j?1:-1)*16*recoilArc);
+                arm+=FRotator(.42*bend.Pitch,bend.Roll*.46,0);
                 const auto q=arm.Quaternion();
                 Show(parts+1+j,origin+bodyQ.RotateVector(pivot-q.RotateVector(pivot)),size,tint,bias,(bodyQ*q).Rotator());
             }
@@ -1450,8 +1513,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                     const auto toe=spin(pose.toe[j]).Vector();
                     const auto foot=pose.ground[j]+FVector(0,0,.10*span);
                     const auto socket=base+hinge+FVector(0,0,bob-.08*span)+bodyQ.RotateVector(FVector(0,y,0));
-                    const auto bend=FVector::VectorPlaneProject(facingQ.GetForwardVector(),(socket-foot).GetSafeNormal()).GetSafeNormal();
-                    const auto knee=(socket+foot)*.5+bend*FMath::Sqrt(FMath::Max(.003*span*span,.221*span*span-.25*(socket-foot).SizeSquared()));
+                    const auto kneeAxis=FVector::VectorPlaneProject(facingQ.GetForwardVector(),(socket-foot).GetSafeNormal()).GetSafeNormal();
+                    const auto knee=(socket+foot)*.5+kneeAxis*FMath::Sqrt(FMath::Max(.003*span*span,.221*span*span-.25*(socket-foot).SizeSquared()));
                     auto bone=[&](FVector a,FVector b,double thickness){
                         const auto axis=b-a;
                         Show(Bolt,(a+b)*.5,FVector(thickness*span,thickness*span,.57*axis.Size()),ivory,bias,FRotationMatrix::MakeFromZ(axis).Rotator());
@@ -1460,7 +1523,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                     const auto tip=foot+toe*(.23*span);
                     bone(foot-toe*(.09*span),tip,.109);
                     if(sillage::probe::active)sillage::probe::Foot(sillage::probe::Foe(e.uid),j,
-                        foot-toe*(.09*span)-FVector(0,0,.10*span),tip-FVector(0,0,.10*span),!e.rush&&(pose.phase>=1||j!=pose.moving));
+                        foot-toe*(.09*span)-FVector(0,0,.10*span),tip-FVector(0,0,.10*span),
+                        !e.rush&&(pose.phase>=1||j!=pose.moving),samePose);
                     if(measure){
                         if(probe&&j!=pose.moving&&pose.phase<1)hostile.sample(pose.contact[j],tip,dt);
                         pose.contact[j]=tip;
@@ -1476,7 +1540,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }else{
             const float castPose=caster?draw-strike:0.f;
             const auto pivot=FVector(0,0,.64*size);
-            const auto rotation=FRotator(pitch+6*castPose,facing-14*castPose,2*sway+8*castPose+hitRoll);
+            const auto rotation=FRotator(pitch+6*castPose,facing-14*castPose,2*sway+8*castPose+bend.Roll);
             const float hover=caster&&e.type!=8?.21f*draw+.05f*sway:0;
             const auto origin=p+FVector(0,0,lift+hover)+pivot-rotation.RotateVector(pivot);
             if(e.type==11||e.type==17||e.type==20)
@@ -1662,6 +1726,33 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
              f.kind==BoneBurst||f.kind==PetEnd||f.kind==PetStrike||f.kind==FrostBreak||f.kind==EmberPulse||f.kind==Detonate||
              f.kind==SteamBurst||f.kind==StarPrison||f.kind==SoulFire);
         TGuardValue<float> sourceEffects(effects,allyEffect?effects*viewPrefs.allyGain():effects);
+        if(sillage::contact::impact(f)){
+            // A dead victim leaves its mark in place until expiry. A new
+            // occupant of the ID with no contact cannot inherit that mark.
+            if(const auto* actor=tracks.Find(sillage::contact::victim(f));actor&&actor->response.rank<0){
+                streaks.RemoveAtSwap(i,1,EAllowShrinking::No);continue;
+            }
+            if(effects<=0||(allyEffect&&!viewPrefs.allyFX))continue;
+            // Only damage events have a victim. Start the tapered mark at
+            // the recorded point, even if the victim has since moved or died.
+            const bool secondary=allyEffect||sillage::contact::secondary(f);
+            const bool critical=f.kind==Critical;
+            const float reach=(secondary?.48f:foregroundWarning?.66f:critical?.86f:.78f)*(1-x*x);
+            const float width=(secondary?.057f:.098f)*y;
+            const float gain=(secondary?.78f*effects:.60f+.72f*effects)*y;
+            const auto tint=(critical?gold:silk)*gain;
+            const auto origin=pt(f.p,foregroundWarning?1.04f:1.34f);
+            const float heading=FMath::Atan2(f.c.y,f.c.x);
+            const int rays=critical&&!secondary?2:1;
+            for(int j=0;j<rays;++j){
+                const float angle=heading+(rays==1?0.f:j?.34f:-.34f);
+                const auto tip=origin+radial(angle,reach*.5f);
+                const auto turn=spin(FMath::RadiansToDegrees(angle));
+                if(!secondary)Show(Needle,tip,FVector(reach*.54,width*1.6,1),ash*y,black,turn);
+                Show(Needle,tip+FVector(0,0,.018),FVector(reach*.5,width,1),tint,black,turn);
+            }
+            continue;
+        }
         if(f.kind==SteamBurst||f.kind==StarPrison||f.kind==SoulFire){
             if(fusions<=0||(pt(f.p)-pt(r.p)).SizeSquared()>729)continue;
             --fusions;
@@ -1697,8 +1788,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             }
             for(int j=0;j<4+12*effects;++j)
             {
-                const bool contact=f.kind==Critical||f.kind==Impact;
-            float a=contact?FMath::Atan2(f.c.y,f.c.x)+(j-1.5f)*.54f:j*2.4f+piece.number;
+                const float a=j*2.4f+piece.number;
                 const float d=radius*(.25f+.115f*(j%7));
                 auto gem=j%3?light:silk*gain;
                 if(source==1)
@@ -1724,8 +1814,13 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
         if(f.kind==Fire)
         {
-            float s=f.c.x*(.8f+.2f*x);
-            Show(Slash,pt(f.p,.93f),FVector(s,s*(f.c.y/1.23f),1),gold*y*(.38f+effects),black,spin(deg(f.b)+54*x-27));
+            // The departure is a sweep, including on a miss. Keep the
+            // long arcs low and dimmer than the confirmation on the body.
+            const bool longArc=f.value==4||f.value==7;
+            const float s=f.c.x*(.8f+.2f*x);
+            const float gain=longArc?.16f+.49f*effects:.38f+effects;
+            const float sweep=viewPrefs.reducedMotion?0.f:54*x-27;
+            Show(Slash,pt(f.p,longArc?.24f:.93f),FVector(s,s*(f.c.y/1.23f),1),gold*y*gain,black,spin(deg(f.b)+sweep));
             continue;
         }
         if(f.kind==Chain || f.kind==Dash)
@@ -1736,18 +1831,11 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
         float range=f.kind==Major?5.f:f.kind==Kill?1.35f:f.kind==Pulse?f.value:f.kind==Level?3:.7f;
         if(f.kind==Pulse)Show(Edge,pt(f.p,.13f),range,col*y);
-        else if(f.kind!=Impact)Show(Ring,pt(f.p,.44f),range*(1-y*y),col*y);
-        if(f.kind==Critical && effects>.19f)
-        {
-            for(int ray=0;ray<2;++ray)
-                Show(Needle,pt(f.p,1.26f),FVector((ray?.5:.78)*y,.08*y,1),gold*1.8f,black,spin(17+ray*90));
-        }
+        else Show(Ring,pt(f.p,.44f),range*(1-y*y),col*y);
         int n=(f.kind==Major?33:f.kind==Kill?9:4)*effects;
-        const bool contact=f.kind==Critical||f.kind==Impact;
-        const float heading=contact?FMath::Atan2(f.c.y,f.c.x):0.f;
         for(int j=0;j<n;++j)
         {
-            float a=contact?heading+(j-.5f*(n-1))*.54f:j*2.4f+piece.number;
+            const float a=j*2.4f+piece.number;
             auto place=pt(f.p,.48f+x-x*x)+radial(a,range*(1-y*y)*(.5f+.24f*(j%5)));
             Show(Needle,place,FVector((.12+range*.12)*y,.055*y,1),j%2?col:silk,black,spin(FMath::RadiansToDegrees(a)));
         }

@@ -877,13 +877,16 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
 }
 
 // Keep the most audible source per family each frame, independent of array order.
-void FWindStage::cueAt(int id,FVector at,float radius,float pitch,float loudness){
+void FWindStage::cueAt(int id,FVector at,float radius,float pitch,float loudness,bool personal){
     if(!audible)return;
     const auto d=at-listener;
     const float gain=loudness*(1-FMath::SmoothStep(1.f,radius,float(d.Size())));
     if(gain<.035f)return;
-    Sound next{id,pitch,gain,FMath::Clamp(float(d.Y/radius),-.68f,.68f)};
-    for(auto& sound:sounds)if(sound.id==id){if(gain>sound.gain)sound=next;return;}
+    Sound next{id,pitch,gain,FMath::Clamp(float(d.Y/radius),-.68f,.68f),personal};
+    for(auto& sound:sounds)if(sound.id==id){
+        if(personal!=sound.personal?personal:gain>sound.gain)sound=next;
+        return;
+    }
     sounds.Add(next);
 }
 

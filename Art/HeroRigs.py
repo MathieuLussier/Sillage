@@ -14,6 +14,7 @@ from functools import wraps
 ART=Path(__file__).resolve().parent
 sys.path.insert(0,str(ART))
 from HeroActions import animate, check_poses
+import HeroFinish
 OUT=ART.parent/'Local'/'A16'/'HeroAudit'
 OUT.mkdir(parents=True,exist_ok=True)
 forge={'__file__':str(ART/'Forge.py'),'__name__':'ForgeHero'}
@@ -295,6 +296,7 @@ def assemble(index,origin,truth,study):
         obj=model.ob
         for source in list(obj.users_collection):source.objects.unlink(obj)
         collection.objects.link(obj)
+        HeroFinish.apply(index,part,obj.data,meta,model.tri,forge['material'])
         skin(index,part,obj,rig)
         objects.append(obj)
     bpy.context.view_layer.update()

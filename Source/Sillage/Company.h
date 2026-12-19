@@ -1,5 +1,6 @@
 #pragma once
 #include "FlightUI.h"
+#include "ContactResponse.h"
 
 struct FWire;
 struct FCompanyNet
@@ -17,6 +18,7 @@ struct FCompanyNet
     uint32 Repairs()const;
 
     flight::Run view;
+    sillage::contact::GuestContacts contacts;
     const flight::Run& Confirmed()const;
     FGuid match;
     FString error;

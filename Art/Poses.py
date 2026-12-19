@@ -90,11 +90,13 @@ def articulated():
                   if any(ob.vertex_groups[g.group].name.startswith(names) and g.weight>.5 for g in v.groups)}
             return [tuple(f.vertices) for f in ob.data.polygons if all(v in vids for v in f.vertices)]
         body,left,right,sword,guard=objects
-        face=region(body,('head','chest'))
+        torso=[tuple(f.vertices) for f in body.data.polygons]
         cloak=region(body,('cape1','cape2'))
         tools=[region(o,('weapon',)) for o in (sword,guard)]
+        upper=[region(o,('upper_arm.'+s,'clavicle.'+s)) for o,s in ((sword,'R'),(guard,'L'))]
         boots=[region(o,('foot','shin')) for o in (left,right)]
-        assert face and cloak and all(tools) and all(boots)
+        legs=[[tuple(f.vertices) for f in o.data.polygons] for o in (left,right)]
+        assert torso and cloak and all(upper) and all(tools) and all(boots)
         overlaps=[]
         count=0
         for key,action in actions.items():
@@ -102,13 +104,26 @@ def articulated():
             for frame in range(1,LENGTHS[key]+2):
                 bpy.context.scene.frame_set(frame)
                 deps=bpy.context.evaluated_depsgraph_get()
+                verts={o:[v.co.copy() for v in o.evaluated_get(deps).data.vertices] for o in objects}
                 def tree(obj,polys):
-                    verts=[v.co.copy() for v in obj.evaluated_get(deps).data.vertices]
-                    return BVHTree.FromPolygons(verts,polys,all_triangles=True)
-                crown=tree(body,face)
+                    return BVHTree.FromPolygons(verts[obj],polys,all_triangles=True)
+                obstacles=[tree(body,torso),tree(left,legs[0]),tree(right,legs[1])]
                 hem=tree(body,cloak)
+                weapons=[tree(sword,tools[0]),tree(guard,tools[1])]
+                if i==5 and weapons[0].overlap(weapons[1]):
+                    overlaps.append((key,frame,'axes'))
+                if i in (1,6) and key in ('death','rise') and weapons[0].overlap(tree(sword,upper[0])):
+                    overlaps.append((key,frame,'upper_arm.R'))
+                if i in (5,6) and key=='attack':
+                    # Follow both shafts through the hand-off, including the
+                    # opposite pauldron when the arms cross in projection.
+                    for part,faces,arm in zip((sword,guard),upper,'RL'):
+                        shoulder=tree(part,faces)
+                        for weapon,side in zip(weapons,'RL'):
+                            if weapon.overlap(shoulder):
+                                overlaps.append((key,frame,f'weapon.{side} vs upper_arm.{arm}'))
                 for side in range(2):
-                    if crown.overlap(tree((sword,guard)[side],tools[side])):
+                    if any(ob.overlap(weapons[side]) for ob in obstacles):
                         overlaps.append((key,frame,('weapon.R','weapon.L')[side]))
                     if hem.overlap(tree((left,right)[side],boots[side])):
                         overlaps.append((key,frame,('shin.L','shin.R')[side]))

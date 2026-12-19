@@ -60,10 +60,9 @@
         if(wideFen(r.act)&&e.type==6&&e.phase){
             // Tattered saffron cowl, iron face and a suspended coal which
             // rises before the slow missile leaves the lantern.
-            auto& gait=tracks.FindOrAdd(e.uid);
+            auto& gait=pose;
             const float yaw=deg(e.dir);
             gait.advance(pt(e.p),yaw,dt,.52f,.18f,false);
-            gait.species=e.type;
             const float pull=FMath::Clamp(1-e.clock/.59f,0.f,1.f);
             FMovingCast::FInput special;
             special.prepare=pull;
@@ -71,13 +70,13 @@
                 gait.release=1;if(sillage::probe::active)sillage::probe::Gesture(sillage::probe::Foe(e.uid),4);
             }
             gait.action=e.action;gait.release=FMath::Max(0.f,gait.release-2.5f*dt);
-            special.attack=gait.release;special.hit=e.flash>0?.6f:0;
+            special.attack=gait.release;special.bend=bendAt(yaw,pull,gait.release);
             if(castRig->Draw(FMovingCast::Iron,sillage::probe::Foe(e.uid),pt(e.p),yaw,1,tint,bias,special)){
                 if(pull>0)Show(Arc,pt(e.p,.154f),.67,red,black,spin(135*e.age));
                 continue;
             }
             const float h=1.14f+.055f*sway+.15f*pull;
-            const auto cowl=spin(yaw);
+            const auto cowl=spin(yaw)+special.bend;
             const auto chest=p+FVector(0,0,h-.42);
             Show(Bolt,chest,FVector(.39,.41,.81),ink(0x41203c)*tint,bias,cowl);
             Show(Bolt,chest+FVector(0,0,.36),FVector(.39,.56,.29),ink(0xcb6929)*tint,bias,cowl);
@@ -87,7 +86,7 @@
             Show(Bolt,pole,FVector(.065,.066,.89),ink(0x8f4b36),bias);
             Show(Bolt,pole+FVector(0,0,.76),FVector(.16,.16,.28)*(1+pull*.68),pull>.7f?red:gold);
             for(int foot=0;foot<2;++foot)
-                Show(Bolt,gait.ground[foot]+FVector(0,0,.14),FVector(.27,.17,.21),ink(0x39293b),bias,cowl);
+                Show(Bolt,gait.ground[foot]+FVector(0,0,.14),FVector(.27,.17,.21),ink(0x39293b),bias,spin(yaw));
             if(pull>0)Show(Arc,pt(e.p,.154f),.67,red,black,spin(135*e.age));
             continue;
         }
@@ -112,26 +111,28 @@
             }
         }
         if(e.breed>=1&&e.breed<=8){
-            auto& gait=tracks.FindOrAdd(e.uid);
+            auto& gait=pose;
             float bearing=deg(e.dir);
             const bool winding=e.warn>0,surging=!winding&&e.rush>0;
             if(gait.planted&&!winding&&!surging)
                 bearing=gait.yaw+FMath::FindDeltaAngleDegrees(gait.yaw,bearing)*FMath::Min(1.f,dt*21);
             gait.advance(pt(e.p),bearing,dt,e.breed==4?.77f:.44f,e.r*.6f,surging);
-            gait.species=e.type;
             if(winding&&!gait.warning)cueAt(52+e.breed,pt(e.p),18);
             gait.warning=winding;
             if(gait.action>=0&&gait.action<e.action){gait.release=1;if(sillage::probe::active)sillage::probe::Gesture(sillage::probe::Foe(e.uid),4);}
             gait.action=e.action;
             gait.release=FMath::Max(0.f,gait.release-2.25f*dt);
-            gait.recoil=FMath::Max(0.f,gait.recoil-dt*4);
             const float lash=gait.release*gait.release;
             const float stride=(gait.moving?-1.f:1.f)*FMath::Sin(gait.phase*UE_PI)*gait.weight;
             const float braceUp=winding?1-.56f*FMath::Clamp(e.warn,0.f,1.f):0;
             const float tremor=FMath::Sin(e.age*4.35f+e.uid);
             const FRotator gaze=spin(bearing);
+            const auto flex=bendAt(bearing,braceUp,gait.release);
+            const auto lean=(gaze+flex).RotateVector(FVector::UpVector)-FVector::UpVector;
             const auto local=[&](double x,double y,double z){
-                return pt(e.p)+gaze.RotateVector(FVector(x,y,z));
+                // Upper body only. The gait's ground points and the charge
+                // footprint use the unmodified bearing.
+                return pt(e.p)+gaze.RotateVector(FVector(x,y,z))+lean*FMath::Max(0.,z-e.r*.72);
             };
             const auto joint=[&](FVector a,FVector b,double width,C colour){
                 const auto length=b-a;
@@ -181,7 +182,8 @@
                 }
             }
             FMovingCast::FInput breedPose;
-            breedPose.attack=gait.release;breedPose.prepare=braceUp;breedPose.hit=gait.recoil;
+            breedPose.attack=gait.release;breedPose.prepare=braceUp;
+            breedPose.bend=flex;
             breedPose.spell=e.breed==5||e.breed==6;
             const float vault=e.breed==7&&surging?FMath::Min(1.55f,38.f*(1-gait.release)*e.rush*.41f):0.f;
             breedPose.flying=surging;
@@ -263,6 +265,7 @@
                     const float flightTime=winding&&bug%2?FMath::Clamp(1-e.warn/.94f,0.f,1.f):0.f;
                     const auto back=p+(pt(goal)-p)*flightTime+radial(az,width)+FVector(0,0,.85+.42*FMath::Sin(az+e.age));
                     breedPose.cycle=(az+e.age*39)/UE_TWO_PI;
+                    breedPose.bend=bendAt(az*57.3f,braceUp,gait.release);
                     const uint64 bugKey=bug?0x500000000ull+(uint64(e.uid)<<3)+bug:sillage::probe::Foe(e.uid);
                     if(castRig->Draw(FMovingCast::Breed+2,bugKey,back,az*57.3f,1,tint,bias,breedPose)){
                         if(winding)Show(Bolt,back+FVector(0,0,.12),.1,danger);

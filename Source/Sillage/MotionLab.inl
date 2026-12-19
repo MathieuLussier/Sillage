@@ -3,12 +3,16 @@
 bool motionStudy=false,motionPerf=false,motionTrace=false,motionProfile=false;
 bool motionTiming=false,motionCapture=false;
 bool motionBatch=false;
+bool motionHeroes=false;
+bool motionContactTrial=false;
 int motionCase=0,motionCrowd=0,motionQuality=2,motionMask=0,motionPlace=0;
 int motionKills=0,motionFires=0,motionHits=0,motionCues=0;
+int motionStackedHits=0,motionContacts=0,motionWrongHits=0;
 double motionPrevious=0;
 sillage::motion::Scene motionScene;
 sillage::probe::Study motionProbe;
 TMap<int,int> motionActions;
+TSet<int> motionMuted;
 TArray<double> motionWall,motionStage,motionGame,motionRender,motionRhi,motionGpu,motionDraw,motionMemory;
 
 void RefreshMotionRoster(){
@@ -26,6 +30,8 @@ void OpenMotionStudy(){
     const auto* cmd=FCommandLine::Get();
     motionPerf=motionStudy&&FParse::Param(cmd,TEXT("MotionPerf"));
     motionBatch=motionStudy&&!motionPerf&&FParse::Param(cmd,TEXT("MotionAll"));
+    motionHeroes=motionBatch&&FParse::Param(cmd,TEXT("MotionHeroes"));
+    motionContactTrial=motionStudy&&!motionPerf&&!motionBatch&&FParse::Param(cmd,TEXT("MotionContacts"));
     motionTiming=motionPerf||(actReel&&FParse::Param(cmd,TEXT("MeasureRun")));
     motionTrace=(motionStudy&&!motionPerf)||(peerTest&&FParse::Param(cmd,TEXT("MotionTrace")));
     if(motionTrace)motionProbe.events.Reserve(1024);
@@ -55,6 +61,7 @@ void OpenMotionStudy(){
 }
 void BeginMotionTrace(float dt){
     sillage::probe::active=&motionProbe;
+    motionProbe.bends.Reset();
     motionProbe.team=peerTest!=0;
     motionProbe.frame=frame;motionProbe.dt=dt;motionProbe.section=sillage::motion::Live;
     motionProbe.tick=Current().seconds*60+Current().tick;
@@ -127,6 +134,11 @@ void FinishMotionStudy(){
         auto stats=[&](const TCHAR* metric,TArray<double>& values){
             const int n=values.Num();
             if(!n){Log(FString::Printf(TEXT("PERF metric=%s n=0 unavailable"),metric));return;}
+            if(motionPerf){
+                FString sequence;
+                for(const double value:values)sequence+=FString::Printf(TEXT(" %.4f"),value);
+                Log(FString::Printf(TEXT("SAMPLES %s%s"),metric,*sequence));
+            }
             values.Sort();
             Log(FString::Printf(TEXT("PERF metric=%s n=%d p50=%.4f p95=%.4f max=%.4f"),
                 metric,n,values[n/2],values[n*95/100],values.Last()));
@@ -159,7 +171,13 @@ void FinishMotionStudy(){
         study.events.Num(),study.overflow,study.invalid,motionFires,motionHits,motionKills,motionCues));
     if(motionStudy){
         Check(!study.invalid&&!study.overflow,TEXT("Motion trace integrity"));
-        if(motionScene.combat)Check(motionFires&&motionHits&&motionCues&&r.casts&&r.skill.uses,TEXT("Motion combat events"));
+        if(motionScene.combat){
+            Check(motionFires&&motionHits&&motionCues&&r.casts&&r.skill.uses,TEXT("Motion combat events"));
+            if(motionStackedHits)Log(FString::Printf(TEXT("MOTION stacked contacts=%d"),motionStackedHits));
+            Check(!motionStackedHits,TEXT("One active contact per victim"));
+            Check(motionContacts>0,TEXT("Motion damage cues present"));
+            Check(!motionWrongHits,TEXT("Contact origin, axis, target and lifetime"));
+        }
     }
 }
 void MotionCamera(FMinimalViewInfo& v)const{
@@ -206,7 +224,7 @@ void MotionBoundary(){
     ui.time=.4f;
     Stage.time=Stage.rumble=0;
     Stage.solo={};for(auto& a:Stage.party)a={};
-    Stage.tracks.Reset();Stage.streaks.Reset();Stage.wetPrints.Reset();Stage.marker=0;
+    Stage.ResetEffects();Stage.wetPrints.Reset();Stage.marker=0;
     if(Stage.castRig)Stage.castRig->tracks.Reset();
     for(auto& item:Stage.bankLife)item.startled=-1;
     Stage.hostile={};Stage.allied={};
@@ -215,8 +233,9 @@ void MotionBoundary(){
     for(auto& t:Music.Cool)t=0;
     motionProbe={};motionActions.Reset();
     motionFires=motionHits=motionKills=motionCues=0;
-    Log(FString::Printf(TEXT("MOTION case=%d seed=603711 quality=%d crowd=0 legacy=%d profile=mixed combat=0 capture=12"),
-        motionCase,motionQuality,int(FParse::Param(FCommandLine::Get(),TEXT("LegacyMotion")))));
+    Log(FString::Printf(TEXT("MOTION case=%d seed=603711 quality=%d crowd=0 legacy=%d profile=mixed combat=%d capture=12"),
+        motionCase,motionQuality,int(FParse::Param(FCommandLine::Get(),TEXT("LegacyMotion"))),
+        int(motionCase<9&&FParse::Param(FCommandLine::Get(),TEXT("MotionCombat")))));
 }
 void MotionSheet(int k){
     // Six pairs, gameplay and side camera, captured without changing dt.
@@ -228,16 +247,153 @@ void MotionSheet(int k){
         break;
     }
 }
+// -MotionStudy -MotionContacts: two seats, opposite impulses, one reused UID.
+// Run through Burst and Frame, including the real bounded effect queue.
+void ContactTrialInput(int k){
+    using namespace flight;
+    auto& c=ui.lobby;
+    c.playing=true;c.mask=3;c.seat=0;
+    r.p=motionScene.centre;
+    for(int i=0;i<2;++i){
+        c.party[i].pose=sail::Avatar::read(r,0,0);
+        c.party[i].pose.p.y+=i?4.f:-4.f;
+    }
+    auto& e=r.enemies[0];
+    sillage::motion::Unit(e,10,1);
+    e.p={r.p.x,r.p.y+2};e.clock=2;e.age=5;
+    r.nEnemies=1;r.nFx=0;
+    if(!k){
+        r.fx[r.nFx++]={Impact,e.p,{0,1},{0,1},25};
+        r.fx[0].owner=0;
+        // Burst is also used by tests without a world, meshes or a cast.
+        auto bare=MakeUnique<FWindStage>();
+        bare->BeginEffects(ui,r);
+        bare->Burst(r.fx[0]);
+        bare->Burst({Kill,e.p,{1,0},{1,deathMark(1,0)},e.r});
+        Check(bare->streaks.Num()==2&&bare->streaks.Last().model==-1&&
+            bare->streaks.Last().facing==180,TEXT("Contact without scene or previous facing"));
+    }
+    if(k==212||k==232||k==252){
+        // Two steps before a single Frame: lethal hit on a removed victim,
+        // reset of age, or the same victim viewed from the other seat.
+        c.seat=k==252?1:0;
+        if(k==212)r.nEnemies=0;
+        Fx old(Critical,e.p,{0,1},{0,1},25);
+        old.owner=0;
+        r.nFx=1;r.fx[0]=old;
+        Stage.BeginEffects(ui,r);
+        Stage.Burst(old);
+        r.nEnemies=1;
+        if(k==232)e.age=0;
+        r.fx[0]={Impact,e.p,{1,1},{0,-1},25};
+        r.fx[0].owner=1;
+        r.fx[0].family=MinionHit;
+    }
+    // Guest catch-up: A was drawn with two critical marks. The next visible
+    // state C has the same ages and breeds, but a break was observed for UID 1.
+    if(k>=270&&k<295){
+        c.host=false;
+        const int t=(k-270)%20;
+        r.nEnemies=2;r.enemies[1]=e;
+        r.enemies[1].uid=257;r.enemies[1].p.y-=4;
+        if(t>=2)Swap(r.enemies[0],r.enemies[1]);
+        if(!t||k==272)for(int i=0;i<2;++i){
+            const auto& victim=r.enemies[i];
+            auto& f=r.fx[r.nFx++];
+            f={t?Impact:Critical,victim.p,{t?1.f:0.f,float(victim.uid)},{0,t?-1.f:1.f},25};
+            f.owner=t?1:0;f.family=t?MinionHit:PhysicalHit;
+        }
+    }
+    if(k<32||k>=192)return;
+    const int test=(k-32)/20,t=(k-32)%20;
+    if(t>=2){
+        if(test==0||test==2)e.age=0;
+        if(test==1||test==3)e.breed=3;
+        if(test==4)e.type=2;
+        if(test==5&&t==2)r.nEnemies=0;
+    }
+    auto strike=[&](bool ally){
+        Fx f(ally?Impact:Critical,e.p,{ally?1.f:0.f,1},{0,ally?-1.f:1.f},25);
+        f.owner=ally?1:0;f.family=ally?MinionHit:PhysicalHit;
+        r.fx[r.nFx++]=f;
+    };
+    const int cap=motionQuality==0?66:motionQuality==1?122:190;
+    auto saturate=[&](){
+        // Higher rank than Impact. Keep the filler outside the camera.
+        for(int i=0;i<cap;++i)r.fx[r.nFx++]={Heal,{300,300}};
+    };
+    if(test==6&&!t)saturate();
+    if(!t)strike(false);
+    if(test==7&&t==1)saturate();
+    if((t==2&&test>=2&&test!=5)||(test==5&&t==3)||(test>=6&&t==9))strike(true);
+}
+void CheckContactTrial(int k){
+    if(k==272||k==273||k==292||k==293){
+        const bool quiet=k>=292;
+        const auto* target=Stage.tracks.Find(1);
+        const auto* neighbor=Stage.tracks.Find(257);
+        const float age=(1+k%2)*flight::Dt;
+        int targetMarks=0,neighborMarks=0;
+        for(const auto& w:Stage.streaks){
+            const int uid=sillage::contact::victim(w.fx);
+            if(uid==257&&w.fx.c.y==1)++neighborMarks;
+            if(uid==1&&w.fx.c.y==-1)++targetMarks;
+        }
+        Check(Stage.streaks.Num()==(quiet?1:2)&&neighborMarks==1&&targetMarks==int(!quiet)&&
+            neighbor&&neighbor->response.axis.y==1&&motionProbe.bends.Contains(257)&&
+            FMath::IsNearlyEqual(neighbor->response.age,age+2*flight::Dt)&&
+            target&&motionProbe.bends.Contains(1)==!quiet&&
+            (quiet?target->response.rank<0:target->response.axis.y==-1&&target->response.age==age),
+            *FString::Printf(TEXT("Contact guest prior draw %d"),k));
+    }
+    if(k==212||k==232||k==252){
+        const auto* pose=Stage.tracks.Find(1);
+        Check(pose&&pose->response.uid==1&&pose->response.axis.y==-1&&
+            pose->response.age==flight::Dt&&motionProbe.bends.Contains(1)&&
+            Stage.streaks.Num()==1&&Stage.streaks[0].fx.c.y==-1,
+            *FString::Printf(TEXT("Contact two steps before frame %d"),k));
+    }
+    if(!k){
+        const auto* first=Stage.tracks.Find(1);
+        Check(first&&first->response.uid==1&&motionProbe.bends.Contains(1)&&Stage.streaks.Num()==1,
+            TEXT("Contact trial first frame"));
+    }
+    if(k<32||k>=192)return;
+    const int test=(k-32)/20,t=(k-32)%20;
+    if(t!=0&&t!=2&&!(t==1&&test==7)&&!(t==3&&test==5)&&!(test>=6&&(t==8||t==9)))return;
+    const auto* pose=Stage.tracks.Find(1);
+    int marks=0;
+    float axis=0;
+    for(const auto& w:Stage.streaks)if(sillage::contact::victim(w.fx)==1){++marks;axis=w.fx.c.y;}
+    const auto body=pose?pose->response:sillage::contact::Response{};
+    const bool full=test==6||(test==7&&t>=1);
+    const bool gone=test==5&&t==2;
+    const bool quiet=(test<2&&t==2)||gone||(test>=6&&t==8);
+    const bool ally=(test>=2&&test<=5&&t>=2&&!gone)||(test>=6&&t==9);
+    const float expected=ally?-1.f:1.f;
+    const bool active=pose&&body.uid==1&&body.strength>0&&body.axis.y==expected&&
+        FMath::IsNearlyEqual(body.age,(ally?1:t+1)*flight::Dt);
+    const int cap=motionQuality==0?66:motionQuality==1?122:190;
+    Log(FString::Printf(TEXT("CONTACT k=%d test=%d t=%d queue=%d marks=%d axis=%.0f body=%d y=%.0f age=%.5f strength=%.3f"),
+        k,test,t,Stage.streaks.Num(),marks,axis,body.uid,body.axis.y,body.age,body.strength));
+    const bool cue=(full||quiet)&&!gone?marks==0:marks==1&&axis==expected;
+    Check(cue&&(quiet?!body.uid&&body.rank<0:active)&&motionProbe.bends.Contains(1)==!quiet&&
+        (!gone||!pose)&&(!full||Stage.streaks.Num()==cap),
+        *FString::Printf(TEXT("Contact trial %d at %d"),test,t));
+}
 void MotionFrame(){
     namespace m=sillage::motion;
     const int elapsed=frame-24;
     if(elapsed<0)return;
     const int k=motionBatch?elapsed%(m::Duration+1):elapsed;
     if(motionBatch)motionCase=elapsed/(m::Duration+1);
-    if(motionBatch&&motionCase>=m::Count)return;
+    const int batchCount=motionHeroes?9:int(m::Count);
+    if(motionBatch&&motionCase>=batchCount)return;
     if(k==0){
         const bool combat=!motionPerf&&motionCase<9&&FParse::Param(FCommandLine::Get(),TEXT("MotionCombat"));
         motionScene.Begin(r,motionCase,combat,motionCrowd);
+        motionStackedHits=motionContacts=motionWrongHits=0;
+        motionMuted.Reset();
         if(motionCase==m::Lamp){
             // The first island may have both lantern positions on roads.
             // Use the same eligibility checks as MarchLife.
@@ -282,13 +438,14 @@ void MotionFrame(){
         if(motionBatch){
             FinishMotionStudy();
             Log(FString::Printf(TEXT("BATCH end=%d failed=%d"),motionCase,Ensures));
-            if(motionCase+1<m::Count)return;
+            if(motionCase+1<batchCount)return;
             motionTrace=false;
         }
         StopQA();return;
     }
     if(motionTrace)BeginMotionTrace(flight::Dt);
     motionProbe.section=motionScene.Tick(r,k);
+    if(motionContactTrial)ContactTrialInput(k);
     // Put one ambient actor on clear ground in this isolated scene. The
     // production living-bank code still drives its jump, flight and fade.
     if(motionCase>=m::Bird&&motionCase<=m::Glow){
@@ -307,12 +464,65 @@ void MotionFrame(){
     }
     if(motionPerf&&motionCrowd>1)MotionCompany(k);
     if(motionTrace)ObserveMotion(r,true);
+    if(motionContactTrial&&k>=270&&k<295){
+        sillage::contact::GuestContacts guest;
+        guest.hasReplacements=guest.replaced[1]=k==272||k==292;
+        BeginPartyEffects(r,r.nFx!=0,guest);
+    }else Stage.BeginEffects(ui,r);
     for(int j=0;j<r.nFx;++j){Stage.Burst(r.fx[j]);Music.Effect(r.fx[j],r);}
+    // Check admission before Frame advances the clock. A weaker repeat on
+    // step nine must not prolong a response that expires during this draw.
+    TMap<int,const flight::Enemy*> living;
+    if(motionScene.combat){
+        for(int i=0;i<r.nEnemies;++i){
+            const auto& e=r.enemies[i];
+            if(e.hp>0)living.Add(e.uid,&e);
+        }
+        for(int j=0;j<r.nFx;++j){
+            const int uid=sillage::contact::victim(r.fx[j]);
+            if(!uid||!living.Contains(uid))continue;
+            const auto* target=Stage.tracks.Find(uid);
+            if(!target||target->response.rank<0)++motionWrongHits;
+        }
+    }
     if(motionCapture&&k%2==0)Shot(*FString::Printf(TEXT("motion%04d"),k/2));
     if(motionBatch)MotionSheet(k);
     const double begin=motionPerf?FPlatformTime::Seconds():0;
     Stage.Frame(ui,r,d.Options,flight::Dt,16.f/9.f,InFlight);
+    if(motionContactTrial)CheckContactTrial(k);
+    if(motionScene.combat){
+        TSet<int,DefaultKeyFuncs<int>,TInlineSetAllocator<16>> victims;
+        for(const auto& wave:Stage.streaks){
+            const auto& f=wave.fx;
+            const int uid=sillage::contact::victim(f);
+            if(!uid)continue;
+            ++motionContacts;
+            if(victims.Contains(uid))++motionStackedHits;
+            victims.Add(uid);
+            if(wave.t>=sillage::contact::Duration)++motionWrongHits;
+            if(wave.t==flight::Dt){
+                motionMuted.Remove(uid);
+                // New marks must have a damage event in this exact step.
+                bool found=false;
+                for(int j=0;j<r.nFx&&!found;++j){
+                    const auto& hit=r.fx[j];
+                    found=sillage::contact::victim(hit)==uid&&hit.kind==f.kind&&hit.owner==f.owner&&
+                        hit.p.x==f.p.x&&hit.p.y==f.p.y&&hit.c.x==f.c.x&&hit.c.y==f.c.y;
+                }
+                if(!found)++motionWrongHits;
+            }
+            const auto* enemy=living.FindRef(uid);
+            if(!enemy)continue; // The last mark may outlive its victim.
+            if(enemy->warn>0||enemy->rush>0)motionMuted.Add(uid);
+            const auto* target=Stage.tracks.Find(uid);
+            const bool expected=!motionMuted.Contains(uid);
+            if(!target||motionProbe.bends.Contains(uid)!=expected){++motionWrongHits;continue;}
+            const auto& body=target->response;
+            if(expected?(body.uid!=uid||body.axis.x!=f.c.x||body.axis.y!=f.c.y||
+                body.strength<=0||body.age!=wave.t):body.uid!=0)++motionWrongHits;
+        }
+    }
     if(motionPerf&&k>=60)SampleMotionStats(begin);
-    for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan);
+    for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan,cue.personal);
     Music.Step(r,d.Options,InFlight,false,flight::Dt,false);
 }

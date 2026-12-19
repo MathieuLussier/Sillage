@@ -1,4 +1,4 @@
-param([string]$Root='Livraison\ActI-Alpha18.1\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
+param([string]$Root='Livraison\ActI-Alpha19\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
@@ -18,7 +18,7 @@ if($MotionTrace){
     if($Mode -notin '2','3','4','Effects'){throw 'MotionTrace requires 2, 3, 4 or Effects'}
     $link=if($SimLag){'Lag'}else{'Direct'}
     $video=if($Render -or $Mode -eq 'Effects'){'Render'}else{'Headless'}
-    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A181/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
+    $motionFolder=(New-Item -ItemType Directory -Force -Path "Local/A19/Coop/$(Get-Date -Format yyyyMMdd-HHmmss-fff)-$Mode-$link-$video").FullName
     "Motion archive $motionFolder"
 }
 $start=[DateTime]::UtcNow
@@ -153,6 +153,17 @@ foreach($id in ($processes.Keys|Sort-Object)){
             }
         }
     }
+}
+if($SimLag -and $delay){
+    # Let this test's loopback proxy flush its counters before the next run
+    # reuses DelayRoom.txt and the two redirected files.
+    if(!$delay.WaitForExit(24000)){throw 'Le simulateur de délai ne termine pas'}
+    $delay.WaitForExit()
+    $summary=Get-Content -LiteralPath Local/Delay.log -Tail 1
+    if($delay.ExitCode -or $summary -notmatch '^UDP packets=[1-9]\d* lost=\d+ duplicated=\d+$'){
+        throw 'Aucun trafic de test confirmé par le simulateur'
+    }
+    $summary
 }
 if($failed){throw 'Un test de jeu a échoué'}
 if($MotionTrace){

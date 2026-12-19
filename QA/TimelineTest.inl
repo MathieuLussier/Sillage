@@ -1,5 +1,6 @@
 // Exercise the production playback code without an Unreal renderer or a clock.
 // The test double provides only the platform helpers and fields it reads.
+#include "ContactResponse.h"
 namespace playback_test {
 using uint32=uint32_t;
 namespace FMath {

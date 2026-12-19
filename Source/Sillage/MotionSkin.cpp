@@ -73,6 +73,10 @@ bool FMovingCast::FModel::load(const FString& file){
     FMemoryReader s(contact);
     s<<stride[0]<<stride[1]<<numFeet;
     if(numFeet<0||numFeet>Feet||contact.Num()!=12+28*numFeet)return false;
+    // Some creatures plant their hands. Even with just two supports their
+    // chest must stay out of the reaction, as on four-legged creatures.
+    const int chest=find(TEXT("chest")),head=find(TEXT("head"));
+    bool chestSupports=numFeet>2,headSupports=false;
     for(int i=0;i<numFeet;++i){
         auto& f=feet[i];
         s<<f.bone;s.Serialize(&f.heel,12);s.Serialize(&f.toe,12);
@@ -82,7 +86,12 @@ bool FMovingCast::FModel::load(const FString& file){
             if(joint<0)return false;
             bones[joint].leg=true;joint=bones[joint].parent;
         }
+        for(int pivot=f.bone;pivot>=0;pivot=bones[pivot].parent){
+            chestSupports|=pivot==chest;
+            headSupports|=pivot==head;
+        }
     }
+    reactionHinge=!chestSupports?chest:headSupports?-1:head;
     return true;
 }
 void FMovingCast::Init(AActor* scene,FWindStage* stage){
@@ -324,6 +333,7 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
     if(index==Crow&&input.flying)layer(Walk,idle,1);
     if(input.rise>=0)layer(Rise,input.rise,1.f);
     if(input.death>=0)layer(Death,input.death,1.f);
+    const int hinge=input.bend.IsZero()||input.death>=0||input.rise>=0?-1:model.reactionHinge;
     for(int i=0;i<model.count;++i){
         const auto& bone=model.bones[i];
         auto& value=pose.delta[i];
@@ -333,6 +343,10 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
             local.Blend(a.from[i],a.to[i],a.t);
             if(a.weight>=1)value=local;
             else value.BlendWith(local,a.weight);
+        }
+        if(i==hinge){
+            const FQuat4f q(input.bend.Quaternion());
+            value=FTransform3f(q,bone.pivot-q.RotateVector(bone.pivot))*value;
         }
         if(bone.cloth&&input.death<0){
             const bool tip=bone.parent>=0&&model.bones[bone.parent].cloth;

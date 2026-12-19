@@ -24,7 +24,7 @@ struct FMovingCast {
         FVector3f heel{},toe{};
     };
     struct FModel {
-        int count=0,numFeet=0;
+        int count=0,numFeet=0,reactionHinge=-1;
         float stride[2]{};
         FBone bones[Bones];
         FAction actions[Clips];
@@ -47,6 +47,7 @@ struct FMovingCast {
     };
     struct FInput {
         float prepare=0,attack=0,cast=0,skill=0,dodge=0,hit=0,guard=0,rise=-1,death=-1,cycle=-1;
+        FRotator bend=FRotator::ZeroRotator;
         bool flying=false,reset=false,spell=false,poseOnly=false;
         FLinearColor weapon=FLinearColor::Transparent;
     };

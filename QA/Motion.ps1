@@ -1,11 +1,12 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha18.1\Windows',
+    [string]$Root='Livraison\ActI-Alpha19\Windows',
     [ValidateSet('First','Sample','All','Batch','Perf','Combat')][string]$Mode='First',
     [string[]]$Case=@('H8'),
     [ValidateSet('Game','Profile')][string]$View='Game',
     [ValidateSet('Legacy','Current','Both')][string]$Path='Both',
     [ValidateRange(0,2)][int]$Quality=2,
     [switch]$Capture,[switch]$Editor,[switch]$UHD,
+    [switch]$HeroCombat,
     [ValidateRange(60,7200)][int]$BatchTimeoutSeconds=1200
 )
 # Sequential, isolated fixtures. Video capture is opt-in and mutually
@@ -23,6 +24,10 @@ $models=@(0..8 | ForEach-Object {"H$_"})+@('Legion')+@(0..24 | ForEach-Object {"
     @(0,1,4,5,6,10,12 | ForEach-Object {"Spawn$_"})+
     @('Elite6','Elite7','Fallen14','Fallen12','Fallen5','Crow','Toad','Wings','Moth','Rook')
 if($models.Count -ne 79){throw 'MotionScene.h fixture count mismatch'}
+if($HeroCombat){
+    if($Mode -ne 'Batch'){throw 'Use -HeroCombat with Batch'}
+    $models=$models[0..8]
+}
 $targets=switch($Mode){
     First {'H8','H1','H0','F0','Legion','F4','F20'}
     Sample {$Case}
@@ -46,7 +51,7 @@ if($Editor){
 if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw "Missing executable $exe"}
 $log=Join-Path $folder 'run.log'
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
-$dest=(New-Item -ItemType Directory -Path "Local/A181/Motion/$stamp-$Mode-$View-Q$Quality" -Force).FullName
+$dest=(New-Item -ItemType Directory -Path "Local/A19/Motion/$stamp-$Mode-$View-Q$Quality" -Force).FullName
 "Output $dest"
 function Wait-MotionBatch([System.Diagnostics.Process]$Child,[datetime]$Started){
     # Don't read or lock run.log while Unreal is appending. A CSV appears
@@ -139,6 +144,7 @@ foreach($name in $targets){
         if($pass -eq 'Legacy'){$flags+=' -LegacyMotion'}
         if($Mode -eq 'Perf'){$flags+=" -MotionPerf -MotionCrowd=$crowd"}
         if($Mode -eq 'Batch'){$flags+=' -MotionAll -NoVSync'}
+        if($HeroCombat){$flags+=' -MotionHeroes -MotionCombat'}
         if($Mode -eq 'Combat'){$flags+=' -MotionCombat'}
         if($Capture){$flags+=' -MotionCapture'}
         $base=Join-Path $dest "$name-$pass"
@@ -153,6 +159,7 @@ foreach($name in $targets){
                 $rows | Where-Object {$_ -match '^(FAIL|DONE|BATCH)'}
                 throw "Motion batch failed $base"
             }
+            if($HeroCombat -and @($rows -match '^MOTION case=\d+ .* combat=1 capture=12').Count -ne 9){throw 'Missing hero combat cases'}
             Save-MotionBatch -Lines $rows -Started $start -PassName $pass
             continue
         }

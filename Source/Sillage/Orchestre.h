@@ -1,5 +1,6 @@
 #pragma once
 #include "MotionProbe.h"
+#include "ContactMix.h"
 #include "FlightUI.h"
 #include "ActMusic.h"
 #include "FenAtmosphere.h"
@@ -44,6 +45,8 @@ struct FOrchestre
     TArray<uint8> Samples[FileCount];
     TArray<FVoice> Voices;
     float Cool[FileCount]={}, Weights[4]={1,0,0,0}, Lowpass=0;
+    sillage::mix::Gate OwnerGate[FileCount]{};
+    float FullDelay[FileCount]{};
     float FusionGain=1;
     FActMusic score;
     TArray<uint8> themes[FActMusic::Tracks];
@@ -89,7 +92,7 @@ struct FOrchestre
     static bool Footfall(int id){
         return id==25||(id>=35&&id<=38)||id==46||id==82||id==116;
     }
-    void Fire(int id,float pitch=1,float gain=1,float pan=0)
+    void Fire(int id,float pitch=1,float gain=1,float pan=0,bool personal=false)
     {
         if((!Bus&&!capture)||id<0||id>=FileCount||gain<=0||Files!=FileCount)return;
         // Share the old warning and death budgets across species, but keep
@@ -123,25 +126,33 @@ struct FOrchestre
         if(family>=0&&family<9)gain*=1.47f;
         if(family==9)pitch*=.94f;
         const bool fusion=id>=SteamCue&&id<=SoulCue;
-        if(Cool[id]>0){
+        if(!OwnerGate[id].admits(Cool[id],personal)){
             // A batch of simultaneous hits can arrive farthest first. Keep the
             // nearest sound until mixing starts, then never interrupt its tail.
-            if(common||fusion||id==118||(id>=53&&id<=68))for(auto& v:Voices)if(v.id==id&&v.cursor==0&&v.gain<scalar*gain){
+            if((!OwnerGate[id].personal||personal)&&(common||fusion||id==118||(id>=53&&id<=68)))for(auto& v:Voices)if(v.id==id&&v.cursor==0&&v.gain<scalar*gain){
                 if(actorSample>=0)v.sample=actorSample;
                 else if(family==10)v.sample=Take(family);
                 v.gain=scalar*gain;v.pan=FMath::Clamp(pan,-.7f,.7f);break;
             }
             return;
         }
+        // Replace an unmixed partner in place. Never cut an audible tail.
+        if(personal&&Cool[id]>0)for(auto& v:Voices)if(v.id==id&&v.cursor==0){
+            v.gain=scalar*gain;v.pan=FMath::Clamp(pan,-.7f,.7f);v.pitch=pitch;
+            Cool[id]=FullDelay[id];
+            OwnerGate[id].personal=true;
+            return;
+        }
         if(common){
             int concurrent=0;
             for(const auto& v:Voices)concurrent+=Family(v.id)>=0&&v.id!=4;
-            if(concurrent>=7||(Clatter>1.85f&&family>=9))return;
+            if(!sillage::mix::room(personal,concurrent,Voices.Num(),Clatter,family<9))return;
             gain/=1+(family<9?.22f:.38f)*Clatter;
         }
         // Reserve headroom for danger signals, even in a group of four.
         const bool bed=(id>=35&&id<=42)||id==46||(id>=61&&id<=74)||id==116||id==118;
-        if(Voices.Num()>=(id==44||id==48||id==49?26:Priority(id)?24:bed?13:21))return;
+        if(Voices.Num()>=(id==44||id==48||id==49?26:Priority(id)?24:bed?(personal?16:13):21))return;
+        OwnerGate[id].personal=personal;
         // The fastest runs sound every other landing. All cues still start on
         // actual contacts. Keep room for the warning and frost transients.
         constexpr float delays[]={.178f,.151f,.154f,.158f,2.43f,2.65f,3.61f,3.74f,.104f,.041f,.53f,.224f,.12f,3.05f,.78f,
@@ -160,6 +171,7 @@ struct FOrchestre
             if(common)Clatter+=.18f;
         }
         if(id==118&&actorSample>=0){sample=actorSample;Cool[id]=.45f;}
+        FullDelay[id]=Cool[id];
         if(id>=98&&id<=115)sample=194+id-98;
         if(id==47)sample=Take(15);
         // The same danger IDs and surface contacts keep their priority and
@@ -224,7 +236,10 @@ struct FOrchestre
             if(Alert<=0&&id>=0)Fire(id,1,gain*.34f,dy/15);
             return;
         }
-        if(id>=0)Fire(id,1,gain*(other?.56f:partner?.63f:danger?1.18f:1.f),dy/15);
+        const bool personal=(kind==flight::Fire&&!other)||
+            ((kind==flight::Impact||kind==flight::Critical)&&event.owner<4&&!remote)||
+            ((kind==flight::PowerCast||(kind==flight::PowerWave&&event.c.y<0))&&!partner);
+        if(id>=0)Fire(id,1,gain*(other?.46f:partner?.55f:danger?1.18f:1.f),dy/15,personal);
     }
     // Apply one gain to the complete stereo mix, including ambience and menu sounds.
     static int16 OutputSample(float sample, float gain)

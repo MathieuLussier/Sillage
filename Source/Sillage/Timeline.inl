@@ -3,6 +3,13 @@
 struct Playback {
     using V=flight::V;
     State history[10];
+    // Parallel to history, never serialized. Track observed lives on receipt
+    // even when an interpolation cut or a ring overwrite discards the evidence.
+    struct Lives {
+        uint32 revision=0,newestStartFx=0;
+        struct Start {uint32 revision,firstFx;} start[flight::MaxEnemies]{};
+    } lives[10];
+    uint32 receivedRevision=0,shownRevision=0;
     int head=0,size=0;
     double playAt=0,arrival=0,jitter=0;
     uint32 played=0,blended=0,monsterBlends=0;
@@ -15,19 +22,33 @@ struct Playback {
     State& at(int i){return history[(head+i)%10];}
     void push(const State& s,double now){
         if(!s.playing)return;
+        Lives next;
+        next.revision=++receivedRevision;
         if(size){
-            const auto& tail=at(size-1);
+            const int tailIndex=(head+size-1)%10;
+            const auto& tail=history[tailIndex];
+            // Same-tick updates, roster changes and time gaps may collapse
+            // the ring. Match the actual predecessor before changing size.
+            Slots<flight::MaxEnemies,256> slots;
+            for(int i=0;i<s.run.nEnemies;++i){
+                const auto& e=s.run.enemies[i];
+                const int old=slots.find(i,tail.run.nEnemies,[&](int j){return tail.run.enemies[j].uid;},uint32(e.uid),
+                    [&](int j){return sillage::contact::Life::of(tail.run.enemies[j]).matches(e);});
+                next.start[i]=old<tail.run.nEnemies?lives[tailIndex].start[old]:Lives::Start{next.revision,tail.effectEnd};
+                next.newestStartFx=FMath::Max(next.newestStartFx,next.start[i].firstFx);
+            }
             const double gap=stamp(s)-stamp(tail);
             if(gap>0&&gap<.4)jitter+=.08*(FMath::Min(.15,FMath::Abs(now-arrival-gap))-jitter);
             if(s.run.route.choosing||s.run.route.ending||tail.run.route.choosing||(!s.run.act.active&&(s.run.reward||s.round!=tail.round||tail.run.reward))||s.run.wave!=tail.run.wave||s.run.vault.room!=tail.run.vault.room||
                gap<0||gap>.35||now-arrival>.45||s.online!=tail.online)size=0;
             else if(gap==0)--size;
-        }
+        }else for(int i=0;i<s.run.nEnemies;++i)next.start[i]={next.revision,0}; // first state or new epoch
         if(!size){
             playAt=stamp(s)-.075;
             reset=true;
         }
         if(size==10){head=(head+1)%10;--size;}
+        lives[(head+size)%10]=next;
         at(size++)=s;arrival=now;
     }
     static float length2(V v){return v.x*v.x+v.y*v.y;}
@@ -114,7 +135,23 @@ struct Playback {
         previous=out.p=flight::walkRoom(r,pos,add(pos,correction,1),.4f);
         out.velocity=v;reset=false;
     }
-    void render(const State& latest,sail::Cabin& c,flight::Run& out,uint32 seq,V axis,float dt,bool fresh,double now){
+    // During catch-up some contacts already queued for this draw may belong
+    // to a previous life. Preserve the original events for numbers and sound.
+    static void retireContacts(const flight::Run& r,const Lives& current,const flight::Run& out,
+                               const uint32* sequence,bool* retired){
+        Slots<flight::MaxEnemies,256> slots;
+        for(int i=0;i<out.nFx;++i){
+            const int uid=sillage::contact::victim(out.fx[i]);
+            if(!uid||retired[i])continue;
+            const int j=slots.find(0,r.nEnemies,[&](int k){return r.enemies[k].uid;},uint32(uid),
+                [&](int k){return r.enemies[k].uid==uid;});
+            // An absent victim's mark may finish at the recorded location.
+            if(j<r.nEnemies)retired[i]=sequence[i]<current.start[j].firstFx;
+        }
+    }
+    void render(const State& latest,sail::Cabin& c,flight::Run& out,uint32 seq,V axis,float dt,bool fresh,double now,
+                sillage::contact::GuestContacts* contacts=nullptr){
+        if(contacts)*contacts={};
         if(!size)return;
         const double target=stamp(latest)-FMath::Clamp(.065+2*jitter,.065,.145);
         playAt=FMath::Min(stamp(latest),playAt+dt*FMath::Clamp(1+5*(target-playAt),.84,1.12));
@@ -122,6 +159,15 @@ struct Playback {
         while(size>1&&stamp(at(1))<=playAt){head=(head+1)%10;--size;}
         const auto& a=at(0);
         const auto& b=at(size>1?1:0);
+        // Only a is visible. Emit each break once, including silent steps
+        // where the clock catches up without receiving another packet.
+        const auto& current=lives[head];
+        if(contacts&&current.revision!=shownRevision)for(int i=0;i<a.run.nEnemies;++i){
+            // Compare distances from this frame, including a counter wrap.
+            if(current.revision-current.start[i].revision<current.revision-shownRevision)
+                contacts->replaced[i]=contacts->hasReplacements=true;
+        }
+        shownRevision=current.revision;
         const float span=float(stamp(b)-stamp(a));
         const float t=span>0?FMath::Clamp(float(playAt-stamp(a))/span,0.f,1.f):0;
         out=a.run;
@@ -190,12 +236,13 @@ struct Playback {
         if(t>0){
             Slots<flight::MaxEnemies,256> foes;
             Slots<flight::MaxShots,1024> shots;
+            const auto& future=lives[(head+1)%10];
             for(int i=0;i<out.nEnemies;++i){
                 auto& e=out.enemies[i];
                 const int j=foes.find(i,b.run.nEnemies,[&](int k){return b.run.enemies[k].uid;},uint32(e.uid),
                     [&](int k){
-                        const auto& candidate=b.run.enemies[k];
-                        return candidate.uid==e.uid&&candidate.type==e.type&&candidate.breed==e.breed&&candidate.age>=e.age;
+                        return current.start[i].revision==future.start[k].revision&&
+                               sillage::contact::Life::of(e).matches(b.run.enemies[k]);
                     });
                 if(j==b.run.nEnemies)continue;
                 ++monsterBlends;
@@ -240,14 +287,25 @@ struct Playback {
         // their overlapping effect windows in order, with the same bounded
         // priority policy as the host. Do not show future events from b.
         out.nFx=0;
+        const uint32 firstUnplayed=played;
+        uint32 sequence[flight::MaxFx];
         for(int cursor=oldest;;cursor=(cursor+1)%10){
             const auto& frame=history[cursor];
             const uint32 start=frame.effectEnd-uint32(frame.run.nFx);
-            for(uint32 seqFx=FMath::Max(played,start);seqFx<frame.effectEnd;++seqFx)
+            for(uint32 seqFx=FMath::Max(played,start);seqFx<frame.effectEnd;++seqFx){
+                // Impacts append or are refused at capacity (rank zero).
+                if(contacts&&out.nFx<flight::MaxFx)sequence[out.nFx]=seqFx;
                 flight::queueFx(out.fx,out.nFx,frame.run.fx[seqFx-start]);
+            }
+            // Usually every pending event is newer than every visible birth.
+            if(contacts&&out.nFx&&firstUnplayed<lives[cursor].newestStartFx)
+                retireContacts(frame.run,lives[cursor],out,sequence,contacts->retired);
             played=FMath::Max(played,frame.effectEnd);
             if(cursor==head)break;
         }
+        // A higher priority event may have evicted an old rank-zero impact.
+        if(contacts&&out.nFx==flight::MaxFx)for(int i=0;i<out.nFx;++i)
+            if(contacts->retired[i]&&!sillage::contact::impact(out.fx[i]))contacts->retired[i]=false;
         predict(latest,out,seq,axis,dt,fresh,now);
         c.party[c.seat].pose.p=out.p;
         c.party[c.seat].pose.velocity=out.velocity;

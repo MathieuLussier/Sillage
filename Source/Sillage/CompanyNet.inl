@@ -179,6 +179,7 @@ void FCompanyNet::Close(bool silent){
 void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
     auto& w=*wire;
     changed=false;
+    contacts.hasReplacements=false;
     const double now=FPlatformTime::Seconds();
     if(w.platform)EOS_Platform_Tick(w.platform);
     auto& cmd=w.mine;
@@ -311,7 +312,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
         }
         if(c.playing){
             if(!w.server){
-                w.playback.render(w.state,c,view,inputSequence,input.move,dt,changed,now);
+                w.playback.render(w.state,c,view,inputSequence,input.move,dt,changed,now,&contacts);
                 changed|=view.nFx>0;
             }
             c.pilot=view.pilot;

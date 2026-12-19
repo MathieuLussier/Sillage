@@ -34,6 +34,9 @@ void raiseEchoes(Run& r,V at,int countPets){
     }
 }
 void funeral(Run& r,V where){
+    // Only a real expiration or sacrifice. Formation refresh and retained
+    // servants never call funeral. New bones cannot feed this same Shift.
+    if(wideFen(r.act)&&r.pilot==8&&(r.art(0)||r.art(1)))traceAt(r,where,8);
     if(r.resonance.has(LastRites))pulse(r,where,3,36,false,false,BoneBurst,2);
 }
 void relicHit(Run& r,Enemy& e,float&,bool critical,bool direct){

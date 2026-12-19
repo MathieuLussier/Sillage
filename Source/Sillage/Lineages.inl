@@ -2,7 +2,7 @@
 const ArtDef Arts[NPilots][ClassCards]={
     {
         {{"Acier miroir","Parade ou Maj libère une onde de {n} dégâts sur 4 m. Délai 1 s."},{38,65,105}},
-        {{"Chemin de lames","Esquivez pour laisser trois lames. Chacune frappe après 0,6 s pour {n} dégâts."},{24,42,68}},
+        {{"Chemin de lames","Trois lames après l’esquive. Après 0,6 s, chacune inflige {n} dégâts et pare un tir à 2,5 m."},{24,42,68}},
         {{"Bastion mobile","Le pouvoir marque les ennemis à 6 m pendant 3 s. Gagnez {n} de bouclier par cible, cinq au plus."},{3,5,8}},
         {{"Serment du tonnerre","Parade ou 3 frappes sous bouclier chargent la lame. Prochain coup, {n} éclairs de 45 ou 26 dégâts qui marquent 2 s."},{4,7,11}},
         {{"Tranchant royal","Avec du bouclier, vos coups d’épée frappent {n} % plus fort."},{14,24,36}},
@@ -15,7 +15,7 @@ const ArtDef Arts[NPilots][ClassCards]={
         {{"Garde du lion","Maj : pendant {n} s, vos coups d’épée marquent 3 s et gèlent 2 s."},{2,4,6}},
     },
     {
-        {{"Contrecoup","Les coups de hache projettent une onde de {n} dégâts sur 3 m derrière la cible. Délai 0,6 s."},{28,52,90}},
+        {{"Contrecoup","Onde de {n} dégâts à 3 m derrière la cible frappée. +3 bouclier si marquée ou givrée. Délai 0,6 s."},{28,52,90}},
         {{"Soufflet de forge","Fendeterre consomme jusqu’à 12 de bouclier. Dernier impact +{n} dégâts, plus 6 par point."},{60,110,180}},
         {{"Magnétite","L’esquive attire les ennemis ordinaires sur {n} m et les marque 2 s."},{5,7,10}},
         {{"Faille jumelle","Après 0,8 s, Maj frappe à nouveau sur 6 m. {n} dégâts et Brûlure pendant 2 s."},{85,155,250}},
@@ -31,7 +31,7 @@ const ArtDef Arts[NPilots][ClassCards]={
     {
         {{"Œil du guet","Au-delà de 7 m, vos projectiles infligent +{n} % de dégâts."},{28,48,78}},
         {{"Battue","Le pouvoir attire la horde depuis {n} m vers le centre de la première volée."},{7,9,12}},
-        {{"Piège givrant","L’esquive pose un piège. Après 0,6 s, il inflige {n} dégâts et givre 2 s sur 4 m."},{44,86,135}},
+        {{"Piège givrant","Esquive, piège après 0,6 s. Suit la marque la plus proche à 6 m. {n} dégâts et Givre 2 s sur 4 m."},{44,86,135}},
         {{"Curée","Tuer une cible marquée givre sur 3 m pendant 2 s et libère {n} flèches de 24 dégâts. Délai 0,5 s."},{5,8,12}},
         {{"Traque","Vos flèches marquent leur cible pendant {n} s."},{1,2,4}},
         {{"Barbelures","Tirs sur une cible marquée : +{n} % de dégâts."},{15,26,40}},
@@ -45,7 +45,7 @@ const ArtDef Arts[NPilots][ClassCards]={
     {
         {{"Relais astral","À l’arrivée du saut, la foudre frappe jusqu’à {n} fois pour 34 dégâts."},{3,5,8}},
         {{"Reflet astral","Le point de départ du saut explose après 0,8 s. {n} dégâts sur 5 m."},{72,130,215}},
-        {{"Courant d’air","Esquiver lance {n} éclairs de 29 dégâts depuis votre point de départ."},{3,5,8}},
+        {{"Courant d’air","Esquive, {n} éclairs de 29 dégâts. Deux de plus au départ du saut si distant de 4 m. Une fois en 4 s."},{3,5,8}},
         {{"Arc polaire","Vos éclairs appliquent Givre pendant {n} s et Marque pendant 2 s."},{2,4,6}},
         {{"Surcharge arcanique","Chaque troisième impact lance {n} éclairs de 18 dégâts."},{2,3,5}},
         {{"Éther brûlant","Vos projectiles embrasent la cible pendant {n} s."},{1,2,4}},
@@ -64,7 +64,7 @@ const ArtDef Arts[NPilots][ClassCards]={
         {{"Cierge ardent","Embrasez pendant {n} s. Chaque troisième impact sur une cible en feu propage la flamme sur 3 m."},{1,2,4}},
         {{"Dîme de vie","Chaque troisième coup rend {n} PV, le double sur une cible en feu."},{1,2,3}},
         {{"Marche du juste","Esquive : marquez 4 s et infligez {n} dégâts à 4 m."},{20,33,52}},
-        {{"Encens","Esquive, gagnez {n} de bouclier et récupérez 2 PV."},{3,5,7}},
+        {{"Encens","Esquive, +{n} bouclier et 2 PV. Partez du halo pour soigner aussi le groupe de 4 PV à 5 m à l’arrivée."},{3,5,7}},
         {{"Aurore polaire","Aube sacrée givre 2 s et attire dans un rayon de {n} m."},{5,7,9}},
         {{"Rosace","Aube sacrée lance {n} rayons de 30 dégâts en cercle."},{8,14,20}},
         {{"Absolution","Maj : pendant {n} s, chaque coup porté raccourcit le pouvoir de 0,3 s."},{2,4,6}},
@@ -72,7 +72,7 @@ const ArtDef Arts[NPilots][ClassCards]={
     },
     {
         {{"Fureur tenace","Sous 50 % de PV, une frappe de mêlée rend {n} de bouclier. Délai 1 s."},{4,7,11}},
-        {{"Duel sanglant","Frappes de mêlée sur la même cible en 2 s. +{n} % par répétition, trois cumuls."},{15,26,40}},
+        {{"Duel sanglant","Même cible en 2 s, +{n} % par cumul (max 3). Esquive en retrait à 2+ cumuls, dépensez-les pour frapper."},{15,26,40}},
         {{"Soif du loup","Maj rend {n} PV et déclenche une onde de 85 dégâts sur 5 m."},{12,21,33}},
         {{"Charge cramoisie","Au départ de l’esquive, {n} dégâts sur 4 m et Brûlure de 2 s. Dégâts doublés sous 35 % de PV."},{45,75,120}},
         {{"Morsure du loup","Vos haches infligent +{n} % aux cibles à moins de 50 % de vie."},{22,36,55}},
@@ -85,10 +85,10 @@ const ArtDef Arts[NPilots][ClassCards]={
         {{"Hurlement","Maj : marquez 5 s à 7 m et infligez {n} dégâts avec recul."},{44,78,120}},
     },
     {
-        {{"Prisme vivant","Votre blizzard pose un cristal et un autre par tir dissipé, quatre au plus. Après 1 s, chacun givre 2 s et inflige {n} dégâts sur 3 m."},{38,70,112}},
+        {{"Prisme vivant","Blizzard et tirs dissipés créent jusqu’à 4 cristaux. Après 1 s ou sur Maj à 10 m, {n} dégâts et Givre 2 s à 3 m."},{38,70,112}},
         {{"Avalanche","Fracture trace une ligne de glace de 15 m vers votre cible. Elle inflige {n} dégâts et givre 3 s."},{65,115,190}},
         {{"Cœur de glacier","Fracture donne {n} de bouclier en plus par cible givrée à 10 m, jusqu’à six cibles."},{3,5,8}},
-        {{"Sillage de grêle","L’esquive laisse 3 cristaux. Après 0,6 s, chacun inflige {n} dégâts, Givre et Marque sur 3 m pendant 2 s."},{34,54,88}},
+        {{"Sillage de grêle","Esquive, 3 cristaux. Après 0,6 s ou sur Maj à 10 m, {n} dégâts, Givre et Marque 2 s sur 3 m."},{34,54,88}},
         {{"Aiguilles de givre","Vos tirs infligent +{n} % aux cibles déjà givrées."},{16,28,42}},
         {{"Grésil","Chaque troisième impact marque 4 s dans un rayon de {n} m."},{3,5,7}},
         {{"Fonte brutale","Esquive : embrasez 2 s sur {n} m pour provoquer la vapeur."},{3,5,7}},
@@ -103,7 +103,7 @@ const ArtDef Arts[NPilots][ClassCards]={
         {{"Passeuse","À chaque élimination, marquez l’ennemi le plus proche de la victime à 10 m pendant {n} s."},{3,5,8}},
         {{"Moisson pâle","Maj rend {n} PV par cible marquée sur 8 m, jusqu’à cinq cibles."},{3,5,8}},
         {{"Porte du voile","L’esquive marque sur 6 m pendant 2 s. Après 0,6 s, le portail inflige {n} dégâts et givre 2 s sur 4 m."},{55,95,155}},
-        {{"Plaie ouverte","Chaque coup ajoute {n} dégâts par seconde pendant 3 s. Cumul 5 fois."},{4,7,11}},
+        {{"Plaie ouverte","+{n} dégâts/s par frappe durant 3 s, cumul 5. Mort marquée, la moitié des plaies passe au voisin à 10 m."},{4,7,11}},
         {{"Fil barbelé","Chaque troisième coup marque 4 s et inflige +{n} dégâts par plaie, minimum une."},{8,14,21}},
         {{"Pas du bourreau","Esquive : attirez et marquez 3 s dans un rayon de {n} m."},{4,6,8}},
         {{"Encre noire","Esquive : {n} dégâts à 5 m, doublés sur les cibles marquées."},{23,39,59}},
@@ -113,8 +113,8 @@ const ArtDef Arts[NPilots][ClassCards]={
         {{"Faux spectrale","Maj : pendant {n} s, chaque frappe marque 4 s et rend 1 PV."},{2,4,6}},
     },
     {
-        {{"Gardien du charnier","Victimes et invocations laissent des os pendant 8 s. Approchez pour gagner {n} de bouclier. À pleine garde, l’os reste."},{4,7,11}},
-        {{"Guet funèbre","Victimes et invocations laissent des os pendant 8 s. Maj fait exploser chaque os restant pour {n} dégâts sur 4 m."},{68,118,185}},
+        {{"Gardien du charnier","Victimes, levées et pertes de serviteurs laissent des os 8 s. Approchez pour +{n} bouclier sauf à pleine garde."},{4,7,11}},
+        {{"Guet funèbre","Os des victimes, levées et pertes de serviteurs (8 s). Maj les fait exploser pour {n} dégâts sur 4 m."},{68,118,185}},
         {{"Bannière des morts","Chaque invocation marque les ennemis à 9 m pendant 3 s et donne {n} de bouclier par squelette levé."},{4,7,11}},
         {{"Dette des morts","Maj libère {n} esprits de 35 dégâts. Sans serviteur avant Maj, givrez 2 s sur 7 m et récupérez 2 s d’esquive."},{8,13,20}},
         {{"Pacte du fossoyeur","Vos tirs infligent +{n} % par serviteur actif."},{5,9,13}},

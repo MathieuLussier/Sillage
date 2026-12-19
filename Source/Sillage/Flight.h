@@ -396,6 +396,8 @@ Practice study(Run& run,int hero,int last);
 void spar(Run& run,V origin,V dummy,Input input);
 bool adjustTrial(Run& run,int actor,int action);
 void step(Run& run,Input input); // 60Hz, no-op when reward or dead
+bool canRedraw(const Run& run,int allies=0,const Run* scene=nullptr);
+bool redraw(Run& run,int keep,int allies=0,const Run* scene=nullptr);
 void choose(Run& run,int slot); // 0..2
 void finish(Profile& profile,const Run& run); // exactly once after death/abandon; coins + goals + pilots
 bool valid(const Profile& profile);

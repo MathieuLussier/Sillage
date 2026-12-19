@@ -125,7 +125,17 @@ bool Team::pick(int seat,uint32_t round,int slot,bool confirm){
     if(world.act.active){
         if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending)return false;
         Run& h=heroes[seat];
-        if(!h.reward||h.dead||round!=uint32_t(handNumber(h.act))||slot< -1||slot>=options(seat)||(confirm&&slot<0))return false;
+        if(!h.reward||h.dead||round!=uint32_t(handNumber(h.act)))return false;
+        // 3..5 pin the corresponding slot. Never infer a redraw from a
+        // preview. A delayed command still carries its previous token.
+        if(slot>=3&&slot<6&&confirm){
+            int allies=0;
+            for(int j=0;j<4;++j)if(j!=seat&&(connected&(1<<j)))allies|=elements(heroes[j]);
+            if(!redraw(h,slot-3,allies,&world))return false;
+            votes[seat]=-1;
+            return true;
+        }
+        if(slot< -1||slot>=options(seat)||(confirm&&slot<0))return false;
         votes[seat]=slot;
         if(!confirm)return true;
         choose(h,slot);

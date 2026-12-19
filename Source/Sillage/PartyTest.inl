@@ -423,7 +423,11 @@ void PartyTest(){
                     fenSkill=Net.view.choice[choice];
                     Check(int(c.round)==flight::handNumber(here),TEXT("Event hand token matches the seat"));
                 }
-                Net.Choose(choice);
+                if(!flight::redrawn(here))Net.Choose(choice+3);
+                else{
+                    Check(Net.view.choice[choice]==fenSkill,TEXT("Redraw keeps the personal card"));
+                    Net.Choose(choice);
+                }
             }else if(fenSkill>=0&&Net.view.stack(fenSkill)==1){
                 fenLearned=true;
                 Check(flight::dealtDiscoveries(here)==1,TEXT("Personal event skill confirmed once"));

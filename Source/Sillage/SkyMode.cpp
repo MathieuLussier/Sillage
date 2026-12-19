@@ -308,7 +308,7 @@ struct FSky
                 Save();
             }
             if(!d.Active) break;
-            ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
+            ui.redrawToken=-1;ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
             acc=hold=ui.callTime=ui.silenceLifted=0; dash=cast=skill=false;
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
             ui.noticeUntil=0;
@@ -345,7 +345,8 @@ struct FSky
             break;
         case Action::Choose:
             ui.previewCard=-1;
-            flight::choose(r,ui.index);
+            if(ui.index>=3)flight::redraw(r,ui.index-3);
+            else flight::choose(r,ui.index);
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
             dash=cast=false; acc=0; Save();
             break;

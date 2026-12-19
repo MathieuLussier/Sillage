@@ -1,5 +1,12 @@
 // These values describe the highlighted card before committing the pick.
 FString classTip(int a)const{
+    if(flight::wideFen(r.act)){
+        if(r.pilot==6&&(a==0||a==3))return lang(TEXT("Each lit diamond is a crystal. Shift breaks nearby ones first so Fracture can hit chilled foes."),TEXT("Un losange par cristal. Maj brise d’abord les plus proches pour que Fracture profite du Givre."));
+        if(r.pilot==5&&a==1)return lang(TEXT("Two green diamonds unlock the burst. Back away to spend them or press forward to keep your damage."),TEXT("Deux losanges verts arment l’onde. Reculez pour les dépenser ou avancez pour conserver vos dégâts."));
+        if(r.pilot==3&&a==2)return lang(TEXT("The bar below your weapon shows how long a dodge can still echo from the blink origin."),TEXT("La barre sous votre arme indique le temps restant pour doubler les éclairs au départ du saut."));
+        if(r.pilot==4&&a==7)return lang(TEXT("Start inside Sacred Dawn. Land near an ally to share the heal."),TEXT("Partez de l’Aube sacrée. Rejoignez un allié pour partager le soin."));
+        if(r.pilot==7&&a==4)return lang(TEXT("Two wounds are enough to pass one on. A teammate can supply the mark."),TEXT("Deux plaies suffisent pour en transmettre une. Un allié peut poser la marque."));
+    }
     if(r.pilot==2&&(a==3||a==5))return lang(TEXT("Your volley marks for 1.45 s. With Stalk, the marking hit gains the Barbed arrows bonus."),TEXT("Votre volée marque pendant 1,45 s. Avec Traque, la flèche qui marque profite déjà de Barbelures."));
     if(r.pilot==8&&a==3)return lang(TEXT("Use Shift before raising your army for the extra freeze and dodge recovery."),TEXT("Utilisez Maj avant de lever l’armée pour obtenir le gel et récupérer votre esquive."));
     if(r.pilot==5&&a==10)return lang(TEXT("Strike twice during the window. The first hit marks, the next hits harder."),TEXT("Frappez deux fois pendant cet effet. Le premier coup marque, le suivant frappe plus fort."));

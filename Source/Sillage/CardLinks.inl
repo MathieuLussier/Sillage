@@ -19,6 +19,14 @@ int partnerArt(int hero,int art){
 bool linkedArts(int hero,int a,int b){
     if(a==b)return false;
     if(partnerArt(hero,a)==b||partnerArt(hero,b)==a)return true;
+    // Resource and positioning alternatives. These edges only influence
+    // discovery, never the combat triggers or a mandatory pick.
+    static constexpr uint8_t bridges[NPilots][2][2]={
+        {{1,0},{1,3}},{{0,1},{0,6}},{{2,4},{2,11}},
+        {{2,7},{2,1}},{{7,8},{7,10}},{{1,6},{1,7}},
+        {{0,2},{3,2}},{{4,1},{4,6}},{{0,10},{1,3}}
+    };
+    for(auto& edge:bridges[hero])if((a==edge[0]&&b==edge[1])||(a==edge[1]&&b==edge[0]))return true;
     // Extra edges: setup and payoff, alternate trigger, positioning.
     static constexpr uint8_t more[NPilots][6][2]={
         {{0,5},{1,7},{2,4},{2,8},{9,10},{4,6}},

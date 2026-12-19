@@ -31,6 +31,17 @@ FString cardLink(int id)const{
         return lang(TEXT("Your volley marks for 1.45 s."),TEXT("Votre volée marque pendant 1,45 s."));
     if(r.pilot==2&&(a==4||a==5)&&r.art(9-a))
         return lang(TEXT("The marking shot gets the bonus."),TEXT("La flèche qui marque gagne le bonus."));
+    if(wideFen(r.act)){
+        if(r.pilot==0&&a==1)return lang(TEXT("One parry per blade, even behind you."),TEXT("Une parade par lame, même dans votre dos."));
+        if(r.pilot==1&&a==0)return lang(TEXT("Shift marks targets for your next swing."),TEXT("Maj prépare la cible de votre prochaine frappe."));
+        if(r.pilot==2&&a==2)return lang(TEXT("Mark a runner to move the trap."),TEXT("Marquez un fuyard pour déplacer le piège."));
+        if(r.pilot==3&&a==2)return lang(TEXT("Leave enemies at both ends of your blink."),TEXT("Laissez des cibles aux deux bouts du saut."));
+        if(r.pilot==4&&a==7)return lang(TEXT("Dodge to a wounded ally from your halo."),TEXT("Du halo, esquivez vers un allié blessé."));
+        if(r.pilot==5&&a==1)return lang(TEXT("Dodge toward your rival to keep the streak."),TEXT("Esquivez vers le rival pour garder vos cumuls."));
+        if(r.pilot==6&&(a==0||a==3))return lang(TEXT("Shift breaks crystals before hitting foes."),TEXT("Maj brise les cristaux avant de frapper."));
+        if(r.pilot==7&&a==4)return lang(TEXT("Only a marked victim passes on wounds."),TEXT("Seule une victime marquée transmet ses plaies."));
+        if(r.pilot==8&&(a==0||a==1))return lang(TEXT("Sacrifice leaves fresh bones after Shift."),TEXT("Le sacrifice laisse des os après Maj."));
+    }
     const int other=linkedOwned(r,a);
     if(other>=0)return FString(lang(TEXT("Pairs with "),TEXT("Se combine avec ")))+fr(Arts[r.pilot][other].card.name);
     return {};
@@ -40,7 +51,12 @@ FString rankEffect(int id,bool upgrading=false)const{
     if(flight::classArt(id)){
         const auto& art=flight::Arts[r.pilot][id-flight::NPerks];
         int rank=FMath::Clamp(r.stack(id)+int(upgrading||u.page==Page::Draft),1,3);
-        return fr(art.card.desc).Replace(TEXT("{n}"),*num(art.amount[rank-1]));
+        FString effect=fr(art.card.desc).Replace(TEXT("{n}"),*num(art.amount[rank-1]));
+        if(!u.compareHand||!upgrading){
+            if(r.pilot==5&&id==flight::NPerks+1)effect+=lang(TEXT(" Within 7 m, each spent stack deals 25 damage in 4 m and marks for 3 s."),TEXT(" À 7 m du rival, 25 dégâts par cumul et Marque 3 s sur 4 m."));
+            if(r.pilot==8&&id==flight::NPerks+1)effect+=lang(TEXT(" With no servants, recover 1 s of power cooldown per bone, up to 2 s."),TEXT(" Sans serviteur, récupérez 1 s de recharge du pouvoir par os, maximum 2 s."));
+        }
+        return effect;
     }
     switch(id){
     case 0:return lang(TEXT("Extra shots fan out at 65% damage."),TEXT("Les tirs latéraux infligent 65 % des dégâts."));
@@ -235,12 +251,15 @@ void pendingPick(){
     const float left=1266+x0,cy=707+y0,base=cy+59;
     const bool tab=tabFree()&&u.key==EKeys::Tab;
     if(tab){u.pickOpen=!u.pickOpen;u.compareHand=u.pickOpen;u.sound=1;return;}
+    const bool newRoll=flight::redrawn(r.act)&&u.redrawToken==flight::handNumber(r.act);
     if(elapsed<3.4f){
         const float alpha=1-FMath::SmoothStep(2.8f,3.4f,elapsed);
         const float y=(u.time-u.completionAt<3.35f?140.f:105.f)-14*(1-FMath::SmoothStep(0.f,.28f,elapsed));
         tablet(555,y-31,490,62,opacity(ink,.94f*alpha),opacity(gilding,alpha));
         for(float x:{578.f,1022.f})star(x,y,13,opacity(gilding,alpha));
-        if(origin){
+        if(newRoll){
+            label(lang(TEXT("Two new choices"),TEXT("Deux nouveaux choix")),800,y,27,opacity(jade,alpha),.5f,417);
+        }else if(origin){
             label(FString(origin)+lang(TEXT("   /   Bonus skill"),TEXT("   /   Compétence bonus")),800,y,27,opacity(jade,alpha),.5f,417);
         }else label(levels==1?FString(lang(TEXT("LEVEL "),TEXT("NIVEAU ")))+num(r.act.offered)+lang(TEXT("   /   New choice"),TEXT("   /   Nouveau choix")):
             num(levels)+lang(TEXT(" upgrades ready"),TEXT(" choix en attente")),800,y,27,opacity(gilding,alpha),.5f,417);
@@ -429,6 +448,28 @@ void pendingPick(){
             box(tx+19,ty+h-43,fit,1,opacity(jade,.52f));
             diamond(tx+25,ty+h-23,5,jade);
             label(synergy,tx+41,ty+h-23,19,jade,0,fit-22);
+        }
+    }
+    if(regular&&valid&&!flight::redrawn(r.act)){
+        int partySources=0;
+        if(u.lobby.playing)for(int i=0;i<4;++i)
+            if(i!=u.lobby.seat&&(u.lobby.mask&(1<<i)))partySources|=u.lobby.party[i].pose.elements;
+        if(flight::canRedraw(r,partySources)){
+            const float x=left-246,y=cy-48;
+            const bool hot=over(x,y,232,68);
+            u.pickHover|=hot;
+            tablet(x,y,232,68,opacity(ink,.97f),hot?jade:brass);
+            const FString hint=FString(lang(TEXT("Keep "),TEXT("Garder ")))+num(picked+1)+
+                lang(TEXT(" • Redraw two"),TEXT(" • Relancer 2"));
+            label(hint,x+116,y+21,21,hot?jade:gilding,.5f,210);
+            bool freeKey=true;
+            for(int i=0;i<BindCount;++i)if(s.key(i)==EKeys::R)freeKey=false;
+            label((freeKey?FString(TEXT("[R]  ")):FString())+lang(TEXT("Once per run"),TEXT("Une fois par partie")),
+                x+116,y+47,17,pearl,.5f,211);
+            if((hot&&click&&elapsed>.16f)||(freeKey&&u.key==EKeys::R)){
+                u.redrawToken=flight::handNumber(r.act)+1;
+                request(Action::Choose,3+picked);return;
+            }
         }
     }
     if(later&&click){u.pickOpen=false;return;}

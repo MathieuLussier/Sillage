@@ -24,7 +24,11 @@ inline Discovery siteDiscovery(const Act& a,int site){
 }
 inline int outstanding(const Act& a){return earnedDiscoveries(a)&~dealtDiscoveries(a);}
 inline int threeBits(int n){return (n&1)+((n>>1)&1)+((n>>2)&1);}
-inline int handNumber(const Act& a){return a.offered+threeBits(dealtDiscoveries(a));}
+// Bit 22 is a personal, single-use redraw. Only the confirmation token
+// changes, never the XP level, source receipt or next level's seed.
+inline constexpr int Redrawn=1<<22;
+inline bool redrawn(const Act& a){return wideFen(a)&&(a.beat[0]&Redrawn);}
+inline int handNumber(const Act& a){return a.offered+threeBits(dealtDiscoveries(a))+int(redrawn(a));}
 inline Discovery discovery(const Act& a){return Discovery((a.beat[0]>>20)&3);}
 inline void earnDiscovery(Act& a,Discovery source){
     if(wideFen(a))a.beat[0]|=discoveryBit(source)<<14;
@@ -44,7 +48,7 @@ inline bool soundDiscoveries(const Act& a){
 inline int64_t encounterBeatLimit(const Act& a,int j){
     if(wideFen(a)){
         if(j==5||j==8)return 0x80000000u;
-        if(!j)return 1u<<22;
+        if(!j)return 1u<<23;
     }
     return j==5&&wildFen(a)?16384u:128u;
 }

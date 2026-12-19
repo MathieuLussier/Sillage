@@ -958,10 +958,18 @@ struct Grimoire
             ring(x+34,y+35,36,jade,8,PI/8,2.5f);
             star(x+62,y+10,9,gilding);
         }
-        if(r.pilot==8&&(r.art(0)||r.art(1))){
+        if(flight::wideFen(r.act)&&r.pilot==5&&r.art(1)){
+            // The second pip opens the retreat burst. Keep the last second
+            // legible without adding another card over the battlefield.
+            for(int j=0;j<3;++j)diamond(x+18+16*j,y+72,5,j>=r.line.streak?steel:r.line.streak<2?amber:jade);
+            if(r.line.streak>=2)gauge(x+9,y+79,50,3,r.line.ember,2,amber);
+        }
+        if(flight::wideFen(r.act)&&r.pilot==3&&r.art(2)&&r.line.ember>0&&!r.signature.lock)
+            gauge(x+9,y+71,50,4,r.line.ember,4,jade);
+        if((r.pilot==8&&(r.art(0)||r.art(1)))||(flight::wideFen(r.act)&&r.pilot==6&&(r.art(0)||r.art(3)))){
             for(int j=0;j<4;++j){
                 const float life=r.line.nodes[j].life;
-                diamond(x+12+15*j,y+72,5,!life?steel:life<1.5f?amber:jade);
+                diamond(x+12+15*j,y+72,5,!life?steel:life<(r.pilot==6?.25f:1.5f)?amber:jade);
             }
         }
         const bool danger=r.hp<=r.maxHp*.33f;

@@ -1,8 +1,8 @@
 #include <winver.h>
 101 ICON "Build\\Windows\\Application.ico"
 1 VERSIONINFO
-FILEVERSION 2,0,0,1200
-PRODUCTVERSION 2,0,0,1200
+FILEVERSION 2,0,0,1300
+PRODUCTVERSION 2,0,0,1300
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -11,9 +11,9 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "FileDescription", "Sillage"
-            VALUE "FileVersion", "2.0.0.1200"
+            VALUE "FileVersion", "2.0.0.1300"
             VALUE "ProductName", "Sillage"
-            VALUE "ProductVersion", "2.0.0-alpha.12"
+            VALUE "ProductVersion", "2.0.0-alpha.13"
             VALUE "OriginalFilename", "Sillage.exe"
         END
     END

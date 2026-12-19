@@ -161,7 +161,7 @@ struct UI
     flight::Collection collection;
     int tier=0,challenge=0,previewCard=-1,records[2][4]{};
     bool showDifficulty=false, pickOpen=false,compareHand=false;
-    int announcedOffer=0;
+    int announcedOffer=0,redrawToken=-1;
     int seenSites=-1,completedSite=-1;
     float completionAt=-10;
     bool pickHover=false;

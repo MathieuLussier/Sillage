@@ -583,6 +583,7 @@ void swing(Run& r,V aim,V arc,bool manual){
             }
         }
         const int k=r.pilot;
+        const bool tempered=k==1&&wideFen(r.act)&&(e.chill>0||e.mark>0);
         const bool marked=e.mark>0,champion=e.elite>=0||e.type>=15;
         if(k==1&&r.talent(0)&&marked)force*=1.15f;
         if(k==1&&r.talent(9)&&champion)force*=1.35f;
@@ -604,6 +605,7 @@ void swing(Run& r,V aim,V arc,bool manual){
         if(k==4&&r.talent(9)&&crit)ignite(r,e,7);
         if(k==7&&r.talent(9)&&marked)e.chill=higher(e.chill,2.f);
         if(r.pilot==1&&r.art(0)&&!r.line.guard){
+            if(tempered&&r.pending!=9){protect(r,3);emit(r,Spark,r.p,1.4f);}
             pulse(r,e.p+normal(e.p-r.p)*1.5f,3,float(r.art(0)),false,true);r.line.guard=.6f;
         }
         if(r.pilot==7&&r.art(0)&&!r.line.guard){
@@ -970,6 +972,11 @@ void pilot(Run& r,Input input){
         }
         if(decay(r.dashTime)==0){
             if(u[18])pulse(r,r.p,float(r.rankValue(18)),12,true);
+            if(r.pilot==4&&wideFen(r.act)&&r.line.ember>0){
+                r.line.ember=0;
+                emit(r,PowerWave,r.p,5);
+                wardCircle(r,0,4);
+            }
             if(r.pilot==5&&r.art(7)){
                 blaze(r,r.p,4,float(r.art(7)));
                 markRing(r,r.p,4,2);
@@ -1091,9 +1098,16 @@ void defeat(Run& r){
             spread(r,p,r.art(3),28,24);r.line.guard=.5f;
             chillRing(r,p,3);
         }
-        if(r.pilot==7&&r.art(1)){
-            if(auto* next=nearest(r,p,e.uid,10)){
-                next->mark=higher(next->mark,float(r.art(1)));emit(r,Chain,p,1,next->p);fuse(r,*next);
+        if(r.pilot==7){
+            // Resolve before the new mark. A relay halves the original wound
+            // load, so an unassisted chain dies out after at most two hops.
+            const int carried=wideFen(r.act)&&r.art(4)&&e.mark>0?woundCount(r,e.uid)/2:0;
+            if(carried||r.art(1)){
+                if(auto* next=nearest(r,p,e.uid,10)){
+                    if(carried)addWounds(r,next->uid,carried);
+                    emit(r,Chain,p,1,next->p);
+                    if(r.art(1)){next->mark=higher(next->mark,float(r.art(1)));fuse(r,*next);}
+                }
             }
         }
         if(r.pilot==5&&r.skill.active>0)heal(r,3);
@@ -1990,6 +2004,22 @@ static bool readyForHand(const Run& h,const Run& scene,int id,int own,int allies
     if((id==26||id==44||id==46||id==54)&&h.hp>=h.maxHp&&!(h.pilot==4&&h.art(0)))return false;
     return true;
 }
+// Keep one of the three offers, replace the other two once per expedition.
+// Redraws use the regular source checks, never grant an extra rank, and
+// cannot farm the dry streak, consume combat RNG or move a milestone.
+static int alternatives(const Run& r,int allies,const Run* scene,int* ids){
+    if(!r.act.active||!wideFen(r.act)||redrawn(r.act)||!r.reward||r.dead||
+        r.route.ending||r.gift!=Normal||overdrive(r))return 0;
+    const int own=elements(r);
+    int n=0;
+    for(int id=0;id<CardCount;++id){
+        if(id==r.choice[0]||id==r.choice[1]||id==r.choice[2])continue;
+        if(!readyForHand(r,scene?*scene:r,id,own,allies))continue;
+        if(ids)ids[n]=id;
+        if(++n==2&&!ids)break;
+    }
+    return n;
+}
 void dealCards(Run& r,const int* seen,int allies,const Run* scene){
     int remaining=0;
     const int own=elements(r),available=own|allies;
@@ -2081,6 +2111,44 @@ bool adjustTrial(Run& run,int actor,int action){return applyTrial(run,actor,acti
 #include "Trail.inl"
 #include "Catacombs.inl"
 #include "Expedition.inl"
+bool canRedraw(const Run& r,int allies,const Run* scene){
+    return alternatives(r,allies,scene,nullptr)>=2;
+}
+bool redraw(Run& r,int keep,int allies,const Run* scene){
+    if(keep<0||keep>=3)return false;
+    int ids[CardCount]{};
+    int n=alternatives(r,allies,scene,ids);
+    if(n<2)return false;
+    const uint32_t combat=r.rng;
+    r.rng=(r.seed^0x25984b11u^(uint32_t(r.act.seat+1)*0x9e3779b9u)^
+        (uint32_t(r.pilot+1)*0x85ebca6bu)^(uint32_t(handNumber(r.act))*0xc2b2ae35u))|1u;
+    for(int j=0;j<3;++j)if(j!=keep){
+        const int old=r.choice[j];
+        const int tier=powerRarity(Normal,old);
+        int best=100,total=0,weights[CardCount]{};
+        for(int i=0;i<n;++i){
+            const int id=ids[i],quality=powerRarity(Normal,id);
+            // Keep the family and rarity where possible. Favour a fresh
+            // action over another rank without forcing a particular link.
+            const int cost=(classArt(id)!=classArt(old)?4:0)+(quality==tier?0:quality<tier?1:2);
+            if(cost>best)continue;
+            if(cost<best){best=cost;total=0;for(int k=0;k<i;++k)weights[k]=0;}
+            int w=r.stack(id)?2:7;
+            if(classArt(id)&&classArt(r.choice[keep])&&
+               artAction(r.pilot,id-NPerks)!=artAction(r.pilot,r.choice[keep]-NPerks))w+=4;
+            if(connects(r,id))w+=3;
+            for(int k=0;k<3;++k)if(r.rules.recent[k]==id+1||r.line.rare[k]==id+1)w=1;
+            weights[i]=w;total+=w;
+        }
+        int ticket=toss(r,total);
+        for(int i=0;i<n;++i)if((ticket-=weights[i])<0){
+            r.choice[j]=ids[i];ids[i]=ids[--n];break;
+        }
+    }
+    r.rng=combat;
+    r.act.beat[0]|=Redrawn;
+    return true;
+}
 #include "Team.inl"
 
 int waveSize(const Run& r){

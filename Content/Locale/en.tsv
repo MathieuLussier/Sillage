@@ -805,13 +805,13 @@ Voie	Path
 Acier miroir	Mirrorsteel
 Parade ou Maj libère une onde de {n} dégâts sur 4 m. Délai 1 s.	A parry or Shift releases a 4 m shockwave for {n} damage. Cooldown 1 s.
 Chemin de lames	Blade Road
-Esquivez pour laisser trois lames. Chacune frappe après 0,6 s pour {n} dégâts.	Dodge to leave three blades. Each deals {n} damage after 0.6 s.
+Trois lames après l’esquive. Après 0,6 s, chacune inflige {n} dégâts et pare un tir à 2,5 m.	Dodge leaves three blades. After 0.6 s each deals {n} damage and parries one shot within 2.5 m.
 Bastion mobile	Walking Fortress
 Le pouvoir marque les ennemis à 6 m pendant 3 s. Gagnez {n} de bouclier par cible, cinq au plus.	Your power marks enemies within 6 m for 3 s. Gain {n} shield per enemy, up to five enemies.
 Serment du tonnerre	Thunder Oath
 Parade ou 3 frappes sous bouclier chargent la lame. Prochain coup, {n} éclairs de 45 ou 26 dégâts qui marquent 2 s.	Parry or land 3 shielded swings. Your next swing chains {n} bolts for 45 or 26 damage, marking for 2s.
 Contrecoup	Aftershock
-Les coups de hache projettent une onde de {n} dégâts sur 3 m derrière la cible. Délai 0,6 s.	Axe hits send a 3 m blast behind the target for {n} damage. Cooldown 0.6 s.
+Onde de {n} dégâts à 3 m derrière la cible frappée. +3 bouclier si marquée ou givrée. Délai 0,6 s.	Melee sends a 3 m wave behind the foe for {n} damage. +3 Shield if marked or chilled. Cooldown 0.6 s.
 Soufflet de forge	Forge Bellows
 Fendeterre consomme jusqu’à 12 de bouclier. Dernier impact +{n} dégâts, plus 6 par point.	Earthsplitter spends up to 12 shield. Final hit gains {n} damage plus 6 per point.
 Magnétite	Lodestone
@@ -823,7 +823,7 @@ Au-delà de 7 m, vos projectiles infligent +{n} % de dégâts.	Your projectiles 
 Battue	Roundup
 Le pouvoir attire la horde depuis {n} m vers le centre de la première volée.	Your power draws ordinary foes within {n} m to the centre of its first volley.
 Piège givrant	Frost Snare
-L’esquive pose un piège. Après 0,6 s, il inflige {n} dégâts et givre 2 s sur 4 m.	Dodge leaves a trap. After 0.6 s it deals {n} damage and chills foes within 4 m for 2 s.
+Esquive, piège après 0,6 s. Suit la marque la plus proche à 6 m. {n} dégâts et Givre 2 s sur 4 m.	Dodge sets a 0.6 s trap. Tracks the nearest mark within 6 m. Deals {n} damage and chills for 2 s in 4 m.
 Curée	Wild Hunt
 Tuer une cible marquée givre sur 3 m pendant 2 s et libère {n} flèches de 24 dégâts. Délai 0,5 s.	A marked kill chills within 3 m for 2 s and fires {n} arrows for 24 damage each. Cooldown 0.5 s.
 Relais astral	Astral Relay
@@ -831,7 +831,7 @@ Relais astral	Astral Relay
 Reflet astral	Astral Echo
 Le point de départ du saut explose après 0,8 s. {n} dégâts sur 5 m.	Your blink origin explodes after 0.8 s for {n} damage within 5 m.
 Courant d’air	Slipstream
-Esquiver lance {n} éclairs de 29 dégâts depuis votre point de départ.	Dodge chains {n} lightning strikes for 29 damage from your starting point.
+Esquive, {n} éclairs de 29 dégâts. Deux de plus au départ du saut si distant de 4 m. Une fois en 4 s.	Dodge casts {n} bolts for 29 each. Two more at blink origin if 4 m away. Once within 4 s of blink.
 Arc polaire	Polar Arc
 Vos éclairs appliquent Givre pendant {n} s et Marque pendant 2 s.	Your lightning applies Chill for {n} s and Mark for 2 s.
 Grâce débordante	Overflowing Grace
@@ -845,19 +845,19 @@ Hors du halo ou en marchant avec Soleil errant, chaque onde inflige {n} dégâts
 Fureur tenace	Defiance
 Sous 50 % de PV, une frappe de mêlée rend {n} de bouclier. Délai 1 s.	Below half HP, a melee hit grants {n} shield. Cooldown 1 s.
 Duel sanglant	Blood Duel
-Frappes de mêlée sur la même cible en 2 s. +{n} % par répétition, trois cumuls.	Melee hits on the same target within 2 s gain {n}% per repeat, up to three stacks.
+Même cible en 2 s, +{n} % par cumul (max 3). Esquive en retrait à 2+ cumuls, dépensez-les pour frapper.	Repeat hits within 2 s add {n}% per stack (max 3). Dodge away at 2+ stacks to spend them on a burst.
 Soif du loup	Wolf Hunger
 Maj rend {n} PV et déclenche une onde de 85 dégâts sur 5 m.	Shift restores {n} HP and releases a 5 m shockwave for 85 damage.
 Charge cramoisie	Crimson Rush
 Au départ de l’esquive, {n} dégâts sur 4 m et Brûlure de 2 s. Dégâts doublés sous 35 % de PV.	Dodge deals {n} damage and burns for 2 s within 4 m of your start. Double damage below 35% HP.
 Prisme vivant	Living Prism
-Votre blizzard pose un cristal et un autre par tir dissipé, quatre au plus. Après 1 s, chacun givre 2 s et inflige {n} dégâts sur 3 m.	Your blizzard leaves a crystal, plus one per shot erased. Max 4. After 1 s each chills for 2 s and deals {n} damage within 3 m.
+Blizzard et tirs dissipés créent jusqu’à 4 cristaux. Après 1 s ou sur Maj à 10 m, {n} dégâts et Givre 2 s à 3 m.	Blizzard and shots it clears leave up to 4 crystals. After 1 s or Shift within 10 m, {n} damage and 2 s Chill in 3 m.
 Avalanche	Avalanche
 Fracture trace une ligne de glace de 15 m vers votre cible. Elle inflige {n} dégâts et givre 3 s.	Shatter sends a 15 m line of ice toward your target, dealing {n} damage and applying Chill for 3 s.
 Cœur de glacier	Glacier Heart
 Fracture donne {n} de bouclier en plus par cible givrée à 10 m, jusqu’à six cibles.	Shatter grants {n} extra shield per chilled foe within 10 m, up to six foes.
 Sillage de grêle	Hail Trail
-L’esquive laisse 3 cristaux. Après 0,6 s, chacun inflige {n} dégâts, Givre et Marque sur 3 m pendant 2 s.	Dodge leaves 3 crystals. After 0.6 s, each deals {n} damage, then chills and marks within 3 m for 2 s.
+Esquive, 3 cristaux. Après 0,6 s ou sur Maj à 10 m, {n} dégâts, Givre et Marque 2 s sur 3 m.	Dodge leaves 3 crystals. After 0.6 s or Shift within 10 m, {n} damage, Chill and Mark for 2 s within 3 m.
 Fil des âmes	Soul Thread
 Vos coups de faux transmettent {n} dégâts à une autre cible sur 8 m. Délai 0,35 s.	Scythe hits relay {n} damage to a second foe within 8 m. Cooldown 0.35 s.
 Passeuse	Ferryman
@@ -868,9 +868,9 @@ Porte du voile	Veil Gate
 Vortex hivernal	Winter Vortex
 L’esquive marque sur 6 m pendant 2 s. Après 0,6 s, le portail inflige {n} dégâts et givre 2 s sur 4 m.	Dodge marks within 6 m for 2 s. After 0.6 s, the gate deals {n} damage and chills for 2 s within 4 m.
 Gardien du charnier	Boneyard Keeper
-Victimes et invocations laissent des os pendant 8 s. Approchez pour gagner {n} de bouclier. À pleine garde, l’os reste.	Kills and summons drop bones for 8s. Approach to gain {n} Shield. At full Shield the bone stays.
+Victimes, levées et pertes de serviteurs laissent des os 8 s. Approchez pour +{n} bouclier sauf à pleine garde.	Kills, summons and lost servants leave bones for 8 s. Walk near one for {n} Shield unless already full.
 Guet funèbre	Grave Watch
-Victimes et invocations laissent des os pendant 8 s. Maj fait exploser chaque os restant pour {n} dégâts sur 4 m.	Kills and summons drop bones for 8s. Shift detonates each remaining bone for {n} damage in 4 m.
+Os des victimes, levées et pertes de serviteurs (8 s). Maj les fait exploser pour {n} dégâts sur 4 m.	Kills, summons and lost servants leave bones for 8 s. Shift detonates each for {n} damage within 4 m.
 Bannière des morts	Dead Banner
 Chaque invocation marque les ennemis à 9 m pendant 3 s et donne {n} de bouclier par squelette levé.	Each summon marks enemies within 9 m for 3 s and grants {n} shield per skeleton raised.
 Dette des morts	Death Debt
@@ -1128,7 +1128,7 @@ Chaque troisième coup rend {n} PV, le double sur une cible en feu.	Every third 
 Marche du juste	Just stride
 Esquive : marquez 4 s et infligez {n} dégâts à 4 m.	Dodge marks for 4s and deals {n} damage within 4m.
 Encens	Incense
-Esquive, gagnez {n} de bouclier et récupérez 2 PV.	Dodge to gain {n} Shield and restore 2 HP.
+Esquive, +{n} bouclier et 2 PV. Partez du halo pour soigner aussi le groupe de 4 PV à 5 m à l’arrivée.	Dodge for {n} Shield and 2 HP. Start in your halo to also heal the party for 4 HP within 5 m on landing.
 Aurore polaire	Polar dawn
 Aube sacrée givre 2 s et attire dans un rayon de {n} m.	Sacred Dawn chills for 2s and pulls within {n}m.
 Rosace	Rose window
@@ -1169,7 +1169,7 @@ Maj lance {n} éclats de glace de 30 dégâts en éventail vers la cible.	Shift 
 Neige vive	Living snow
 Maj : pendant {n} s, vos tirs givrent 2 s autour de leur cible sur 3 m.	For {n}s after Shift, shots chill within 3m of impact for 2s.
 Plaie ouverte	Open wound
-Chaque coup ajoute {n} dégâts par seconde pendant 3 s. Cumul 5 fois.	Each strike adds {n} bleed damage per second for 3s. Stacks five times.
++{n} dégâts/s par frappe durant 3 s, cumul 5. Mort marquée, la moitié des plaies passe au voisin à 10 m.	Hits add {n} damage/s for 3 s, up to 5 stacks. Marked kills pass half to the nearest foe within 10 m.
 Fil barbelé	Razor thread
 Chaque troisième coup marque 4 s et inflige +{n} dégâts par plaie, minimum une.	Every third strike marks for 4s and adds {n} damage per wound, minimum one.
 Pas du bourreau	Execution step

@@ -4,6 +4,15 @@ int woundCount(const Run& r,int uid){
     for(const auto& w:r.signature.wounds)if(w.time&&w.uid==uid)return w.stacks;
     return 0;
 }
+void addWounds(Run& r,int uid,int countNew){
+    auto* place=&r.signature.wounds[0];
+    for(auto& w:r.signature.wounds){
+        if(w.time&&w.uid==uid){place=&w;break;}
+        if(w.time<place->time)place=&w;
+    }
+    const int older=place->time&&place->uid==uid?place->stacks:0;
+    *place={uid,180,uint16_t(lower(5,older+countNew))};
+}
 void signatureHit(Run& r,Enemy& e,float& force){
     if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance))return;
     auto& sig=r.signature;
@@ -46,13 +55,7 @@ void signatureHit(Run& r,Enemy& e,float& force){
         break;
     case 7:
         if(a){
-            auto* place=&sig.wounds[0];
-            for(auto& w:sig.wounds){
-                if(w.time&&w.uid==e.uid){place=&w;break;}
-                if(w.time<place->time)place=&w;
-            }
-            const int stacks=place->time&&place->uid==e.uid?lower(5,int(place->stacks)+1):1;
-            *place={e.uid,180,uint16_t(stacks)};
+            addWounds(r,e.uid,1);
         }
         if(third&&b){e.mark=higher(e.mark,4.f);force+=b*higher(1,woundCount(r,e.uid));}
         if(up){e.mark=higher(e.mark,4.f);heal(r,1);}

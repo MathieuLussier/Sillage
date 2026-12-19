@@ -63,6 +63,30 @@ void hollowEcho(Run& r,V at){
         if(e.hp<=0)e.secondary=1;
     }
 }
+// Ground triggers share the same four nodes, save and feedback in either
+// order. Consume before dealing damage so the timer cannot fire twice.
+void breakCrystal(Run& r,int index){
+    auto& n=r.line.nodes[index];
+    n.life=0;
+    const bool hail=(r.line.target&(1<<index))!=0;
+    pulse(r,n.p,3,float(hail?r.art(3):r.art(0)),true);
+    if(hail)markRing(r,n.p,3,2,false,true);
+}
+void springTrap(Run& r,V p){
+    V center=p;
+    if(wideFen(r.act)){
+        float best=sq(6);
+        for(int i=0;i<r.nEnemies;++i){
+            const auto& e=r.enemies[i];
+            const float d=len2(e.p-p);
+            if(e.hp<=0||!e.mark||d>=best||buried(r,e)||(e.type==20&&e.age<Entrance)||
+               crossesWall(r.act,p,e.p,.05f))continue;
+            best=d;center=e.p;
+        }
+        if(len2(center-p)>.04f)emit(r,Chain,p,1,center);
+    }
+    pulse(r,center,4,float(r.art(2)),true);
+}
 void advanceArts(Run& r){
     signatureStep(r);
     decay(r.resonance.weapon);decay(r.resonance.helm);decay(r.resonance.ring);
@@ -83,18 +107,21 @@ void advanceArts(Run& r){
         }
         if(decay(n.life)>0)continue;
         switch(r.pilot){
-        case 0:pulse(r,n.p,2.5f,float(r.art(1)));break;
+        case 0:
+            if(wideFen(r.act))for(int j=r.nShots-1;j>=0;--j){
+                const auto& shot=r.shots[j];
+                if(!shot.hostile||shot.life<=0||!touchesDisc(n.p,2.5f,shot.p,shot.r)||
+                   crossesWall(r.act,n.p,shot.p,.05f))continue;
+                emit(r,Spark,shot.p,1);
+                r.shots[j]=r.shots[--r.nShots];
+                count(r.parries);parryArts(r);break;
+            }
+            pulse(r,n.p,2.5f,float(r.art(1)));break;
         case 1:blaze(r,n.p,6,2);pulse(r,n.p,6,float(r.art(3)),false,true);break;
-        case 2:pulse(r,n.p,4,float(r.art(2)),true);break;
+        case 2:springTrap(r,n.p);break;
         case 3:pulse(r,n.p,5,float(r.art(1)));break;
         case 4:pulse(r,n.p,2.5f,float(r.art(1)));blaze(r,n.p,2.5f,3);break;
-        case 6:{
-            // Hail follows the dash, prisms grow where a projectile vanished.
-            const bool hail=(l.target&(1<<int(&n-l.nodes)))!=0;
-            pulse(r,n.p,3,float(hail?r.art(3):r.art(0)),true);
-            if(hail)markRing(r,n.p,3,2,false,true);
-            break;
-        }
+        case 6:breakCrystal(r,int(&n-l.nodes));break;
         case 7:pulse(r,n.p,4,float(r.art(3)),true);break;
         }
     }
@@ -107,7 +134,33 @@ void dashArts(Run& r){
     }
     if(r.pilot==1&&r.art(2))markRing(r,r.p,float(r.art(2)),2,true);
     if(r.pilot==2&&r.art(2))traceAt(r,r.p,.6f);
-    if(r.pilot==3&&r.art(2))lightning(r,r.p,r.art(2),29);
+    if(r.pilot==3&&r.art(2)){
+        lightning(r,r.p,r.art(2),29);
+        // Echo the discharge between the two banks. The tether never
+        // conducts through a wall, and a second dodge cannot reuse it.
+        if(wideFen(r.act)&&r.line.ember>0&&!r.signature.lock&&len2(r.p-r.signature.origin)>=16&&
+            !crossesWall(r.act,r.p,r.signature.origin,.05f)){
+            r.signature.lock=r.line.ember;
+            emit(r,Chain,r.p,1,r.signature.origin);
+            lightning(r,r.signature.origin,2,29);
+        }
+    }
+    if(wideFen(r.act)&&r.pilot==4&&r.art(7)){
+        r.line.ember=r.power.ticks&&len2(r.p-r.power.focus)<=sq(powerRadius(r))?1.f:0.f;
+    }
+    if(wideFen(r.act)&&r.pilot==5&&r.art(1)&&r.line.streak>=2&&r.line.ember>0){
+        for(int i=0;i<r.nEnemies;++i){
+            const auto& e=r.enemies[i];
+            if(e.uid!=r.line.target||e.hp<=0||dot(e.p-r.p,r.dashDir)>=0||
+               len2(e.p-r.p)>49||crossesWall(r.act,r.p,e.p,.05f))continue;
+            const V center=e.p;
+            const int charges=r.line.streak;
+            r.line.streak=0;r.line.ember=0;
+            markRing(r,center,4,3,false,true);
+            pulse(r,center,4,25.f*charges);
+            break;
+        }
+    }
     if(r.pilot==5&&r.art(3)){
         blaze(r,r.p,4,2);
         pulse(r,r.p,4,r.art(3)*(r.hp<.35f*r.maxHp?2.f:1.f));
@@ -115,7 +168,7 @@ void dashArts(Run& r){
     if(r.pilot==7&&r.art(3)){markRing(r,r.p,6,2);traceAt(r,r.p,.6f);}
 }
 void castArts(Run& r,V startPoint,V target){
-    if(r.pilot==3){r.signature.origin=startPoint;r.line.ember=4;}
+    if(r.pilot==3){r.signature.origin=startPoint;r.line.ember=4;r.signature.lock=0;}
     relicCast(r);
     if(r.charm==6&&r.pilot!=8)pulse(r,startPoint,6,96,false,true);
     if(r.charm==7&&r.pilot!=8)spread(r,startPoint,6,27,30,-1,0,1);
@@ -151,6 +204,11 @@ void shiftArts(Run& r,const Input& input){
     case 4:if(r.art(2)){markRing(r,r.p,float(r.art(2)),4);blaze(r,r.p,float(r.art(2)),4);}break;
     case 5:if(r.art(2)){heal(r,float(r.art(2)));pulse(r,r.p,5,85);}break;
     case 6:{
+        if(wideFen(r.act))for(int j=0;j<4;++j){
+            const auto& node=r.line.nodes[j];
+            if(node.life>0&&len2(node.p-r.p)<=sq(shiftRadius(r))&&
+               !crossesWall(r.act,r.p,node.p,.05f))breakCrystal(r,j);
+        }
         if(r.art(2)){
             int frozen=0;
             for(int i=0;i<r.nEnemies;++i){
@@ -190,6 +248,7 @@ void shiftArts(Run& r,const Input& input){
                 pulse(r,n.p,4,float(r.art(1)),false,false,BoneBurst,2);
                 if(r.charm==8)blaze(r,n.p,4,5);
             }
+            if(wideFen(r.act)&&!bones&&used)decay(r.power.cooldown,float(lower(2,used)));
             if(used&&r.hollow())protect(r,float(lower(3,used)*(legendary(r.gear,5)?2:1)));
         }
         // Check the army before Ossuary consumes it, never after.

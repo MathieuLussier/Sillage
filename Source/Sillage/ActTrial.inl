@@ -166,6 +166,14 @@ void ActTour(){
         sample->Version=24;sample->Run.survey.reveal({55,4});sample->Checksum=sample->Hash();
         raw.Reset();append(0,sizeof(FVoyage));
         Check(test->ReadBytes(raw)&&test->Run.survey.knows({55,4}),TEXT("v24 personal map survives a save"));
+        flight::start(sample->Run,sample->Profile,89,7);flight::beginAct(sample->Run);
+        sample->Run.xp=sample->Run.need;flight::step(sample->Run,{});
+        Check(flight::redraw(sample->Run,1),TEXT("Redraw before saving"));
+        sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
+        Check(test->ReadBytes(raw)&&flight::redrawn(test->Run.act)&&!flight::canRedraw(test->Run)&&
+              test->Run.reward&&test->Run.choice[0]==sample->Run.choice[0]&&
+              test->Run.choice[1]==sample->Run.choice[1]&&test->Run.choice[2]==sample->Run.choice[2],
+              TEXT("v24 redraw and three offers survive together"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }
@@ -616,13 +624,21 @@ void ActTour(){
         Shot(TEXT("discovery"));
     }
     if(extra==8)Key(EKeys::One);
-    if(extra==10)Key(EKeys::Enter);
-    if(extra==13){
+    if(extra==10){Check(ui.previewCard==0,TEXT("Redraw preview"));Shot(TEXT("pin"));}
+    if(extra==12)Key(EKeys::R);
+    if(extra==16){
+        Check(flight::redrawn(r.act)&&ui.announcedOffer==3&&ui.previewCard==-1&&r.reward&&
+              flight::discovery(r.act)==flight::Discovery::Vault,TEXT("Redraw preserves the bonus"));
+        Shot(TEXT("redrawn"));
+    }
+    if(extra==18)Key(EKeys::One);
+    if(extra==20)Key(EKeys::Enter);
+    if(extra==23){
         Check(!r.reward&&r.stack(r.choice[0])==1&&!flight::outstanding(r.act),TEXT("Single discovery confirmation"));
         r.xp=r.need;
     }
-    if(extra==19){
-        Check(ui.announcedOffer==3&&r.reward&&r.act.offered==2&&r.level==2,TEXT("Normal choice follows bonus"));
+    if(extra==29){
+        Check(ui.announcedOffer==4&&r.reward&&r.act.offered==2&&r.level==2,TEXT("Normal choice follows bonus"));
         StopQA();
     }
 }

@@ -184,7 +184,7 @@ void PartyTick(float dt){
         ui.lobby.again=false;
         InFlight=true;ui.lastSample=-1;Stage.streaks.Reset();Stage.Focus=FVector2D::ZeroVector;
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
-        ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
+        ui.redrawToken=-1;ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
     }
     // Announce each hand exactly once, even if the same snapshot arrives
     // again or the player dismisses the panel and returns later.

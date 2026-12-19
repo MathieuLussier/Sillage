@@ -84,7 +84,8 @@ void FCompanyNet::Difficulty(sail::Cabin& c,int value){
     c.ready=false;w.nextSend=0;
 }
 void FCompanyNet::Choose(int slot,bool confirm){
-    if(!wire||!wire->playing||(!view.reward&&!view.route.choosing)||slot< -1||slot>2)return;
+    if(!wire||!wire->playing||(!view.reward&&!view.route.choosing)||slot< -1||slot>5)return;
+    if(slot>2&&(!view.act.active||!view.reward||view.route.choosing||!confirm))return;
     auto& w=*wire;
     if(w.server){
         if(w.team.world.act.active||FPlatformTime::Seconds()<w.deadline){
@@ -276,7 +277,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
             c.round=w.state.round;c.answered=w.state.answered;c.secondsLeft=w.state.secondsLeft;
             c.chosen=w.state.selected;c.automatic=w.state.automatic;
             if(w.playing&&!w.server&&(w.state.run.reward||w.state.run.route.choosing)&&w.mine.round==c.round){
-                c.chosen=w.mine.choice;
+                c.chosen=w.mine.choice<3?w.mine.choice:-1;
                 if(w.state.run.reward){
                     const int bit=1<<w.state.seat;
                     c.answered=(c.answered&~bit)|((w.mine.flags&32)?bit:0);

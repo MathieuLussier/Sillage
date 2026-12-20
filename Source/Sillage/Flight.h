@@ -37,6 +37,30 @@ constexpr int designsFor(int){return 6;}
 struct Loadout { uint16_t blade=0, cloak=0, pieces[Slots]{}; };
 int grade(uint16_t item);
 int roll(uint16_t item);
+// Version 1. High byte is the condition / effect pair + 1. Low byte is its roll.
+struct Inscription { uint16_t lines[6]{}; };
+struct Imprint {
+    Inscription slots[Slots]{};
+    uint32_t schema=0;
+    bool sound(const Loadout& gear)const;
+};
+struct RelicCopy {
+    uint32_t serial=0;
+    Inscription traits;
+    uint8_t flags=0,seal=0,chosen=0,pad=0;
+};
+struct Wardrobe {
+    uint32_t schema=0,next=1,revision=0;
+    RelicCopy items[166]{};
+    uint32_t outfits[NPilots][3][Slots]{};
+    uint8_t active[NPilots]{},padding[3]{};
+};
+int modLimit(int quality);
+int modTier(int value);
+int modMin(int tier);
+int modMax(int tier);
+bool allowsMod(int slot,int code);
+Inscription rollMods(int slot,int quality,uint32_t seed);
 struct Arsenal {
     uint16_t vault[Slots*Houses]{};
     uint8_t worn[Slots]{};
@@ -48,6 +72,20 @@ struct Arsenal {
     Copy overflow[136]{};
     uint16_t additions[17]{},sold=0;
     uint32_t rotation=0;
+    Wardrobe wardrobe;
+    void prepare();
+    int locate(uint32_t serial)const;
+    int equipped(int hero,int slot)const;
+    bool protectedCopy(int cell)const;
+    bool assign(int hero,int cell,int slot);
+    Loadout kit(int hero)const;
+    Imprint imprint(int hero)const;
+    void identify(int cell,uint32_t seed);
+    int craftPrice(int cell,int action,int target=-1)const;
+    bool craft(int cell,int action,int target,int& coins,uint32_t revision);
+    bool consistent()const;
+    bool canInscribe(int cell,int code)const;
+    void reclaim();
     uint16_t& piece(int id){return id>Reliquary?additions[id-19]:id==Reliquary?reliquary:vault[id];}
     uint16_t piece(int id)const{return id>Reliquary?additions[id-19]:id==Reliquary?reliquary:vault[id];}
     int capacity()const{return pages*16;}
@@ -58,7 +96,7 @@ struct Arsenal {
     Copy at(int i)const;
     bool arrange();
     bool move(int from,int to);
-    int deposit(int index,uint16_t item);
+    int deposit(int index,uint16_t item,uint32_t seed=0);
     static Copy stock(uint32_t hour,int pos);
     static int cost(Copy item){return 14+8*grade(item.piece)+roll(item.piece)*2;}
     bool shop(uint32_t hour,int pos,int& coins);
@@ -329,6 +367,8 @@ struct Run {
     } signature;
     Survey survey;
     ShardPouch shards;
+    Imprint imprint;
+    float modLock=0;
     uint8_t& artRank(int i){return i<4?line.ranks[i]:signature.ranks[i-4];}
     int artRank(int i)const{return i<4?line.ranks[i]:signature.ranks[i-4];}
     int stack(int id)const{

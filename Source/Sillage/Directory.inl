@@ -5,7 +5,7 @@ struct FDirectory {
     EOS_ProductUserId user=nullptr;
     EOS_HLobbySearch search=nullptr;
     FString id,name,issue;
-    FString bucket=TEXT("Sillage_20191_Win64");
+    FString bucket=TEXT("Sillage_20200_Win64");
     FGuid ticket;
     bool campaign=false,wanted=false,busy=false,query=false,listed=false,probe=false;
     // A successful publish is not proof that the search index contains this ticket yet.

@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20191;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20200;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -39,8 +39,9 @@ struct Command
     int charm=0;
     uint32 rulesRevision=0;
     uint32 tuneSerial=0,tuneAction=0;
+    flight::Imprint imprint;
 };
-static_assert(sizeof(Command)==144); // QA/Protocol.py
+static_assert(sizeof(Command)==224); // QA/Protocol.py
 struct Status
 {
     ANSICHAR name[16]{};
@@ -280,7 +281,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.19.1";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.20";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -390,11 +391,11 @@ struct FWire
             }
             team.begin(stageSeed,ids,kits);
             for(int i=0;i<4;++i){
-                team.heroes[i].gear=peers[i].cmd.gear;
+                team.heroes[i].gear=peers[i].cmd.gear;team.heroes[i].imprint=peers[i].cmd.imprint;
                 team.heroes[i].charm=peers[i].cmd.charm;
             }
             team.world.charm=team.heroes[0].charm;
-            team.world.gear=team.heroes[0].gear;
+            team.world.gear=team.heroes[0].gear;team.world.imprint=team.heroes[0].imprint;
             team.world.rules.challenge=state.challenge;
             if(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("DraftProbe")))team.world.need=6.f;
             council={};deadline=0;
@@ -403,7 +404,7 @@ struct FWire
                 auto& w=team.world;
                 for(int i=0;i<2;++i){
                     auto& h=team.heroes[i];
-                    h.fire=30;h.gear={};h.charm=0;
+                    h.fire=30;h.gear={};h.imprint={};h.charm=0;
                 }
                 auto& h=team.heroes[0];
                 h.p={};h.spec=2;

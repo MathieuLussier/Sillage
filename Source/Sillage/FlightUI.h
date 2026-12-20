@@ -92,6 +92,7 @@ struct Cabin
     uint32 pingId=0,tuneSerial=0,tuneAction=0;
     flight::V marker{};
     flight::Loadout gear;
+    flight::Imprint imprint;
     flight::Training kits[flight::NPilots]{},savedKit{};
     flight::Loadout savedGear;
     int charm=0,savedCharm=0;
@@ -208,6 +209,16 @@ struct UI
     float grabX=0,grabY=0,clickedAt=-1;
     uint32 stockHour=0;
     int selectedItem=0,vaultTab=0,salvage=-1;
+    int outfitHero=0,smithOp=0,smithLine=-1,smithChoice=0,filterTier=-1,heldCell=-1,inspectLine=-1;
+    int pendingShop=-1,offerPrice=0,askedPage=0;
+    uint32 quotedSerial=0,quotedRevision=0;
+    bool movingItems=false,gearDetails=false,holdAlt=false,stillHero=false,typingFilter=false;
+    FString itemFilter;
+    float resultUntil=0,spokenAt=0;
+    int trader=0;FString lastLine;
+    flight::Arsenal priorRack;
+    bool canUndoRack=false;
+    uint32 undoRevision=0;
     float confirmUntil=0;
     bool market=false;
     TSharedPtr<flight::Run> practice;

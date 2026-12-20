@@ -39,11 +39,13 @@ struct TalentBuilds {
 // item, even if the vault changed between selection and confirmation.
 struct DismantleList {
     Arsenal::Copy selected[160]{};
+    uint32_t identity[160]{};
     bool toggle(const Arsenal& bag,int cell){
         if(cell<0||cell>=160||cell>=bag.capacity())return false;
         auto& entry=selected[cell];
         if(entry.piece){entry={};return true;}
-        entry=bag.at(cell);
+        if(bag.protectedCopy(cell))return false;
+        identity[cell]=bag.wardrobe.items[cell].serial;entry=bag.at(cell);
         return entry.piece!=0;
     }
     int count()const{
@@ -57,7 +59,7 @@ struct DismantleList {
         int total=0;
         for(int i=0;i<160;++i)if(selected[i].piece){
             auto current=bag.at(i);
-            if(current.piece!=selected[i].piece||current.index!=selected[i].index)return -1;
+            if(bag.protectedCopy(i)||identity[i]!=bag.wardrobe.items[i].serial||current.piece!=selected[i].piece||current.index!=selected[i].index)return -1;
             total+=4+6*grade(current.piece);
         }
         return total>1000000000-coins?1000000000-coins:total;
@@ -65,7 +67,8 @@ struct DismantleList {
     bool apply(Arsenal& bag,int& coins)const{
         const int total=quote(bag,coins);
         if(total<=0)return false;
-        for(int i=0;i<160;++i)if(selected[i].piece)bag.cellAt(i)={};
+        for(int i=0;i<160;++i)if(selected[i].piece){bag.cellAt(i)={};bag.wardrobe.items[i]={};}
+        bag.reclaim();
         coins+=total;
         return true;
     }

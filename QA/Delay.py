@@ -1,7 +1,7 @@
 """Repeatable loopback delay, jitter, datagram loss and duplicates for one QA peer."""
 import heapq, os, random, re, select, socket, time
 from pathlib import Path
-folder = Path(os.environ["LOCALAPPDATA"]) / "Sillage/Saved/BancEssai"
+folder = Path(os.environ.get("SILLAGE_QA_BENCH", Path(os.environ["LOCALAPPDATA"]) / "Sillage/Saved/BancEssai"))
 source = (folder / "Room.txt").read_text(encoding="utf-8-sig").strip()
 room = re.fullmatch(r"127\.0\.0\.1:(\d+)/([a-fA-F0-9]{32})", source)
 assert room

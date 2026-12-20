@@ -91,13 +91,18 @@ bool Arsenal::arrange(){
     }
     return true;
 }
-int Arsenal::deposit(int id,uint16_t item){
+int Arsenal::deposit(int id,uint16_t item,uint32_t seed){
     if(id<0||id>=PieceCount||!validPiece(item,gearSlotOf(id))||design(item)!=gearHouseOf(id))return 0;
     const int free=emptyCell();
     if(free<0)return 5;
-    cellAt(free)={item,uint8_t(id)};last=uint8_t(id+1);return 0;
+    cellAt(free)={item,uint8_t(id)};if(wardrobe.schema){identify(free,seed);++wardrobe.revision;}last=uint8_t(id+1);return 0;
 }
 bool Arsenal::move(int from,int to){
+    if(wardrobe.schema){
+        if(from<0||from>=capacity()||to<0||to>=capacity()||from==to||!at(from).piece)return false;
+        std::swap(cellAt(from),cellAt(to));std::swap(wardrobe.items[from],wardrobe.items[to]);
+        return true;
+    }
     if(from>=160&&to>=0&&to<160)return to<capacity()&&at(from).piece&&
         (at(to).piece?move(to,from):[&](){
             auto old=at(from);cellAt(to)=old;piece(old.index)=0;worn[from-160]=0;return true;
@@ -124,12 +129,13 @@ bool Arsenal::shop(uint32_t hour,int pos,int& coins){
     auto offer=stock(hour,pos);
     if(!offer.piece||hour<rotation||(hour==rotation&&(sold&(1<<pos)))||emptyCell()<0||coins<cost(offer))return false;
     if(hour!=rotation){sold=0;rotation=hour;}
-    deposit(offer.index,offer.piece);sold|=uint16_t(1<<pos);coins-=cost(offer);return true;
+    deposit(offer.index,offer.piece,hour*13+pos);sold|=uint16_t(1<<pos);coins-=cost(offer);return true;
 }
 bool Arsenal::work(int i,bool salvageItem,int& coins){
     auto item=at(i);if(!item.piece)return false;
     if(salvageItem){
-        if(i>=160)return false;
+        if(i>=160||protectedCopy(i))return false;
+        wardrobe.items[i]={};
         coins=lower(1000000000,coins+4+6*grade(item.piece));cellAt(i)={};return true;
     }
     int n=roll(item.piece),fee=6+2*n;
@@ -172,7 +178,7 @@ bool Arsenal::manage(int cell,int operation,int& coins){
     copy={};return true;
 }
 bool Arsenal::sound()const{
-    if(pages<1||pages>10||sold>63)return false;
+    if(pages<1||pages>10||sold>63||!consistent())return false;
     for(int i=0;i<160;++i){
         const auto& c=cellAt(i);
         if(c.piece&&(i>=capacity()||c.index>=PieceCount||!validPiece(c.piece,gearSlotOf(c.index))||design(c.piece)!=gearHouseOf(c.index)))return false;

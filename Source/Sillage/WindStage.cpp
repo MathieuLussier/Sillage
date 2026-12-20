@@ -241,7 +241,8 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     const FVector remains=pt(r.act.cache[4],.17f);
     const float closing=ending>0?FMath::SmoothStep(0.f,.95f,ending):0;
     const float playingHeight=act?19.f*FMath::Lerp(ui.magnification,1.f,FMath::Max(approach,closing))+approach*3.f-11.f*closing:cellar?19.5f:17.75f-6.5f*opening;
-    const float height=closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
+    const bool fittingRoom=!game&&ui.page==sail::Page::Armory;
+    const float height=fittingRoom?6.2f*FMath::Max(1.f,1.778f/aspect):closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
     Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
     FVector2D target=game?FVector2D(r.p.x*.92,r.p.y*.84):FVector2D::ZeroVector;
     if(cellar)target=FVector2D(r.p.x*.48,r.p.y*.28);
@@ -258,6 +259,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         reveal*(21.f-33.f*arc)-12*closing,0);
     Pitch.Pitch+=37*closing;
     FVector focal=game?FVector(Focus.X+j*FMath::Sin(145*time),Focus.Y+j*FMath::Cos(103*time),.52+1.6*opening):FVector(0,-height*FMath::Min(1.778f,aspect)*.21f,1.12);
+    if(fittingRoom)focal=FVector(0,3.59,.86);
     focal=FMath::Lerp(focal,throneFocus,double(reveal));
     focal=FMath::Lerp(focal,remains+FVector(-.87,0,1.27),double(closing));
     Camera=(focal-Pitch.Vector()*dist)*100;
@@ -441,7 +443,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     else
     {
         solo={};
-        solo.yaw=184+FMath::Sin(time*.48f)*6;
+        solo.yaw=184+(fittingRoom&&(ui.stillHero||ui.access.reducedMotion)?0:FMath::Sin(time*.48f)*6);
         for(auto& pose:party)pose={};
         if(ui.page==sail::Page::Beast){
             const int id=ui.beast;
@@ -450,7 +452,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
                 Show(Foe+id,FVector(0,0,.02),scale,silk,black,FRotator(0,178+17*FMath::Sin(time*.63f),2*FMath::Sin(time*2)));
             Show(Ring,FVector(0,0,.03),1.3,gold);
             Show(Arc,FVector(0,0,.04),1.18,ice,black,spin(time*23));
-        }else Hero(solo,ui.pilot,FVector::ZeroVector,ui.pilot==1?1.06f:1.f,black,false);
+        }else {const int model=fittingRoom?ui.outfitHero:ui.pilot;Hero(solo,model,FVector::ZeroVector,model==1?1.06f:1.f,black,false);}
         ResetEffects();
     }
     castRig->End();

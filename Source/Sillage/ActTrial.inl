@@ -152,7 +152,7 @@ void ArmoryTour(int tick){
         bag.deposit(0,uint16(1|(3<<6)));bag.move(0,160);
         bag.deposit(1,uint16(2|(3<<6)));
         bag.deposit(2,uint16(3|(7<<6)|(1<<4)));bag.move(1,16);
-        bag.deposit(3,uint16(1|(3<<6)));
+        bag.deposit(3,uint16(1|(3<<6)));bag.prepare();bag.last=0;
         ui.collection=d.collection;ui.builds=Book.Builds={};
         Check(QA&&Book.Folder.EndsWith(TEXT("ActTour"))&&Save(),TEXT("Armory isolated suspended run"));
     }
@@ -182,24 +182,31 @@ void ArmoryTour(int tick){
     }
     if(tick==24)Key(EKeys::Escape);
     if(tick==26){Check(ui.page==Page::Home,TEXT("Talents return home"));Key(EKeys::I);}
-    if(tick==28){Check(ui.page==Page::Armory&&ui.shelfPage==0,TEXT("Vault opens on first page"));Key(EKeys::B);}
-    if(tick==30)press(142,310);
-    if(tick==32){Check(ui.batching&&!ui.batch.count(),TEXT("Equipped piece cannot be marked"));press(616,290);}
-    if(tick==34)Key(EKeys::PageDown);
-    if(tick==36)press(616,290);
+    if(tick==28){Check(ui.page==Page::Armory,TEXT("Vault opens from home"));Key(EKeys::B);}
+    if(tick==29)Key(EKeys::PageUp);
+    if(tick==30)press(316,306);
+    // The isolated controller clears its pointer each frame. Hold it until button-up.
+    if(tick==31)ui.mouse=TourPoint(316,306);
+    if(tick==33)ui.mouse=TourPoint(106,305);
+    if(tick==37)ui.mouse=TourPoint(109,305);
+    if(tick==32){Check(!ui.batch.count(),TEXT("Equipped piece cannot be marked"));press(106,305);}
+    if(tick==34){Check(ui.batch.count()==1,TEXT("One selected before page turn"));Key(EKeys::PageDown);}
+    if(tick==35)Check(!ui.batch.count(),TEXT("Turning pages clears invisible dismantles"));
+    if(tick==36)press(109,305);
     if(tick==38){
-        Check(ui.batch.count()==2&&ui.batch.quote(bag,d.Profile.coins)==14&&d.Profile.coins==50&&bag.at(0).piece&&bag.at(16).piece,
-            TEXT("Batch quote across pages before confirmation"));
+        Check(ui.batch.count()==1&&ui.batch.quote(bag,d.Profile.coins)==10&&d.Profile.coins==50&&bag.at(0).piece&&bag.at(16).piece,
+            TEXT("Only the current page contributes to the quote"));
         Shot(TEXT("multi-dismantle"));
+        Key(EKeys::Enter);
     }
-    if(tick==39)press(1269,688);
+    if(tick==40){Check(ui.pendingShop==5&&d.Profile.coins==50,TEXT("Quote without debit"));Key(EKeys::Enter);}
     if(tick==42){
         auto disk=MakeUnique<FLedger>();
-        Check(disk->Open(true)&&!ui.batching&&!ui.batch.count()&&!bag.at(0).piece&&!bag.at(16).piece&&
-            bag.at(1).piece&&bag.at(160).piece&&d.Profile.coins==64&&disk->Data.Profile.coins==64&&
+        Check(disk->Open(true)&&!ui.batch.count()&&bag.at(0).piece&&!bag.at(16).piece&&
+            bag.at(1).piece&&bag.equipped(8,0)==2&&d.Profile.coins==60&&disk->Data.Profile.coins==60&&
             !disk->Data.collection.rack.at(16).piece&&disk->Data.Profile.talents[8]==dawn&&
             disk->Data.Active&&!disk->Data.Run.talents&&disk->Data.Run.seed==170017,
-            TEXT("One confirmation credits exactly two pieces and preserves checkpoint"));
+            TEXT("One confirmation credits current page and preserves checkpoint"));
         Key(EKeys::Escape);
     }
     if(tick==44){
@@ -276,8 +283,8 @@ void ActTour(){
             test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
         raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
         auto oldSurvey=[&](){
-            int extra=sizeof(flight::ShardPouch)+(sample->Version<24?sizeof(flight::Survey):0);
-            raw.Reset();append(0,a-extra);append(a,b-(sample->Version<25?FVoyage::ChestDelta:0));append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
+            int extra=sizeof(flight::Imprint)+4+(sample->Version<26?sizeof(flight::ShardPouch):0)+(sample->Version<24?sizeof(flight::Survey):0);
+            raw.Reset();append(0,a-extra);append(a,b-sizeof(flight::Wardrobe)-(sample->Version<25?FVoyage::ChestDelta:0));append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
             uint32 oldCRC=FCrc::MemCrc32(raw.GetData(),raw.Num());
             raw.Append(reinterpret_cast<uint8*>(&oldCRC),4);while(raw.Num()%8)raw.Add(0);
         };
@@ -322,6 +329,10 @@ void ActTour(){
               !test->Run.shards.size&&!test->other.shards.size&&test->collection.rack.pages==4&&test->Run.survey.knows({55,4}),
               TEXT("v25 imports both slots with no retroactive drops"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v25 rejects damaged record"));
+        sample->Version=26;sample->Run.shards.drop({2,3},7);oldSurvey();
+        Check(test->ReadBytes(raw)&&test->Run.shards.size==1&&test->collection.rack.pages==4,TEXT("v26 preserved before wardrobe migration"));
+        test->collection.rack.prepare();
+        Check(test->collection.rack.sound()&&test->collection.rack.kit(0).pieces[flight::gearSlotOf(drop)],TEXT("v27 imported outfit"));
         sample->Version=FVoyage::CurrentVersion;
         flight::start(sample->Run,sample->Profile,89,7);flight::beginAct(sample->Run);
         sample->Run.xp=sample->Run.need;flight::step(sample->Run,{});
@@ -626,9 +637,11 @@ void ActTour(){
         rack.piece(3)=uint16(1|(7<<6)|(1<<4));
         rack.piece(7)=uint16(2|(8<<6)|(1<<4));
         rack.cellAt(0)={uint16(2|(14<<6)|(2<<4)),1};
+        rack.pages=2;rack.wardrobe={};rack.prepare();
+        rack.cellAt(0)={uint16(3|(17<<6)|(3<<4)),2};rack.identify(0,87);
     }
     if(frame==760){
-        Check(ui.collection.rack.at(160).index==0&&ui.collection.rack.at(0).index==1,TEXT("Gear preview preserves both items"));
+        Check(ui.collection.rack.equipped(ui.outfitHero,0)>=0&&ui.collection.rack.at(0).index==2,TEXT("Gear preview preserves both items"));
         Shot(TEXT("vault"));
     }
     if(frame==761){
@@ -871,25 +884,29 @@ void ActTour(){
         ui.noticeUntil=0;InFlight=false;ui.back=Page::Home;ui.page=Page::Armory;
         d.collection.rack=flight::Arsenal{};d.Profile.coins=850;
         d.collection.rack.deposit(1,uint16(2|(3<<6)));
-        d.collection.rack.deposit(4,uint16(2|(3<<6)));
+        d.collection.rack.deposit(4,uint16(2|(3<<6)));d.collection.rack.prepare();d.collection.rack.last=0;
         ui.collection=d.collection;
     }
     if(extra==33||extra==34||extra==35){
         ui.heldMouse=extra!=35;
-        ui.mouse=TourPoint((extra==33?615.:143.),302.);
+        ui.mouse=TourPoint((extra==33?1182.:94.),extra==33?354.:302.);
         if(extra==33)Key(EKeys::LeftMouseButton);
     }
     if(extra==37){
-        Check(d.collection.rack.worn[0]==2&&!d.collection.rack.at(0).piece,TEXT("Drag weapon onto its correct socket"));
-        Key(EKeys::N);
+        Check(d.collection.rack.equipped(ui.outfitHero,0)==0&&d.collection.rack.at(0).piece,TEXT("Drag weapon onto its correct socket"));
+        ui.vaultTab=3;Key(EKeys::N);
     }
+    if(extra==38)Key(EKeys::Enter);
     if(extra==39){
         Check(d.collection.rack.pages==2&&d.Profile.coins==810,TEXT("Paid vault page"));
         ui.vaultTab=2;
     }
-    if(extra==42){Shot(TEXT("merchant"));Key(EKeys::Enter);}
+    if(extra==40){Shot(TEXT("ysilde"));Key(EKeys::M);}
+    if(extra==41){Shot(TEXT("vesper"));Key(EKeys::M);}
+    if(extra==42){Check(ui.trader==2&&!ui.lastLine.IsEmpty(),TEXT("Three keeper reactions on a single stock"));Shot(TEXT("merchant"));Key(EKeys::Enter);}
+    if(extra==43)Key(EKeys::Enter);
     if(extra==44){
-        Check(d.collection.rack.sold==1&&d.collection.rack.at(0).piece,TEXT("Hourly purchase reaches bag"));
+        Check(d.collection.rack.sold==1&&d.collection.rack.at(2).piece,TEXT("Hourly purchase reaches bag"));
         ui.page=Page::Tree;ui.treeHero=8;d.Profile.talents[8]=0;ui.comparing=-1;
     }
     if(extra==46)Key(EKeys::E);
@@ -898,7 +915,8 @@ void ActTour(){
         Check(flight::school(d.Profile.talents[8],0)==1,TEXT("New school invested"));
         Shot(TEXT("school"));
     }
-    if(extra==51)ui.page=Page::Workshop;
+    if(extra==51){ui.page=Page::Armory;ui.last=Page::Tree;}
+    if(extra==52){ui.vaultTab=1;ui.smithOp=6;ui.selectedItem=2;}
     if(extra==53)Shot(TEXT("smith"));
     // The guide initializes to Controls on entry. Use the same topic key as
     // a player on the next frame, then inspect every class in that topic.
@@ -1033,5 +1051,55 @@ void ActTour(){
     }
     if(extra==218){ui.page=Page::Home;InFlight=false;hold=0;ui.access={};ui.resetFigures();}
     if(extra>=220&&extra<230)AccessTour(extra-220);
-    if(extra==230)StopQA();
+    if(extra==230){
+        beforeArmoryTour=MakeUnique<FVoyage>(d);
+        auto& inventory=d.collection.rack;
+        inventory={};inventory.pages=2;inventory.prepare();
+        inventory.deposit(2,uint16(3|(3<<4)|(16<<6)),108);
+        inventory.deposit(0,uint16(1|(2<<4)|(12<<6)),77);
+        inventory.assign(8,0,0);
+        ui.collection=d.collection;ui.pilot=8;ui.page=Page::Armory;ui.market=false;
+        ui.back=Page::Home;ui.access={};d.Profile.coins=500;
+    }
+    if(extra==231)Key(EKeys::B);
+    if(extra>=232&&extra<=234){
+        ui.heldMouse=extra!=234;
+        ui.mouse=extra==232?TourPoint(109,305):TourPoint(121,227);
+        if(extra==232)Key(EKeys::LeftMouseButton);
+    }
+    if(extra==236){
+        auto disk=MakeUnique<FLedger>();
+        Check(disk->Open(true)&&disk->Data.collection.rack.equipped(8,0)==16&&
+              !disk->Data.collection.rack.at(0).piece&&disk->Data.Profile.coins==500,
+              TEXT("Vault drag across pages preserves reference on disk"));
+        Shot(TEXT("vault-moved"));Key(EKeys::Z);
+    }
+    if(extra==238){
+        Check(d.collection.rack.equipped(8,0)==0&&d.Profile.coins==500,TEXT("Undo restores position without credit"));
+        ui.vaultTab=0;ui.shelfPage=0;ui.selectedItem=1;Key(EKeys::C);
+    }
+    if(extra==239)Shot(TEXT("gear-comparison"));
+    if(extra==240){ui.vaultTab=1;ui.smithOp=6;ui.smithLine=-1;ui.selectedItem=0;Key(EKeys::Enter);}
+    if(extra==241){
+        Check(ui.pendingShop<0,TEXT("Seal disabled until trait picked"));
+        ui.mouse=TourPoint(206,399);Key(EKeys::LeftMouseButton);
+    }
+    if(extra==243){Shot(TEXT("seal-selected"));Key(EKeys::Enter);}
+    if(extra==244){Check(ui.pendingShop==3,TEXT("Direct trait selection enables seal"));Key(EKeys::Escape);}
+    if(extra==245){Check(d.Profile.coins==500&&!d.collection.rack.wardrobe.items[0].seal,TEXT("Cancel seal with no debit"));Key(EKeys::Enter);}
+    if(extra==246)Key(EKeys::Enter);
+    if(extra==248){
+        Check(d.Profile.coins==350&&d.collection.rack.wardrobe.items[0].seal==1,TEXT("One sealed trait, one charge"));
+        auto serial=d.Serial;d=*beforeArmoryTour;d.Serial=serial;beforeArmoryTour.Reset();
+        Check(Save(),TEXT("Restore isolated vault"));ui.page=Page::Home;ui.collection=d.collection;
+    }
+    if(extra==249){ui.page=Page::Armory;ui.back=Page::Home;ui.market=true;ui.trader=0;}
+    if(extra>=250&&extra<268){
+        const int step20=extra-250;
+        if(step20==6||step20==12)Key(EKeys::M);
+        if(step20==1)Shot(TEXT("orme"));
+        if(step20%6==2||step20%6==5)Shot(*FString::Printf(TEXT("counter-%d"),step20));
+        if(step20%6==5)Check(ui.trader==step20/6&&!ui.lastLine.IsEmpty(),TEXT("Keeper and dialogue active"));
+    }
+    if(extra==268)StopQA();
 }

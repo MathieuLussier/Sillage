@@ -17,6 +17,7 @@ void beginPower(Run& r,const Input& input){
     count(r.casts);
     p.cooldown=(r.perks[56]&&r.casts%r.rankValue(56)==0)?0:powerDelay(r);
     emit(r,PowerCast,r.p,powerRadius(r),target);
+    starfall(r,0,target);
     castDiscipline(r,target);
     castArts(r,r.p,target);
     if(r.path==4)switch(r.pilot){

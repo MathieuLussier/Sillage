@@ -354,8 +354,10 @@ void combo(Run& r,int kind,V point){
     emit(r,Spark,point,2.7f);
 }
 #include "RelicHooks.inl"
+#include "Runes.inl"
 void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction=false,int family=PhysicalHit){
     if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance)||buried(r,e))return;
+    if(n>0)n*=runeHit(r,e,direct,crit,reaction,family);
     // Test the facing before a hero consumes frost or fire for a combo.
     // Shattering a frozen guard should not restore its armour mid-hit.
     const bool guarded=e.type==5&&e.chill<=0&&e.burn<=0;
@@ -944,6 +946,7 @@ void projectiles(Run& r,float dt){
     }
 }
 
+#include "Starfall.inl"
 #include "Techniques.inl"
 #include "Powers.inl"
 void pilot(Run& r,Input input){
@@ -952,7 +955,7 @@ void pilot(Run& r,Input input){
     if(guardianShot(r)>=0)input.cast=input.skill=input.dash=false;
     auto u=r.perks;
     decay(r.invuln);decay(r.flash);decay(r.frenzy);
-    decay(r.dashCD);decay(r.slow);decay(r.pulse);decay(r.ward);decay(r.grace);
+    decay(r.modLock);decay(r.dashCD);decay(r.slow);decay(r.pulse);decay(r.ward);decay(r.grace);
     V move=clip(input.move,1.f);
     decay(r.blessed);
     if(r.resonance.lock)--r.resonance.lock;
@@ -990,7 +993,7 @@ void pilot(Run& r,Input input){
         r.dashDir=normal(move,normal(input.aim,r.dir));
         if(!r.act.active&&len2(r.p)>sq(17.f)&&dot(r.p,r.dashDir)>9)r.dashDir=normal(r.p)*-1;
         dashDisciplines(r);
-        dashArts(r);
+        dashArts(r);starfall(r,2,r.p);
         if(u[24])decay(r.power.cooldown,.1f*r.rankValue(24));
         r.dashTime=u[21]?.2f:.15f;
         r.invuln=higher(r.invuln,u[21]?.01f*r.rankValue(21):.34f);

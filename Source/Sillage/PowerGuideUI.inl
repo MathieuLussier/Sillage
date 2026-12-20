@@ -362,7 +362,7 @@ const flight::Run& previewRun(int k,bool party){
         flight::beginAct(*u.preview);
     }
     u.preview->charm=saved?u.lobby.savedCharm:u.charm;
-    u.preview->gear=saved?u.lobby.savedGear:u.collection.worn();
+    u.preview->gear=saved?u.lobby.savedGear:u.collection.rack.kit(k);
     return *u.preview;
 }
 void powerPreview(int k,bool party){

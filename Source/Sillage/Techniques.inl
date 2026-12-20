@@ -8,6 +8,7 @@ void technique(Run& r,const Input& input){
         const float reach=shiftRadius(r);
         if(r.pilot!=8)emit(r,PowerWave,r.p,reach,r.p,{0,-1});
         if(legendary(r.gear,5))heal(r,6);
+        starfall(r,1,r.p);
         shiftArts(r,input);
         // Resolve the new path before the base Shift heals, freezes or spends servants.
         if(r.spec==4)switch(r.pilot){

@@ -261,7 +261,7 @@ void PartyTest(){
         if(lobbyProbe){
             // Populate both slots with real drops before joining. Each peer
             // must replace both of these items without rebuilding the session.
-            d.collection=flight::Collection{};
+            d.collection=flight::Collection{};d.collection.rack.prepare();
             for(int i=1;i<=128;++i)d.collection.collect(flight::treasure(519,i,peerTest));
             d.collection.blade=0;d.collection.cloak=4;d.collection.latest=0;
             ui.collection=d.collection;

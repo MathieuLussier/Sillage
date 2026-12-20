@@ -119,6 +119,7 @@ void companyMenu()
         if(link(121,396,62,TEXT("<")))delta=-1;
         if(link(481,396,62,TEXT(">")))delta=1;
         c.pilot=(c.pilot+9+delta)%9;
+        c.gear=u.collection.rack.kit(c.pilot);c.imprint=u.collection.rack.imprint(c.pilot);
     }
     const int selectedHero=c.resume?c.savedPilot:c.pilot;
     title(fr(flight::Pilots[selectedHero].name),332,421,32,pearl,.5f,286);
@@ -134,7 +135,7 @@ void companyMenu()
         if(talents)u.treeHero=selectedHero;
         set(talents?Page::Tree:forge?Page::Workshop:Page::Armory);
     }
-    const auto gear=c.resume?c.savedGear:u.collection.worn();
+    const auto gear=c.resume?c.savedGear:u.collection.rack.kit(c.pilot);
     int wornCount=0;
     for(auto piece:gear.pieces)wornCount+=piece!=0;
     label(FString(lang(TEXT("Gear equipped    "),TEXT("Objets équipés    ")))+num(wornCount)+TEXT(" / 6"),333,605,21,amber,.5f,413);

@@ -1,5 +1,7 @@
 #include "FlightUI.h"
 #include "CanvasItem.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/HUD.h"
 #include "GlobalRenderResources.h"

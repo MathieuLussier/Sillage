@@ -6,7 +6,7 @@ void mark(int seat,flight::V p,double now){
     state.marker=p;state.pingOwner=seat;state.pingTime=3.5f;
 }
 void command(const Endpoint& source,const Header& h,Command c,double now){
-    if(c.charm<0||c.charm>flight::TrophyCount||!c.id.IsValid()||!validName(c.name)||c.pilot<0||c.pilot>=flight::NPilots||!flight::valid(c.gear)||!flight::validTraining(c.kit)||!point(c.marker)||c.latency<0||c.latency>10000||!point(c.move)||!point(c.target))return;
+    if(c.charm<0||c.charm>flight::TrophyCount||!c.id.IsValid()||!validName(c.name)||c.pilot<0||c.pilot>=flight::NPilots||!flight::valid(c.gear)||!c.imprint.sound(c.gear)||!flight::validTraining(c.kit)||!point(c.marker)||c.latency<0||c.latency>10000||!point(c.move)||!point(c.target))return;
     const int64 utc=FDateTime::UtcNow().ToUnixTimestamp();
     if(c.utc<utc-120||c.utc>utc+120){send(source,Clock);return;}
     int freeSeat=-1,seat=-1;
@@ -61,7 +61,7 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         // A returning player may have edited their profile. Keep the current
         // run intact, and accept a new loadout only with a vote for a new run.
         if(!state.finished||!(c.flags&16)||c.pilot!=m.cmd.pilot){
-            c.gear=m.cmd.gear;c.kit=m.cmd.kit;c.charm=m.cmd.charm;
+            c.gear=m.cmd.gear;c.imprint=m.cmd.imprint;c.kit=m.cmd.kit;c.charm=m.cmd.charm;
         }
         c.pilot=m.cmd.pilot;FMemory::Memcpy(c.name,m.cmd.name,sizeof(c.name));
     }

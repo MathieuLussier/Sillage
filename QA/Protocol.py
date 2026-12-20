@@ -1,7 +1,7 @@
 """Exercise rejection paths solely on the disposable loopback QA host."""
 from pathlib import Path
 import datetime, os, re, socket, struct
-code=(Path(os.environ['LOCALAPPDATA'])/'Sillage/Saved/BancEssai/Room.txt').read_text(encoding='utf-8-sig').strip()
+code=(Path(os.environ.get('SILLAGE_QA_BENCH',Path(os.environ['LOCALAPPDATA'])/'Sillage/Saved/BancEssai'))/'Room.txt').read_text(encoding='utf-8-sig').strip()
 match=re.fullmatch(r'127\.0\.0\.1:(\d+)/([0-9a-fA-F]{32})',code)
 assert match, 'Need the isolated local QA host'
 port,room=match.groups()
@@ -9,10 +9,10 @@ key=[int(room[x:x+8],16) for x in range(0,32,8)]
 with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as client:
     client.settimeout(2)
     client.connect(('127.0.0.1',int(port)))
-    for version,response in [(170,5),(180,5),(181,5),(190,5),(192,5),(1110,5),(2005,5),(20051,5),(20052,5),(20053,5),(20054,5),(20055,5),(20060,5),(20070,5),(20080,5),(20094,5),(20100,5),(20110,5),(20120,5),(20130,5),(20140,5),(20150,5),(20160,5),(20170,5),(20180,5),(20181,5),(20190,5),(20191,6)]:
+    for version,response in [(170,5),(180,5),(181,5),(190,5),(192,5),(1110,5),(2005,5),(20051,5),(20052,5),(20053,5),(20054,5),(20055,5),(20060,5),(20070,5),(20080,5),(20094,5),(20100,5),(20110,5),(20120,5),(20130,5),(20140,5),(20150,5),(20160,5),(20170,5),(20180,5),(20181,5),(20190,5),(20191,5),(20200,6)]:
         utc=int(datetime.datetime.now(datetime.timezone.utc).timestamp())-600
-        payload=struct.pack('<4Iq16s4I4f2I',1,2,3,4,utc,b'Clock',0,0,0,0,0,0,0,0,0,0)+bytes(64)
-        if version==20191:
+        payload=struct.pack('<4Iq16s4I4f2I',1,2,3,4,utc,b'Clock',0,0,0,0,0,0,0,0,0,0)+bytes(144)
+        if version==20200:
             # The host must discard malformed kits before even handling the clock.
             client.settimeout(.15)
             for kit in [(1<<20,0,0),(0,8,1),(0,3,1),(0,63,4),(0,1,11),(0,64,3),(0,1|8|64|512,4),(0,4096,4)]:
@@ -46,8 +46,19 @@ with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as client:
                     continue
                 raise AssertionError('invalid trophy accepted')
             print('PASS rejected invalid trophies')
+            for schema, trait in ((2, 0), (0, 260), (1, 260)):
+                malformed=bytearray(payload)
+                struct.pack_into('<I',malformed,216,schema)
+                struct.pack_into('<H',malformed,144,trait)
+                client.send(struct.pack('<10I',0x53474C45,version,1,1,*key,0,len(payload))+malformed)
+                try:
+                    client.recv(1170)
+                except socket.timeout:
+                    continue
+                raise AssertionError('invalid affix schema or trait on empty slot accepted')
+            print('PASS rejected invalid affix schema and empty-slot traits')
             client.settimeout(2)
         client.send(struct.pack('<10I',0x53474C45,version,1,1,*key,0,len(payload))+payload)
         message=client.recv(1170)
-        assert struct.unpack_from('<3I',message)==(0x53474C45,20191,response)
+        assert struct.unpack_from('<3I',message)==(0x53474C45,20200,response)
         print('PASS', 'incompatible version' if response==5 else '10 minute clock skew')

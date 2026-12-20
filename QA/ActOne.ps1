@@ -1,21 +1,28 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha19.1\Windows',
+    [string]$Root='Livraison\ActI-Alpha20\Windows',
     [ValidateSet('Solo','Duo','Trio','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
     [switch]$GearPortraits,[switch]$FullHD,[switch]$QHD,[switch]$Wide,[switch]$UHD
 )
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+# Optional checkout-local test root. Never share Room.txt between simultaneous QA builds.
+$testRoot="$env:LOCALAPPDATA\Sillage"
+$testDirFlag=''
+if($env:SILLAGE_QA_LOCAL -eq '1'){
+    $testRoot=Join-Path $PWD 'Local/QAProfile'
+    $testDirFlag=' -UserDir="'+$testRoot+'"'
+}
 $windows=(Resolve-Path -LiteralPath $Root).Path
 if(!(Test-Path -LiteralPath "$windows\Sillage.exe")){throw 'Lanceur absent'}
 if($Mode -in 'Solo','All'){
-    $log="$env:LOCALAPPDATA\Sillage\Saved\BancEssai\ActTour\run.log"
+    $log="$testRoot\Saved\BancEssai\ActTour\run.log"
     $before=if(Test-Path -LiteralPath $log){@(Get-Content -LiteralPath $log).Count}else{0}
     $width,$height=if($UHD){3840,2160}elseif($Wide){2560,1080}elseif($QHD){2560,1440}elseif($FullHD){1920,1080}else{1280,720}
     $start=[DateTime]::UtcNow
     $params="-SkyTest -ActTour -SkyLang=$Lang -windowed -ForceRes -ResX=$width -ResY=$height -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
     if($GearPortraits){$params+=" -GearPortraits"}
-    $game=Start-Process -FilePath "$windows\Sillage.exe" -ArgumentList $params -WorkingDirectory $windows -PassThru -WindowStyle Hidden
+    $game=Start-Process -FilePath "$windows\Sillage.exe" -ArgumentList ($params+$testDirFlag) -WorkingDirectory $windows -PassThru -WindowStyle Hidden
     if(!$game.WaitForExit(120000)){throw "ActTour timeout, PID $($game.Id)"}
     $rows=Get-Content -LiteralPath $log|Select-Object -Skip $before
     $rows
@@ -23,6 +30,7 @@ if($Mode -in 'Solo','All'){
        !($rows -match '^PASS Act I sealed') -or !($rows -match '^PASS Act I isolated')){throw 'Solo ActTour failed'}
     $captures=@('settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','rival','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared','banks','grove','tempest','village','abbey','heart','invitation','annex','pack','pack-low','passives','callings','evolutions','rare-hand','cedar','leaf','tide','night','sun','map','playtest','banner-hand','glossary','brazier','shield-note','map-start','fork')
     $captures+='rival-input'
+    $captures+=@('orme','ysilde','seal-selected','vault-moved','gear-comparison')
     $captures+=@('achievements','talent-builds','multi-dismantle')
     $captures+=@('discovery','pin','redrawn','school','merchant','smith','sight','sight-low','tactics')
     foreach($hero in 0..8){$captures+="tree-$hero"}

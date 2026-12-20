@@ -14,7 +14,7 @@ static void award(int id){
     r.reward=true;r.choice[0]=id;choose(r,0);
 }
 static void necro(){
-    static_assert(sizeof(Run)==57456+sizeof(Survey)+sizeof(ShardPouch)&&sizeof(Arsenal)==728&&sizeof(Collection)==760);
+    static_assert(sizeof(Run)==57456+sizeof(Survey)+sizeof(ShardPouch)+sizeof(Imprint)+4&&sizeof(Arsenal)==728+sizeof(Wardrobe)&&sizeof(Collection)==760+sizeof(Wardrobe));
     for(bool leg:{false,true}){
         for(float d:{1.f,1.25f,2.f}){
             auto& e=prepare(8);r.gear.pieces[5]=packGear(4,leg?19:5);

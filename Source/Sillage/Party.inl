@@ -3,7 +3,7 @@ void OpenParty(){
     FFileHelper::LoadFileToString(c.nick,*(Book.Folder/TEXT("Name.txt")));
     c.nick=c.nick.Left(14);
     if(c.nick.IsEmpty())c.nick=FString::Printf(TEXT("Hero%d"),100+FGuid::NewGuid().A%900);
-    c.pilot=d.Pilot;c.gear=d.collection.worn();c.charm=d.charm;
+    c.pilot=d.Pilot;c.gear=d.collection.rack.kit(c.pilot);c.imprint=d.collection.rack.imprint(c.pilot);c.charm=d.charm;
     if(QA&&FParse::Value(FCommandLine::Get(),TEXT("CoopTest="),peerTest)){
         FParse::Value(FCommandLine::Get(),TEXT("PartySize="),partySize);
         epicProbe=FParse::Param(FCommandLine::Get(),TEXT("EpicProbe"));
@@ -52,7 +52,7 @@ bool PartyAction(Action a){
         if(a==Action::Join&&!peerTest)FPlatformApplicationMisc::ClipboardPaste(c.code);
         c.code=c.code.TrimStartAndEnd();
         FFileHelper::SaveStringToFile(c.nick,*(Book.Folder/TEXT("Name.txt")));
-        c.saveRun=(d.networkPrefs&4)!=0;c.gear=d.collection.worn();c.charm=d.charm;
+        c.saveRun=(d.networkPrefs&4)!=0;c.gear=d.collection.rack.kit(c.pilot);c.imprint=d.collection.rack.imprint(c.pilot);c.charm=d.charm;
         c.refreshTraining(d.Profile);
         if(!QA&&(a==Action::Host||a==Action::Local)){
             c.campaign=true;ui.challenge=ui.tier=0;

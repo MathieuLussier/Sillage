@@ -66,7 +66,7 @@ void FWindStage::Village(const sail::UI& ui,float dt,float aspect){
         sail::Avatar actor;
         actor.p=walker.p;actor.velocity=walker.v;actor.dir=walker.dir;actor.hp=actor.max=100;
         actor.pilot=i==local?(c.resume?c.savedPilot:c.pilot):c.party[i].pilot;
-        actor.gear=i==local?(c.resume?c.savedGear:ui.collection.worn()):c.party[i].pose.gear;
+        actor.gear=i==local?(c.resume?c.savedGear:ui.collection.rack.kit(c.pilot)):c.party[i].pose.gear;
         actor.shots=walker.swings;
         if(i==local&&ui.practice){
             const auto& target=*ui.practice;

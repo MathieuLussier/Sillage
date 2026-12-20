@@ -1,8 +1,16 @@
-param([string]$Root='Livraison\ActI-Alpha19.1\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
+param([string]$Root='Livraison\ActI-Alpha20\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
+# Optional checkout-local test root. Never share Room.txt between simultaneous QA builds.
+$testRoot="$env:LOCALAPPDATA\Sillage"
+$testDirFlag=''
+if($env:SILLAGE_QA_LOCAL -eq '1'){
+    $testRoot=Join-Path $PWD 'Local/QAProfile'
+    $testDirFlag=' -UserDir="'+$testRoot+'"'
+}
+$env:SILLAGE_QA_BENCH=Join-Path $testRoot 'Saved/BancEssai'
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
-$bench="$env:LOCALAPPDATA\Sillage\Saved\BancEssai"
+$bench="$testRoot\Saved\BancEssai"
 $guestDir=if($GuestRoot){(Resolve-Path -LiteralPath $GuestRoot).Path}else{$homeDir}
 $size=if($Mode -in '3','4'){[int]$Mode}else{2}
 $processes=@{}
@@ -49,7 +57,7 @@ function Start-PartyPeer([int]$Id){
     if($Mode -eq 'Reload'){$flags+=' -CheckQuality'}
     if($SimLag -and $Id -eq 2){$flags+=' -SimLag'}
     $folder=if($Id -eq 1){$homeDir}else{$guestDir}
-    $processes[$Id]=Start-Process -FilePath "$folder\Sillage.exe" -WorkingDirectory $folder -ArgumentList $flags -WindowStyle Hidden -PassThru
+    $processes[$Id]=Start-Process -FilePath "$folder\Sillage.exe" -WorkingDirectory $folder -ArgumentList ($flags+$testDirFlag) -WindowStyle Hidden -PassThru
 }
 function Read-PartyLog([int]$Id){
     $path="$bench\Peer$Id\run.log"

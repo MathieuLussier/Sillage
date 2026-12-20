@@ -10,7 +10,7 @@ static void personal(Run& to,const Run& from){
     for(int k=0;k<6;++k)to.rules.recent[k]=from.rules.recent[k];
     to.route.sigils=from.route.sigils;
     to.charm=from.charm;to.blessed=from.blessed;
-    to.spec=from.spec;to.gear=from.gear;to.skill=from.skill;
+    to.spec=from.spec;to.gear=from.gear;to.imprint=from.imprint;to.modLock=from.modLock;to.skill=from.skill;
     to.path=from.path;to.weapon=from.weapon;to.armour=from.armour;to.pending=from.pending;
     to.pilot=from.pilot;to.p=from.p;to.dir=from.dir;to.velocity=from.velocity;
     to.hp=from.hp;to.maxHp=from.maxHp;to.shield=from.shield;to.dead=from.dead;

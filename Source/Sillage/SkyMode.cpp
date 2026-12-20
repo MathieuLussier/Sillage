@@ -157,6 +157,7 @@ struct FSky
         }
         ui.campaign=d.singleCampaign!=0;
         flight::unlock(d.collection.rack,d.Profile.bosses,d.Profile.bestWave);
+        d.collection.rack.prepare();
         if(ok)d.Checksum=d.Hash();
         ui.trophies=d.trophies;ui.charm=d.charm;
         ui.collection=d.collection;ui.networkPrefs=d.networkPrefs;ui.access=Book.LoadAccess();
@@ -259,7 +260,8 @@ struct FSky
             ui.practice=MakeShared<flight::Run>();sparTime=0;
             flight::startTrained(*ui.practice,c.resume?c.savedKit:flight::training(d.Profile,hero),671u,hero);
             ui.practice->charm=c.resume?c.savedCharm:d.charm;
-            ui.practice->gear=c.resume?c.savedGear:d.collection.worn();
+            ui.practice->gear=c.resume?c.savedGear:d.collection.rack.kit(c.pilot);
+            if(!c.resume)ui.practice->imprint=d.collection.rack.imprint(c.pilot);
             return;
         }
         if(a==Action::Train||a==Action::Buy||a==Action::Smith||a==Action::Charm){
@@ -281,19 +283,31 @@ struct FSky
                 const int balance=funds;
                 const uint32 hour=uint32(FDateTime::UtcNow().ToUnixTimestamp()/3600);
                 bool ok=false;
+                auto& w=bag.wardrobe;
+                const int hero=ui.outfitHero,cell=ui.selectedItem;
+                if(hero<0||hero>=flight::NPilots||!w.schema||w.revision!=ui.quotedRevision)return;
+                if(ui.quotedSerial&&(cell<0||cell>=166||w.items[cell].serial!=ui.quotedSerial))return;
                 switch(ui.index){
                     case 0:ok=bag.move(ui.moveFrom,ui.moveTo);break;
-                    case 1:ok=bag.manage(bag.pages,0,funds);break;
+                    case 1:ok=bag.manage(ui.askedPage,0,funds);if(ok)bag.reclaim();break;
                     case 2:ok=ui.stockHour==hour&&bag.shop(hour,ui.shopPos,funds);break;
-                    case 3:case 4:ok=bag.work(ui.selectedItem,ui.index==4,funds);break;
+                    case 3:ok=bag.craft(cell,ui.smithOp,ui.smithLine,funds,ui.quotedRevision);break;
                     case 5:ok=ui.batch.apply(bag,funds);break;
+                    case 6:ok=bag.assign(hero,ui.moveFrom,ui.moveTo);break;
+                    case 7:if(ui.moveTo>=0&&ui.moveTo<3){w.active[hero]=uint8(ui.moveTo);ok=true;}break;
+                    case 8:case 9:if(bag.at(cell).piece){w.items[cell].flags^=uint8(ui.index==8?1:2);ok=true;}break;
+                    case 10:if(ui.canUndoRack&&w.revision==ui.undoRevision){bag=ui.priorRack;ok=true;}break;
                 }
-                if(!ok||!bag.sound()||!Save()){bag=before;funds=balance;ui.sound=3;return;}
-                if(ui.index==5){ui.batch={};ui.batching=false;}
+                if(ok)w.revision=before.wardrobe.revision+1;
+                if(!ok||!bag.sound()||!Save()){bag=before;funds=balance;ui.sound=3;ui.collection=d.collection;return;}
+                ui.canUndoRack=ui.index==0||(ui.index>=6&&ui.index<=9);
+                if(ui.canUndoRack){ui.priorRack=before;ui.undoRevision=w.revision;}
+                ui.batch={};ui.batching=false;ui.heldCell=-1;ui.smithLine=-1;ui.smithChoice=0;
                 if(ui.index==1){ui.shelfPage=bag.pages-1;ui.selectedItem=ui.shelfPage*16;}
                 if(ui.index==2){ui.selectedItem=before.emptyCell();ui.shelfPage=ui.selectedItem/16;}
-                if(ui.index==0)ui.selectedItem=ui.moveTo;
-                ui.collection=d.collection;c.gear=d.collection.worn();ui.preview.Reset();return;
+                if(ui.index==0){ui.selectedItem=ui.moveTo;ui.shelfPage=ui.moveTo/16;}
+                ui.resultUntil=ui.time+3;
+                ui.collection=d.collection;c.gear=bag.kit(c.pilot);c.imprint=bag.imprint(c.pilot);ui.preview.Reset();return;
             }
             if(a==Action::Train&&ui.index>=100&&ui.index<=105){
                 const int i=ui.index-100;
@@ -328,7 +342,7 @@ struct FSky
                 flight::start(r,d.Profile,ui.seed?ui.seed:FMath::Max(1u,FGuid::NewGuid().A),d.Pilot);
                 r.rules.challenge=ui.challenge;
                 d.soloGranted=0;ui.lobby.newItem=-1;
-                r.gear=d.collection.worn();r.charm=d.charm;
+                r.gear=d.collection.rack.kit(d.Pilot);r.imprint=d.collection.rack.imprint(d.Pilot);r.charm=d.charm;
                 if(!QA||ui.campaign)flight::beginAct(r);
                 d.Active=1;
                 Save();
@@ -598,6 +612,7 @@ struct FSky
             ui.savedHero[1-active]=d.otherActive?d.other.pilot:d.Pilot;
         }
         const bool hadPointer=ui.combatCursor();
+        ui.holdAlt=Controller->IsInputKeyDown(EKeys::LeftAlt)||Controller->IsInputKeyDown(EKeys::RightAlt);
         ui.heldMouse=!QA&&Controller->IsInputKeyDown(EKeys::LeftMouseButton);
         if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))AmberStudy();

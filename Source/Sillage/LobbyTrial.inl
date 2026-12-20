@@ -51,17 +51,20 @@ void LobbyTrial(double now){
         Key(EKeys::Enter);advance();break;
     }
     case -6:
+        if(ui.pendingShop==2){Key(EKeys::Enter);prepNext=now+.25;break;}
         if(!d.collection.rack.at(0).piece&&prepSword!=flight::Arsenal::stock(ui.stockHour,0).piece&&d.Profile.coins==200){prepPhase=-7;prepNext=now+.4;break;}
         Check(d.collection.rack.at(0).piece==prepSword&&!c.gear.pieces[0]&&d.Profile.coins==prepCash,TEXT("personal merchant purchase stored, not equipped"));
-        click(478,125);advance();break;
+        click(550,36);advance();break;
     case -5:
         if(prepEquip==0){Key(EKeys::Enter);++prepEquip;prepNext=now+.25;break;}
         if(prepEquip==1){
             Check(c.gear.pieces[0]==prepSword&&d.Profile.coins==prepCash,TEXT("personal merchant item equipped"));
             const int level=flight::roll(prepSword);
-            if(level%4!=2){prepCash-=6+2*level;prepSword+=64;}
-            Key(EKeys::U);++prepEquip;prepNext=now+.25;break;
+            if(level%4!=2){prepCash-=6+2*level;prepSword+=64;Key(EKeys::U);prepEquip=2;}else prepEquip=3;
+            prepNext=now+.25;break;
         }
+        if(prepEquip==2){Key(EKeys::Enter);++prepEquip;prepNext=now+.25;break;}
+        if(ui.pendingShop==3){Key(EKeys::Enter);prepNext=now+.25;break;}
         Check(c.gear.pieces[0]==prepSword&&d.Profile.coins==prepCash,TEXT("weapon upgrade respects rarity cap"));
         Shot(TEXT("merchant"));Key(EKeys::Escape);advance();break;
     case -4:
@@ -92,7 +95,7 @@ void LobbyTrial(double now){
         Check(!d.Profile.talents[id],TEXT("lobby talent refund"));
         Key(host?EKeys::Two:EKeys::Three);advance();break;
     case 5:
-        if(prepEquip==2){Key(EKeys::Enter);++prepEquip;prepNext=now+.25;break;}
+        if(prepEquip==3){Key(EKeys::Enter);++prepEquip;prepNext=now+.25;break;}
         Check(d.Profile.talents[id]==(1<<node),TEXT("lobby talent learned"));
         Shot(TEXT("lobby-talents"));Key(EKeys::Escape);advance();break;
     case 6:
@@ -131,7 +134,7 @@ void LobbyTrial(double now){
         Key(EKeys::Tab);advance();break;
     case 15:
         Check(ui.vaultTab==0&&matchesGear(c.gear),TEXT("returned to equipment"));
-        click(142,310);advance();break;
+        click(94,300);advance();break;
     case 16:
         Key(EKeys::Enter);advance();break;
     case 17:
@@ -141,8 +144,8 @@ void LobbyTrial(double now){
         Key(EKeys::Enter);advance();break;
     case 19:{
         auto disk=MakeUnique<FLedger>();
-        Check(disk->Open(true)&&matchesGear(disk->Data.collection.worn())&&matchesGear(c.gear)&&
-              matchesGear(ui.collection.worn())&&disk->Data.Profile.coins==prepCash-flight::cost(id),
+        Check(disk->Open(true)&&matchesGear(disk->Data.collection.rack.kit(id))&&matchesGear(c.gear)&&
+              matchesGear(ui.collection.rack.kit(id))&&disk->Data.Profile.coins==prepCash-flight::cost(id),
               TEXT("lobby gear saved and shard balance unchanged"));
         Shot(TEXT("lobby-armory"));advance();break;
     }

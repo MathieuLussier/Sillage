@@ -212,7 +212,7 @@ bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
     for(int i=1;i<SiteCount;++i)if(fresh&(1<<i)){
         int slot=0;
         const auto item=expeditionPiece(r,i,slot);
-        if(book.rack.deposit(slot,item))count(profile.coins,5);
+        if(book.rack.deposit(slot,item,r.seed^(i*131u)^(r.act.seat*907u)))count(profile.coins,5);
         receipt|=1<<i;
     }
     return true;

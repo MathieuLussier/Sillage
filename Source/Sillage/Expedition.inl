@@ -31,6 +31,7 @@ uint16_t treasure(uint32_t seed,int number,int seat,int tier,int challenge){
     return packGear(1+int(x%8),3+rank*4+int(x>>30));
 }
 #include "Arsenal.inl"
+#include "Foundry.inl"
 bool valid(Loadout gear){
     for(int i=0;i<Slots;++i)if(gear.pieces[i]&&!validPiece(gear.pieces[i],i))return false;
     auto ok=[](uint16_t item,int min){
@@ -106,7 +107,7 @@ static bool routeValid(const Run& r){
     for(auto& pet:r.skill.minions)if(!(pet.life>=0&&pet.life<=(r.act.active?18:16)&&pet.wait>=0&&pet.wait<=1&&len2(pet.p)<=(r.act.active?57600:441)&&len2(pet.dir)<=4))return false;
     if(!vaultValid(r))return false;
     const Journey& j=r.route;
-    if(!valid(r.gear)||r.drops<0||r.drops>100000||j.active>1||!fatesValid(r)||
+    if(!valid(r.gear)||!r.imprint.sound(r.gear)||!(r.modLock>=0&&r.modLock<=2)||r.drops<0||r.drops>100000||j.active>1||!fatesValid(r)||
        j.completed<0||j.completed>10||j.choosing<0||j.choosing>1||j.ending<0||j.ending>5||
        j.event<0||j.event>5||(j.active?r.wave>10:j.ending||j.choosing||j.completed))return false;
     for(auto x:j.trail)if(x<0||x>3)return false;

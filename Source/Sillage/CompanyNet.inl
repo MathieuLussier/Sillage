@@ -196,7 +196,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
     cmd.ping=c.pingId;cmd.marker=c.marker;cmd.latency=c.ms;
     // Repeat the loadout with Ready so packet loss cannot leave a stale cloak or weapon.
     if(!w.playing&&c.seat>=0&&c.seat<4)cmd.skill=c.walkers[c.seat].swings;
-    cmd.pilot=c.pilot;cmd.kit=c.kits[c.pilot];cmd.gear=c.gear;cmd.charm=c.charm;
+    cmd.pilot=c.pilot;cmd.kit=c.kits[c.pilot];cmd.gear=c.gear;cmd.imprint=c.imprint;cmd.charm=c.charm;
     cmd.cast+=uint32(input.cast);cmd.dash+=uint32(input.dash);
     if(w.browsing){
         if(w.live)w.directory.poll(now,true);

@@ -1,0 +1,29 @@
+# Windowed offscreen menu review. No user profile, clipboard read or advertisement.
+param(
+    [string]$Root='Livraison\ActI-Alpha20-2\Windows',
+    [ValidateSet('fr','en')][string]$Lang='fr',
+    [ValidateSet('Review','HD','Wide','UHD')][string]$Size='Review'
+)
+$ErrorActionPreference='Stop'
+Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+$windows=(Resolve-Path -LiteralPath $Root).Path
+$w,$h=switch($Size){'HD'{1280,720}'Wide'{2560,1080}'UHD'{3840,2160}default{1600,900}}
+$profile=(New-Item -ItemType Directory -Path ("Local/MenuTour/"+[guid]::NewGuid().ToString("N")) -Force).FullName
+$folder=Join-Path $profile 'Saved/BancEssai'
+"Review: $folder"
+$flags="-SkyTest -MenuTour -SkyLang=$Lang -windowed -ForceRes -ResX=$w -ResY=$h -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
+$proc=Start-Process -FilePath "$windows\Sillage.exe" -WorkingDirectory $windows -ArgumentList ($flags+' -UserDir="'+$profile+'"') -PassThru -WindowStyle Hidden
+if(!$proc.WaitForExit(180000)){throw "MenuTour timeout $($proc.Id)"}
+$rows=Get-Content -LiteralPath "$folder/run.log"
+$rows
+if($proc.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0')){throw 'MenuTour failed'}
+foreach($check in 'Pause inherits home settings','Home inherits pause settings','Lobby ready','Seat filter','Binding applied'){
+    if("PASS $check" -notin $rows){throw "Missing $check"}
+}
+$shots='solo','settings','modes','display','pause','host','full','join','filtered','empty','armory','forge','merchant','vault','large'
+foreach($name in $shots){
+    $file=[System.Drawing.Bitmap]::new("$folder/$name.png")
+    try{if($file.Width -ne $w -or $file.Height -ne $h){throw "Bad size for $name"}}
+    finally{$file.Dispose()}
+}
+"PASS $($shots.Count) captures at $w x $h ($Lang). Inspect visually before delivery."

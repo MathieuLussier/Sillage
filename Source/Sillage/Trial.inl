@@ -148,7 +148,8 @@ void Journey()
     if(frame==70) Key(EKeys::Down);
     if(frame==73) Key(EKeys::Tab);
     if(frame==83) Key(EKeys::Z);
-    if(frame==88) {Check(ui.page==Page::Keys && d.Options.master==90 && d.Options.music==55 && d.Options.key(0)==EKeys::Z,TEXT("options remap"));Shot(TEXT("keys"));}
+    if(frame==88) {Check(ui.page==Page::Keys && ui.pendingPrefs.options.master==90 && ui.pendingPrefs.options.music==55 && ui.pendingPrefs.options.key(0)==EKeys::Z,TEXT("options remap"));Shot(TEXT("keys"));}
+    if(frame==99) Key(EKeys::F5);
     if(frame==96 || frame==103) Key(EKeys::Escape);
     if(frame==117)Key(EKeys::Four);
     if(frame==121)Key(EKeys::Six);
@@ -268,7 +269,8 @@ void WaveControls()
     }
     if(frame==7) ui.page=Page::Options;
     if(frame==16) Shot(TEXT("enOptions"));
-    if(frame>=20 && frame<=28) Key(EKeys::Down);
+    if(frame==20||frame==22) Key(EKeys::E);
+    if(frame==36||frame==74) Key(EKeys::F5);
     if(frame==33) Key(EKeys::Right);
     if(frame==40)
     {
@@ -278,7 +280,7 @@ void WaveControls()
     if(frame==46) ui.page=Page::Play;
     if(frame==55) Shot(TEXT("frWave"));
     if(frame==62) ui.page=Page::Options;
-    if(frame>=66 && frame<=68) Key(EKeys::Up);
+    if(frame==66||frame==68) Key(EKeys::E);
     if(frame==71) Key(EKeys::Left);
     if(frame==78)
     {
@@ -658,11 +660,27 @@ void Display()
         const uint32 crc=FCrc::MemCrc32(raw,56616);
         FMemory::Memcpy(raw+56616,&crc,4);
         auto imported=MakeUnique<FVoyage>();
-        Check(imported->ReadBytes(legacy)&&imported->Options.french&&imported->Options.master==63&&imported->Run.reward&&
+        // Decode still upgrades an in-memory v4 snapshot. Carnet6 deliberately
+        // accepts only v21+ files via ReadBytes (v20 has a separate importer).
+        Check(!imported->ReadBytes(legacy),TEXT("Pre-Carnet binary layout refused"));
+        *imported=*old;imported->Checksum=imported->Hash();
+        Check(imported->Decode()&&imported->Options.french&&imported->Options.master==63&&imported->Run.reward&&
             imported->Run.choice[2]==45&&imported->Run.power.ticks==34&&imported->Profile.coins==41&&
-            imported->Run.waiting==old->Run.waiting&&!imported->Run.path&&!imported->Profile.mastery[0],TEXT("v4 pending draft and power migrated"));
+            imported->Run.waiting==old->Run.waiting&&!imported->Run.path&&!imported->Profile.mastery[0],TEXT("v4 in-memory upgrade preserves pending draft and power"));
         raw[900]^=1;
         Check(!imported->ReadBytes(legacy),TEXT("damaged v4 bytes rejected"));
+        TArray<uint8> current;
+        for(int mode=0;mode<=3;++mode){
+            imported->Options.displayMode=uint8(mode);
+            imported->Checksum=imported->Hash();current.Reset();
+            current.Append(reinterpret_cast<const uint8*>(imported.Get()),sizeof(FVoyage));
+            auto roundTrip=MakeUnique<FVoyage>();
+            const bool loaded=roundTrip->ReadBytes(current);
+            Check(mode<3?loaded&&roundTrip->Options.displayMode==mode&&roundTrip->Run.choice[2]==45:
+                !loaded,TEXT("Display preference validated from current save"));
+            current[900]^=1;
+            Check(!roundTrip->ReadBytes(current),TEXT("Current file with damaged bytes rejected"));
+        }
         Check(FOrchestre::OutputSample(-13000,0)==0 && FOrchestre::OutputSample(13000,0)==0 &&
             FOrchestre::OutputSample(-13000,.5f)==-6500 && FOrchestre::OutputSample(13000,1)==13000,TEXT("master stereo scaling"));
     }
@@ -674,21 +692,22 @@ void Display()
     }
     if(frame>=60 && frame<67) Key(EKeys::Right);
     if(frame==101) Check(opt.master==70 && FMath::IsNearlyEqual(Music.MasterGain,.7f),TEXT("unmute"));
-    if(frame>=102 && frame<=108) Key(EKeys::Down);
-    auto inspect=[&](int preset,bool windowed)
+    if(frame==102) Key(EKeys::E);
+    if(frame==103) Key(EKeys::Down);
+    auto inspect=[&](int preset,int mode)
     {
         auto* var=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
         float pct=var?var->GetFloat():0;
         int y=ui.output.Y;
         auto actual=GEngine->GameViewport->Viewport->GetWindowMode();
         int target=preset==sail::NativeSize?y:sail::RenderSizes[preset].Y;
-        Log(FString::Printf(TEXT("VIDEO preset=%d windowed=%d output=%dx%d render=%.2f%% target=%d"),
-            opt.resolution,int(actual==EWindowMode::Windowed),ui.output.X,y,pct,target));
-        Check(y>0 && opt.resolution==preset && opt.windowed==windowed &&
-            actual==(windowed?EWindowMode::Windowed:EWindowMode::WindowedFullscreen) &&
+        Log(FString::Printf(TEXT("VIDEO preset=%d mode=%d engine=%d output=%dx%d render=%.2f%% target=%d"),
+            opt.resolution,mode,int(actual),ui.output.X,y,pct,target));
+        Check(y>0 && opt.resolution==preset && opt.displayMode==mode &&
+            actual==(mode==1?EWindowMode::Windowed:mode==2?EWindowMode::Fullscreen:EWindowMode::WindowedFullscreen) &&
             FMath::IsNearlyEqual(pct,FMath::Clamp(100.f*target/y,25.f,200.f),.01f),TEXT("display mode and scale"));
     };
-    if(frame==115) inspect(4,false);
+    if(frame==115) inspect(4,0);
     if(frame==120 || frame==138 || frame==155 || frame==173) Key(EKeys::Right);
     if(frame==133) inspect(0,false);
     if(frame==149) inspect(1,false);
@@ -702,14 +721,18 @@ void Display()
     if(frame==273) inspect(2,true);
     if(frame==294) {inspect(3,true);Key(EKeys::Up);}
     if(frame==299) Key(EKeys::Right);
-    if(frame==313) {inspect(3,false);Key(EKeys::Down);}
+    if(frame==311) {inspect(3,2);Key(EKeys::Right);}
+    if(frame==315) Key(EKeys::Down);
     if(frame>=318 && frame<338) Key(EKeys::Right);
+    if(frame==20||frame==68||frame==121||frame==139||frame==156||frame==174||frame==213||frame==236||frame==259||frame==281||frame==300||frame==312||frame==338||frame==352)Key(EKeys::F5);
     if(frame==351) {inspect(3,false);Key(EKeys::Right);}
     if(frame==366) {inspect(4,false);Key(EKeys::Escape);}
     if(frame==378) {Check(ui.page==Page::Home,TEXT("returned after resizes"));StopQA();}
 }
+#include "MenuTour.inl"
 void Test()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("MenuTour"))){MenuTour();return;}
     if(frame==1) Check(Stage.loaded==int(FWindStage::Count) && Music.Files==FOrchestre::FileCount,TEXT("all assets"));
     if(DisplayTest){Display();return;}
     if(PendingSave || PendingLoad){Pending();return;}
@@ -748,7 +771,7 @@ void Test()
     if(Gallery){Tour();return;}
     if(Verify){Journey();return;}
     if(frame==5 && d.Serial && d.Profile.runs>0)
-        Check(d.Active && d.Profile.meta[0] && d.Options.master==90 && d.Options.music==55 && d.Options.key(0)==EKeys::Z,TEXT("persistence"));
+        Check(d.Active && d.Profile.meta[0] && ui.pendingPrefs.options.master==90 && ui.pendingPrefs.options.music==55 && ui.pendingPrefs.options.key(0)==EKeys::Z,TEXT("persistence"));
     if(frame==125) Shot(TEXT("home"));
     if(frame==137) ui.page=Page::Pilots;
     if(frame==193) Shot(TEXT("pilots"));

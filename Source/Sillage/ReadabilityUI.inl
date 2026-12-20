@@ -49,7 +49,7 @@ void accessScreen(){
     backdrop();top(lang(TEXT("Interface & readability"),TEXT("Interface et lisibilité")),false,false);
     const auto k=u.key;
     if(back()){
-        u.accessOpen=false;u.focus=13;u.sound=2;return;
+        u.accessOpen=false;u.focus=0;u.sound=2;return;
     }
     const TCHAR* tabs[]={lang(TEXT("Combat"),TEXT("Combat")),lang(TEXT("Text & contrast"),TEXT("Texte et contraste")),lang(TEXT("Effects & guidance"),TEXT("Effets et conseils"))};
     auto tab=[&](int i){u.accessTab=(3+i)%3;u.focus=0;u.sound=1;};
@@ -135,7 +135,7 @@ void accessScreen(){
         const int volume=row(lang(TEXT("Decibelle’s voice"),TEXT("Voix de Décibelle")),num(a.guideVolume)+TEXT(" %"));
         if(volume)a.guideVolume=uint8((a.guideVolume+105+5*volume)%105);
         if(row(lang(TEXT("Restart tips"),TEXT("Revoir les conseils")),a.guideSeen?lang(TEXT("Reset"),TEXT("Réinitialiser")):lang(TEXT("Ready"),TEXT("Prêts")))){
-            a.guideSeen=0;a.guide=1;u.tips.startRun();
+            a.guideSeen=0;a.guide=1;
         }
         hint=u.focus==4?lang(TEXT("Pick a style for floating damage values. Combat density stays the same."),TEXT("Choisissez l’apparence des dégâts flottants sans changer leur densité.")):
             u.focus>4&&!s.hints?lang(TEXT("Turn on Combat tips in Settings to hear from Decibelle."),TEXT("Activez les conseils en combat dans les réglages pour retrouver Décibelle.")):

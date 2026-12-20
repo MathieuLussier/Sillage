@@ -147,7 +147,7 @@ struct FVoyage
         }
         const auto& o=Options;
         for(int i:{o.music,o.effects,o.shake,o.intensity}) if(i<0 || i>100) return false;
-        if(o.french>1 || o.master>100 || o.resolution<0 || o.resolution>sail::NativeSize || o.fps<0 || o.fps>360) return false;
+        if(o.displayMode>2 || o.french>1 || o.master>100 || o.resolution<0 || o.resolution>sail::NativeSize || o.fps<0 || o.fps>360) return false;
         for(int i=0;i<sail::BindCount;++i)
             if(!memchr(o.keys[i],0,32) || !o.key(i).IsValid()) return false;
         return true;

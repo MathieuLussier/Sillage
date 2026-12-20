@@ -116,12 +116,16 @@ void home(){
     }
     const Page dest[]={Page::Workshop,Page::Log,Page::Guide,Page::Options,Page::Credits,Page::Exit};
     if(chosen==11){set(Page::Achievements);return;}
+    if(chosen==1||chosen==10){
+        u.heroMenu=false;u.roomEdit=0;u.roomFilter=1;u.hostFilter.Reset();u.lobby.local=false;
+        u.lobby.wantPublic=true;u.lobby.resume=false;u.lobby.editing=false;u.lobby.campaign=true;
+    }
     if(chosen==10){
         set(Page::Company);u.lobby.campaign=true;
         if(!u.lobby.nick.IsEmpty())request(Action::Browse);
         else u.lobby.editing=true;
     }else if(chosen==0)request(Action::PlaySolo,1);
-    else if(chosen==1)set(Page::Company);
+    else if(chosen==1)request(Action::Host);
     else if(chosen==3)openTalents(Page::Home);
     else set(dest[chosen-4]);
 }

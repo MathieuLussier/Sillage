@@ -104,11 +104,11 @@ void DirectoryPairTrial(){
         Log(FString::Printf(TEXT("DIRECTORY stage=%d scans=%d filtered=%d error=%s"),directoryPhase,c.scans,c.ignored,*c.listingError));
         Check(false,TEXT("pair timeout or error"));if(Net.wire)LeaveParty();StopQA();return;
     }
-    if(frame==10){d.Options.french=host;Key(host?EKeys::C:EKeys::J);}
+    if(frame==10){d.Options.french=host;if(!host)Key(EKeys::J);}
     if(frame==18){
         if(host){
             c.campaign=true;c.resume=c.wantPublic=false;ui.collection.endings=0;
-            ui.focus=0;Key(EKeys::Enter);
+            Handle(Action::Host);
         }else Check(ui.page==Page::Browser,TEXT("join shortcut opened browser"));
     }
     if(frame<20)return;
@@ -138,7 +138,9 @@ void DirectoryPairTrial(){
             directoryPhase=3;
         }else if(directoryPhase==3&&c.rows.IsEmpty()){
             Check(signal(TEXT(".hidden")),TEXT("private listing disappeared without reopening browser"));
-            Shot(TEXT("public-empty"));Handle(Action::Leave);StopQA();
+            Shot(TEXT("public-empty"));directoryPhase=4;
+        }else if(directoryPhase==4){
+            Handle(Action::Leave);StopQA();
         }
     }
 }
@@ -153,27 +155,28 @@ void PartyTest(){
             }
             ui.page=Page::Options;ui.quality=2;
         }
-        if(frame==11){ui.focus=10;Key(EKeys::Right);}
+        if(frame==10)Key(EKeys::E);
+        if(frame==11){ui.focus=3;Key(EKeys::Right);}
+        if(frame==12)Key(EKeys::F5);
         if(frame==20){Check(ui.quality==0&&Stage.quality==0,TEXT("low quality selected"));Shot(TEXT("quality"));}
         if(frame==28)StopQA();
         return;
     }
     if(peerTest==96){
-        if(frame==10)Key(EKeys::C);
-        if(frame==16){ui.focus=2;Key(EKeys::Enter);}
+        if(frame==10)Key(EKeys::J);
         if(frame==110){Check(ui.page==Page::Browser&&!ui.lobby.searching&&ui.lobby.listingError.IsEmpty(),TEXT("open public browser"));Shot(TEXT("browser"));}
         if(frame==116)Key(EKeys::Escape);
-        if(frame==120){Check(ui.page==Page::Company&&!ui.lobby.pending,TEXT("browser back"));StopQA();}
+        if(frame==120){Check(ui.page==Page::Home&&!ui.lobby.pending,TEXT("browser back"));StopQA();}
         return;
     }
     if(peerTest==98){
         if(frame==25)Shot(TEXT("coop-home"));
-        if(frame==30){Key(EKeys::C);setTrialKit();}
-        if(frame==45){Check(ui.page==Page::Company,TEXT("open co-op from home"));Shot(TEXT("coop-menu"));}
+        if(frame==30){setTrialKit();ui.lobby.campaign=true;Handle(Action::Local);}
+        if(frame==45){Check(ui.page==Page::Lobby,TEXT("open LAN room"));Shot(TEXT("coop-menu"));}
         if(frame==46)Key(EKeys::P);
         if(frame==49){Check(ui.inspectPowers&&ui.preview&&ui.preview->pilot==ui.lobby.pilot&&matchesKit(flight::training(*ui.preview)),TEXT("power details in party setup"));Key(EKeys::Escape);}
         if(frame==52)ui.lobby.resume=false;
-        if(frame==55){Check(ui.lobby.campaign,TEXT("host selected campaign"));Handle(Action::Local);}
+        if(frame==55)Check(ui.lobby.campaign,TEXT("host selected campaign"));
         if(frame==72){Check(ui.page==Page::Lobby&&!ui.lobby.pending&&ui.lobby.campaign,TEXT("LAN lobby"));Shot(TEXT("coop-room"));}
         if(frame==73)Check(!ui.inCamp(),TEXT("direct lobby"));
         if(frame==74)Key(EKeys::Right);
@@ -567,7 +570,9 @@ void PartyTest(){
             case 1:Key(EKeys::Escape);break;
             case 3:Check(c.help,TEXT("Co-op help open"));Shot(TEXT("party-pause"));break;
             case 5:Key(EKeys::O);break;
-            case 7:Check(ui.page==Page::Options,TEXT("Co-op settings open"));Key(EKeys::Escape);break;
+            case 7:Check(ui.page==Page::Options,TEXT("Co-op settings open"));ui.focus=0;Key(d.Options.master?EKeys::Left:EKeys::Right);break;
+            case 8:Check(ui.pendingPrefs.options.master!=d.Options.master,TEXT("Co-op preview isolated"));Shot(TEXT("party-settings"));Key(EKeys::F5);break;
+            case 9:Check(d.Options.master==ui.pendingPrefs.options.master,TEXT("Co-op settings applied"));Key(EKeys::Escape);break;
             case 10:Check(c.help&&ui.page==Page::Play,TEXT("Settings back to help"));Key(EKeys::Escape);break;
             case 14:Check(!c.help&&!c.confirm&&c.playing&&ui.page==Page::Play,TEXT("Double escape keeps party"));Log(TEXT("HELP_RETURN_OK"));break;
             case 15:Key(EKeys::M);break;

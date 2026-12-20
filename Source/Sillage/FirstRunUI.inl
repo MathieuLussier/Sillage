@@ -14,9 +14,7 @@ const TCHAR* heroRhythm(int hero)const{
     static_assert(UE_ARRAY_COUNT(styles)==flight::NPilots);
     return styles[hero];
 }
-void heroPrimer(int hero){
-    // Difficulty describes the number of decisions to learn, never a power rating.
-    constexpr int effort[]={1,2,1,3,1,2,2,3,3};
+const TCHAR* heroAttack(int hero) const{
     const TCHAR* attacks[]={
         lang(TEXT("Sweeping sword"),TEXT("Lame en arc")),lang(TEXT("Crushing axe"),TEXT("Hache lourde")),
         lang(TEXT("Piercing arrows"),TEXT("Flèches perforantes")),lang(TEXT("Homing orbs"),TEXT("Orbes guidés")),
@@ -24,23 +22,6 @@ void heroPrimer(int hero){
         lang(TEXT("Ice shards"),TEXT("Éclats de glace")),lang(TEXT("Marking scythe"),TEXT("Faux de marquage")),
         lang(TEXT("Homing bolts"),TEXT("Traits guidés"))
     };
-    static_assert(UE_ARRAY_COUNT(effort)==flight::NPilots&&UE_ARRAY_COUNT(attacks)==flight::NPilots);
-    const int tier=effort[hero];
-    const float x=764;
-    tablet(x,494,744,202,opacity(ink,.94f),brass);
-    fade(x+6,499,730,49,opacity(jade,.11f),opacity(jade,0));
-    label(heroRhythm(hero),x+24,523,25,pearl,0,476);
-    const auto* ease=tier==1?lang(TEXT("Easy to learn"),TEXT("Accessible")):tier==2?
-        lang(TEXT("Intermediate"),TEXT("Intermédiaire")):lang(TEXT("Advanced"),TEXT("Avancé"));
-    label(ease,x+638,523,19,amber,1,127);
-    for(int j=0;j<3;++j)diamond(x+660+j*19,523,6,j<tier?amber:steel);
-    const FString keys[]={lang(TEXT("Automatic"),TEXT("Automatique")),bind(Power),shiftKey()};
-    const FString names[]={attacks[hero],fr(flight::Powers[hero].name),fr(flight::Skills[hero].name)};
-    for(int j=0;j<3;++j){
-        const float cx=x+124+248*j;
-        if(j)box(cx-124,559,1,101,steel);
-        label(keys[j],cx,585,22,jade,.5f,212);
-        label(names[j],cx,629,24,pearl,.5f,212);
-        diamond(cx,660,4,j==0?fog:j==1?amber:jade);
-    }
+    static_assert(UE_ARRAY_COUNT(attacks)==flight::NPilots);
+    return attacks[hero];
 }

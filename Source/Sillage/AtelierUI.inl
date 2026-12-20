@@ -1,5 +1,5 @@
 // Art from the approved atelier. Load once, outside simulation and replication.
-void atelierArt(int id,float x,float y,float w,float h,float a=0,float b=0,float du=1,float dv=1){
+void atelierArt(int id,float x,float y,float w,float h,float a=0,float b=0,float du=1,float dv=1,float alpha=1){
     static TStrongObjectPtr<UTexture2D> textures[14];
     static bool attempted[14]{};
     if(!attempted[id]){
@@ -10,7 +10,7 @@ void atelierArt(int id,float x,float y,float w,float h,float a=0,float b=0,float
     auto* tex=textures[id].Get();
     if(!tex||!tex->GetResource())return;
     flush();
-    FCanvasTileItem image(pixel({x,y}),tex->GetResource(),XY(w*scale,h*scale),XY(a,b),XY(a+du,b+dv),FLinearColor::White);
+    FCanvasTileItem image(pixel({x,y}),tex->GetResource(),XY(w*scale,h*scale),XY(a,b),XY(a+du,b+dv),FLinearColor(1,1,1,alpha));
     image.BlendMode=id==9?SE_BLEND_Additive:SE_BLEND_Translucent;canvas.DrawItem(image);
 }
 void jewel20(int model,float x,float y,float size){
@@ -189,25 +189,24 @@ void arsenal(){
     line({-x0,header},{1600+x0,header},brass,1.5f);
     FString funds20=num(p.coins)+lang(TEXT(" shards"),TEXT(" éclats"));
     float fw=FMath::Min(232.f,width(funds20,24*u.access.textScale()));
-    shardIcon(1528-fw,arm?33:cy,17);
-    label(funds20,1550,arm?33:cy,24,amber,1,232);
+    shardIcon(1528-fw,cy,17);
+    label(funds20,1550,cy,24,amber,1,232);
     const TCHAR* merchants[]={TEXT("Orme"),TEXT("Ysilde"),TEXT("Vesper")};
     const TCHAR* trades[]={lang(TEXT("Keeper of relics"),TEXT("Gardien des reliques")),lang(TEXT("Caravan master"),TEXT("Maîtresse des caravanes")),lang(TEXT("Dusk broker"),TEXT("Courtier du crépuscule"))};
     const TCHAR* roman[]={TEXT("I"),TEXT("II"),TEXT("III")};
-    for(int j=arm?1:0;j<4;++j){
-        const float tw=arm?124:200,tx=arm?1183+(j-1)*tw:404+j*tw,ty=arm?60:0;
+    for(int j=1;!arm&&j<4;++j){
+        const float tw=232,tx=452+(j-1)*tw,ty=0;
         bool active=j==u.vaultTab,hot=over(tx,ty,tw,header-ty);
         if(active||hot){
             fade(tx,ty,tw,header-ty,opacity(amber,0),opacity(amber,.13f),true);
             box(tx,header-3,tw,3,amber);diamond(tx+tw/2,header,8,amber);
         }
-        if(arm)label(tabs[j],tx+tw/2,83,20,hot?jade:gilding,.5f,tw-10);
-        else{
-            if(j==3)lock20(tx+30,cy,11,active?amber:fog);
-            else if(j==2)slotBadge(tx+30,cy,14,4,active?amber:fog);
-            else if(j==1)weapon(tx+30,cy,15,1,active?amber:fog);
-            else slotBadge(tx+30,cy,14,2,active?amber:fog);
-            title(tabs[j],tx+53,cy,26,active?amber:pearl,0,tw-66);
+        {
+            if(j==3)lock20(tx+42,cy,11,active?amber:fog);
+            else if(j==2)slotBadge(tx+42,cy,14,4,active?amber:fog);
+            else if(j==1)weapon(tx+42,cy,15,1,active?amber:fog);
+            else slotBadge(tx+42,cy,14,2,active?amber:fog);
+            title(tabs[j],tx+71,cy,26,active?amber:pearl,0,tw-86);
         }
         if(!active&&hot&&click){u.vaultTab=j;clear();u.filterTier=-1;u.itemFilter.Reset();return;}
     }

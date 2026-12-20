@@ -27,6 +27,27 @@ bool PartyAction(Action a){
         return true;
     }
     if(a==Action::Rematch){c.again=!c.again;return true;}
+    if(a==Action::RestartRoom){
+        if((ui.page!=Page::Lobby&&ui.page!=Page::Company)||c.playing||
+           (Net.wire&&(!c.host||c.mask>1)))return true;
+        if(ui.index>=3&&(!c.canResume||!(d.networkPrefs&4)))return true;
+        Net.Close(true);
+        c.ready=false;c.resume=ui.index>=3;c.wantPublic=ui.index==0;
+        a=ui.index==2||ui.index==4?Action::Local:Action::Host;
+    }
+    if(a==Action::Paste||(!peerTest&&a==Action::Join)){
+        if(a==Action::Paste||ui.index!=1)FPlatformApplicationMisc::ClipboardPaste(ui.stagedInvite);
+        ui.stagedInvite=ui.stagedInvite.TrimStartAndEnd();
+        FString addr,id;FGuid room;
+        if(ui.stagedInvite.Len()>73||!ui.stagedInvite.Split(TEXT("/"),&addr,&id)||addr.IsEmpty()||
+           !FGuid::ParseExact(id,EGuidFormats::Digits,room)||!room.IsValid()){
+            ui.stagedInvite.Reset();
+            Notice(d.Options.french?TEXT("Copie d’abord l’invitation complète."):TEXT("Copy the entire invitation first."));
+            return true;
+        }
+        if(a==Action::Paste)return true;
+        c.code=ui.stagedInvite;
+    }
     bool listed=a==Action::SelectRoom;
     if(a==Action::Visibility){
         c.wantPublic=!c.wantPublic;
@@ -39,7 +60,7 @@ bool PartyAction(Action a){
         else{Net.Refresh();return true;}
     }
     if(ui.page==Page::Browser&&Net.wire){
-        if(a==Action::Leave){Net.Close(true);c.pending=c.editing=false;ui.page=Page::Company;return true;}
+        if(a==Action::Leave){Net.Close(true);ui.stagedInvite.Reset();c.pending=c.editing=false;ui.page=Page::Home;return true;}
         if(listed){
             if(ui.index==-1&&!c.lastJoined.IsEmpty())c.code=c.lastJoined;
             else if(c.rows.IsValidIndex(ui.index))c.code=c.rows[ui.index].route;
@@ -49,7 +70,7 @@ bool PartyAction(Action a){
     }
     if(a==Action::Host||a==Action::Join||a==Action::Local||a==Action::Browse||listed){
         if(Net.wire||c.nick.IsEmpty())return true;
-        if(a==Action::Join&&!peerTest)FPlatformApplicationMisc::ClipboardPaste(c.code);
+        ui.stagedInvite.Reset();ui.roomEdit=0;ui.heroMenu=false;c.editing=false;ui.focus=0;
         c.code=c.code.TrimStartAndEnd();
         FFileHelper::SaveStringToFile(c.nick,*(Book.Folder/TEXT("Name.txt")));
         c.saveRun=(d.networkPrefs&4)!=0;c.gear=d.collection.rack.kit(c.pilot);c.imprint=d.collection.rack.imprint(c.pilot);c.charm=d.charm;
@@ -169,7 +190,9 @@ void PartyTick(float dt){
     Net.Step(c,dt,input);
     if(Net.ended){
         const FString message=Net.error;
+        const bool failedHost=!c.playing&&c.host&&c.pending;
         LeaveParty();
+        if(failedHost){ui.page=Page::Company;c.local=false;c.mask=0;ui.focus=0;}
         Notice(message);ui.noticeUntil=ui.time+9;
         return;
     }

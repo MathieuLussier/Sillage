@@ -343,16 +343,11 @@ Art du combat	Combat Guide
 Réglages	Settings
 Crédits	Credits
 Quitter	Quit
-La veillée	The Vigil
-CHOISISSEZ VOTRE HÉROS	CHOOSE YOUR HERO
 Graine	Seed
-Aléatoire	Random
-Effacer	Clear
 Au combat	Enter Battle
 Héros verrouillé	Hero locked
 Tab    Changer de héros	Tab    Change hero
 Nouvelles parties solo et coop. Talents conservés à la reprise.	New solo and co-op runs. Saved runs keep their talents.
-Gauche   /   Droite      Changer de héros	Left   /   Right      Change hero
 Niv. 	Lv.\s
  PV	 HP
 Vague  	Wave\s\s
@@ -415,25 +410,16 @@ Volume général	Master volume
 Musique	Music
 Effets sonores	Sound effects
 Secousses de caméra	Camera shake
-Intensité des effets visuels	Visual effects intensity
 Conseils en combat	Combat tips
 Affichage	Display mode
 Résolution de rendu	Render resolution
-Limite d’images par seconde	Frame rate limit
 Langue	Language
 Oui	Yes
 Non	No
 Fenêtré	Windowed
-Plein écran sans bordure	Borderless fullscreen
 Automatique	Automatic
 Illimitée	Unlimited
-Configurer les commandes	Configure Controls
 Tab    Commandes	Tab    Controls
-Sortie   	Output\s\s\s
-En plein écran, la sortie suit le bureau Windows. Le rendu règle la finesse du décor et des personnages.	In fullscreen, the output matches your Windows desktop. Render resolution changes the level of detail in the scene.
-Automatique utilise la taille de la fenêtre ou de l’écran.	Automatic uses your window or screen size.
-Flèches haut et bas pour naviguer. Gauche et droite pour modifier une valeur.	Use the up and down arrows to navigate. Use left and right to change a setting.
-Les changements sont enregistrés sur cet appareil.	Changes are saved on this device.
 Commandes	Controls
 Haut	Up
 Gauche	Left

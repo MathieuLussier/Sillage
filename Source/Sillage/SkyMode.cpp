@@ -52,7 +52,8 @@ struct FSky
     float acc=0, hold=0, checkpoint=0;
     // DrawHUD is still using the swap chain when a button is clicked. Resize
     // only from PlayerTick on the following frame, before drawing starts.
-    bool applyOnTick=true, persistOnTick=false, wasWindowed=false;
+    bool applyOnTick=true, persistOnTick=false;
+    int wasMode=-1;
     int lastPreset=-1;
     FIntPoint lastOutput{0,0};
     void Log(const FString& msg)
@@ -74,11 +75,11 @@ struct FSky
         const auto& opt=d.Options;
         auto* video=UGameUserSettings::GetGameUserSettings();
         if(!video) return;
-        if(lastPreset<0 || opt.windowed!=wasWindowed || (opt.windowed && lastPreset!=opt.resolution))
+        if(lastPreset<0 || opt.displayMode!=wasMode || (opt.displayMode==1 && lastPreset!=opt.resolution))
         {
             const auto& metrics=FSlateApplication::Get().GetCachedDisplayMetricsByRef();
             FIntPoint size(metrics.PrimaryDisplayWidth,metrics.PrimaryDisplayHeight);
-            if(opt.windowed)
+            if(opt.displayMode==1)
             {
                 const auto& area=metrics.PrimaryDisplayWorkAreaRect;
                 const int availableW=FMath::Max(640,area.Right-area.Left-32);
@@ -89,12 +90,14 @@ struct FSky
                 units=FMath::Min(units,FMath::Min(target.X/16,target.Y/9));
                 size={16*units,9*units};
             }
-            video->SetFullscreenMode(opt.windowed?EWindowMode::Windowed:EWindowMode::WindowedFullscreen);
+            // Keep the native desktop mode in fullscreen too. The render slider controls 3D resolution.
+            video->SetFullscreenMode(opt.displayMode==1?EWindowMode::Windowed:
+                opt.displayMode==2?EWindowMode::Fullscreen:EWindowMode::WindowedFullscreen);
             video->SetScreenResolution(size);
             video->ApplyResolutionSettings(false);
             video->ConfirmVideoMode();
         }
-        wasWindowed=opt.windowed;
+        wasMode=opt.displayMode;
         lastPreset=opt.resolution;
         lastOutput=FIntPoint::ZeroValue;
         if(auto* cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) cap->Set(float(opt.fps),ECVF_SetByCode);
@@ -171,7 +174,7 @@ struct FSky
         Body.Reset(Typeface(TEXT("Outfit.ttf"),32));
         Stage.Init(c->GetWorld());
         if(QA)OpenMotionStudy();
-        Music.capture=actReel||(motionStudy&&!motionPerf);
+        Music.capture=DisplayTest||actReel||(motionStudy&&!motionPerf);
         Stage.measure=QA;
         Stage.closeup=actReel&&FParse::Param(FCommandLine::Get(),TEXT("FeetStudy"));
         Music.Init(c->GetWorld());
@@ -242,6 +245,21 @@ struct FSky
             ui.suspended=d.Active!=0;
             if(d.Active)ui.pilot=d.Pilot=r.pilot;
             Save();return;
+        }
+        if(a==Action::SwitchKit){
+            auto& c=ui.lobby;
+            const bool lobby=ui.page==Page::Lobby;
+            if((!lobby&&ui.page!=Page::Pilots)||InFlight||c.playing||ui.index<0||ui.index>=3||
+               (lobby&&(c.pending||c.resume||c.ready||c.unreadySeq)))return;
+            auto& rack=d.collection.rack;
+            const int hero=lobby?c.pilot:ui.pilot;
+            if(hero<0||hero>=flight::NPilots||!(d.Profile.pilots&(1u<<hero)))return;
+            const auto before=rack.wardrobe;
+            rack.wardrobe.active[hero]=uint8(ui.index);
+            ++rack.wardrobe.revision;
+            if(!Save()){rack.wardrobe=before;ui.sound=3;return;}
+            ui.collection=d.collection;ui.preview.Reset();
+            c.gear=rack.kit(c.pilot);c.imprint=rack.imprint(c.pilot);return;
         }
         if(a==Action::NetworkPref){
             d.networkPrefs^=1u<<ui.index;ui.networkPrefs=d.networkPrefs;
@@ -398,6 +416,8 @@ struct FSky
             ui.pickOpen=false;dash=cast=skill=false; acc=0; Save();
             break;
         case Action::Settings:
+            d.networkPrefs=ui.networkPrefs;
+            if(!(d.networkPrefs&4))ui.lobby.resume=false;
             applyOnTick=persistOnTick=true;
             break;
         case Action::Quit:
@@ -697,7 +717,7 @@ struct FSky
             if(ui.figures.ready[1]==ui.time)Music.Fire(16,1.19f,.44f);
             else if(ui.figures.ready[2]==ui.time)Music.Fire(16,.91f,.38f);
         }
-        Music.Step(Current(),d.Options,InFlight,InFlight && (ui.page!=Page::Play||(!Net.wire&&(flight::timedHand(Current())||(ui.pickOpen&&Current().reward)))),dt,ui.page==Page::Results&&Current().act.won());
+        Music.Step(Current(),ui.editingPrefs&&ui.page==Page::Options?ui.pendingPrefs.options:d.Options,InFlight,InFlight && (ui.page!=Page::Play||(!Net.wire&&(flight::timedHand(Current())||(ui.pickOpen&&Current().reward)))),dt,ui.page==Page::Results&&Current().act.won());
     }
 };
 ASkyMode::ASkyMode()
@@ -761,6 +781,7 @@ void ASkyHud::DrawHUD()
     if(!c || !c->Sky || !Canvas) return;
     auto& sky=*c->Sky;
     if(sky.motionStudy||(sky.actReel&&FParse::Param(FCommandLine::Get(),TEXT("NoPanels"))))return;
+    sky.ui.mouseHeld=sky.Controller->IsInputKeyDown(EKeys::LeftMouseButton);
     sail::draw(*this,Canvas,sky.ui,sky.Current(),sky.d.Profile,sky.d.Options,sky.Title.Get(),sky.Body.Get());
     if(sky.ui.chirp){
         sky.Music.familiarVoice.start(sky.ui.access.guideVolume);

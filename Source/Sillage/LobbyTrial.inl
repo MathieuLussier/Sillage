@@ -54,9 +54,9 @@ void LobbyTrial(double now){
         if(ui.pendingShop==2){Key(EKeys::Enter);prepNext=now+.25;break;}
         if(!d.collection.rack.at(0).piece&&prepSword!=flight::Arsenal::stock(ui.stockHour,0).piece&&d.Profile.coins==200){prepPhase=-7;prepNext=now+.4;break;}
         Check(d.collection.rack.at(0).piece==prepSword&&!c.gear.pieces[0]&&d.Profile.coins==prepCash,TEXT("personal merchant purchase stored, not equipped"));
-        click(550,36);advance();break;
+        Key(EKeys::Tab);advance();break;
     case -5:
-        if(prepEquip==0){Key(EKeys::Enter);++prepEquip;prepNext=now+.25;break;}
+        if(prepEquip==0){Check(ui.vaultTab==0,TEXT("Merchant shortcut returns to equipment"));Key(EKeys::Enter);++prepEquip;prepNext=now+.25;break;}
         if(prepEquip==1){
             Check(c.gear.pieces[0]==prepSword&&d.Profile.coins==prepCash,TEXT("personal merchant item equipped"));
             const int level=flight::roll(prepSword);
@@ -84,7 +84,7 @@ void LobbyTrial(double now){
         if(!c.party[0].ready||!c.party[1].ready)return;
         Shot(TEXT("lobby-ready"));advance(.42);break;
     case 2:
-        if(host)click(210,546);else Key(EKeys::T);
+        if(host)click(804,739);else Key(EKeys::T);
         advance();break;
     case 3:
         if(c.unreadySeq||c.party[c.seat].ready)return;
@@ -100,7 +100,7 @@ void LobbyTrial(double now){
         Shot(TEXT("lobby-talents"));Key(EKeys::Escape);advance();break;
     case 6:
         Check(ui.page==Page::Lobby&&!c.ready&&Net.match==prepRoom,TEXT("back to same lobby from talents"));
-        if(host)Key(EKeys::F);else click(432,546);
+        if(host)Key(EKeys::F);else click(988,739);
         advance();break;
     case 7:
         Check(ui.page==Page::Workshop&&ui.back==Page::Lobby,TEXT("lobby forge opened"));
@@ -122,7 +122,7 @@ void LobbyTrial(double now){
         if(!c.party[0].ready||!c.party[1].ready)return;
         advance(.45);break;
     case 12:
-        if(host)Key(EKeys::I);else click(439,484);
+        if(host)Key(EKeys::I);else click(612,739);
         advance();break;
     case 13:
         if(c.unreadySeq||c.party[c.seat].ready)return;

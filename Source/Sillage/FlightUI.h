@@ -23,7 +23,7 @@ enum class Page : uint8
 
 enum class Action : uint8
 {
-    None, Start, Resume, Suspend, Abandon, Choose, PreviewCard, Difficulty, Buy, Settings, Quit, Train, Host, Local, Join, Leave, Invite, Launch, Paste, Browse, Refresh, SelectRoom, Visibility, Equip, Road, SoloMode, NetworkPref, Rematch, ReturnHome, PlaySolo, Smith, Practice, Charm
+    None, Start, Resume, Suspend, Abandon, Choose, PreviewCard, Difficulty, Buy, Settings, Quit, Train, Host, Local, Join, Leave, Invite, Launch, Paste, Browse, Refresh, SelectRoom, Visibility, Equip, Road, SoloMode, NetworkPref, Rematch, ReturnHome, PlaySolo, Smith, Practice, Charm, SwitchKit, RestartRoom
 };
 
 enum Binding : uint8 { Up, Left, Down, Right, Dash, Power, Aim, BindCount };
@@ -37,7 +37,8 @@ struct Settings
     int music = 65, effects = 80, shake = 60, intensity = 100;  // percent
     int resolution = NativeSize;
     int fps = 120;          // 0=unlimited
-    bool windowed = false, hints = true;
+    uint8 displayMode = 0; // Same byte as legacy windowed. 0 borderless, 1 windowed, 2 fullscreen.
+    bool hints = true;
     char keys[BindCount][32] = {"W","A","S","D","SpaceBar","RightMouseButton","LeftMouseButton"};
     uint8 master = 100; // occupies the first reserved tail byte of the original Win64 layout
     uint8 french = 0; // last reserved byte, English by default
@@ -126,8 +127,27 @@ struct Cabin
     };
     Member party[4];
 };
+struct Preferences {
+    Settings options;
+    Readability access;
+    int quality=2;
+    uint32 network=4;
+    bool same(const Preferences& other)const{
+        return FMemory::Memcmp(&options,&other.options,sizeof(Settings))==0&&
+            FMemory::Memcmp(&access,&other.access,sizeof(Readability))==0&&quality==other.quality&&network==other.network;
+    }
+};
 struct UI
 {
+    Preferences pendingPrefs,originalPrefs;
+    bool editingPrefs=false,discardPrefs=false,resetPrefs=false,commitPrefs=false;
+    int category=0,settingMenu=-1,dragSlider=-1;
+    float appliedAt=-10;
+    bool mouseHeld=false,heroMenu=false;
+    int roomFilter=1,roomEdit=0,roomRestart=-1;
+    FString hostFilter,editName,stagedInvite;
+    int roomHero=0;
+    bool retryRoom=false;
     Cabin lobby;
     flight::FigureStream figures;
     flight::VitalHistory chronicle;

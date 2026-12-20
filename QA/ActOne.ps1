@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha20-1\Windows',
+    [string]$Root='Livraison\ActI-Alpha20-2\Windows',
     [ValidateSet('Solo','Duo','Trio','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
     [switch]$GearPortraits,[switch]$FullHD,[switch]$QHD,[switch]$Wide,[switch]$UHD

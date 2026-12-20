@@ -227,30 +227,34 @@ void AccessTour(int tick){
         Key(EKeys::Gamepad_DPad_Right);
     }
     if(tick==3){
-        Check(ui.access.profile()==2&&Book.LoadAccess().numbers==3,TEXT("Detailed preset persists on the next tick"));
+        Check(ui.pendingPrefs.access.profile()==2&&ui.access.profile()==1,TEXT("Detailed preset remains a preview until Apply"));
         // Shot captures this frame's DrawHUD. Change section before the shot,
         // never alter the active setting while capturing its displayed value.
-        ui.access.contrast=1;ui.access.cursor=3;ui.access.palette=1;ui.access.text=2;
+        ui.pendingPrefs.access.contrast=1;ui.pendingPrefs.access.cursor=3;ui.pendingPrefs.access.palette=1;ui.pendingPrefs.access.text=2;
         Shot(TEXT("settings-text"));Key(EKeys::Gamepad_RightShoulder);
     }
-    if(tick==4){ui.access.text=1;Key(EKeys::Right);}
+    if(tick==4){ui.pendingPrefs.access.text=1;Key(EKeys::Right);}
     if(tick==5){
-        Check(ui.access.text==2&&Book.LoadAccess().palette==1,TEXT("Keyboard changes text and retains high contrast"));
+        Check(ui.pendingPrefs.access.text==2&&ui.pendingPrefs.access.palette==1,TEXT("Keyboard changes text and retains high contrast"));
         Shot(TEXT("settings-effects"));Key(EKeys::Tab);
     }
     if(tick==6){
         Check(ui.accessTab==2,TEXT("Display effects tab accessible"));
-        ui.access.guideSeen=7;ui.focus=7;Key(EKeys::Gamepad_FaceButton_Bottom);
+        ui.pendingPrefs.access.guideSeen=7;ui.focus=7;Key(EKeys::Gamepad_FaceButton_Bottom);
     }
     if(tick==7){
-        Check(ui.access.guideSeen==0&&ui.access.guide&&!Book.LoadAccess().guideSeen,TEXT("Reset tips only"));
+        Check(ui.pendingPrefs.access.guideSeen==0&&ui.pendingPrefs.access.guide,TEXT("Reset tips only"));
         Key(EKeys::Escape);
     }
     if(tick==8){
         Check(!ui.accessOpen&&ui.page==Page::Options,TEXT("Esc returns to options"));
-        ui.access={};ui.accessDirty=true;Key(EKeys::Escape);
+        Key(EKeys::F5);
     }
-    if(tick==9)Check(ui.page==Page::Home&&Book.LoadAccess().profile()==1,TEXT("Exit readability through normal settings"));
+    if(tick==9){
+        auto disk=Book.LoadAccess();
+        Check(ui.access.text==2&&disk.text==2&&disk.palette==1&&!disk.guideSeen,TEXT("Applied readability persists on the next tick"));
+        Key(EKeys::Escape);
+    }
 }
 int bonusTick=-1;
 void ActTour(){
@@ -1052,6 +1056,7 @@ void ActTour(){
     if(extra==218){ui.page=Page::Home;InFlight=false;hold=0;ui.access={};ui.resetFigures();}
     if(extra>=220&&extra<230)AccessTour(extra-220);
     if(extra==230){
+        Check(ui.page==Page::Home,TEXT("Exit readability through normal settings"));ui.accessDirty=true;
         beforeArmoryTour=MakeUnique<FVoyage>(d);
         auto& inventory=d.collection.rack;
         inventory={};inventory.pages=2;inventory.prepare();

@@ -127,7 +127,7 @@ struct Grimoire
         esc=u.key==EKeys::Escape;
         dx=int(u.key==EKeys::Right)-int(u.key==EKeys::Left);
         dy=int(u.key==EKeys::Down || u.key==EKeys::MouseScrollDown)-int(u.key==EKeys::Up || u.key==EKeys::MouseScrollUp);
-        if(u.page==Page::Options||u.page==Page::Keys){
+        if(u.page==Page::Options||u.page==Page::Keys||u.page==Page::Pilots||u.page==Page::Browser||u.page==Page::Lobby||u.page==Page::Company){
             dx+=int(u.key==EKeys::Gamepad_DPad_Right)-int(u.key==EKeys::Gamepad_DPad_Left);
             dy+=int(u.key==EKeys::Gamepad_DPad_Down)-int(u.key==EKeys::Gamepad_DPad_Up);
             accept|=u.key==EKeys::Gamepad_FaceButton_Bottom;
@@ -410,11 +410,15 @@ struct Grimoire
         else if (id<55) weapon(x,y,scaleR,0,co);
         else crest(x,y,scaleR,co);
     }
+    bool menuType()const{
+        return u.page==Page::Armory||u.page==Page::Home||u.page==Page::Options||u.page==Page::Lobby||
+            u.page==Page::Company||u.page==Page::Browser||u.page==Page::Pilots;
+    }
     float width(const FString& str,float size)
     {
         float w=0,h=0;
         hud.GetTextSize(str,w,h,body);
-        return w*size*((u.page==Page::Armory||u.page==Page::Home)?1.115f:1.085f)/FMath::Max(1.f,h);
+        return w*size*(menuType()?1.115f:1.085f)/FMath::Max(1.f,h);
     }
     // One type scale across menus, the HUD and the draft. Only display
     // headings use the serif face. Buttons share the same casing and inset.
@@ -440,7 +444,7 @@ struct Grimoire
         // Never rescale hit numbers or counters twice. Width-limited labels are fit after scaling.
         if(enlarge&&!title&&size<=34)size*=u.access.textScale();
         // Match the optical weight of the workshop lettering without changing combat text.
-        const bool atelier=u.page==Page::Armory||u.page==Page::Home;
+        const bool atelier=menuType();
         float factor=size*(title ? 1.f : atelier?1.115f:1.085f)/FMath::Max(1.f,h);
         if (fit>0 && w*factor>fit) factor=fit/w;
         XY pos=pixel({x-align*w*factor,y-h*factor*.5f});
@@ -684,61 +688,7 @@ struct Grimoire
     #include "Atlas.inl"
     #include "FirstRunUI.inl"
     #include "FamiliarUI.inl"
-    void pilots()
-    {
-        backdrop(true);
-        bank();
-        title(SKY_TEXT("La veillée"),94,128,73);
-        soloBadge();
-        label(SKY_TEXT("CHOISISSEZ VOTRE HÉROS"),101,211,23,amber);
-
-        for (int i=0;i<flight::NPilots;++i)
-        {
-            bool open=(p.pilots&(1u<<i))!=0;
-            bool chosen=u.pilot==i;
-            float x=101+60.f*i;
-            if (hit(x,255,55,76)) {u.pilot=i; u.sound=2; chosen=true;}
-            Color tint=chosen ? amber : (open ? jade : fog);
-            tablet(x,255,55,76,chosen ? azure : opacity(deep,.9f),chosen || over(x,255,55,76) ? amber : brass);
-            weapon(x+27,294,20,i,open || chosen ? tint : opacity(fog,.46f));
-            if (!open)
-            {
-                ring(x+43,307,5,amber,10,0,1.8f);
-                box(x+36,307,14,10,amber);
-            }
-            if (chosen) diamond(x+27,334,6,amber);
-        }
-        if (dx||dy) {u.pilot=(u.pilot+9+(dx?dx:dy))%9; u.sound=1;}
-        bool open=(p.pilots&(1u<<u.pilot))!=0;
-        title(fr(flight::Pilots[u.pilot].name),99,407,63,pearl,0,565);
-        paragraph(fr(flight::Pilots[u.pilot].desc),104,463,25,538,pearl);
-        if(link(103,527,286,SKY_TEXT("P   Fiche des pouvoirs")) || u.key==EKeys::P)openSheet(Page::Pilots,1);
-        if(open){
-            if(link(401,527,223,SKY_TEXT("T   Talents")+FString(TEXT("   •   "))+num(flight::points(p,u.pilot))) || u.key==EKeys::T)openTalents(Page::Pilots);
-        }
-        if (!open) paragraph(fr(flight::Unlock[u.pilot]),104,597,24,531,amber);
-        else
-        {
-            const int d=digit(u.key);
-            if (d>=0 && uint64(u.seed)*10+d<=MAX_uint32) {u.seed=u.seed*10+d; u.sound=1;}
-            if (u.key==EKeys::BackSpace) u.seed/=10;
-            if (u.key==EKeys::Delete || hit(520,591,96,54)) u.seed=0;
-            tablet(103,590,521,53,opacity(deep,.88f),brass);
-            label(SKY_TEXT("Graine"),132,617,24,fog);
-            label(u.seed ? FString::Printf(TEXT("%u"),u.seed) : SKY_TEXT("Aléatoire"),250,617,26,pearl);
-            if (u.seed) label(SKY_TEXT("Effacer"),594,617,23,amber,1);
-            if(link(103,655,521,lang(TEXT("I    Armory    /    Prepare your gear"),TEXT("I    Armurerie    /    Préparer son équipement")))||u.key==EKeys::I){u.back=Page::Pilots;set(Page::Armory);}
-        }
-        if (button(0,open?SKY_TEXT("Au combat"):SKY_TEXT("Héros verrouillé"),103,720,521,64,open))
-        {
-            if (open) request(Action::Start);
-            else u.sound=3;
-        }
-        heroPrimer(u.pilot);
-        skillLink(Page::Pilots);
-        if (back()) { if (!open) u.pilot=0; set(Page::Home); }
-        label(SKY_TEXT("Gauche   /   Droite      Changer de héros"),1510,838,23,pearl,1);
-    }
+    #include "ChosenMenus.inl"
 
     FString bind(Binding b) const { return keyName(s.key(int(b))); }
     FString movement() const { return bind(Up)+TEXT(" ")+bind(Left)+TEXT(" ")+bind(Down)+TEXT(" ")+bind(Right); }
@@ -1453,105 +1403,8 @@ struct Grimoire
             request(quit?Action::Quit:Action::Abandon);
     }
 
-    void chooseSetting(int id,int delta)
-    {
-        if(id<5) s.setSlider(id,s.slider(id)+delta*10);
-        if(id==5) s.hints=!s.hints;
-        if(id==9) s.french=!s.french;
-        if(id==11){u.access.numbers=uint8((u.access.numbers+delta+4)%4);u.accessDirty=true;u.sound=2;return;}
-        if(id==13){u.accessOpen=true;u.focus=0;u.accessTab=0;u.sound=2;return;}
-        if(id==10)u.quality=(u.quality+3+delta)%3;
-        if(id==6) s.windowed=!s.windowed;
-        if(id==7) s.resolution=(s.resolution+NativeSize+1+delta)%(NativeSize+1);
-        if(id==8)
-        {
-            constexpr int rates[]{30,45,60,90,120,144,165,240,0};
-            int idx=0;
-            for(int i=0;i<9;++i) if(s.fps==rates[i]) idx=i;
-            s.fps=rates[(idx+delta+9)%9];
-        }
-        request(Action::Settings);
-    }
     #include "ReadabilityUI.inl"
-    void options()
-    {
-        if(u.accessOpen){accessScreen();return;}
-        if(u.key==EKeys::I){chooseSetting(13,1);accessScreen();return;}
-        backdrop();
-        top(SKY_TEXT("Réglages"),false);
-        settingsLink();
-        nav(14);
-        const TCHAR* captions[]={SKY_TEXT("Volume général"),SKY_TEXT("Musique"),SKY_TEXT("Effets sonores"),SKY_TEXT("Secousses de caméra"),SKY_TEXT("Intensité des effets visuels"),SKY_TEXT("Conseils en combat"),SKY_TEXT("Affichage"),SKY_TEXT("Résolution de rendu"),SKY_TEXT("Limite d’images par seconde"),SKY_TEXT("Langue"),SKY_TEXT("Qualité graphique"),lang(TEXT("Damage numbers"),TEXT("Dégâts affichés"))};
-        for(int i=0;i<12;++i)
-        {
-            float y=237.f+i*47.f;
-            bool on=selected(i,90,y-23,924,53);
-            Color tint=on ? jade : pearl;
-            if(on)
-            {
-                fade(88,y-23,928,53,azure,deep);
-                box(88,y-23,3,53,jade);
-            }
-            label(captions[i],110,y+3,27,tint,0,488);
-            arrow(623,y+3,-1,on?jade:fog); arrow(980,y+3,1,on?jade:fog);
-            if(i<5)
-            {
-                gauge(662,y,170,7,float(s.slider(i)),100,tint);
-                label(num(s.slider(i))+TEXT(" %"),938,y+3,25,tint,1);
-            }
-            else
-            {
-                FString var;
-                if(i==5) var=s.hints?SKY_TEXT("Oui"):SKY_TEXT("Non");
-                if(i==6) var=s.windowed?SKY_TEXT("Fenêtré"):SKY_TEXT("Plein écran sans bordure");
-                if(i==7)
-                {
-                    if(s.resolution==NativeSize) var=SKY_TEXT("Automatique");
-                    else
-                    {
-                        auto px=RenderSizes[s.resolution];
-                        var=num(px.X)+TEXT(" × ")+num(px.Y);
-                        if(px.Y==2160) var+=TEXT("   4K");
-                    }
-                }
-                if(i==8) var=s.fps ? num(s.fps) : SKY_TEXT("Illimitée");
-                if(i==10)var=uiQuality();
-                if(i==11)var=u.access.numbers==0?SKY_TEXT("Non"):u.access.numbers==1?lang(TEXT("Essential"),TEXT("Essentiel")):
-                    u.access.numbers==2?lang(TEXT("Grouped"),TEXT("Regroupés")):lang(TEXT("Detailed"),TEXT("Détaillé"));
-                if(i==9) var=s.french?TEXT("Français"):TEXT("English");
-                label(var,803,y+3,25,tint,.5f,296);
-            }
-            if(!on) continue;
-            if(i<5 && hit(648,y-23,199,53))
-            {
-                s.setSlider(i,FMath::RoundToInt((mx-662)/17)*10);
-                request(Action::Settings);
-            }
-            else if(dx || accept || hit(596,y-23,420,53)||(i==11&&hit(90,y-23,924,53)))
-                chooseSetting(i,dx?dx:(click && mx<801 ? -1 : 1));
-        }
-        if(button(12,SKY_TEXT("Configurer les commandes"),1094,282,412,64)) set(Page::Keys);
-        if(u.key==EKeys::Tab) set(Page::Keys);
-        if(button(13,lang(TEXT("I    Interface & readability"),TEXT("I    Interface et lisibilité")),1094,366,412,60,true,jade))chooseSetting(13,1);
-        if(u.focus==12){
-            label(SKY_TEXT("Tab    Commandes"),1097,464,25,amber,0,370);
-            paragraph(lang(TEXT("Review your current bindings or remap an action."),TEXT("Consultez vos touches ou modifiez une commande.")),1097,528,24,370,pearl);
-        }else if(u.focus==11||u.focus==13){
-            paragraph(lang(TEXT("Choose your combat display, text size, cursor, effects and tips."),TEXT("Réglez les chiffres, les textes, le curseur, les effets et les conseils.")),1097,461,25,370,pearl);
-        }else if(u.focus==10)graphicsHelp();
-        else if(u.focus==6 || u.focus==7)
-        {
-            label(SKY_TEXT("Sortie   ")+num(u.output.X)+TEXT(" × ")+num(u.output.Y),1097,466,25,jade);
-            paragraph(SKY_TEXT("En plein écran, la sortie suit le bureau Windows. Le rendu règle la finesse du décor et des personnages."),1097,525,24,384,pearl);
-            paragraph(SKY_TEXT("Automatique utilise la taille de la fenêtre ou de l’écran."),1097,694,23,384,fog);
-        }
-        else
-        {
-            paragraph(SKY_TEXT("Flèches haut et bas pour naviguer. Gauche et droite pour modifier une valeur."),1097,461,25,370,pearl);
-            paragraph(SKY_TEXT("Les changements sont enregistrés sur cet appareil."),1097,608,25,370,fog);
-        }
-        if(back()) set(u.back);
-    }
+    #include "PreferencesUI.inl"
     void setKey(int slot,FKey key)
     {
         FString k=key.GetFName().ToString();
@@ -1973,13 +1826,43 @@ bool translationReady()
 void draw(AHUD& hud,UCanvas* canvas,UI& ui,flight::Run& run,flight::Profile& profile,
           Settings& options,UFont* title,UFont* body)
 {
-    const TGuardValue<bool> language(useEnglish,options.french==0);
+    // The same draft follows the player through all option pages, including from Pause.
+    const bool editing=ui.page==Page::Options||ui.page==Page::Keys||ui.page==Page::Network;
+    auto& draft=ui.pendingPrefs;
+    if(editing&&!ui.editingPrefs){
+        ui.originalPrefs=draft=Preferences{options,ui.access,ui.quality,ui.networkPrefs};
+        ui.resetPrefs=ui.discardPrefs=false;
+        ui.category=ui.page==Page::Keys?4:ui.page==Page::Network?5:0;ui.focus=0;ui.accessOpen=false;
+        ui.settingMenu=ui.dragSlider=-1;ui.appliedAt=-10;
+    }
+    ui.editingPrefs=editing;ui.commitPrefs=false;
+    Settings& displayed=editing?draft.options:options;
+    const TGuardValue<bool> language(useEnglish,displayed.french==0);
     ui.action=Action::None;
     ui.sound=0;
     if (canvas && canvas->ClipX>1 && canvas->ClipY>1)
     {
-        Grimoire cockpit{hud,*canvas,ui,run,profile,options,title,body};
+        auto exchange=[&](){
+            Swap(ui.access,draft.access);Swap(ui.quality,draft.quality);Swap(ui.networkPrefs,draft.network);
+        };
+        const bool dirty=ui.accessDirty;
+        if(editing)exchange();
+        Grimoire cockpit{hud,*canvas,ui,run,profile,displayed,title,body};
         cockpit.route();
+        if(editing){
+            exchange();
+            ui.accessDirty=dirty;
+            if(ui.action==Action::Settings)ui.action=Action::None;
+            if(ui.action==Action::NetworkPref){
+                draft.network^=1u<<ui.index;ui.action=Action::None;
+            }
+            if(ui.commitPrefs){
+                if(ui.access.guideSeen&&!draft.access.guideSeen)ui.tips.startRun();
+                options=draft.options;ui.access=draft.access;ui.networkPrefs=draft.network;ui.quality=draft.quality;
+                ui.accessDirty=true;ui.action=Action::Settings;ui.originalPrefs=draft;
+                ui.appliedAt=ui.time;ui.sound=2;
+            }
+        }
     }
     ui.key=FKey();
 }

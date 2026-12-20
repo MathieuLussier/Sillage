@@ -1,6 +1,7 @@
 #pragma once
 #include "MotionProbe.h"
 #include "ContactMix.h"
+#include "BestiaryAudio.h"
 #include "FlightUI.h"
 #include "ActMusic.h"
 #include "FenAtmosphere.h"
@@ -12,7 +13,14 @@
 struct FOrchestre
 {
     static constexpr int SteamCue=50, PrisonCue=51, SoulCue=52;
-    static constexpr int LegacyCount=119, FoeWarn=225, FoeFall=FoeWarn+15, FileCount=FoeFall+15;
+    static constexpr int LegacyCount=119, FoeWarn=sillage::bestiary::Warn,
+        FoeFall=sillage::bestiary::Fall;
+    // Impacts share a budget with pets, dash used to share a recording
+    // with weapon preparation. Keep the old takes for those neighbours.
+    static constexpr int ImpactSample=sillage::bestiary::End, BlockSample=ImpactSample+1,
+        BreakSample=BlockSample+1, DashSample=BreakSample+1, GuideSample=DashSample+1,
+        SparkSample=GuideSample+1, ChainSample=SparkSample+1, DiscoverySample=ChainSample+1,
+        PetEndSample=DiscoverySample+1, FileCount=PetEndSample+1;
     // Logical cue IDs drive budgets, independent of the selected recording.
     int LastTake[17]{},DarkCursor=0;
     float DarkLevel=0,Clatter=0,Room=1,Alert=0;
@@ -53,6 +61,7 @@ struct FOrchestre
     TArray<uint8> surge[FActMusic::Finale];
     int loadedThemes=0,loadedSurges=0;
     int Beat=0, Files=0, Biome=0;
+    double windCursor=0;
     uint64 Sent=0;
     FRandomStream Tape{71326};
     void Init(UWorld* world)
@@ -60,7 +69,8 @@ struct FOrchestre
         for(int i=0;i<FileCount;++i)
         {
             FString name=i>=25?FString::Printf(TEXT("s%d"),i-5):i<20?FString::Printf(TEXT("s%d"),i):(i==24?TEXT("wind"):FString::Printf(TEXT("m%d"),i-20));
-            if(FFileHelper::LoadFileToArray(Samples[i],*(FPaths::ProjectContentDir()/TEXT("Score")/(name+TEXT(".pcm")))) && Samples[i].Num()>=4 && Samples[i].Num()%4==0) ++Files;
+            if(FFileHelper::LoadFileToArray(Samples[i],*(FPaths::ProjectContentDir()/TEXT("Score")/(name+TEXT(".pcm")))) && Samples[i].Num()>=4 && Samples[i].Num()%4==0
+                && (i!=GuideSample||Samples[i].Num()==4*sail::BellVoice::Length)) ++Files;
         }
         for(int i=0;i<FActMusic::Tracks;++i){
             FString name=i==FActMusic::Finale?TEXT("laurel.pcm"):FString::Printf(TEXT("act%d.pcm"),i);
@@ -97,8 +107,16 @@ struct FOrchestre
         if((!Bus&&!capture)||id<0||id>=FileCount||gain<=0||Files!=FileCount)return;
         // Share the old warning and death budgets across species, but keep
         // the timbre of the nearest speaker (including whole-wave kills).
+        const int direct=id==flight::Impact?ImpactSample:id==26?BlockSample:
+            id==BreakSample?BreakSample:id==flight::Dash?DashSample:
+            id==flight::Spark?SparkSample:id==flight::Chain?ChainSample:
+            id==DiscoverySample?DiscoverySample:id==85?PetEndSample:-1;
+        if(id==DiscoverySample)id=flight::Secret; // zone transitions still request slot 13 directly
+        else if(id==BreakSample)id=43;
+        else if(id>=ImpactSample)return; // other appended slots are sample-only
         const int actorSample=(id>=FoeWarn||(id>=61&&id<=68))?id:-1;
-        if(id>=FoeFall)id=2;
+        if(id>=sillage::bestiary::ExtraWarn)id=sillage::bestiary::budget(id);
+        else if(id>=FoeFall)id=2;
         else if(id>=FoeWarn)id=118;
         constexpr float volume[]={.12f,.21f,.23f,.22f,.7f,.57f,.8f,.3f,.42f,.56f,.8f,.19f,.49f,.57f,.21f,.35f,.22f,.35f,.42f,.72f,0,0,0,0,0,.225f,.32f,.29f,.39f,.69f,.62f,.72f,.57f,.57f,.60f,
             .115f,.117f,.092f,.129f,.27f,.21f,.17f,.21f,.47f,.78f,.41f,.11f,.082f,.88f,.83f,
@@ -117,27 +135,32 @@ struct FOrchestre
         if(family==10)id=2;
         if(family==12)id=7;
         if(family==9)id=1;
-        if(family==11)id=3;
+        // Shield blocks (26) have their own cooldown, independent of critical hits.
         if(common&&gain<.075f)return;
         const float trim=family==9?.94f:family==10?.86f:family==11?.96f:family==12?.39f:
             family==13?1.28f:family==14?.67f:family==16?.49f:id==47?.15f:
             id==35||id==46||id==82||id==116?.53f:id>=53&&id<=60?.76f:id==11?.85f:1.f;
         gain*=trim;
         if(family>=0&&family<9)gain*=1.47f;
-        if(family==9)pitch*=.94f;
+        if(family==9&&direct<0)pitch*=.94f;
         const bool fusion=id>=SteamCue&&id<=SoulCue;
         if(!OwnerGate[id].admits(Cool[id],personal)){
             // A batch of simultaneous hits can arrive farthest first. Keep the
             // nearest sound until mixing starts, then never interrupt its tail.
             if((!OwnerGate[id].personal||personal)&&(common||fusion||id==118||(id>=53&&id<=68)))for(auto& v:Voices)if(v.id==id&&v.cursor==0&&v.gain<scalar*gain){
-                if(actorSample>=0)v.sample=actorSample;
-                else if(family==10)v.sample=Take(family);
+                if(family==9){v.sample=direct>=0?direct:Take(family);v.pitch=pitch;}
+                // Keep a single nearest voice per family, including when a
+                // pulse replaces a spark or a creature replaces a summon.
+                else if(direct>=0)v.sample=direct;
+                else if(actorSample>=0)v.sample=actorSample;
+                else if(family==10||family==12)v.sample=Take(family);
                 v.gain=scalar*gain;v.pan=FMath::Clamp(pan,-.7f,.7f);break;
             }
             return;
         }
         // Replace an unmixed partner in place. Never cut an audible tail.
         if(personal&&Cool[id]>0)for(auto& v:Voices)if(v.id==id&&v.cursor==0){
+            if(direct>=0)v.sample=direct;
             v.gain=scalar*gain;v.pan=FMath::Clamp(pan,-.7f,.7f);v.pitch=pitch;
             Cool[id]=FullDelay[id];
             OwnerGate[id].personal=true;
@@ -164,7 +187,7 @@ struct FOrchestre
         Cool[id]=extra?(id==187?4.f:.78f):id>=35?delays[id-35]:id==11?.46f:id==25?.246f:id==26?.19f:id==27?.15f:id==1||id==2?.065f:.042f;
         int sample=id;
         if(family>=0){
-            sample=actorSample>=0?actorSample:Take(family);
+            sample=direct>=0?direct:actorSample>=0?actorSample:Take(family);
             constexpr float gate[]={.158f,.175f,.143f,.18f,.17f,.14f,.173f,.18f,.193f,
                                      .102f,.35f,.165f,.248f,.32f,.29f,.23f,.52f};
             Cool[id]=gate[family];
@@ -179,6 +202,8 @@ struct FOrchestre
         constexpr int accents[]={11,86,87,45,117,35,36,37,38,116,46,82};
         static_assert(213+UE_ARRAY_COUNT(accents)==FoeWarn);
         for(int i=0;i<int(UE_ARRAY_COUNT(accents));++i)if(id==accents[i])sample=213+i;
+        if(actorSample>=sillage::bestiary::ExtraWarn)sample=actorSample;
+        if(direct>=0)sample=direct;
         if(Priority(id)&&gain>.16f)Alert=FMath::Max(Alert,id==187||id==188?.92f:.23f);
         const float drift=id==44||id==48||id==49?1.f:
             fusion?Tape.FRandRange(.982f,1.018f):Tape.FRandRange(.932f,1.074f);
@@ -192,11 +217,10 @@ struct FOrchestre
         if(kind==flight::Supplement)return;
         if(kind==flight::Hurt){
             if(event.recipient<4&&int(event.recipient)!=seat)return;
-            // A lower split-glass accent on break. Absorption alone must
-            // not sound like a wound. Both events respect channel limits.
-            if(event.broken)Fire(43,.69f,.83f);
+            // A break can accompany HP loss. Full absorption alone is not a wound.
+            if(event.broken)Fire(BreakSample,1,.83f);
             if(event.b.x==0&&event.b.y>0){
-                if(!event.broken)Fire(26,.76f,.53f);
+                if(!event.broken)Fire(26,1,.53f);
                 return;
             }
         }
@@ -219,13 +243,14 @@ struct FOrchestre
         if(kind==flight::PowerWave&&event.c.y<0)id=107+hero;
         if(kind==flight::PowerCast)id=98+hero;
         if(kind==flight::Heal&&event.c.y==-11)id=188;
-        if(kind==flight::Secret&&event.value==11)id=212;
+        if(kind==flight::Secret)id=event.value==11?212:DiscoverySample;
         if(kind==flight::Heal&&event.value<=0)return;
         if(kind==flight::PetStrike)id=84;
         if(kind==flight::PetEnd||kind==flight::BoneBurst)id=85;
         if(kind==flight::BoneBurst&&event.c.y>0)id=115;
         if(kind==flight::Alarm&&event.value==30)id=86;
-        if(kind==flight::Major||(kind==flight::Pulse&&event.c.x>=15))id=87;
+        if(kind==flight::Major)id=sillage::bestiary::fall(int(event.c.x)-1,event.attack);
+        if(kind==flight::Pulse&&event.c.x>=15)id=87;
         if(kind==flight::ShardGain)id=88;
         const bool remote=event.owner<4?int(event.owner)!=seat:dx*dx+dy*dy>1.35f;
         const bool other=kind==flight::Fire&&(remote||event.value!=listener.pilot);
@@ -355,9 +380,15 @@ struct FOrchestre
                 if(++DarkCursor>=lengths[189])DarkCursor=0;
             }
             l*=.64f+.36f*Room;rr*=.64f+.36f*Room;
-            int windPhase=(int(Beat*speed)%lengths[24])*2;
-            l+=pcm[24][windPhase]*fx*.37f;
-            rr+=pcm[24][windPhase+1]*fx*.37f;
+            // Keep the wind continuous across menu score loops and biome changes.
+            const int windFrame=int(windCursor);
+            const int windNext=windFrame+1<lengths[24]?windFrame+1:0;
+            const float blend=float(windCursor-windFrame);
+            const auto* wind=pcm[24];
+            l+=FMath::Lerp(float(wind[windFrame*2]),float(wind[windNext*2]),blend)*fx*.37f;
+            rr+=FMath::Lerp(float(wind[windFrame*2+1]),float(wind[windNext*2+1]),blend)*fx*.37f;
+            windCursor+=speed;
+            if(windCursor>=lengths[24])windCursor-=lengths[24];
             for(int j=Voices.Num()-1;j>=0;--j)
             {
                 auto& v=Voices[j];
@@ -378,10 +409,7 @@ struct FOrchestre
                 v.cursor+=v.pitch;
                 if((hush&&i>=127)||v.cursor>=lengths[v.sample]) Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
             }
-            if(familiarVoice.cursor<sail::BellVoice::Length){
-                const float chirrup=familiarVoice.sample()*fx*Room;
-                l+=chirrup;rr+=chirrup;
-            }
+            familiarVoice.mix(pcm[GuideSample],lengths[GuideSample],fx*Room,l,rr);
             // Ramp over at most 10 ms at 32 kHz to avoid a click on mute.
             MasterGain+=FMath::Clamp(target-MasterGain,-1.f/320,1.f/320);
             // Stereo-linked soft knee protects overlapping casts without shifting the image.

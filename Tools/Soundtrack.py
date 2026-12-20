@@ -1,62 +1,48 @@
-"""Render Sillage's full score and effects. Uses local CC0 acoustic hits, pitched
-orchestral samples and original synthesis. Run after Tools/Chamber.py assets
-are available or pass --fetch to retrieve and verify only the needed files.
+"""Render private audition candidates from the approved masters, pinned VSCO clips
+and Sillage synthesis. The CLI never writes into Content/Score. Use --fetch to
+obtain missing CC0 clips. Keep the approved masters and recordings local.
 """
 from argparse import ArgumentParser
+import wave
 import numpy as np
-from Chamber import Stage, RATE, SCORE, song, fetch
+from Chamber import ROOT, Stage, RATE, SCORE, fetch
 from Foley import render as texture
 import CombatAudio
+import Concert
 
 
-def cadence():
-    a=Stage(6,637)
-    for j,root in enumerate((38,34,36,33,38)):
-        at=j*.64
-        hold=3.23 if j==4 else .78
-        chord=(0,7,12,16 if j==4 else 15 if not j else 16,19)
-        for n,delta in enumerate(chord):
-            a.play(('cello','horn','horn','strings','pipe')[n],root+delta,at+.024*n,hold,.69,-.46+n*.23)
-            a.play('harp',root+delta+12,at+.066*n,1.7,.67,.27)
-        a.play('bass',-3,at,1.65,.95)
-    a.play('cym',-3,2.56,3.22,.54)
-    a.play('chimes',-6,2.65,2.81,.32)
-    a.save('laurel',.78,.201,.37)
+# Logical mixer slots. Files from slot 25 onwards have a five-slot offset.
+AMBIENCE = {
+    24: 'Wind', 79: 'Rain', 80: 'Night', 69: 'Thunder',
+    39: 'Docks', 40: 'Reeds', 41: 'Insects', 42: 'Abbey',
+    70: 'Peat', 71: 'Hamlet', 72: 'Woods', 73: 'Shore',
+    75: 'DrownedBell', 76: 'Encounter', 77: 'Success', 78: 'Failure',
+    16: 'Hover', 17: 'Confirm', 18: 'Refuse', 44: 'Cards',
+    49: 'Victory', 19: 'Abandon', 13: 'Travel', 286: 'Decibelle',
+}
 
 
-def field(i):
-    # Several independent beds, a continuous stereo bridge at every seam.
-    a=Stage({24:17,79:8,80:9,81:4}[i],i,True)
-    p=a.play
-    if i==81:
-        for k in (0,1.5,2,3.5,4,5,5.5,6.5,7):
-            p('skin' if k%2 else 'soft',-3,k*.5,.75,.5,.2 if k%2 else -.08)
-    elif i==79:
-        for n in range(24):
-            a.noise(a.rng.uniform(0,8),1.9,2100,1900,.37,(-1)**n*.81,.32,.49)
-        for n in range(420):
-            a.noise(a.rng.uniform(0,8),.035,a.rng.uniform(380,3550),565,a.rng.uniform(.37,.8),a.rng.uniform(-.87,.87))
-    elif i==24:
-        for n in range(47):
-            a.noise(a.rng.uniform(0,17),a.rng.uniform(2,6),a.rng.uniform(140,675),205,.28,(-1)**n*.86,.42,.53)
-    else:
-        for n in range(24):
-            a.noise(a.rng.uniform(0,9),1.87,993,625,.17,(-1)**n*.75,.41,.55)
-        for n in range(42):
-            a.noise(a.rng.uniform(0,9),.11,a.rng.uniform(2700,4800),94,.12,a.rng.uniform(-.77,.77))
-    a.save('wind' if i==24 else 's'+str(i-5),.22 if i==24 else .43,.041 if i==24 else .085,0)
+def ambience(i):
+    # Masters include the approved gain and loop seams. Never trim their starts.
+    name = AMBIENCE[i]
+    with wave.open(str(ROOT/'Art'/'AmbienceTakes'/(name+'.wav'))) as w:
+        if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (RATE, 2, 2):
+            raise ValueError(name)
+        frames = w.readframes(w.getnframes())
+    filename = 'wind' if i == 24 else f's{i if i < 20 else i-5}'
+    (SCORE/(filename+'.pcm')).write_bytes(frames)
 
 
 def effect(i):
+    if i in AMBIENCE:
+        return ambience(i)
     if i in CombatAudio.CUES:
         return CombatAudio.render(i)
-    if i in (24,79,80,81):
-        field(i)
-        return
+    if i==81:
+        return Concert.reserve_drums()
     if 20<=i<=23 or i==189:return
     filename='s'+str(i if i<20 else i-5)
-    span=2.88 if i in (19,29,48,49,69,187) else 1.84 if i in (9,10,12,13,44,75,77,78) else 1.04
-    if i in (16,17,18):span=(.19,.49,.33)[i-16]
+    span=2.88 if i==187 else 1.84 if i==10 else 1.04
     if i>=188:span=1.58
     a=Stage(span,5917+i)
     p=a.play
@@ -86,52 +72,16 @@ def effect(i):
             p('bass',-3,1.12,1.6,.85)
             space=.51
             rms=.166
-        elif i in (188,212):
-            for j,n in enumerate((55,62,67,71) if i==188 else (50,53,57,64)):
-                p('harp',n,.128*j,1.04,.85,(-1)**j*.28)
-            p('strings',62 if i==188 else 57,.1,1.3,.54)
-        elif 213<=i<=217:
-            p('horn',(53,43,38,41,50)[i-213],.005,.79,.92)
+        elif i==217:
+            p('horn',50,.005,.79,.92)
             p('soft',-1,.015,.69,.95)
-        else:
-            p(('clave','tamb','log','bar','tamb','skin','clave')[i-218],
-              (-6,-9,-6,-11,-7,-5,-9)[i-218],.012,.218,.34)
-            tone=.61
-            rms=.071
-    elif i in (9,13,16,17,18,19,44,49,75,77,78):
-        # UI and feedback share an interval family, never the combat attack.
-        notes={9:(62,69,74),13:(74,81),16:(74,),17:(62,69),18:(49,45),19:(50,46,45,38),
-               44:(62,65,69),49:(50,57,62,69),75:(50,62),77:(57,62,69),78:(53,50,45)}[i]
-        for j,k in enumerate(notes):
-            at=j*(.062 if i in (17,18) else .271 if i==19 else .154)
-            p('harp' if i not in (18,19,78) else 'bow',k,at,1.2,.85,.16*(-1)**j)
-        if i in (16,17,18):
-            p('clave' if i!=18 else 'log',-7,0,.108,.32)
-            tone=.5
-        else:
-            p('bell' if i in (49,75) else 'silver',-6,.024,1.54,.28)
-            p('strings' if i!=19 else 'cello',notes[-1]-12,.06,span*.84,.43)
-            space=.37
-    elif i in (10,11,12,29,48,69,86,87,117,118):
+    elif i in (10,11,86,87,117,118):
         p('soft' if i==118 else 'bass',-3,.012,1.5,.92)
         p('gong' if i%2 else 'cym',-8,0,span,.51)
         p('horn',38+(i*3)%14,.028,span*.71,.67)
-        if i==69:
-            for j in range(4):a.noise(j*.33,1.4,85,56,.94,.21*(-1)**j,.02,.9)
-        if i==48:
-            p('bass',-8,.6,2.1,.91)
-            p('cello',38,.24,2.4,.69)
-    elif i in (39,40,41,42,70,71,72,73,74,76):
-        if i in (39,40,73):
-            # Ripples among the reeds.
-            for k in range(15):
-                a.noise(k*.04,.15,642+133*k,400,.27,float(a.rng.uniform(-.52,.52)))
-        elif i in (41,72,74):
-            for k in range(6):
-                a.noise(.021+k*.093,.074,1860+375*(k%3)+59*(i-41),160,.47,.32)
-        else:
-            p('scrape',-6,.025,.7,.34)
-            p('pipe' if i!=42 else 'cello',69+i%11 if i!=42 else 36,.012,.61,.49)
+    elif i==74:
+        for k in range(6):
+            a.noise(.021+k*.093,.074,1860+375*(k%3)+59*33,160,.47,.32)
         tone=.35
         space=.46
     else:
@@ -146,8 +96,8 @@ def effect(i):
 
 def render():
     SCORE.mkdir(exist_ok=True,parents=True)
-    for i in range(14):song(i)
-    cadence()
+    Concert.render()
+    for i in range(3):Concert.reserve_theme(i)
     for i in range(CombatAudio.END):effect(i)
     print(f'Ready: {CombatAudio.END} base assets, 9 areas, 9 matching combat layers and 1 finale')
 
@@ -155,10 +105,33 @@ def render():
 if __name__=='__main__':
     cli=ArgumentParser()
     cli.add_argument('--fetch',action='store_true',help='Download selected CC0 sources from the pinned commit')
-    cli.add_argument('--combat',action='store_true',help='Render combat cues only, preserving the score')
+    bank=cli.add_mutually_exclusive_group()
+    bank.add_argument('--reserve',action='store_true',help='Render shared effects, legacy themes and fallback drums')
+    bank.add_argument('--music',action='store_true',help='Render the twelve Act I arrangements and nine combat parts')
+    bank.add_argument('--ambience',action='store_true',help='Render ambience, menus and guide only')
+    bank.add_argument('--combat',action='store_true',help='Render combat cues only, preserving the score')
     args=cli.parse_args()
+    import Chamber
+    from tempfile import mkdtemp
+    from pathlib import Path
     if args.fetch:fetch()
-    if args.combat:
+    # The renderers write through both the imported alias and Chamber.Stage.
+    scratch = ROOT / 'Local' / 'Auditions'
+    scratch.mkdir(parents=True, exist_ok=True)
+    Chamber.SCORE = SCORE = Path(mkdtemp(prefix='candidate-', dir=scratch))
+    print(f'Private preview directory: {SCORE}')
+    if args.reserve:
+        SCORE.mkdir(exist_ok=True,parents=True)
+        for i in range(3):Concert.reserve_theme(i)
+        effect(81)
+        for i in sorted(CombatAudio.RESERVE):effect(i)
+    elif args.music:
+        SCORE.mkdir(exist_ok=True,parents=True)
+        Concert.render()
+    elif args.ambience:
+        SCORE.mkdir(exist_ok=True,parents=True)
+        for i in AMBIENCE:effect(i)
+    elif args.combat:
         SCORE.mkdir(exist_ok=True,parents=True)
         for i in sorted(CombatAudio.CUES):effect(i)
         print(f'Ready: {len(CombatAudio.CUES)} combat cues')

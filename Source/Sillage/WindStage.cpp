@@ -1,4 +1,5 @@
 #include "WindStage.h"
+#include "BestiaryAudio.h"
 #include "MotionSkin.h"
 #include "MotionProbe.h"
 #include "FenShore.h"
@@ -1405,13 +1406,23 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             const bool bone=e.type==0||e.type==1||e.type==2;
             cueAt(bone?35:46,base,e.type>=15?13:8,e.type>=15?.68f:e.type==4?1.33f:1.f,mix*(e.type>=15?1.3f:.78f));
         };
-        if(!(e.breed>=1&&e.breed<=8)&&e.warn>0&&!pose.warning)cueAt(e.type==20?117:e.type>=15&&e.type<=18?190+e.type-15:e.type>=15?45:225+e.type,base,e.type==20?23:14,e.type>=15?.82f:1.f);
-        pose.warning=e.warn>0;
         const float rock=(pose.moving?-1.f:1.f)*FMath::Sin(pose.phase*UE_PI)*pose.weight;
         const bool aimed=e.type==2||e.type==9;
         const bool caster=e.type==8||e.type==11||e.type==13||e.type==14||e.type==17||e.type==20;
         const float draw=e.type==20&&r.act.active&&e.age<Entrance?0.f:FMath::SmoothStep(0.f,.54f,.54f-e.clock);
-        if(pose.action>=0&&pose.action<e.action){pose.release=1;if(sillage::probe::active)sillage::probe::Gesture(sillage::probe::Foe(e.uid),4);}
+        // Some attacks use the visible wind-up or a direct approach instead
+        // of the charge timer. Latch one sound across preparation and release.
+        const bool contact=e.type==3||e.type==4||e.type==5||e.type==6;
+        const float reach=e.r+(pose.warning?2.25f:1.45f);
+        const bool nearby=(pt(r.p)-base).SizeSquared()<reach*reach;
+        const bool preparing=e.warn>0||(contact&&nearby)||
+            (draw>.08f&&(e.type>=15||(e.type==0&&nearby)));
+        const bool released=pose.action>=0&&pose.action<e.action;
+        const bool cast=released&&(aimed||e.type==7||caster||e.type==10||e.type>=15);
+        if(!pose.warning&&(preparing||cast))
+            cueAt(sillage::bestiary::warning(e.type,e.breed),base,e.type==20?23:14,1.f,contact&&e.warn<=0?.63f:1.f);
+        pose.warning=preparing;
+        if(released){pose.release=1;if(sillage::probe::active)sillage::probe::Gesture(sillage::probe::Foe(e.uid),4);}
         pose.action=e.action;
         pose.release=FMath::Max(0.f,pose.release-3.3f*dt);
         const float strike=pose.release*pose.release;

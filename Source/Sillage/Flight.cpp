@@ -1217,7 +1217,12 @@ void defeat(Run& r){
         }
         if(design(r.gear.cloak)==7&&(r.kills+1)%10==0)heal(r,3);
         if(wideFen(r.act)&&!lord)salvageBone(r,e);
-        emit(r,lord?Major:Kill,p,e.r,normal(p-r.p),{float(e.breed&&e.breed<=8?25+e.breed:type+1),deathMark(e.uid,e.chill>0?1:e.burn>0?2:0)});
+        // Carry the skin past removal, including on guests. Keep the death
+        // marker and base type intact for the visual effect and UID tracking.
+        const int visual=e.breed&&e.breed<=8?25+e.breed:type+1;
+        Fx fallen{lord?Major:Kill,p,normal(p-r.p),{float(visual),deathMark(e.uid,e.chill>0?1:e.burn>0?2:0)},e.r};
+        if(type>=16&&type<=18&&(e.breed==9||e.breed==10))fallen.attack=e.breed-8;
+        queueFx(r.fx,r.nFx,fallen);
         count(r.kills);count(r.streak);count(r.slain[type]);
         if(r.weapon==Hourglass)decay(r.power.cooldown,.08f);
         if(r.armour==Chalice&&r.kills%12==0)heal(r,4);

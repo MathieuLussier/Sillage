@@ -46,6 +46,9 @@ void ActReel(){
     if(frame>=25&&frame<505&&(frame-25)%2==0&&!FParse::Param(FCommandLine::Get(),TEXT("MeasureRun")))
         Shot(*FString::Printf(TEXT("shot%04d"),(frame-25)/2));
     if(frame==505){
+        Check(Music.Files==FOrchestre::FileCount&&Music.loadedThemes==FActMusic::Tracks&&
+            Music.loadedSurges==FActMusic::Finale&&Music.Files+Music.loadedThemes+Music.loadedSurges==310,
+            TEXT("All 310 PCM loaded including regional themes and combat stems"));
         Check(Music.recording.Num()==8*32000*4&&FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("scene.pcm"))),TEXT("Reel audio"));
     }
     // Exercise the shipping mixer separately from the unmodified traversal.
@@ -77,6 +80,116 @@ void ActReel(){
         }
         r.pilot=savedPilot;
         Check(foreground,TEXT("Nine local attacks, both orders, audible partner, repeats and alarm"));
+        // Verify the actual Fire/Effect path, including shared budgets and
+        // the IDs a guest receives after the boss has already been removed.
+        bool distinct=true;
+        TSet<int> heard;
+        auto expectVoice=[&](int cue,int sample,int kind=-1,int marker=0,int variant=0){
+            FOrchestre test;
+            test.capture=true;test.Files=FOrchestre::FileCount;
+            if(kind<0)test.Fire(cue);
+            else{
+                flight::Fx event{kind,r.p,{},{float(marker),0},1};
+                event.attack=variant;
+                test.Effect(event,r);
+            }
+            if(test.Voices.Num()!=1||test.Voices[0].sample!=sample||Music.Samples[sample].Num()<4)
+                distinct=false;
+            else heard.Add(sample);
+        };
+        for(int i=0;i<15;++i){
+            expectVoice(sillage::bestiary::warning(i,0),225+i);
+            expectVoice(0,240+i,flight::Kill,i+1);
+        }
+        for(int i=0;i<8;++i){
+            expectVoice(sillage::bestiary::warning(0,i+1),53+i);
+            expectVoice(0,61+i,flight::Kill,26+i);
+        }
+        constexpr int bossTypes[]={15,16,17,18,20,16,16,17,17,18,18,19,21,22,23,24};
+        for(int i=0;i<16;++i){
+            const int variant=i>=5&&i<=10?1+(i-5)%2:0;
+            const int cue=sillage::bestiary::warning(bossTypes[i],variant?8+variant:0);
+            expectVoice(cue,i<4?190+i:i==4?217:250+i);
+            expectVoice(0,266+i,flight::Major,bossTypes[i]+1,variant);
+        }
+        expectVoice(187,187);
+        Check(distinct&&heard.Num()==79,TEXT("Bestiary 79 distinct calls, falls and phase change"));
+        expectVoice(45,216);
+        expectVoice(0,215,flight::Pulse,15);
+        Check(distinct,TEXT("Heavy steps and area pulses retain their shared sounds"));
+        // Foot contacts are redirected to the accent bank, not the legacy IDs.
+        heard.Reset();
+        expectVoice(36,219);expectVoice(37,220);expectVoice(38,221);expectVoice(116,222);
+        expectVoice(35,218);expectVoice(46,223);expectVoice(82,224);expectVoice(45,216);
+        expectVoice(0,43,flight::FrostBreak);
+        expectVoice(0,50,flight::SteamBurst);
+        expectVoice(0,51,flight::StarPrison);
+        expectVoice(0,52,flight::SoulFire);
+        expectVoice(0,213,flight::Alarm);
+        expectVoice(48,48);
+        Check(distinct&&heard.Num()==14,TEXT("Eight foot contacts, frost, three fusions, warning and guardian entrance"));
+        // Check actual sample selection, not just logical voice IDs.
+        bool feedback=true;
+        auto checkSound=[&](flight::Fx fx,int first,int count=1){
+            FOrchestre test;
+            test.capture=true;test.Files=FOrchestre::FileCount;
+            test.Effect(fx,r);
+            if(test.Voices.Num()!=1){feedback=false;return;}
+            const int sample=test.Voices[0].sample;
+            feedback&=sample>=first&&sample<first+count&&Music.Samples[sample].Num()>=4;
+        };
+        checkSound({flight::Impact,r.p},282);
+        checkSound({flight::Critical,r.p},163,4);
+        checkSound({flight::Hurt,r.p,{0,4},{},4},283);
+        flight::Fx broken{flight::Hurt,r.p,{0,4},{},4};
+        broken.broken=true;
+        checkSound(broken,284);
+        checkSound({flight::Hurt,r.p,{4,0},{},4},175,4);
+        checkSound({flight::Heal,r.p,{},{},4},183,4);
+        checkSound({flight::Dash,r.p},285);
+        checkSound({flight::ShardGain,r.p,r.p,{},1},171,4);
+        checkSound({flight::FrostBreak,r.p},43);
+        checkSound({flight::PetStrike,r.p},155,4);
+        checkSound({flight::Heal,r.p,{},{0,-11},4},188);
+        checkSound({flight::Alarm,r.p,{},{},30},214);
+        Check(feedback,TEXT("Revival and reinforcements keep their dedicated sounds"));
+        FOrchestre guard;
+        guard.capture=true;guard.Files=FOrchestre::FileCount;
+        guard.Fire(47);
+        feedback&=guard.Voices.Num()==1&&guard.Voices.Last().sample>=179&&guard.Voices.Last().sample<183;
+        guard.Effect({flight::Critical,r.p},r);
+        guard.Effect({flight::Hurt,r.p,{0,4},{},4},r);
+        feedback&=guard.Voices.Num()==3&&guard.Voices.Last().sample==283;
+        guard.Voices.Reset();
+        broken.b={2,2};
+        guard.Effect(broken,r);
+        feedback&=guard.Voices.Num()==2&&guard.Voices[0].sample==284&&
+            guard.Voices[1].sample>=175&&guard.Voices[1].sample<179;
+        Check(feedback,TEXT("Eight combat sounds, shield overlap, pets, frost, rest and weapon preparation"));
+        checkSound({flight::PetEnd,r.p},290);
+        checkSound({flight::BoneBurst,r.p},290);
+        checkSound({flight::BoneBurst,r.p,{},{2,1}},211);
+        checkSound({flight::Kill,r.p},159,4);
+        checkSound({flight::Pulse,r.p,{},{15,0}},215);
+        checkSound({flight::Pulse,r.p},167,4);
+        checkSound({flight::Spark,r.p},287);
+        checkSound({flight::Chain,r.p},288);
+        checkSound({flight::Secret,r.p,{},{},11},212);
+        checkSound({flight::Secret,r.p,{},{},3},289);
+        Check(feedback,TEXT("Summons, magic, glade and discovery preserve neighbouring sounds"));
+        FOrchestre nearest;
+        nearest.capture=true;nearest.Files=FOrchestre::FileCount;
+        nearest.Fire(flight::Spark,1,.3f);
+        nearest.Fire(flight::Chain,1,.6f);
+        feedback&=nearest.Voices.Num()==1&&nearest.Voices[0].sample==288;
+        nearest.Fire(flight::Pulse);
+        feedback&=nearest.Voices.Num()==1&&nearest.Voices[0].sample>=167&&nearest.Voices[0].sample<171;
+        nearest.Fire(85,1,.3f);
+        nearest.Fire(FOrchestre::FoeFall,1,.6f);
+        feedback&=nearest.Voices.Num()==2&&nearest.Voices.Last().sample==FOrchestre::FoeFall;
+        nearest.Fire(85);
+        feedback&=nearest.Voices.Num()==2&&nearest.Voices.Last().sample==290;
+        Check(feedback,TEXT("Nearest magic and summon replace only unmixed voices"));
         Music.recordTick=0;Music.recording.Reset();Music.Voices.Reset();
         int peakVoices=0;
         auto mixOptions=d.Options;
@@ -117,6 +230,145 @@ void ActReel(){
         }
         Check(calm&&surgeHeard&&Music.fenLevel[2]<.02f&&Music.recording.Num()==9*32000*4&&
             FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("score.pcm"))),TEXT("Calm, nine enemies and release"));
+        // Selection after all indirection, including the old combat cue slots.
+        FOrchestre menu;
+        menu.capture=true;menu.Files=FOrchestre::FileCount;
+        bool places=Music.Samples[24].Num()==17*32000*4&&Music.Samples[79].Num()==8*32000*4&&
+            Music.Samples[80].Num()==9*32000*4;
+        for(int cue:{69,39,40,41,42,70,71,72,73,75,76,77,78,16,17,18,44,49,19,13}){
+            menu.Voices.Reset();menu.Fire(cue);
+            places&=menu.Voices.Num()==1&&menu.Voices[0].sample==cue&&Music.Samples[cue].Num()>=4;
+        }
+        // Cross all three loop seams and the menu score boundary in one block.
+        Music.Voices.Reset();Music.recording.Reset();Music.recordTick=0;
+        Music.Beat=Music.Samples[20].Num()/4-13;
+        Music.windCursor=17*32000-8;
+        Music.fenCursor[0]=8*32000-9;Music.fenCursor[1]=9*32000-10;
+        Music.fenLevel[0]=.28f;Music.fenLevel[1]=.18f;
+        mixOptions.music=0;mixOptions.effects=75;
+        Music.familiarVoice.start(60);
+        Music.Step(*sketch,mixOptions,false,false,flight::Dt);
+        places&=Music.windCursor==525&&Music.fenCursor[0]==524&&Music.fenCursor[1]==523&&
+            Music.familiarVoice.cursor==533;
+        for(int tick=1;tick<240;++tick){
+            if(tick==24)Music.Fire(16);
+            if(tick==43)Music.Fire(17);
+            if(tick==79)Music.Fire(18);
+            if(tick==106)Music.Fire(44);
+            if(tick==172)Music.Fire(75);
+            if(tick==226){Music.familiarVoice.start(100);mixOptions.effects=0;}
+            Music.Step(*sketch,mixOptions,false,false,flight::Dt);
+        }
+        places&=Music.recording.Num()==4*32000*4;
+        for(int k=Music.recording.Num()-3200;places&&k<Music.recording.Num();++k)places&=Music.recording[k]==0;
+        Check(places&&FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("places.pcm"))),
+            TEXT("24 ambience and menu routes, independent loop wraps and guide mute"));
+        // Moving during a draft must silence footfalls without cutting a warning.
+        Music.recording.Reset();Music.recordTick=0;Music.Voices.Reset();
+        mixOptions.effects=75;
+        bool stepsOk=true;
+        constexpr int steps[]={36,37,38,116,35,46,82,45};
+        for(int tick=0;tick<360;++tick){
+            if(tick<144&&tick%18==0)Music.Fire(steps[tick/18]);
+            if(tick==144){Music.Fire(36);Music.Fire(11);}
+            if(tick==172)Music.Fire(50);
+            if(tick==204)Music.Fire(51);
+            if(tick==236)Music.Fire(52);
+            if(tick==268)Music.Fire(86);
+            if(tick==300)Music.Fire(188);
+            Music.Step(*sketch,mixOptions,false,tick>=144&&tick<160,flight::Dt);
+            if(tick==144){
+                bool warning=false;
+                for(const auto& v:Music.Voices){
+                    stepsOk&=!FOrchestre::Footfall(v.id);
+                    warning|=v.sample==213;
+                }
+                stepsOk&=warning;
+            }
+        }
+        Check(stepsOk&&Music.recording.Num()==6*32000*4&&
+            FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("contacts.pcm"))),
+            TEXT("Footsteps mute during draft, alarm survives"));
+        Music.recording.Reset();Music.recordTick=0;Music.Voices.Reset();
+        for(int tick=0;tick<420;++tick){
+            if(tick==0)Music.Fire(47);
+            if(tick==26)Music.Effect({flight::PetStrike,sketch->p},*sketch);
+            if(tick==53)Music.Effect({flight::PetEnd,sketch->p},*sketch);
+            if(tick==89)Music.Effect({flight::Pulse,sketch->p,{},{15,0}},*sketch);
+            if(tick==159)Music.Effect({flight::Spark,sketch->p},*sketch);
+            if(tick==182)Music.Effect({flight::Chain,sketch->p},*sketch);
+            if(tick==222)Music.Effect({flight::Secret,sketch->p,{},{},11},*sketch);
+            if(tick==310)Music.Effect({flight::Secret,sketch->p,{},{},3},*sketch);
+            Music.Step(*sketch,mixOptions,false,false,flight::Dt);
+        }
+        Check(Music.recording.Num()==7*32000*4&&
+            FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("echoes.pcm"))),
+            TEXT("Eight echoes in the stereo mixer"));
+        // Exercise the actual PCM cursors. No live profile, networking or device.
+        if(FParse::Param(FCommandLine::Get(),TEXT("ScoreStudy"))){
+            sketch->act.done|=8;sketch->act.next[3]=0;
+            mixOptions.master=84;mixOptions.music=31;mixOptions.effects=85;
+            bool musicOK=Music.loadedThemes==FActMusic::Tracks&&Music.loadedSurges==FActMusic::Finale;
+            for(int site=0;musicOK&&site<FActMusic::Finale;++site){
+                sketch->p=flight::land(sketch->act).sites[site].p;
+                sketch->nEnemies=0;
+                Music.score=FActMusic{};
+                Music.score.cursor[site]=Music.themes[site].Num()/4-32;
+                Music.recordTick=0;Music.recording.Reset();
+                Music.fenLevel[2]=.8f;
+                Music.Step(*sketch,mixOptions,true,false,flight::Dt);
+                musicOK&=Music.score.site==site&&Music.score.cursor[site]==501;
+            }
+            Check(musicOK,TEXT("Nine location loops cross the seam with combat accompaniment"));
+            // Fixed ten-second scenes for matched comparisons of two banks.
+            Music.recordTick=0;Music.recording.Reset();Music.Voices.Reset();
+            Music.score=FActMusic{};Music.Beat=0;Music.windCursor=0;
+            Music.fenLevel[0]=Music.fenLevel[1]=Music.fenLevel[2]=0;
+            Music.releaseHold=0;Music.wildlifeDelay=3;
+            for(int k=0;k<4;++k)Music.Weights[k]=k==0?1.f:0.f;
+            sketch->p=flight::land(sketch->act).sites[0].p;
+            for(int t=0;t<2400;++t){
+                if(t==86||t==142)Music.Fire(16);
+                if(t==198)Music.Fire(17);
+                if(t==261)Music.familiarVoice.start(55);
+                if(t==380)Music.Fire(44);
+                if(t>=600&&t<1200&&t%24==0)Music.Fire(t<900?36:116);
+                if(t==742)Music.Fire(39);
+                if(t==929)Music.Effect({flight::Secret,sketch->p,{},{},11},*sketch);
+                if(t==1200)sketch->p=flight::land(sketch->act).sites[1].p;
+                if(t==1290){
+                    sketch->nEnemies=9;
+                    for(int j=0;j<9;++j){
+                        sketch->enemies[j].type=0;
+                        sketch->enemies[j].p=sketch->p;
+                    }
+                }
+                if(t>=1290&&t<1700){
+                    if(t%39==0)Music.Effect({flight::Fire,sketch->p,{},{},4},*sketch);
+                    if(t%39==9)Music.Effect({flight::Impact,sketch->p},*sketch);
+                    if(t%97==0)Music.Fire(35);
+                    if(t==1400)Music.Fire(11);
+                    if(t==1510)Music.Fire(50);
+                    if(t==1620)Music.Fire(52);
+                }
+                if(t==1700)sketch->nEnemies=0;
+                if(t==1800){
+                    sketch->p=flight::land(sketch->act).sites[4].p;
+                    sketch->nEnemies=1;sketch->enemies[0].type=20;
+                    sketch->enemies[0].phase=1;sketch->enemies[0].p=sketch->p;
+                }
+                if(t==2010){sketch->nEnemies=0;Music.Fire(49);}
+                Music.Step(*sketch,mixOptions,t>=600&&t<2010,false,flight::Dt,t>=2010);
+                if(t==690)musicOK&=Music.score.site==0;
+                if(t==1410)musicOK&=Music.score.site==1&&Music.fenLevel[2]>.72f;
+                if(t==1930)musicOK&=Music.score.site==4&&Music.DarkLevel>.99f;
+                if(t==2010)musicOK&=Music.score.cursor[FActMusic::Finale]==533;
+            }
+            Check(musicOK&&Music.DarkLevel==0&&Music.score.cursor[FActMusic::Finale]==6*32000&&
+                Music.recording.Num()==40*32000*4&&
+                FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("journey.pcm"))),
+                TEXT("Menu, traversal, horde, second phase and one-shot victory"));
+        }
     }
     if(frame==510){
         Check(ui.page==Page::Play&&r.act.started&&(Stage.closeup||flight::valid(r)),TEXT("Act I reel"));

@@ -34,11 +34,17 @@ int main(){
     assert(state.step(28,true,T::Loot,seen,false)&&state.wanted(r,seen)==T::Link);
     state.startRun();assert(state.current<0&&state.next==0);
     sail::BellVoice voice;
-    voice.start(0);assert(voice.sample()==0);
-    voice.start(100);float peak=0;
-    for(int j=0;j<voice.Length;++j){
-        const float v=std::abs(voice.sample());if(v>peak)peak=v;
-    }
-    assert(peak>1000&&peak<3400&&voice.sample()==0);
-    std::printf("PASS guide delay, threats, interruption, priority, dismissal, persistence mask and voice peak %.0f\n",peak);
+    const std::int16_t stereo[]={1200,-800,600,-400};
+    float l=0,rgt=0;
+    voice.start(0);voice.mix(stereo,2,1,l,rgt);
+    assert(l==0&&rgt==0);
+    voice.start(50);voice.mix(stereo,2,.5f,l,rgt);
+    assert(l==300&&rgt==-200);
+    voice.mix(stereo,2,0,l,rgt);
+    assert(voice.cursor==2&&l==300&&rgt==-200);
+    voice.mix(stereo,2,1,l,rgt);
+    assert(voice.cursor==2&&l==300&&rgt==-200);
+    voice.start(100);voice.mix(stereo,2,1,l,rgt);
+    assert(l==1500&&rgt==-1000);
+    std::printf("PASS guide delay, threats, interruption, priority, dismissal, persistence and stereo voice volume\n");
 }

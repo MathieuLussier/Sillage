@@ -1,5 +1,6 @@
 // Compile the actual guest renderer and simulation together without Unreal.
 #include "Flight.cpp"
+#include "BestiaryAudio.h"
 #include <cassert>
 #include <iostream>
 #include <chrono>
@@ -330,6 +331,41 @@ static void telegraph(){
     assert(out.enemies[0].action==1&&out.enemies[0].flash==.1f&&out.nFx==1&&out.enemies[1].p.x==90);
     std::cout<<"Crossing beams, attack and impact onset, teleport OK"<<std::endl;
 }
+// Removal precedes guest playback. The next enemy in the array must
+// never supply the sound, variant or elemental death of the fallen one.
+static void bossFalls(){
+    for(int type=16;type<=18;++type)for(int skin=0;skin<=2;++skin){
+        first=State{};timeline.size=0;timeline.played=0;
+        auto& a=first.run;
+        start(a,{},603711,0);
+        a.nEnemies=2;a.nFx=0;
+        a.enemies[0]={};a.enemies[1]={};
+        auto& e=a.enemies[0];
+        e.type=type;e.breed=skin?8+skin:0;e.uid=111;e.burn=1;e.hp=20;
+        a.enemies[1].uid=222;a.enemies[1].hp=30;
+        second=first;
+        auto& b=second.run;
+        b.tick+=3;b.enemies[0].hp=0;
+        defeat(b);
+        assert(b.nEnemies==1&&b.enemies[0].uid==222);
+        second.effectEnd=b.nFx;
+        timeline.push(first,10);timeline.push(second,10.05);
+        sample(1);
+        int seen=0;
+        for(int j=0;j<out.nFx;++j){
+            const auto& fx=out.fx[j];
+            if(fx.kind!=Major)continue;
+            ++seen;
+            assert(validNumber(fx)&&fx.c.x==type+1&&fx.c.y==deathMark(111,2));
+            assert(int(fx.attack)==skin);
+            const int slot=skin?5+2*(type-16)+skin-1:type-15;
+            assert(sillage::bestiary::fall(int(fx.c.x)-1,fx.attack)==266+slot);
+        }
+        assert(seen==1);
+        sample(1);assert(out.nFx==0);
+    }
+    std::cout<<"PASS 9 boss skins after removal and guest playback"<<std::endl;
+}
 static void catchup(){
     first=State{};timeline.size=0;timeline.played=0;
     timeline.head=8; // exercise ring wrap
@@ -373,4 +409,5 @@ int main(){
     playback_test::dodge();
     playback_test::telegraph();
     playback_test::catchup();
+    playback_test::bossFalls();
 }

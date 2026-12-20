@@ -116,6 +116,60 @@ void MenuTour(){
         auto disk=MakeUnique<FLedger>();
         Check(disk->Open(true)&&disk->Data.Options.key(0)==EKeys::Z&&disk->Data.Options.displayMode==1&&disk->Data.Options.master==20,
             TEXT("Reopen applied key and window mode without cancelled audio"));
+        ui.pilot=7;ui.back=Page::Home;ui.atelierEntry=0;ui.page=Page::Armory;
+        auto& bag=ui.collection.rack;
+        Check(bag.equipped(7,3)==4&&bag.move(4,18)&&bag.equipped(7,3)==18,TEXT("Move worn boots to second page"));
+        d.collection.rack=bag;
+    }
+    if(frame==176){ui.itemFilter=TEXT("no_match");ui.filterTier=11;}
+    if(frame==178)tap(462,311);
+    if(frame==181){
+        Check(ui.filterTier==8&&ui.itemFilter.IsEmpty()&&ui.selectedItem==18&&ui.shelfPage==1&&ui.collection.rack.equipped(7,3)==18,
+              TEXT("Worn boots select their type and exact copy"));
+        out(TEXT("boots"));
+    }
+    if(frame==183)tap(1192,358);
+    if(frame==185){
+        Check(ui.selectedItem==10&&ui.filterTier==8&&ui.collection.rack.equipped(7,3)==18,TEXT("Compare matching boots without equipping"));
+        tap(92,310);
+    }
+    if(frame==188){Check(ui.filterTier==5&&ui.selectedItem==1,TEXT("Switch directly to worn weapon"));Key(EKeys::Escape);}
+    if(frame==190){Check(ui.page==Page::Armory&&ui.filterTier<0,TEXT("Escape clears slot only"));tap(1286,356);}
+    // Test input resets the pointer offscreen every tick. Keep it over the
+    // checked cell for release, as a real click does, to distinguish a drag.
+    if(frame==191)ui.mouse=TourPoint(1286,356);
+    if(frame==193){Check(ui.filterTier==5&&ui.selectedItem==1,TEXT("Checked inventory item filters on release"));tap(1200,300);}
+    if(frame==195){Check(ui.filterTier<0,TEXT("Show all restores inventory"));tap(462,312);}
+    if(frame==197){ui.mouse=TourPoint(462,312);Key(EKeys::RightMouseButton);}
+    if(frame==200){
+        Check(ui.collection.rack.equipped(7,3)<0&&ui.collection.rack.at(18).piece,TEXT("Right click removes only equipped copy"));
+        tap(92,310);
+    }
+    if(frame==202)tap(462,312);
+    if(frame==205){
+        Check(ui.filterTier==8&&ui.selectedItem==10&&ui.collection.rack.equipped(7,3)<0,TEXT("Empty slot still filters alternatives"));
+        Key(EKeys::B);
+    }
+    // One page contains five free pieces, five worn, one favourite and one lock.
+    // The newly unequipped boots on page two must survive either operation.
+    if(frame==208)tap(849,567);
+    if(frame==210){
+        Check(ui.vaultTab==3&&ui.batch.count()==5&&ui.batch.quote(d.collection.rack,d.Profile.coins)==86&&
+              !ui.batch.selected[1].piece&&!ui.batch.selected[9].piece&&!ui.batch.selected[10].piece&&
+              !ui.batch.selected[18].piece,TEXT("Page selects five free items only"));
+        out(TEXT("salvage"));Key(EKeys::Enter);
+    }
+    if(frame==213){Check(ui.pendingShop==5&&d.Profile.coins==756,TEXT("Bulk quote without credit"));Key(EKeys::Escape);}
+    if(frame==215){Check(ui.pendingShop<0&&d.Profile.coins==756&&ui.batch.count()==5,TEXT("Cancel preserves batch"));tap(735,751);}
+    if(frame==217)tap(953,596);
+    if(frame==221){
+        auto disk=MakeUnique<FLedger>();
+        const bool reread=disk->Open(true);
+        const auto& rack=disk->Data.collection.rack;
+        Check(reread&&disk->Data.Profile.coins==842&&d.Profile.coins==842&&!ui.batch.count()&&
+              !rack.at(0).piece&&!rack.at(7).piece&&!rack.at(8).piece&&!rack.at(11).piece&&!rack.at(12).piece&&
+              rack.equipped(7,0)==1&&rack.at(9).piece&&rack.at(10).piece&&rack.at(18).piece,
+              TEXT("One batch credit on disk and protected pieces intact"));
         StopQA();
     }
 }

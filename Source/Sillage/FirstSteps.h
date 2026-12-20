@@ -48,18 +48,17 @@ struct FirstSteps {
         return false;
     }
 };
-// A brief pitched chirrup. The envelope returns to zero before the voice retires.
+// Independent of polyphony and effect cooldowns. The guide has its own volume.
 struct BellVoice {
     static constexpr int Length=8500;
     int cursor=Length;
-    float phase=0,level=0;
-    void start(int volume){cursor=volume>0?0:Length;level=.01f*volume;phase=0;}
-    float sample(){
-        if(cursor>=Length)return 0;
-        const float t=float(cursor++)/Length;
-        const float arc=4*t*(1-t);
-        phase+=.00019634954f*(470.f+320.f*arc-120.f*t);
-        return level*arc*arc*(1980.f*std::sin(phase)+830.f*std::sin(phase*2)+410.f*std::sin(phase*3));
+    float level=0;
+    void start(int volume){cursor=volume>0?0:Length;level=.01f*volume;}
+    void mix(const std::int16_t* stereo,int frames,float gain,float& left,float& right){
+        if(cursor>=Length||cursor>=frames)return;
+        left+=stereo[2*cursor]*level*gain;
+        right+=stereo[2*cursor+1]*level*gain;
+        ++cursor;
     }
 };
 }

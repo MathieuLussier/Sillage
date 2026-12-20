@@ -247,11 +247,32 @@ void arsenal(){
         }
         return value;
     };
+    // Project the inventory before drawing it. The centre panel still points at the
+    // actual worn serial, even if the item lives on another page of the vault.
+    auto inspectSlot=[&](int j){
+        const int ref=bag.equipped(hero,j);
+        u.itemFilter.Reset();u.typingFilter=false;u.filterTier=5+j;
+        u.resultUntil=0;u.inspectLine=-1;
+        if(ref>=0){sel=ref;if(sel<160)u.shelfPage=sel/16;}
+    };
+    int socketHover=-1;
+    const bool clearByKey=arm&&!modal&&!filterOpen&&!u.typingFilter&&cancel&&
+        (u.filterTier>=0||!u.itemFilter.IsEmpty());
+    if(arm){
+        for(int j=0;j<6;++j)if(over(j<3?57:427,276+(j%3)*110.f,72,72)){
+            socketHover=j;
+            if(click)inspectSlot(j);
+            break;
+        }
+        if(clearByKey||((u.filterTier>=0||!u.itemFilter.IsEmpty())&&click&&over(left+29,286,235,31))){
+            u.filterTier=-1;u.itemFilter.Reset();u.typingFilter=false;
+        }
+    }
     const bool filtered=arm&&(u.filterTier>=0||!u.itemFilter.IsEmpty());
     const FString search=fold(u.itemFilter);
     auto matches=[&](int cell){
         if(!filtered)return true;
-        if(cell<0||cell>=bag.capacity())return false;
+        if(cell<0||(cell>=bag.capacity()&&(cell<160||cell>=166||bag.equipped(hero,cell-160)!=cell)))return false;
         const auto it=bag.at(cell);
         if(!it.piece)return false;
         const int id=u.filterTier;
@@ -269,7 +290,7 @@ void arsenal(){
         if(sel==i)position=visibleCount;
         visible[visibleCount++]=i;
     }
-    if(filtered&&position<0&&visibleCount){position=0;sel=visible[0];}
+    if(filtered&&position<0&&visibleCount&&!matches(sel)){position=0;sel=visible[0];}
     if(filtered&&position>=0)u.shelfPage=sel/16;
     const int pages=FMath::Max(1,(visibleCount+15)/16);
     int page=filtered?FMath::Max(0,position)/16:FMath::Clamp(u.shelfPage,0,pages-1);
@@ -311,8 +332,11 @@ void arsenal(){
         if(cellButton(left+261,236,151,46,filterLabel(u.filterTier),u.rarityMenu)||(navKeys&&(key==EKeys::R||key==EKeys::Gamepad_LeftThumbstick))){
             u.rarityCursor=u.filterTier+1;u.rarityMenu=true;
         }
-        if(filtered)label(num(visibleCount),left+410,304,17,jade,1,64);
-        if(filtered&&navKeys&&cancel){u.filterTier=-1;u.itemFilter.Reset();return;}
+        if(filtered){
+            const bool resetHot=over(left+29,286,235,31);
+            label(lang(TEXT("Esc   Show all"),TEXT("Échap   Tout afficher")),left+30,301,18,resetHot?pearl:jade,0,230);
+            label(num(visibleCount),left+410,301,17,jade,1,64);
+        }
         if(u.typingFilter&&!modal){
             const auto letter=key.GetFName().ToString();
             if(key==EKeys::BackSpace&&!u.itemFilter.IsEmpty())u.itemFilter.LeftChopInline(1);
@@ -409,7 +433,6 @@ void arsenal(){
         label(lang(TEXT("Restock in"),TEXT("Renouvellement dans")),left+66,754,19,pearl,0,gridW-196);
         label(FString::Printf(TEXT("%02d:%02d"),seconds/60,seconds%60),left+gridW-34,754,25,jade,1,96);
     }else if(vault)label(u.movingItems?lang(TEXT("Choose a piece, then a destination."),TEXT("Choisis une pièce puis sa destination.")):lang(TEXT("Drag an item to a slot or page."),TEXT("Glisse un objet sur une case ou une page.")),left+24,764,18,fog,0,gridW-48);
-    int socketHover=-1;
     if(arm){
         box(153,164,202,40,ink);rim20(153,164,202,40,steel);
         label(lang(TEXT("Right click · Unequip"),TEXT("Clic droit · Déséquiper")),254,184,19,pearl,.5f,188);
@@ -422,12 +445,8 @@ void arsenal(){
             rim20(x,y,72,72,over(x,y,72,72)?jade:it.piece?rarityColor(grade(it.piece)):brass,2);
             if(it.piece)jewel20(it.index,x+4,y+4,64);
             else slotBadge(x+36,y+36,20,j,brass);
-            if(over(x,y,72,72)){
-                socketHover=j;
-                if(click&&ref>=0){sel=ref;if(sel<160)u.shelfPage=sel/16;u.itemFilter.Reset();u.filterTier=-1;}
-                if(click&&ref<0){u.itemFilter.Reset();u.filterTier=j+5;}
-                if(navKeys&&key==EKeys::RightMouseButton&&ref>=0)assign(-1,j);
-            }
+            if(u.filterTier==j+5){rim20(x-3,y-3,78,78,jade,2);diamond(x+36,y+75,5,jade);}
+            if(socketHover==j&&navKeys&&key==EKeys::RightMouseButton&&ref>=0)assign(-1,j);
         }
         title(fr(Pilots[hero].name),277,677,32,pearl,.5f,418);
         label(lang(TEXT("ACTIVE LOADOUT"),TEXT("CONFIGURATION ACTIVE")),277,718,17,fog,.5f,314);
@@ -439,6 +458,10 @@ void arsenal(){
         u.dragMoved|=FMath::Abs(mx-u.grabX)+FMath::Abs(my-u.grabY)>7;
         if(!u.heldMouse&&!click){
             if(!u.dragMoved&&vault&&hovered==src)u.batch.toggle(bag,src);
+            else if(!u.dragMoved&&arm&&hovered==src&&bag.at(src).piece){
+                const int wornSlot=gearSlotOf(bag.at(src).index);
+                if(bag.equipped(hero,wornSlot)==src)inspectSlot(wornSlot);
+            }
             else if(u.dragMoved&&socketHover==gearSlotOf(bag.at(src).index))assign(src,socketHover);
             else if(u.dragMoved&&hovered>=0)move(src,hovered);
             else if(u.dragMoved&&tabHover>=0&&tabHover!=page){
@@ -641,7 +664,8 @@ void arsenal(){
     }else{
         crest(sx+sw/2,328,57,brass);
         title(lang(TEXT("Shared vault"),TEXT("Coffre commun")),sx+sw/2,452,32,amber,.5f,sw-50);
-        paragraph(lang(TEXT("Select an item or visit the merchant. Finish the act to keep your finds."),TEXT("Sélectionne un objet ou visite le marchand. Termine l’acte pour garder le butin.")),sx+sw/2,515,22,sw-78,pearl,.5f);
+        if(filtered)paragraph(lang(TEXT("No matching items. Select Show all to clear the filters."),TEXT("Aucun objet correspondant. Choisis Tout afficher pour effacer les filtres.")),sx+sw/2,515,22,sw-78,pearl,.5f);
+        else paragraph(lang(TEXT("Select an item or visit the merchant. Finish the act to keep your finds."),TEXT("Sélectionne un objet ou visite le marchand. Termine l’acte pour garder le butin.")),sx+sw/2,515,22,sw-78,pearl,.5f);
     }
     if(!arm){
         const float cx=forge?621.f:shop?474.f:516.f,cw=forge?451.f:shop?468.f:423.f;
@@ -820,8 +844,8 @@ void arsenal(){
     }
     bool return20=hit(34,829,193,62);
     arrow(56,861,-1,amber);
-    label(lang(TEXT("Esc   Back"),TEXT("Échap   Retour")),80,861,21,pearl,0,147);
-    if((return20||esc||key==EKeys::I||key==EKeys::Gamepad_FaceButton_Right)&&!modal&&!u.typingFilter){
+    label(filtered?lang(TEXT("Back"),TEXT("Retour")):lang(TEXT("Esc   Back"),TEXT("Échap   Retour")),80,861,21,pearl,0,147);
+    if((return20||cancel||key==EKeys::I)&&!clearByKey&&!modal&&!u.typingFilter){
         if(u.movingItems){clear();return;}
         clear();this->set(u.back);return;
     }

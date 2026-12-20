@@ -44,4 +44,8 @@ if __name__ == "__main__":
     measure("Act I", args.folder/'scene.pcm', 8)
     measure("Stress", args.folder/'party.pcm', 6)
     measure("Music", args.folder/'score.pcm', 9)
+    for name, seconds in (('places', 4), ('contacts', 6), ('echoes', 7), ('journey', 40)):
+        path = args.folder / (name + '.pcm')
+        if path.is_file():
+            measure(name.title(), path, seconds)
     print("PASS stereo, peak margin and master mute in the offline mix")

@@ -1,7 +1,8 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha19.1\Windows',
+    [string]$Root='Livraison\ActI-Alpha20-3\Windows',
     [ValidateSet('Watch','Steps','Places','Performance')][string]$Mode='Watch',
     [ValidateSet('en','fr')][string]$Lang='fr',
+    [switch]$ScoreStudy,
     [switch]$UHD
 )
 # Developer tool only. No audio device, editor or capture software in the game.
@@ -9,7 +10,9 @@ $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 $windows=(Resolve-Path -LiteralPath $Root).Path
-$folder="$env:LOCALAPPDATA\Sillage\Saved\BancEssai\ActReel"
+$profile=(New-Item -ItemType Directory -Path ("Local/Reel/"+[guid]::NewGuid().ToString("N")) -Force).FullName
+$folder=Join-Path $profile 'Saved/BancEssai/ActReel'
+"Reel: $folder"
 $dest="Local/A191/Reel-$Mode.mp4"
 [void](New-Item -Type Directory -Force Local/A191)
 $log="$folder\run.log"
@@ -17,6 +20,8 @@ $count=if(Test-Path -LiteralPath $log){@(Get-Content -LiteralPath $log).Count}el
 if($UHD -and $Mode -ne 'Performance'){throw 'Use -UHD with -Mode Performance'}
 $width,$height=if($UHD){3840,2160}else{1280,720}
 $flags="-SkyTest -ActReel -SkyLang=$Lang -windowed -ForceRes -ResX=$width -ResY=$height -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
+$flags+=' -UserDir="'+$profile+'"'
+if($ScoreStudy){$flags+=' -ScoreStudy'}
 if($Mode -eq 'Performance'){$flags+=' -MeasureRun'}
 if($Mode -eq 'Steps'){$flags+=' -FeetStudy -NoPanels'}
 if($Mode -eq 'Places'){$flags+=' -VistaStudy -NoPanels'}
@@ -27,7 +32,15 @@ $rows=Get-Content -LiteralPath $log | Select-Object -Skip $count
 $rows | Where-Object {$_ -notmatch '^CAPTURE'}
 if($game.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0') -or
    !($rows -match '^PASS Reel audio') -or !($rows -match '^PASS Act I reel')){throw 'ActReel failed'}
-if($Mode -eq 'Performance'){return}
+if($Mode -eq 'Performance'){
+    $names=@('scene','party','score')
+    if($ScoreStudy){$names+='journey','places','contacts','echoes'}
+    foreach($name in $names){
+        $take=Get-Item -LiteralPath "$folder/$name.pcm"
+        if(!$take.Length -or $take.LastWriteTimeUtc -lt $start){throw "Stale $name"}
+    }
+    return
+}
 if($Mode -eq 'Steps' -and !($rows -match '^PASS Foot contact')){throw 'Missing steps'}
 foreach($i in 0..239){
     $shot=Get-Item -LiteralPath ('{0}\shot{1:D4}.png' -f $folder,$i)

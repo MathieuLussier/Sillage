@@ -1,6 +1,6 @@
 # Windowed offscreen menu review. No user profile, clipboard read or advertisement.
 param(
-    [string]$Root='Livraison\ActI-Alpha20-2\Windows',
+    [string]$Root='Livraison\ActI-Alpha20-3\Windows',
     [ValidateSet('fr','en')][string]$Lang='fr',
     [ValidateSet('Review','HD','Wide','UHD')][string]$Size='Review'
 )
@@ -17,10 +17,10 @@ if(!$proc.WaitForExit(180000)){throw "MenuTour timeout $($proc.Id)"}
 $rows=Get-Content -LiteralPath "$folder/run.log"
 $rows
 if($proc.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0')){throw 'MenuTour failed'}
-foreach($check in 'Pause inherits home settings','Home inherits pause settings','Lobby ready','Seat filter','Binding applied'){
+foreach($check in 'Pause inherits home settings','Home inherits pause settings','Lobby ready','Seat filter','Binding applied','Worn boots select their type and exact copy','Empty slot still filters alternatives','One batch credit on disk and protected pieces intact'){
     if("PASS $check" -notin $rows){throw "Missing $check"}
 }
-$shots='solo','settings','modes','display','pause','host','full','join','filtered','empty','armory','forge','merchant','vault','large'
+$shots='solo','settings','modes','display','pause','host','full','join','filtered','empty','armory','forge','merchant','vault','large','boots','salvage'
 foreach($name in $shots){
     $file=[System.Drawing.Bitmap]::new("$folder/$name.png")
     try{if($file.Width -ne $w -or $file.Height -ne $h){throw "Bad size for $name"}}

@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.20.2** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.20.3** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.20.2).
+Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.20.3).
 
 ## Suivre une partie dans le code
 
@@ -18,6 +18,12 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Le joueur peut changer son équipement entre les parties.
 
 Cette alpha couvre le premier acte jusqu’au bilan. Protocole réseau 20200. La reprise 2012 lit aussi 2011, 2010, 2009, 2008, 2007 et 2005. Le carnet v27 utilise Carnet6. Il lit les anciennes banques v26, v25, v24, v23, v22 et v21. L’import direct v20 conserve la remise à zéro des pièces de l’alpha.7.
+
+## Alpha.20.3 · Signatures sonores et armurerie
+
+[Comparer avec l’alpha.20.2](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.20.2...v2.0.0-alpha.20.3). Les commandes des neuf héros, les variantes du bestiaire et les sons de combat utilisent le [mixeur](Source/Sillage/Orchestre.h) et les [identifiants du bestiaire](Source/Sillage/BestiaryAudio.h). [Concert](Tools/Concert.py) produit les arrangements et accompagnements. [Soundscape](QA/Soundscape.py) contrôle les 310 fichiers et les 27 boucles. Les sources d’enregistrements, montages et ressources compilées sont privées. La vérification intégrale de la banque et le rendu du jeu demandent ces ressources locales.
+
+Dans l’[armurerie](Source/Sillage/AtelierUI.inl), un clic sur une pièce équipée filtre le type sur toutes les pages et conserve la référence de la bonne copie. [MenuTour](Source/Sillage/MenuTour.inl) teste la comparaison, le retrait et le démontage par lot. [LobbyTrial](Source/Sillage/LobbyTrial.inl) vérifie les deux chemins de retour au salon.
 
 ## Correctif alpha.20.2
 
@@ -115,11 +121,11 @@ Avec Visual Studio 2022 et PowerShell 7, lancer `./QA/CombatCheck.ps1 -Suite Hyb
 
 ## Explorer l’alpha.7
 
-[Changements depuis l’alpha.6](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.6...v2.0.0-alpha.20.2). Les neuf héros ont chacun 12 arts et 21 talents. [Lineages](Source/Sillage/Lineages.inl) déclare les rangs, [Signatures](Source/Sillage/Signatures.inl) applique les effets et [Team](Source/Sillage/Team.inl) isole les joueurs. [Signatures.cpp](QA/Signatures.cpp) vérifie le coffre, les points, les blessures, la reconnexion simulée et les renforts. [Disciplines](QA/Disciplines.cpp) examine les 2 097 152 masques de talents. [ClassDraft](QA/ClassDraft.cpp) teste les offres.
+[Changements depuis l’alpha.6](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.6...v2.0.0-alpha.20.3). Les neuf héros ont chacun 12 arts et 21 talents. [Lineages](Source/Sillage/Lineages.inl) déclare les rangs, [Signatures](Source/Sillage/Signatures.inl) applique les effets et [Team](Source/Sillage/Team.inl) isole les joueurs. [Signatures.cpp](QA/Signatures.cpp) vérifie le coffre, les points, les blessures, la reconnexion simulée et les renforts. [Disciplines](QA/Disciplines.cpp) examine les 2 097 152 masques de talents. [ClassDraft](QA/ClassDraft.cpp) teste les offres.
 
 ## Explorer l’alpha.6
 
-[Changements depuis l’alpha.5.5](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.5...v2.0.0-alpha.20.2). Un nouveau départ crée un marais étendu avec un ou deux donjons. [Wetlands](QA/Wetlands.cpp) compare les surfaces de collision sur 255 paires de plans. [Fen](QA/Fen.cpp) vérifie les trajets, les brasiers, les récompenses et les reconnexions. Le rendu du terrain se trouve dans [Wetlands.inl](Source/Sillage/Wetlands.inl).
+[Changements depuis l’alpha.5.5](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.5...v2.0.0-alpha.20.3). Un nouveau départ crée un marais étendu avec un ou deux donjons. [Wetlands](QA/Wetlands.cpp) compare les surfaces de collision sur 255 paires de plans. [Fen](QA/Fen.cpp) vérifie les trajets, les brasiers, les récompenses et les reconnexions. Le rendu du terrain se trouve dans [Wetlands.inl](Source/Sillage/Wetlands.inl).
 
 [Buildings](QA/Buildings.cpp) teste les maisons, les arches et les obstacles. [Roads](QA/Roads.cpp) vérifie sept rencontres de chemin par plan. [VaultStone](Source/Sillage/VaultStone.inl) dessine les salles souterraines. [Pressure](QA/Pressure.cpp) mesure la densité des combats et les intervalles entre les niveaux pour chaque taille de groupe.
 

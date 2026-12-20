@@ -1,13 +1,72 @@
-"""Original foley for the live combat cues. Synthesis runs offline at 32 kHz.
-The only recordings used here are Chamber's existing CC0 percussion and instruments.
+"""Offline combat cues at 32 kHz. Hero and enemy cues use approved stereo mixes.
 """
+import wave
+
+import Chamber
 import numpy as np
 from Chamber import RATE, Stage
 
-WARN, FALL, END = 225, 240, 255
-CUES = (set(range(53, 69)) | set(range(119, 167)) | set(range(171, 179))
-        | set(range(190, 212)) | set(range(WARN, END))
-        | {43, 44, 50, 51, 52, 75, 76, 77, 78, 215, 217})
+WARN, FALL, END = 225, 240, 291
+# Keep the existing indices (including the shared pulse and heavy footstep).
+# Only the 11 formerly shared calls and 16 defeats need new files.
+BOSSES = ('Foe15', 'Foe16', 'Foe17', 'Foe18', 'Regent',
+          'Foe16Thorn', 'Foe16Glass', 'Foe17Root', 'Foe17Frost', 'Foe18Burrow', 'Foe18Mirror',
+          'Foe19', 'Foe21', 'Foe22', 'Foe23', 'Foe24')
+BESTIARY = {187: ('RegentPhase', 92160)}
+for start, names, frames in (
+        (53, [f'Breed{i}' for i in range(1, 9)], 23680),
+        (WARN, [f'Foe{i}' for i in range(15)], 23680)):
+    for index, name in enumerate(names):
+        BESTIARY[start + index] = (name + 'Warn', frames)
+        BESTIARY[start + len(names) + index] = (name + 'Fall', frames)
+for index, name in enumerate(BOSSES):
+    cue = 190 + index if index < 4 else 217 if index == 4 else 255 + index - 5
+    BESTIARY[cue] = (name + 'Warn', 49280)
+    BESTIARY[266 + index] = (name + 'Fall', 49280)
+
+# Dedicated sounds for events that shared a take with pets, frost, critical
+# hits or weapon preparation. Keep four variations for rotating families.
+CONTACTS = {282: ('Impact', 0), 283: ('Block', 0), 284: ('Break', 0), 285: ('Dash', 0)}
+for first, name in [(163, 'Critical'), (171, 'Shards'), (175, 'Hurt'), (183, 'Heal')]:
+    for variation in range(4):
+        CONTACTS[first + variation] = (name, variation)
+
+# One contact per step. Animation drives the cadence and the mixer varies pitch.
+# (name, frames, peak in PCM units) from the level-matched listening session.
+ACTIONS = {
+    219: ('Path', 50560, 26066), 220: ('Grass', 50560, 25767),
+    221: ('Stone', 50560, 26066), 222: ('Water', 50560, 26066),
+    218: ('Bones', 50560, 26066), 223: ('Creature', 50560, 22965),
+    224: ('Summon', 50560, 26066), 216: ('Stomp', 50560, 26066),
+    43: ('Frost', 49280, 24326), 50: ('Steam', 49280, 19323),
+    51: ('Prison', 49280, 25767), 52: ('Soul', 49280, 24047),
+    213: ('Alarm', 50560, 25767), 214: ('Reinforcements', 50560, 18242),
+    48: ('Entrance', 92160, 25767), 188: ('Revive', 50560, 22442),
+}
+
+# Keep zone transitions separate from discoveries.
+# Repeated preparations and pet attacks use four timbral variations.
+ECHOES = {
+    290: ('PetEnd', 15680, 22702, 0), 215: ('Pulse', 49280, 26066, 0),
+    287: ('Spark', 33280, 18242, 0), 288: ('Chain', 33280, 20468, 0),
+    212: ('Glade', 50560, 24892, 0), 289: ('Discovery', 58880, 24892, 0),
+}
+for variation in range(4):
+    ECHOES[179 + variation] = ('Windup', 33280, 25767, variation)
+    ECHOES[155 + variation] = ('PetStrike', 15680, 26066, variation)
+
+# Full-length mixes at production gain. The mixer selects each variant
+# independently, so keep the four slots intact, including their tails.
+RESERVE = {
+    9: ('Level', 58880, 1, 0), 12: ('Storm', 58880, 1, 0),
+    25: ('Run', 33280, 1, 0), 29: ('Wave', 92160, 1, 0),
+}
+for variation in range(4):
+    RESERVE[159 + variation] = ('GenericFall', 15680, 4, variation)
+    RESERVE[167 + variation] = ('MagicPulse', 33280, 4, variation)
+
+CUES = (set(RESERVE) | set(ECHOES) | set(ACTIONS) | set(BESTIARY) | set(CONTACTS) | set(range(119, 155))
+        | set(range(194, 212)))
 
 
 def contour(t, values):
@@ -167,148 +226,74 @@ def creature(a, species, falling):
         a.noise(0, .092, 1320, 948, .4, attack=.06)
 
 
-def weapon(a, h, take):
-    m = (.91, 1.05, 1.12, .98)[take]
-    if h == 0:  # longsword, one broad rush and a brief steel edge
-        a.sweep(0, .213, [370, 2350, 1140, 360], 585, 1, peak=.35)
-        a.sweep(.043, .134, [4270, 1280], 873, .42, .24)
-        a.play('anvil', -8+take, .061, .18, .162)
-        a.resonance(.059,.27,[846*m,791*m],.17)
-    elif h == 1:  # heavy axe haft and shale
-        a.sweep(0,.207,[340,1270,160],512,1.12)
-        a.slam(.066,64*m,.8)
-        a.chips(.062,.195,16,684,.88)
-        a.play('log',-8+take,.079,.14,.35)
-    elif h == 2:  # string snap followed by a feathered shaft
-        for k in range(1,10):
-            a.resonance(.007,.267/k**.32,np.array([196,181,178,175])*k*m,.29/k**.47)
-        a.play('clave',-7,.002,.09,.31)
-        a.noise(.003,.037,2560,1430,.95,attack=.023,decay=.96)
-        a.sweep(.021,.204,[5300,2640,990],610,.45,.31,.15)
-    elif h == 3:  # two opposite arcs
-        for j in (0,1):
-            a.sweep(j*.053,.231,[372,1800+j*380,585],445,.72,.39*(-1)**j)
-            a.resonance(.009+j*.052,.39,np.array([261,520+j*135,330])*m,.41,.4*(-1)**j,.029)
-    elif h == 4:  # hammer blow, bell bloom, embers
-        a.sweep(0,.142,[365,1720,240],473,1.02,peak=.28)
-        a.slam(.041,75*m,1.16)
-        a.play('bell',-7+take*.55,.047,.414,.59)
-        a.play('bar',-11,.043,.132,.29)
-        a.chips(.047,.217,21,2190,.47,.23)
-    elif h == 5:  # twin edges, staggered
-        for j in (0,1):
-            at = .006+j*.092*m
-            pan = .29*(-1)**j
-            a.sweep(at,.123,[820,2950,616],993,1,pan,.24)
-            a.noise(at+.022,.042,644,415,1.1,pan,.06,.89)
-            a.play('tamb',-10+take,at,.105,.21,pan)
-    elif h == 6:
-        a.sweep(0,.279,[2230,4810,1450],820,.62)
-        a.chips(.014,.163,19,2580*m,.86,1.21)
-        a.chips(.027,.124,7,1140,.6)
-    elif h == 7:  # scythe draws air inward
-        a.sweep(.002,.298,[531,440,1870,370],410,1,peak=.63)
-        a.throat(.012,.246,[175,209,78],.72,.97,.35)
-        a.play('scrape',-8+take,.084,.24,.47)
-    else:
-        for j in range(4):
-            a.play('clave',-8+take+j*3,.006+.026*j,.096,.63/(1+.3*j))
-        a.chips(.002,.157,11,815,.66)
-        a.sweep(.015,.329,[1430,430,227],263,.88)
-        a.throat(.027,.304,[77,146,65],.61,.9,.4)
+# Pilot order in Flight.cpp. One 1.25 s slot per audition take, at -32 LUFS.
+WEAPONS = ('Sword', 'Axe', 'Bow', 'Staff', 'Hammer', 'Twins', 'Ice', 'Scythe', 'Bone')
 
 
-def ability(a, h, shift):
-    # Powers open wide, techniques are terse. Preserve the weapon's material.
-    weapon(a, h, 2 if shift else 0)
-    dur = .41 if shift else .83
-    at = .04 if shift else .106
-    a.slam(at, 86 if shift else 59, .69)
-    if h in (0, 5):
-        for j in range(2 if shift else 4):
-            pan = (-1)**j*.52
-            a.sweep(at+j*.15,.23,[455,3090 if h==0 else 1530,480],757,.92,pan)
-        if h==5:a.throat(.043,dur*.78,[108,174,133,71],.9,.83,1)
-        else:a.play('anvil',-5,.103,dur,.24)
-    elif h==1:
-        a.chips(at,dur,36,713,1.22)
-        for j in range(2 if shift else 4):
-            a.slam(.127+j*.121,76-j*8,.91)
-    elif h==2:
-        for j in range(4 if shift else 11):
-            a.sweep(at+j*.057,.15,[4500,1390,785],532,.75,a.rng.uniform(-.62,.62),.31)
-        a.chips(at,dur,29,1605,.97,.36)
-    elif h in (3, 4):
-        a.sweep(.058,dur,[351,1090,3120],892,.84)
-        for j, note in enumerate((57,64,69,76) if h==3 else (50,57,62,66)):
-            a.play('harp' if h==3 else 'strings',note,.075+j*dur*.17,dur,.61,.32*(-1)**j)
-        if h==4:a.play('bell',-3,.138,dur*1.35,.46)
-    elif h==6:
-        a.sweep(.066,dur,[670,3510,1230],734,1)
-        a.chips(at,dur,41,3030,.92,1.24)
-    elif h==7:
-        a.throat(at,dur,[331,273,372,125,67],1.11,.53,.72)
-        a.sweep(at,dur,[1770,630,234],430,.91,peak=.79)
+def approved_cue(i):
+    target = .80 * 32767
+    if i in ECHOES:
+        name, slot, target, take = ECHOES[i]
+        folder, counts = 'EchoTakes', (1,)
+    elif i in ACTIONS:
+        name, slot, target = ACTIONS[i]
+        folder, take, counts = 'ActionTakes', 0, (1,)
+    elif i in CONTACTS:
+        name, take = CONTACTS[i]
+        folder, slot, counts = 'ContactTakes', 49280, (1,)
+    elif i in BESTIARY:
+        name, slot = BESTIARY[i]
+        folder, take, counts = 'BestiaryTakes', 0, (1,)
+    elif i < 155:
+        hero, take = divmod(i - 119, 4)
+        folder, name, slot, counts = 'WeaponTakes', WEAPONS[hero], RATE * 5 // 4, (1, 2, 4)
     else:
-        for j in range(3):
-            a.throat(at+.087*j,dur*.77,[151+j*27,78,209,52],.84-j*.08,.87,.64,.44*(j-1))
-        a.chips(at,dur*.75,29,708,1.02)
+        # PowerCast, then PowerWave and the necromancer's BoneBurst.
+        hero, take = (i - 194) % 9, 0
+        suffix = 'Power' if i < 203 else 'Skill'
+        folder, name, slot, counts = 'AbilityTakes', WEAPONS[hero] + suffix, RATE * 154 // 100, (1,)
+    path = Chamber.ROOT / 'Art' / folder / (name + '.wav')
+    with wave.open(str(path), 'rb') as w:
+        count, rest = divmod(w.getnframes(), slot)
+        if (w.getframerate(), w.getsampwidth(), w.getnchannels()) != (RATE, 2, 2) or rest or count not in counts:
+            raise ValueError(f'Invalid audio master: {path}')
+        w.setpos((take % count) * slot)
+        x = np.frombuffer(w.readframes(slot), '<i2').reshape(slot, 2).astype(float)
+
+    # Remove player spacing, retaining the lead-in and the bell/reverb tails.
+    env = np.max(np.abs(x), axis=1)
+    peak = env.max()
+    if not peak:
+        raise ValueError(f'Empty audio cue: {path}, take {take}')
+    # Give even slowly rising creature calls an audible first frame.
+    onset = .04 if i in BESTIARY or i in CONTACTS or i in ACTIONS or i in ECHOES else .025
+    start = max(0, np.argmax(env > peak * onset) - RATE // 250)
+    end = min(slot, slot - np.argmax(env[::-1] > peak * .002) + RATE // 40)
+    x = x[start:end]
+    # Keep take zero intact. With fewer than four recordings, vary brightness
+    # slightly rather than duplicating the random pitch drift in FOrchestre.
+    colour = (0, -.14, .12, -.07)[take // count]
+    if colour:
+        body = (x[2:] + 2*x[1:-1] + x[:-2]) * .25
+        x[1:-1] += colour * (x[1:-1] - body)
+    x[:32] *= np.linspace(0, 1, 32)[:, None]
+    x[-640:] *= np.linspace(1, 0, 640)[:, None]
+    x *= min(5.4, target / np.max(np.abs(x)))
+    raw = np.rint(x).astype('<i2')
+    raw.tofile(Chamber.SCORE / f's{i-5}.pcm')
+    return raw
 
 
 def render(i):
     assert i in CUES
-    dur = .49 if 119<=i<179 else .74 if i>=WARN or 53<=i<=68 else 1.54
-    a = Scene(dur, 120001+i)
-    rms, room = .097, .18
-    if 53<=i<=68 or i>=WARN:
-        creature(a, (i-53)%8 if i<WARN else 8+(i-WARN)%15, 61<=i<=68 or i>=FALL)
-        rms, room = .093, .146
-    elif 119<=i<155:
-        h, take = divmod(i-119,4)
-        weapon(a,h,take)
-        rms, room = (.089 if h in (5,6) else .106), .117
-    elif 155<=i<167 or 175<=i<179:
-        crit = 163<=i<167
-        heavy = i>=175 or crit
-        a.slam(.003, (68 if heavy else 91)+i%4*6, 1.02)
-        a.sweep(.008,.176,[974,515,116],454,1)
-        a.chips(.004,.105,17 if heavy else 9,1840 if crit else 889,.88,.53)
-        if crit:a.play('bar',-7,.003,.236,.32)
-        if i>=175:a.throat(.017,.287,[151,107,83],.94,.62,.96)
-        if 159<=i<163:a.play('clave',-5,.051,.13,.6)
-        rms,room = (.119 if heavy else .109),.087
-    elif 171<=i<175:
-        # Coin into crystal, an ascending pair leaving room for the impact.
-        a.chips(.003,.128,7,1860,.49)
-        for j, hz in enumerate((988,1482,1976)):
-            t = .031+j*.068
-            a.resonance(t,.31,[hz,hz*1.002],.39-.06*j,.24*(-1)**j)
-            a.resonance(t,.15,[hz*2.71],.095)
-        rms = .089
-    elif 194<=i<212:
-        ability(a,(i-194)%9,i>=203)
-        rms,room = (.079 if i>=203 else .091),.247
-    elif i in (43,50,51,52):
-        a.slam(.042,72,.92)
-        if i==50:a.sweep(0,.73,[374,3620,922],1420,1.2,peak=.15)
-        if i==52:a.throat(.019,.67,[107,249,68],.84,.9,.91)
-        if i in (43,51):a.chips(.015,.41,39,2750,1.24,1.26)
-        a.sweep(.014,.53,[2370,990,480],583,.82)
-        if i==51:a.play('chimes',-6,.022,.81,.75)
-    elif i in (215,217) or 190<=i<=193:
-        creature(a,23+i-190 if i<215 else 27,False)
-        a.slam(.023,69,.65)
-        if i==217:a.play('horn',41,.026,.93,.53)
-        room=.31
-    else:
-        # Card offer, drowned bell, encounter, success and loss.
-        sequence={44:(62,65,69),75:(50,62),76:(45,52),77:(57,62,69),78:(53,50,45)}[i]
-        a.sweep(.001,.58,[350,1630,536],571,.56)
-        a.play('soft',-4,.04,.52,.49)
-        for j,n in enumerate(sequence):
-            a.play('harp' if i in (44,77) else 'horn',n,.043+.157*j,.96,.63,.26*(-1)**j)
-        if i in (44,77):a.chips(.11,.46,27,2750,.24)
-        if i==75:a.play('bell',-12,.02,1.38,.73)
-        if i==78:a.play('cello',38,.011,1.14,.73)
-        room=.38
-    return a.save(f's{i-5}', .71, rms, room)
+    if i not in RESERVE:
+        return approved_cue(i)
+    name, frames, count, take = RESERVE[i]
+    path = Chamber.ROOT / 'Art' / 'ReserveTakes' / (name + '.wav')
+    with wave.open(str(path), 'rb') as w:
+        if (w.getframerate(), w.getsampwidth(), w.getnchannels(), w.getnframes()) != (RATE, 2, 2, frames * count):
+            raise ValueError(f'Invalid audio master: {path}')
+        w.setpos(take * frames)
+        raw = np.frombuffer(w.readframes(frames), '<i2').reshape(frames, 2)
+    raw.tofile(Chamber.SCORE / f's{i if i < 20 else i-5}.pcm')
+    return raw

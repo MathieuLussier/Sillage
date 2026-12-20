@@ -193,6 +193,7 @@ inline float deathMark(int uid,int element){
 // have the low byte set and no live FX are replayed on restoration.
 // Impact/Critical/Supplement use b=(attacking seat, enemy UID), c=impulse.
 // Hurt uses b=(actual HP lost, absorbed), c=direction toward the aggressor.
+// Major uses attack for the fen skin (0 base, 1 or 2 variant).
 // A Supplement is HUD-only. It never starts an extra sound or recoil.
 enum HitFamily { PhysicalHit, FlameHit, FrostHit, MinionHit, WoundHit, ArcHit,
                  BlastHit, PowerHit, FusionHit, ShieldGain, ShieldEcho };

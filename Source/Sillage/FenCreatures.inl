@@ -64,6 +64,8 @@
             const float yaw=deg(e.dir);
             gait.advance(pt(e.p),yaw,dt,.52f,.18f,false);
             const float pull=FMath::Clamp(1-e.clock/.59f,0.f,1.f);
+            if(pull>0&&!gait.warning)cueAt(sillage::bestiary::warning(e.type,e.breed),pt(e.p),14);
+            gait.warning=pull>0;
             FMovingCast::FInput special;
             special.prepare=pull;
             if(gait.action>=0&&gait.action<e.action){
@@ -117,7 +119,7 @@
             if(gait.planted&&!winding&&!surging)
                 bearing=gait.yaw+FMath::FindDeltaAngleDegrees(gait.yaw,bearing)*FMath::Min(1.f,dt*21);
             gait.advance(pt(e.p),bearing,dt,e.breed==4?.77f:.44f,e.r*.6f,surging);
-            if(winding&&!gait.warning)cueAt(52+e.breed,pt(e.p),18);
+            if(winding&&!gait.warning)cueAt(sillage::bestiary::warning(e.type,e.breed),pt(e.p),18);
             gait.warning=winding;
             if(gait.action>=0&&gait.action<e.action){gait.release=1;if(sillage::probe::active)sillage::probe::Gesture(sillage::probe::Foe(e.uid),4);}
             gait.action=e.action;

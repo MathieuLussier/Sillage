@@ -3,7 +3,7 @@
 bool lobbyProbe=false;
 int prepPhase=-11,prepEquip=0,prepCash=200;
 uint16 prepSword=0;
-bool prepTab=false;
+bool prepTab=false,prepFilterCleared=false;
 double prepNext=0;
 FGuid prepRoom;
 void LobbyTrial(double now){
@@ -136,6 +136,7 @@ void LobbyTrial(double now){
         Check(ui.vaultTab==0&&matchesGear(c.gear),TEXT("returned to equipment"));
         click(94,300);advance();break;
     case 16:
+        Check(ui.filterTier==5&&ui.selectedItem==d.collection.rack.equipped(id,0),TEXT("Lobby slot filters worn weapon without removal"));
         Key(EKeys::Enter);advance();break;
     case 17:
         Check(!c.gear.pieces[0]&&d.collection.rack.at(ui.selectedItem).piece==prepSword,TEXT("lobby removed weapon"));
@@ -150,6 +151,11 @@ void LobbyTrial(double now){
         Shot(TEXT("lobby-armory"));advance();break;
     }
     case 20:
+        if(!host&&!prepFilterCleared){
+            prepFilterCleared=true;Key(EKeys::Escape);prepNext=now+.18;return;
+        }
+        Check(ui.page==Page::Armory&&Net.match==prepRoom&&ui.filterTier==(host?5:-1)&&matchesGear(c.gear),
+              TEXT("Guest clears slot filter before exit, host can leave directly"));
         Key(host?EKeys::I:EKeys::Escape);advance();break;
     case 21:
         Check(ui.page==Page::Lobby&&Net.match==prepRoom&&!c.ready&&c.mask==3&&c.pilot==id,

@@ -33,6 +33,7 @@ catalog = game[game.index('const Text Pilots'):game.index('constexpr int WindCou
 catalog = re.sub(r'(?m)^\s*#include\s+"[^"]+"', '', catalog)
 keys = set(re.findall(r'"([^"\n]+)"', catalog))
 keys.update(re.findall(r'SKY_TEXT\("([^"]+)"\)',ui))
+keys.update(re.findall(r'SKY_TEXT\("([^"]+)"\)',source('BannerUI.inl')))
 for line in mode.splitlines():
     if ('Notice(' in line or 'ui.call=' in line) and 'd.Options.french?' not in line:
         keys.update(re.findall(r'TEXT\("([^"]+)"\)',line))
@@ -62,7 +63,7 @@ assert len(lessons)==42
 for (name_a, a),(name_b, b) in zip(lessons[:21],lessons[21:]):
     assert name_a and name_b and a.count("{n}")==b.count("{n}")>0
 pairs = len(inline)+21
-for name in ('CombatFiguresUI.inl','FirstRunUI.inl','HistoryUI.inl','FamiliarUI.inl','FieldUI.inl','ReadabilityUI.inl','EncounterUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
+for name in ('BannerUI.inl','AtelierUI.inl','CombatFiguresUI.inl','FirstRunUI.inl','HistoryUI.inl','FamiliarUI.inl','FieldUI.inl','ReadabilityUI.inl','EncounterUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
     extra = source(name)
     entries = re.findall(r'lang\(TEXT\("([^"]+)"\),\s*TEXT\("([^"]+)"\)\)',extra)
     calls = extra.count('lang(') - extra.count('const TCHAR* lang(')

@@ -1,17 +1,17 @@
 // Art from the approved atelier. Load once, outside simulation and replication.
 void atelierArt(int id,float x,float y,float w,float h,float a=0,float b=0,float du=1,float dv=1){
-    static TStrongObjectPtr<UTexture2D> textures[12];
-    static bool attempted[12]{};
+    static TStrongObjectPtr<UTexture2D> textures[14];
+    static bool attempted[14]{};
     if(!attempted[id]){
         attempted[id]=true;
-        const FString file=id<9?TEXT("hero")+num(id):id==9?TEXT("Objets"):id==10?TEXT("Artisans"):TEXT("Comptoirs");
+        const FString file=id<9?TEXT("hero")+num(id):id==9?TEXT("Objets"):id==10?TEXT("Artisans"):id==11?TEXT("Comptoirs"):id==12?TEXT("Banniere"):TEXT("Sanctuaire");
         textures[id].Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("Atelier")/(file+TEXT(".png"))));
     }
     auto* tex=textures[id].Get();
     if(!tex||!tex->GetResource())return;
     flush();
     FCanvasTileItem image(pixel({x,y}),tex->GetResource(),XY(w*scale,h*scale),XY(a,b),XY(a+du,b+dv),FLinearColor::White);
-    image.BlendMode=SE_BLEND_Translucent;canvas.DrawItem(image);
+    image.BlendMode=id==9?SE_BLEND_Additive:SE_BLEND_Translucent;canvas.DrawItem(image);
 }
 void jewel20(int model,float x,float y,float size){
     static constexpr int art[]={6,7,0,14,1,8,9,2,2,10,10,3,11,15,4,5,5,12,12,13,1,2,3,4,6,14,9,10,11,5,7,8,2,3,15,12};
@@ -58,6 +58,54 @@ const TCHAR* legendaryText(int id)const{
         lang(TEXT("Dodge cuts Shift by 0.7s below half HP, else power by 0.35s."),TEXT("Esquive • sous 50 % PV, Maj −0,7 s, sinon pouvoir −0,35 s."))};
     return text[flight::gearSlotOf(id)*3+(flight::gearHouseOf(id)-1)%3];
 }
+
+// Framed panels and actions follow the approved 1600 x 900 studies.
+void rim20(float x,float y,float w,float h,Color c,float t=1){
+    line({x,y},{x+w,y},c,t);line({x,y+h},{x+w,y+h},c,t);
+    line({x,y},{x,y+h},c,t);line({x+w,y},{x+w,y+h},c,t);
+}
+void edge20(float x,float y,float w,float h){
+    for(int i:{-1,1})for(int j:{-1,1}){
+        float a=x+(i<0?w:0),b=y+(j<0?h:0);
+        auto point=[&](float l,float k){return XY(a+i*l,b+j*k);};
+        line(point(11,0),point(55,0),amber,1.5);line(point(0,11),point(0,55),amber,1.5);
+        line(point(11,0),point(0,11),amber,2);
+        line(point(14,5),point(5,14),gilding,1.5);
+        line(point(14,5),point(32,5),amber);line(point(5,14),point(5,32),amber);
+        line(point(22,4),point(4,22),brass);
+    }
+    line({x+11,y},{x+w-11,y},brass,1.3f);line({x+11,y+h},{x+w-11,y+h},brass,1.3f);
+    line({x,y+11},{x,y+h-11},brass,1.3f);line({x+w,y+11},{x+w,y+h-11},brass,1.3f);
+}
+void panel20(float x,float y,float w,float h,Color tint){
+    tablet(x,y,w,h,hex(0x101b28),brass);
+    fade(x+6,y+6,w-12,h-12,opacity(tint,.14f),opacity(deep,0),true);
+    edge20(x,y,w,h);
+}
+void lock20(float x,float y,float n,Color c){
+    rim20(x-n*.67f,y-n*.15f,n*1.34f,n,c,1.7f);
+    for(int d:{-1,1}){
+        line({x+n*d*.42,y-n*.15},{x+n*d*.42,y-n*.75},c,1.6f);
+        line({x+n*d*.42,y-n*.75},{x,y-n},c,1.6f);
+    }
+    diamond(x,y+.33f*n,.16f*n,c);
+}
+void tick20(float x,float y,Color c){
+    line({x-6,y},{x-2,y+4},c,2);line({x-2,y+4},{x+7,y-6},c,2);
+}
+bool primary20(float x,float y,float w,float h,const FString& text,bool enabled,bool gold=false,bool coins=false){
+    bool hot=enabled&&over(x,y,w,h);
+    auto c=enabled?(gold?amber:jade):steel;
+    tablet(x,y,w,h,c,enabled?pearl:steel);
+    fade(x+10,y+2,w-20,h-4,opacity(ink,.17f),opacity(ink,0));
+    fade(x+w*.5f,y+2,w*.5f-10,h-4,opacity(ink,0),opacity(ink,.2f));
+    if(enabled)fade(x+12,y+3,w-24,h-6,opacity(hot?pearl:c,hot?.6f:.3f),opacity(pearl,0),true);
+    for(int d:{-1,1})for(float l:{20.f,27.f})arrow(x+w*.5f+d*(w*.5f-l),y+h*.5f,-d,enabled?ink:fog,5);
+    const float fit20=w-(coins?108:80);
+    label(text,x+w*.5f-(coins?11:0),y+h*.5f,25,enabled?ink:fog,.5f,fit20);
+    if(coins)shardIcon(x+w*.5f+6+FMath::Min(fit20,width(text,25*u.access.textScale()))*.5f,y+h*.5f,12);
+    return hot&&click;
+}
 void arsenal(){
     using namespace flight;
     const auto& bag=u.collection.rack;
@@ -77,20 +125,21 @@ void arsenal(){
         lang(TEXT("Select a trait on the left to protect it permanently."),TEXT("Choisis un trait à gauche pour le protéger définitivement."))};
     int& sel=u.selectedItem;
     int& hero=u.outfitHero;
-    auto clear=[&](){u.focus=0;u.batch={};u.dragCell=u.heldCell=u.smithLine=u.inspectLine=-1;u.movingItems=false;u.smithChoice=0;u.resultUntil=0;u.lastLine.Reset();u.typingFilter=false;};
+    auto clear=[&](){u.focus=0;u.batch={};u.dragCell=u.heldCell=u.smithLine=u.inspectLine=-1;u.movingItems=false;u.smithChoice=0;u.resultUntil=0;u.lastLine.Reset();u.typingFilter=u.rarityMenu=false;u.atelierSheet=0;};
     if(age==0){
         clear();u.canUndoRack=false;hero=u.back==Page::Lobby?u.lobby.pilot:u.pilot;
-        u.vaultTab=u.market?2:0;u.market=false;u.shopPos=0;sel=0;u.shelfPage=0;
+        u.vaultTab=u.market?2:u.atelierEntry;u.smithOp=0;u.atelierEntry=0;u.market=false;u.shopPos=0;sel=0;u.shelfPage=0;
         u.itemFilter.Reset();u.filterTier=-1;u.pendingShop=-1;u.gearDetails=false;
         for(int j=0;j<bag.capacity();++j)if(bag.at(j).piece&&bag.at(j).index+1==bag.last){sel=j;u.shelfPage=j/16;}
     }
     hero=FMath::Clamp(hero,0,8);
     const int set=w.active[hero];
-    const bool modal=u.pendingShop>=0;
+    const bool modal=u.pendingShop>=0||u.atelierSheet!=0;
+    const bool filterOpen=u.rarityMenu;
     const bool submit=accept||key==EKeys::Gamepad_FaceButton_Bottom;
     const bool cancel=esc||key==EKeys::Gamepad_FaceButton_Right;
     const bool wasClick=click;
-    if(modal)click=false;else u.stockHour=hour;
+    if(modal||filterOpen)click=false;else u.stockHour=hour;
     auto issue=[&](int action,bool ask=false,int price=0){
         if(modal||u.action!=Action::None)return;
         u.quotedRevision=w.revision;u.askedPage=bag.pages;
@@ -101,167 +150,290 @@ void arsenal(){
     };
     auto cellButton=[&](float x,float y,float width20,float h,const FString& str,bool on=false,bool enabled=true){
         const bool hot=enabled&&over(x,y,width20,h);
-        tablet(x,y,width20,h,on?azure:deep,on?jade:hot?pearl:enabled?brass:steel);
-        label(str,x+width20*.5f,y+h*.5f,19,on?jade:enabled?pearl:fog,.5f,width20-12);
+        box(x,y,width20,h,on?azure:hot?steel:hex(0x101925));
+        rim20(x,y,width20,h,on?jade:hot?pearl:enabled?hex(0x665a49):steel,on?2:1.3f);
+        if(on)box(x,y+h-3,width20,3,jade);
+        label(str,x+width20*.5f,y+h*.5f,20,on?jade:enabled?pearl:fog,.5f,width20-10);
         return hot&&click;
     };
-    if(!modal&&!u.typingFilter){
+    if(!modal&&!filterOpen&&!u.typingFilter){
         if(key==EKeys::Tab)u.vaultTab=u.vaultTab==2?0:2;
         if(key==EKeys::B)u.vaultTab=3;
         if(key==EKeys::U){u.vaultTab=1;u.smithOp=0;}
         if(key==EKeys::Gamepad_RightShoulder)u.vaultTab=(u.vaultTab+1)%4;
         if(key==EKeys::Gamepad_LeftShoulder)u.vaultTab=(u.vaultTab+3)%4;
-        if(key==EKeys::Tab||key==EKeys::B||key==EKeys::U||key==EKeys::Gamepad_RightShoulder||key==EKeys::Gamepad_LeftShoulder)clear();
+        if(key==EKeys::Tab||key==EKeys::B||key==EKeys::U||key==EKeys::Gamepad_RightShoulder||key==EKeys::Gamepad_LeftShoulder){clear();u.filterTier=-1;u.itemFilter.Reset();}
         if(key==EKeys::D||key==EKeys::Gamepad_FaceButton_Top)u.gearDetails=!u.gearDetails;
         if(key==EKeys::Z&&u.canUndoRack)issue(10);
+        if(key==EKeys::H||key==EKeys::F1){u.atelierSheet=key==EKeys::H?1:2;return;}
     }
     const bool arm=u.vaultTab==0,forge=u.vaultTab==1,shop=u.vaultTab==2,vault=u.vaultTab==3;
-    if(!arm)backdrop();
-    else{
-        box(-x0,-y0,540+x0,900+2*y0,opacity(ink,.26f));
-        box(511,-y0,1089+x0,900+2*y0,opacity(ink,.87f));
-        fade(0,540,520,252,opacity(ink,0),ink,true);
-    }
-    box(-x0,-y0,1600+2*x0,135+y0,opacity(ink,.95f));
-    crest(71,57,24,amber);title(TEXT("Sillage"),111,57,33,pearl);
-    bank();
-    for(int j=0;j<4;++j)if(cellButton(480+j*164,14,157,43,tabs[j],u.vaultTab==j)){
-        if(u.vaultTab!=j){u.vaultTab=j;clear();u.filterTier=-1;u.itemFilter.Reset();return;}
+    constexpr float ax=44,ay=143,aw=468,ah=657;
+    const float top20=arm?ay:122,base20=forge?700:800;
+    const float header=arm?116:96;
+    if(arm){
+        box(-x0,-y0,x0+ax,900+2*y0,ink);box(ax+aw,-y0,1600-ax-aw+x0,900+2*y0,ink);
+        box(ax,header,aw,ay-header,ink);
+        box(ax,ay+ah,aw,100,ink);
+        fade(ax,520,aw,152,opacity(ink,0),ink,true);box(ax,672,aw,128,ink);
+        edge20(ax,ay,aw,ah);
+    }else box(-x0,-y0,1600+2*x0,900+2*y0,ink);
+    const auto mist=forge?hex(0xd87327):shop?hex(0x8d5946):hex(0x416891);
+    fade(arm?ax+aw:-x0,header,arm?1088+x0:1600+2*x0,640,opacity(mist,.18f),opacity(ink,0),true);
+    box(-x0,-y0,1600+2*x0,header+y0,ink);
+    const float cy=header*.5f;
+    ring(72,cy,25,amber,5,-HALF_PI,2);ring(72,cy,19,brass,5,-HALF_PI,1.7f);
+    star(72,cy,18,gilding);
+    title(arm?tabs[0]:TEXT("Sillage"),110,cy-13,38,pearl);
+    label(arm?TEXT("S I L L A G E"):lang(TEXT("W O R K S H O P"),TEXT("A T E L I E R")),112,cy+21,17,amber);
+    line({-x0,header},{1600+x0,header},brass,1.5f);
+    FString funds20=num(p.coins)+lang(TEXT(" shards"),TEXT(" éclats"));
+    float fw=FMath::Min(232.f,width(funds20,24*u.access.textScale()));
+    shardIcon(1528-fw,arm?33:cy,17);
+    label(funds20,1550,arm?33:cy,24,amber,1,232);
+    const TCHAR* merchants[]={TEXT("Orme"),TEXT("Ysilde"),TEXT("Vesper")};
+    const TCHAR* trades[]={lang(TEXT("Keeper of relics"),TEXT("Gardien des reliques")),lang(TEXT("Caravan master"),TEXT("Maîtresse des caravanes")),lang(TEXT("Dusk broker"),TEXT("Courtier du crépuscule"))};
+    const TCHAR* roman[]={TEXT("I"),TEXT("II"),TEXT("III")};
+    for(int j=arm?1:0;j<4;++j){
+        const float tw=arm?124:200,tx=arm?1183+(j-1)*tw:404+j*tw,ty=arm?60:0;
+        bool active=j==u.vaultTab,hot=over(tx,ty,tw,header-ty);
+        if(active||hot){
+            fade(tx,ty,tw,header-ty,opacity(amber,0),opacity(amber,.13f),true);
+            box(tx,header-3,tw,3,amber);diamond(tx+tw/2,header,8,amber);
+        }
+        if(arm)label(tabs[j],tx+tw/2,83,20,hot?jade:gilding,.5f,tw-10);
+        else{
+            if(j==3)lock20(tx+30,cy,11,active?amber:fog);
+            else if(j==2)slotBadge(tx+30,cy,14,4,active?amber:fog);
+            else if(j==1)weapon(tx+30,cy,15,1,active?amber:fog);
+            else slotBadge(tx+30,cy,14,2,active?amber:fog);
+            title(tabs[j],tx+53,cy,26,active?amber:pearl,0,tw-66);
+        }
+        if(!active&&hot&&click){u.vaultTab=j;clear();u.filterTier=-1;u.itemFilter.Reset();return;}
     }
     if(arm){
+        diamond(800,header,9,ink);ring(800,header,9,brass,4,0,2);
         for(int j=0;j<9;++j){
-            float x=462+j*76.f;
-            tablet(x,62,68,68,hero==j?azure:deep,hero==j?jade:brass);
-            atelierArt(j,x+4,64,60,64,.08f,0,.84f,.68f);
-            if(hit(x,62,68,68)||(!modal&&!u.typingFilter&&digit(key)==j+1)){hero=j;clear();return;}
+            float x=405+j*89.f;
+            bool on=hero==j;
+            tablet(x,14,77,82,on?azure:deep,on?jade:over(x,14,77,82)?pearl:amber);
+            atelierArt(j,x+3,17,71,76,.22f,.16f,.56f,.60f);
+            if(on)diamond(x+38,94,5,jade);
+            if(hit(x,14,77,82)||(!modal&&!filterOpen&&!u.typingFilter&&dx!=0&&j==(hero+dx+9)%9)){hero=j;clear();return;}
         }
-    }else{
-        const TCHAR* merchants[]={TEXT("Orme"),TEXT("Ysilde"),TEXT("Vesper")};
-        if(shop){
-            if(cellButton(631,74,51,41,TEXT("<")))u.trader=(u.trader+2)%3;
-            if(cellButton(918,74,51,41,TEXT(">"))||(!modal&&(key==EKeys::M||key==EKeys::Gamepad_Special_Right)))u.trader=(u.trader+1)%3;
-        }
-        title(forge?TEXT("Brennor"):shop?merchants[u.trader]:lang(TEXT("Vault"),TEXT("Coffre")),800,97,31,amber,.5f);
     }
-    const float left=shop||vault?42:1114;
+    const float left=shop||vault?41:forge?1095:1115;
+    const float gridW=shop?412:vault?453:forge?464:442;
     const int stride=shop?1:4;
     const int rows=shop?6:16;
-    const bool navKeys=!modal&&!u.typingFilter;
-    int page=FMath::Clamp(u.shelfPage,0,int(bag.pages)-1);
+    const bool navKeys=!modal&&!filterOpen&&!u.typingFilter;
+    // Filters affect only the projection. Equip, swap and undo always use the real slot.
+    auto filterLabel=[&](int id)->FString{
+        if(id<0)return lang(TEXT("Show all"),TEXT("Tout afficher"));
+        if(id<5)return rarity(id);
+        if(id<11)return gearSlot(id-5);
+        if(id==11)return lang(TEXT("Favorites"),TEXT("Favoris"));
+        if(id==12)return lang(TEXT("Locked"),TEXT("Verrouillés"));
+        return lang(TEXT("Equipped"),TEXT("Équipés"));
+    };
+    auto fold=[](FString value){
+        value.ToLowerInline();
+        for(TCHAR& c:value){
+            if(c==TEXT('é')||c==TEXT('è')||c==TEXT('ê')||c==TEXT('ë'))c='e';
+            if(c==TEXT('à')||c==TEXT('â'))c='a';
+            if(c==TEXT('î')||c==TEXT('ï'))c='i';
+            if(c==TEXT('û')||c==TEXT('ù'))c='u';
+            if(c==TEXT('ô'))c='o';
+            if(c==TEXT('ç'))c='c';
+        }
+        return value;
+    };
+    const bool filtered=arm&&(u.filterTier>=0||!u.itemFilter.IsEmpty());
+    const FString search=fold(u.itemFilter);
+    auto matches=[&](int cell){
+        if(!filtered)return true;
+        if(cell<0||cell>=bag.capacity())return false;
+        const auto it=bag.at(cell);
+        if(!it.piece)return false;
+        const int id=u.filterTier;
+        if(id>=0&&id<5&&grade(it.piece)!=id)return false;
+        if(id>=5&&id<=10&&gearSlotOf(it.index)!=id-5)return false;
+        if((id==11&&!(w.items[cell].flags&1))||(id==12&&!(w.items[cell].flags&2)))return false;
+        if(id==13&&bag.equipped(hero,gearSlotOf(it.index))!=cell)return false;
+        if(search.IsEmpty())return true;
+        FString terms=pieceName(it.index)+TEXT(" ")+gearSlot(gearSlotOf(it.index))+TEXT(" ")+pieceEffect(it.index);
+        for(auto v:w.items[cell].traits.lines)if(v)terms+=TEXT(" ")+affixName20((v>>8)-1);
+        return fold(terms).Contains(search);
+    };
+    int visible[160],visibleCount=0,position=-1;
+    for(int i=0;i<bag.capacity();++i)if(matches(i)){
+        if(sel==i)position=visibleCount;
+        visible[visibleCount++]=i;
+    }
+    if(filtered&&position<0&&visibleCount){position=0;sel=visible[0];}
+    if(filtered&&position>=0)u.shelfPage=sel/16;
+    const int pages=FMath::Max(1,(visibleCount+15)/16);
+    int page=filtered?FMath::Max(0,position)/16:FMath::Clamp(u.shelfPage,0,pages-1);
     auto go=[&](int next){
-        if(next<0||next>=bag.pages||next==u.shelfPage)return;
-        u.shelfPage=page=next;sel=page*16;u.smithLine=-1;u.batch={};u.smithChoice=0;u.dragCell=-1;
+        if(next<0||next>=pages||next==page)return;
+        page=next;position=page*16;sel=visible[position];u.shelfPage=sel/16;
+        u.smithLine=-1;u.batch={};u.smithChoice=0;u.dragCell=-1;
     };
     if(!shop&&navKeys){
         if(key==EKeys::PageUp||key==EKeys::Gamepad_LeftTrigger)go(page-1);
         if(key==EKeys::PageDown||key==EKeys::Gamepad_RightTrigger)go(page+1);
     }
     if(navKeys){
-        const int delta=dx+int(key==EKeys::Gamepad_DPad_Right)-int(key==EKeys::Gamepad_DPad_Left)+stride*(dy+int(key==EKeys::Gamepad_DPad_Down)-int(key==EKeys::Gamepad_DPad_Up));
+        const int delta=(arm?0:dx)+int(key==EKeys::Gamepad_DPad_Right)-int(key==EKeys::Gamepad_DPad_Left)+(arm?1:stride)*dy+stride*(int(key==EKeys::Gamepad_DPad_Down)-int(key==EKeys::Gamepad_DPad_Up));
         if(delta){
             if(shop)u.shopPos=(u.shopPos+6+delta)%6;
-            else {sel=page*16+(FMath::Max(0,sel)%16+16+delta)%16;u.smithLine=-1;u.smithChoice=0;}
+            else if(visibleCount){
+                const int entries=FMath::Min(16,visibleCount-page*16);
+                sel=visible[page*16+(FMath::Max(0,position)%16+16*entries+delta)%entries];
+                u.shelfPage=sel/16;u.smithLine=-1;u.smithChoice=0;
+            }
         }
     }
     if(sel<0||sel>=166)sel=0;
     int occupied=0;for(int i=0;i<bag.capacity();++i)occupied+=bag.at(i).piece!=0;
-    tablet(left,146,442,forge?558:648,opacity(deep,.96f),brass);
-    title(shop?tabs[2]:vault?lang(TEXT("My items"),TEXT("Mes objets")):lang(TEXT("Inventory"),TEXT("Inventaire")),left+24,181,26,amber,0,225);
-    if(!shop)label(num(occupied)+TEXT(" / ")+num(bag.capacity()),left+414,181,19,fog,1,92);
-    if(vault&&cellButton(left+203,164,115,35,u.movingItems?lang(TEXT("Done"),TEXT("Terminer")):lang(TEXT("Move"),TEXT("Déplacer")),u.movingItems)){
+    panel20(left,top20,gridW,base20-top20,hex(0x658ba0));
+    const float gy=top20+37;
+    title(shop?lang(TEXT("Market stall"),TEXT("Étal du marchand")):vault?lang(TEXT("My items"),TEXT("Mes objets")):lang(TEXT("Shared inventory"),TEXT("Inventaire commun")),left+25,gy,29,amber,0,vault?180:gridW-145);
+    int available=6;
+    if(hour==bag.rotation)for(int j=0;j<6;++j)available-=bool(bag.sold&(1<<j));
+    label(shop?num(available)+lang(TEXT(" / 6 offers"),TEXT(" / 6 offres")):num(occupied)+TEXT(" / ")+num(bag.capacity()),left+gridW-24,gy,19,fog,1,shop?106:87);
+    if(vault&&cellButton(left+210,gy-17,109,34,u.movingItems?lang(TEXT("Done"),TEXT("Terminer")):lang(TEXT("Move"),TEXT("Déplacer")),u.movingItems)){
         u.movingItems=!u.movingItems;u.batch={};u.heldCell=-1;
     }
     if(arm){
-        if(cellButton(left+24,207,211,42,u.itemFilter.IsEmpty()?lang(TEXT("Search…"),TEXT("Rechercher…")):u.itemFilter,u.typingFilter))u.typingFilter=!u.typingFilter;
+        if(cellButton(left+29,236,223,46,u.itemFilter.IsEmpty()?lang(TEXT("Search…"),TEXT("Rechercher…")):u.itemFilter,u.typingFilter))u.typingFilter=!u.typingFilter;
         else if(click)u.typingFilter=false;
-        if(cellButton(left+243,207,174,42,u.filterTier<0?lang(TEXT("All rarities"),TEXT("Tout afficher")):rarity(u.filterTier)))u.filterTier=(u.filterTier+2)%6-1;
+        if(u.itemFilter.IsEmpty()){ring(left+51,257,8,fog,20);line({left+57,263},{left+63,269},fog,2);}
+        if(cellButton(left+261,236,151,46,filterLabel(u.filterTier),u.rarityMenu)||(navKeys&&(key==EKeys::R||key==EKeys::Gamepad_LeftThumbstick))){
+            u.rarityCursor=u.filterTier+1;u.rarityMenu=true;
+        }
+        if(filtered)label(num(visibleCount),left+410,304,17,jade,1,64);
+        if(filtered&&navKeys&&cancel){u.filterTier=-1;u.itemFilter.Reset();return;}
         if(u.typingFilter&&!modal){
             const auto letter=key.GetFName().ToString();
             if(key==EKeys::BackSpace&&!u.itemFilter.IsEmpty())u.itemFilter.LeftChopInline(1);
             else if(letter.Len()==1&&u.itemFilter.Len()<20)u.itemFilter+=letter;
-            else if(key==EKeys::SpaceBar)u.itemFilter+=TEXT(" ");
+            else if(key==EKeys::SpaceBar&&u.itemFilter.Len()<20)u.itemFilter+=TEXT(" ");
             if(cancel||key==EKeys::Enter){u.typingFilter=false;if(cancel)u.itemFilter.Reset();return;}
         }
     }
     int hovered=-1,tabHover=-1;
-    if(!shop)for(int j=0;j<10;++j){
-        const float x=left+23+j*40;
-        if(cellButton(x,arm?262:211,36,32,j<bag.pages?num(j+1):TEXT("·"),page==j,j<bag.pages))go(j);
-        if(j<bag.pages&&over(x,arm?262:211,36,32))tabHover=j;
+    if(vault)for(int j=0;j<10;++j){
+        const float x=left+24+j*40.7f;
+        if(cellButton(x,187,36,35,j<bag.pages?num(j+1):TEXT(""),page==j,j<bag.pages))go(j);
+        if(j>=bag.pages)lock20(x+18,204,7,brass);
+        if(j<bag.pages&&over(x,187,36,35))tabHover=j;
+    }
+    if(arm||forge){
+        float y=arm?756.f:196.f;
+        line({left+30,y-29},{left+gridW-30,y-29},steel);
+        label(TEXT("Page  ")+num(page+1)+TEXT(" / ")+num(pages),left+gridW/2,y,20,fog,.5f,180);
+        for(int d:{-1,1}){
+            float x=left+gridW/2+d*112;
+            bool enabled=page+d>=0&&page+d<pages;
+            arrow(x,y,d,!enabled?steel:over(x-24,y-20,48,40)?jade:amber,8);
+            if(enabled&&hit(x-24,y-20,48,40)){go(page+d);break;}
+        }
     }
     auto move=[&](int src,int dest){
         if(src<0||!bag.at(src).piece||dest<0||src==dest)return;
         u.moveFrom=src;u.moveTo=dest;issue(0);u.heldCell=-1;
     };
     auto assign=[&](int src,int slot){u.moveFrom=src;u.moveTo=slot;issue(6);};
-    auto matches=[&](int cell){
-        if(!arm)return true;
-        auto it=bag.at(cell);if(!it.piece)return false;
-        if(u.filterTier>=0&&grade(it.piece)!=u.filterTier)return false;
-        if(u.itemFilter.IsEmpty())return true;
-        FString terms=pieceName(it.index)+TEXT(" ")+gearSlot(gearSlotOf(it.index))+TEXT(" ")+pieceEffect(it.index);
-        for(auto x:w.items[cell].traits.lines)if(x)terms+=TEXT(" ")+affixName20((x>>8)-1);
-        return terms.Contains(u.itemFilter);
-    };
     for(int j=0;j<rows;++j){
-        const int cell=page*16+j;
+        const int pos=page*16+j;
+        const int cell=pos<visibleCount?visible[pos]:0;
         const auto it=shop?Arsenal::stock(hour,j):bag.at(cell);
-        const float x=left+24+(shop?0:(j%4)*100),y=shop?219+j*81.f:(arm?311.f:258.f)+(j/4)*(forge?98.f:vault?111.f:104.f);
-        const float width20=shop?394.f:92.f,h=shop?73.f:forge?90.f:vault?103.f:96.f;
+        const float pitch=(gridW-(arm?51.f:40.f))/4;
+        const float x=left+(arm?30:24)+(shop?0:(j%4)*pitch),y=shop?185+j*87.f:(arm?318.f:forge?229.f:232.f)+(j/4)*(arm?96.f:forge?114.f:125.f);
+        const float width20=shop?gridW-48:pitch-8,h=shop?80.f:arm?87.f:forge?108.f:118.f;
         const bool hot=over(x,y,width20,h),lit=shop?u.shopPos==j:sel==cell;
         const bool marked=vault&&u.batch.selected[cell].piece;
         const auto hue=it.piece?rarityColor(grade(it.piece)):steel;
-        tablet(x,y,width20,h,lit||marked?azure:ink,lit||marked?jade:hot?pearl:hue);
+        const float mid=x+width20*.5f;
+        if(!shop&&pos>=visibleCount){rim20(x,y,width20,h,steel);diamond(mid,y+h/2,3,steel);continue;}
         if(hot)hovered=cell;
-        if(!shop&&!matches(cell)&&it.piece){diamond(x+46,y+46,3,steel);continue;}
+        const bool focus20=(lit&&it.piece)||marked;
+        box(x,y,width20,h,focus20?azure:hot?deep:opacity(ink,.56f));
+        rim20(x,y,width20,h,focus20?jade:hot?pearl:arm&&it.piece?hue:steel,focus20?2.5f:1.4f);
+        if(focus20){
+            box(x+3,y+3,4,h-6,jade);tri({x+width20-18,y},{x+width20,y+18},{x+width20,y},jade);
+        }
         if(it.piece){
-            const float sz=shop?62.f:vault?70.f:78.f;
-            jewel20(it.index,x+(shop?6:(92-sz)/2),y+5,sz);
+            const float sz=shop?64.f:vault?75.f:forge?71.f:78.f;
+            const float px=shop?x+10:mid-sz/2,py=y+(shop?8:arm?4:6);
+            fade(px,py,sz,sz,opacity(hue,.025f),opacity(hue,.13f),true);
+            jewel20(it.index,px+3,py+3,sz-6);
+            if(!arm)rim20(px,py,sz,sz,opacity(hue,.85f),1.5f);
             if(shop){
-                label(pieceName(it.index),x+79,y+24,21,hue,0,294);
-                label(gearSlot(j),x+79,y+51,17,fog);
-                label(hour==bag.rotation&&(bag.sold&(1<<j))?lang(TEXT("Sold"),TEXT("Vendu")):num(Arsenal::cost(it)),x+365,y+51,19,amber,1);
+                label(pieceName(it.index),x+90,y+24,22,lit?jade:pearl,0,width20-103);
+                const bool sold=hour==bag.rotation&&(bag.sold&(1<<j));
+                FString amount=sold?lang(TEXT("Sold"),TEXT("Vendu")):num(Arsenal::cost(it));
+                label(amount,x+90,y+54,20,amber);
+                if(!sold)shardIcon(x+101+width(amount,20*u.access.textScale()),y+54,10);
             }else{
                 const bool worn=bag.equipped(hero,gearSlotOf(it.index))==cell;
                 const bool safe=bag.protectedCopy(cell);
-                if(vault)label(marked?lang(TEXT("Selected"),TEXT("Sélection")):safe?lang(TEXT("Protected"),TEXT("Protégé")):TEXT("+")+num(4+grade(it.piece)*6),x+46,y+86,15,marked?jade:safe?fog:amber,.5f,80);
-                if(worn||safe||marked){
-                    box(x+4,y+4,24,23,ink);
-                    label(marked?TEXT("+"):w.items[cell].flags&2?TEXT("L"):w.items[cell].flags&1?TEXT("*"):worn?TEXT("E"):TEXT("+"),x+16,y+15,18,worn||marked?jade:amber,.5f);
+                const auto flags=w.items[cell].flags;
+                const auto status=marked?lang(TEXT("Selected"),TEXT("Sélection")):flags&2?lang(TEXT("Locked"),TEXT("Verrouillé")):flags&1?lang(TEXT("Favorite"),TEXT("Favori")):worn?lang(TEXT("Equipped"),TEXT("Équipé")):lang(TEXT("In use"),TEXT("Utilisé"));
+                if(!arm){
+                    FString hint=safe||marked?FString(status):vault?TEXT("+")+num(4+grade(it.piece)*6):FString(gearSlot(gearSlotOf(it.index)));
+                    if(vault&&!marked&&!safe)shardIcon(mid+22,y+h-19,9);
+                    label(hint,mid-(vault&&!marked&&!safe?5:0),y+h-18,18,marked?jade:safe?fog:amber,.5f,width20-10);
                 }
-                if(u.heldCell==cell)ring(x+46,y+44,36,amber,6,0,3);
+                if(safe||marked){
+                    float bx=arm&&worn?x+width20-13:x+13,by=arm&&worn?y+h-13:y+13;
+                    box(bx-11,by-11,22,22,ink);rim20(bx-11,by-11,22,22,worn?jade:steel);
+                    if(flags&2)lock20(bx,by,7,amber);
+                    else if(flags&1)star(bx,by,9,amber);
+                    else if(worn||marked)tick20(bx,by,jade);
+                    else lock20(bx,by,7,fog);
+                }
+                if(u.heldCell==cell)ring(mid,y+44,36,amber,6,0,3);
             }
-        }else diamond(x+46,y+h*.5f,5,steel);
+        }else ring(mid,y+h*.5f,5,steel,4);
         if(!click||!hot)continue;
         if(shop){u.shopPos=j;u.resultUntil=0;continue;}
-        sel=cell;u.smithLine=-1;u.smithChoice=0;u.resultUntil=0;
+        sel=cell;u.shelfPage=sel/16;u.smithLine=-1;u.smithChoice=0;u.resultUntil=0;
         if(vault&&u.movingItems){if(u.heldCell>=0){move(u.heldCell,cell);u.heldCell=-1;}else if(it.piece)u.heldCell=cell;}
         else if(it.piece&&(arm||vault)){u.dragCell=cell;u.grabX=mx;u.grabY=my;u.dragMoved=false;}
     }
     if(shop){
         const int seconds=3600-int(stamp%3600);
-        label(FString(lang(TEXT("Restock in  "),TEXT("Renouvellement dans  ")))+FString::Printf(TEXT("%02d:%02d"),seconds/60,seconds%60),left+221,748,22,jade,.5f,385);
-    }else if(!forge)label(vault?u.movingItems?lang(TEXT("Pick a piece, then a slot or another page."),TEXT("Choisis une pièce puis une case, même sur une autre page.")):lang(TEXT("Drag to move • Click to dismantle"),TEXT("Glisser pour déplacer • Clic pour le lot")):lang(TEXT("PgUp / PgDn   •   Shared across heroes"),TEXT("Page préc. / suiv.   •   Commun aux héros")),left+221,756,18,fog,.5f,398);
+        line({left+24,728},{left+gridW-24,728},steel);
+        ring(left+45,753,9,amber,20);line({left+45,746},{left+45,753},amber,2);line({left+45,753},{left+50,756},amber,2);
+        label(lang(TEXT("Restock in"),TEXT("Renouvellement dans")),left+66,754,19,pearl,0,gridW-196);
+        label(FString::Printf(TEXT("%02d:%02d"),seconds/60,seconds%60),left+gridW-34,754,25,jade,1,96);
+    }else if(vault)label(u.movingItems?lang(TEXT("Choose a piece, then a destination."),TEXT("Choisis une pièce puis sa destination.")):lang(TEXT("Drag an item to a slot or page."),TEXT("Glisse un objet sur une case ou une page.")),left+24,764,18,fog,0,gridW-48);
     int socketHover=-1;
     if(arm){
-        label(lang(TEXT("Right click to unequip"),TEXT("Clic droit pour déséquiper")),274,180,19,pearl,.5f,325);
-        if(cellButton(436,158,50,40,u.stillHero?TEXT(">"):TEXT("II")))u.stillHero=!u.stillHero;
+        box(153,164,202,40,ink);rim20(153,164,202,40,steel);
+        label(lang(TEXT("Right click · Unequip"),TEXT("Clic droit · Déséquiper")),254,184,19,pearl,.5f,188);
+        if(cellButton(363,164,41,40,u.stillHero?TEXT(">"):TEXT("II")))u.stillHero=!u.stillHero;
         for(int j=0;j<6;++j){
-            float x=j<3?55:422,y=259+(j%3)*116.f;
+            float x=j<3?57:427,y=276+(j%3)*110.f;
             int ref=bag.equipped(hero,j);auto it=bag.at(ref);
-            tablet(x,y,78,78,ink,over(x,y,78,78)?jade:it.piece?rarityColor(grade(it.piece)):brass);
-            if(it.piece)jewel20(it.index,x+3,y+3,72);
-            else slotBadge(x+39,y+39,20,j,brass);
-            if(over(x,y,78,78)){
+            box(x,y,72,72,ink);
+            if(it.piece)fade(x+1,y+1,70,70,opacity(ink,.9f),opacity(rarityColor(grade(it.piece)),.21f),true);
+            rim20(x,y,72,72,over(x,y,72,72)?jade:it.piece?rarityColor(grade(it.piece)):brass,2);
+            if(it.piece)jewel20(it.index,x+4,y+4,64);
+            else slotBadge(x+36,y+36,20,j,brass);
+            if(over(x,y,72,72)){
                 socketHover=j;
                 if(click&&ref>=0){sel=ref;if(sel<160)u.shelfPage=sel/16;u.itemFilter.Reset();u.filterTier=-1;}
+                if(click&&ref<0){u.itemFilter.Reset();u.filterTier=j+5;}
                 if(navKeys&&key==EKeys::RightMouseButton&&ref>=0)assign(-1,j);
             }
         }
-        title(fr(Pilots[hero].name),277,655,30,pearl,.5f,418);
-        label(lang(TEXT("Active loadout"),TEXT("Configuration active")),277,702,18,amber,.5f);
-        for(int j=0;j<3;++j)if(cellButton(106+j*116,728,108,49,j==0?TEXT("I"):j==1?TEXT("II"):TEXT("III"),j==set)||
-            (navKeys&&key==EKeys::Gamepad_FaceButton_Left&&j==(set+1)%3)){u.moveTo=j;issue(7);}
+        title(fr(Pilots[hero].name),277,677,32,pearl,.5f,418);
+        label(lang(TEXT("ACTIVE LOADOUT"),TEXT("CONFIGURATION ACTIVE")),277,718,17,fog,.5f,314);
+        for(int j=0;j<3;++j)if(cellButton(106+j*116,736,108,45,j==0?TEXT("I"):j==1?TEXT("II"):TEXT("III"),j==set)||
+            (navKeys&&(digit(key)==j+1||(key==EKeys::Gamepad_FaceButton_Left&&j==(set+1)%3)))){u.moveTo=j;issue(7);}
     }
     if(u.dragCell>=0&&!modal){
         int src=u.dragCell;
@@ -283,9 +455,9 @@ void arsenal(){
     const auto& meta=w.items[cell];
     const int q=grade(it.piece);
     const auto ins=shop?rollMods(slot,q,hour*13+u.shopPos):meta.traits;
-    const float sx=arm?533.f:forge?40.f:954.f,sw=arm?557.f:forge?555.f:603.f;
+    const float sx=arm?534.f:forge?41.f:961.f,sw=arm?557.f:forge?557.f:598.f;
     const bool details=u.gearDetails||u.holdAlt;
-    tablet(sx,146,sw,forge?558:648,opacity(deep,.98f),brass);
+    panel20(sx,top20,sw,base20-top20,it.piece?rarityColor(q):steel);
     int inspection=-1;
     if(it.piece&&(shop||matches(cell))){
         const auto hue=rarityColor(q);
@@ -308,53 +480,138 @@ void arsenal(){
             }
             if(!lost)label(lang(TEXT("No affixes removed"),TEXT("Aucun affixe retiré")),sx+25,571,18,jade);
         }else{
-        jewel20(it.index,sx+23,163,78);
-        label(FString(rarity(q))+TEXT("  ·  ")+gearSlot(slot)+(shop?FString():TEXT("  ·  #")+num(meta.serial)),sx+119,176,18,hue,0,sw-135);
-        title(pieceName(it.index),sx+119,209,27,pearl,0,sw-142);
-        label(previous.piece?FString(lang(TEXT("Worn  ·  "),TEXT("Porté  ·  ")))+pieceName(previous.index)+TEXT(" #")+num(w.items[old].serial):lang(TEXT("Nothing equipped"),TEXT("Emplacement vide")),sx+119,237,17,fog,0,sw-136);
-        line({sx+24,259},{sx+sw-24,259},brass);
-        paragraph(pieceEffect(it.index,q==4),sx+25,283,17,sw-50,pearl);
-        if(q==4)label(legendaryText(it.index),sx+25,forge?327:335,17,amber,0,sw-50);
-        const float ty=forge?350:366;
-        label(gearBonus(slot,roll(it.piece)),sx+25,ty,19,jade,0,sw-226);
-        label(forge?lang(TEXT("Current   /   Preview"),TEXT("Actuel   /   Aperçu")):lang(TEXT("Worn   /   Selected"),TEXT("Porté   /   Sélection")),sx+sw-25,ty,16,fog,1,192);
+        const float head=top20+(forge?58:68);
+        diamond(sx+85,head,forge?53:56,opacity(hue,.17f));ring(sx+85,head,forge?53:56,hue,4);
+        jewel20(it.index,sx+48,head-37,74);
+        label(FString(rarity(q))+TEXT(" · ")+gearSlot(slot)+(shop?FString():TEXT(" · #")+num(meta.serial)),sx+154,head-31,20,hue,0,sw-178);
+        title(pieceName(it.index),sx+154,head,28,pearl,0,sw-174);
+        FString identity=previous.piece?FString(lang(TEXT("Worn · "),TEXT("Porté · ")))+pieceName(previous.index)+TEXT(" #")+num(w.items[old].serial):lang(TEXT("Nothing equipped"),TEXT("Emplacement vide"));
+        const bool safe=bag.protectedCopy(cell);
+        FString protection=meta.flags&2?lang(TEXT("Locked"),TEXT("Verrouillé")):meta.flags&1?lang(TEXT("Favorite"),TEXT("Favori")):safe?lang(TEXT("In a loadout"),TEXT("En tenue")):lang(TEXT("Free"),TEXT("Libre"));
+        if(forge||vault)identity=(vault?FString(lang(TEXT("Dismantle"),TEXT("Démontage"))):FString(lang(TEXT("Shared inventory"),TEXT("Inventaire commun"))))+TEXT(" · ")+protection;
+        label(identity,sx+154,head+30,18,fog,0,sw-179);
+        const float sep=head+(forge?55:58);
+        line({sx+28,sep},{sx+sw-28,sep},brass);diamond(sx+sw/2,sep,7,amber);diamond(sx+sw/2,sep,4,ink);
+        const float ty=forge?304:arm?358:354;
+        FString effectText=FString(lang(TEXT("Implicit · "),TEXT("Implicite · ")))+pieceEffect(it.index,q==4);
+        // Bound the translated effect separately from the legendary signature.
+        float body20=20;
+        auto lineCount=[&](float fontSize){
+            TArray<FString> words;effectText.ParseIntoArrayWS(words);
+            int n=1;FString row;
+            for(const auto& word:words){
+                FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
+                if(!row.IsEmpty()&&width(next,fontSize)>sw-65){++n;row=word;}else row=next;
+            }return n;
+        };
+        float room=ty-sep-18-(q==4?21:0);
+        while(body20>10&&lineCount(body20)*body20*1.22f>room)body20-=.5f;
+        paragraph(effectText,sx+32,sep+10+body20*.6f,body20,sw-65,pearl);
+        if(q==4)label(legendaryText(it.index),sx+32,ty-24,18,amber,0,sw-64);
         const bool choosing=forge&&u.smithOp==5;
+        const float tx=sx+32,curr=sx+sw-190,nextCol=sx+sw-31,deltaCol=curr+22;
+        const auto rule=[&](float at){line({tx,at},{nextCol,at},opacity(steel,.9f));};
+        auto stat=[&](int v)->FString{
+            if(!v)return TEXT("—");
+            return FString(slot==2||slot==5?TEXT("−"):TEXT("+"))+(slot==1?decimal(v*.5f)+TEXT(" pts"):num(v)+TEXT("%"));
+        };
+        auto arrow20=[&](int diff,float y){
+            if(!diff){line({deltaCol-5,y},{deltaCol+5,y},fog);arrow(deltaCol+4,y,1,fog,3);return;}
+            float d=diff>0?1:-1;
+            tri({deltaCol-5,y+3*d},{deltaCol+5,y+3*d},{deltaCol,y-5*d},d>0?jade:ember);
+        };
+        const TCHAR* attrs[]={lang(TEXT("Weapon damage"),TEXT("Dégâts de l’arme")),lang(TEXT("Critical chance"),TEXT("Chance de critique")),lang(TEXT("Damage taken"),TEXT("Dégâts reçus")),lang(TEXT("Move speed"),TEXT("Vitesse de marche")),lang(TEXT("Attack speed"),TEXT("Cadence")),lang(TEXT("Power cooldown"),TEXT("Recharge pouvoir"))};
+        const int first=forge?roll(it.piece):previous.piece?roll(previous.piece):0;
+        const int second=roll(it.piece)+int(forge&&u.smithOp==0&&bag.craftPrice(cell,0,-1));
+        label(lang(TEXT("BASE & TRAITS"),TEXT("BASE ET TRAITS")),tx,ty,18,fog,0,sw-340);
+        label(forge?lang(TEXT("CURRENT"),TEXT("ACTUEL")):vault?lang(TEXT("PROTECTION"),TEXT("PROTECTION")):lang(TEXT("WORN"),TEXT("ÉQUIPÉ")),curr,ty,18,fog,1,129);
+        label(forge?lang(TEXT("PREVIEW"),TEXT("APERÇU")):vault?lang(TEXT("ITEM"),TEXT("OBJET")):shop?lang(TEXT("OFFER"),TEXT("OFFRE")):lang(TEXT("SELECTED"),TEXT("SÉLECTION")),nextCol,ty,18,jade,1,126);
+        rule(ty+14);
+        label(attrs[slot],tx,ty+32,21,pearl,0,sw-342);
+        label(vault?protection:stat(first),curr,ty+32,20,pearl,1,117);
+        if(!vault)arrow20(second-first,ty+32);
+        label(stat(second),nextCol,ty+32,21,!vault&&second>first?jade:!vault&&second<first?ember:pearl,1,119);
+        rule(ty+49);
         int choices[120],count20=0;
         if(choosing)for(int k=0;k<120;++k)if(bag.canInscribe(cell,k))choices[count20++]=k;
         if(forge&&navKeys&&(u.smithOp==6||choosing)&&(key==EKeys::Gamepad_FaceButton_Left||key==EKeys::T)){
             for(int step=1;step<=6;++step){int row=(u.inspectLine+step)%6;
                 if(choosing?row+6*u.smithChoice<count20:ins.lines[row]!=0){u.inspectLine=row;u.smithLine=choosing?choices[row+6*u.smithChoice]:row;break;}}
         }
+        auto tuple20=[&](float right,float y,int code,int v,Color tone){
+            float tx20=right-98;
+            box(tx20-14,y-11,28,22,opacity(brass,.22f));rim20(tx20-14,y-11,28,22,brass);
+            label(TEXT("T")+num(modTier(v)),tx20,y,15,pearl,.5f,26);
+            label(affixValue20(code,v),right,y,19,tone,1,81);
+        };
+        int removed=0;
+        if((arm||shop)&&old>=0)for(auto a:w.items[old].traits.lines)if(a){
+            bool found=false;
+            for(auto b:ins.lines)found|=(a>>8)==(b>>8);
+            if(!found)++removed;
+        }
         for(int i=0;i<6;++i){
-            const float y=ty+49+(i/3)*129+(i%3)*31;
+            const float step20=forge?32:35;
+            const float y=ty+99+(i/3)*4*step20+(i%3)*step20;
             if(i%3==0){
-                int filled=0;for(int j=i;j<i+3;++j)filled+=ins.lines[j]!=0;
+                int filled=0,prior=0;for(int j=i;j<i+3;++j){
+                    filled+=ins.lines[j]!=0;
+                    if(old>=0)prior+=w.items[old].traits.lines[j]!=0;
+                }
                 FString familyName=choosing?lang(TEXT("Choose a T2 trait"),TEXT("Choisir un trait T2")):i?lang(TEXT("Suffixes"),TEXT("Suffixes")):lang(TEXT("Prefixes"),TEXT("Préfixes"));
-                if(!choosing||!i)label(familyName+(choosing?FString():TEXT("    ")+num(filled)+TEXT(" / ")+num(modLimit(q))),sx+25,y-27,17,amber,0,sw-65);
+                float hy=y-step20;
+                if(!choosing||!i){
+                    box(tx-2,hy-14,sw-60,28,opacity(brass,.10f));
+                    int free20=modLimit(q)-filled;
+                    label(familyName.ToUpper(),tx+4,hy,18,amber,0,choosing?sw-80:106);
+                    if(!choosing){
+                        if(free20)label(TEXT("· ")+num(free20)+(free20>1?lang(TEXT(" open"),TEXT(" libres")):lang(TEXT(" open"),TEXT(" libre"))),tx+115,hy,17,jade,0,sw-450);
+                        FString count=num(filled)+TEXT(" / ")+num(modLimit(q));
+                        label(forge?count:!vault&&previous.piece?num(prior)+TEXT(" / ")+num(modLimit(grade(previous.piece))):FString(),curr,hy,19,amber,1,102);
+                        label(count,nextCol-3,hy,19,amber,1,101);
+                    }
+                }
             }
             int pos=i+u.smithChoice*6;
             int x=choosing?(pos<count20?(choices[pos]+1)*256:0):ins.lines[i];
-            int code=(x>>8)-1;
-            const bool can=forge&&x&&(choosing||(u.smithOp==6&&!meta.seal));
-            const int target=choosing?code:i;
-            const bool hot=over(sx+19,y-15,sw-38,30);
-            if(can&&hot&&click)u.smithLine=u.smithLine==target?-1:target;
-            const bool picked=can&&u.smithLine==target;
-            box(sx+19,y-15,sw-38,29,picked?azure:hot?steel:opacity(ink,.46f));
-            if(!x){label(TEXT("—"),sx+29,y,17,steel);continue;}
-            if(hot)inspection=code;
-            const bool sealed=!choosing&&meta.seal==i+1;
-            label((sealed?TEXT("L "):picked?TEXT("> "):can?TEXT("+ "):TEXT(""))+affixName20(code),sx+27,y,17,can||sealed?jade:pearl,0,sw-237);
-            int was=0;
-            if(old>=0)for(auto z:w.items[old].traits.lines)if((z>>8)==code+1)was=z&255;
-            const int v=x&255;
-            const int t=choosing?2:modTier(v);
-            const auto value=TEXT("T")+num(t)+TEXT(" ")+affixValue20(code,v);
-            if(choosing||details)label(TEXT("T")+num(t)+TEXT("   ")+affixValue20(code,modMin(t))+TEXT(" … ")+affixValue20(code,modMax(t)),sx+sw-25,y,16,jade,1,194);
-            else{
-                label(forge?value:was?affixValue20(code,was):TEXT("—"),sx+sw-128,y,16,fog,1,91);
-                label(forge?(sealed||picked?lang(TEXT("Sealed"),TEXT("Scellé")):u.smithOp==2||u.smithOp==3||u.smithOp==4?TEXT("?"):TEXT("=")):value,sx+sw-25,y,17,was>v?ember:jade,1,98);
+            if(!x){
+                if(!choosing&&i%3<modLimit(q)){
+                    label(lang(TEXT("Open slot"),TEXT("Emplacement libre")),tx+4,y,17,fog);
+                    if(forge&&u.smithOp==1)label(TEXT("?"),nextCol,y,18,jade,1);
+                    rule(y+step20*.47f);
+                }
+                continue;
             }
+            int code=(x>>8)-1;
+            const bool can=forge&&!(meta.flags&2)&&(choosing||(u.smithOp==6&&!meta.seal));
+            const int target=choosing?code:i;
+            const bool hot=!modal&&over(tx-4,y-step20/2,sw-55,step20);
+            if(can&&hot&&click){u.smithLine=u.smithLine==target?-1:target;u.inspectLine=i;u.resultUntil=0;}
+            const bool picked=can&&u.smithLine==target;
+            if(picked||hot)box(tx-4,y-step20/2,sw-54,step20-1,picked?hex(0x265354):azure);
+            if(hot)inspection=code;
+            const bool sealed=forge&&!choosing&&meta.seal==i+1;
+            if(can){
+                box(tx+2,y-9,18,18,picked?jade:deep);rim20(tx+2,y-9,18,18,jade,1.4f);
+                if(picked)tick20(tx+11,y,ink);
+            }else if(sealed)lock20(tx+11,y,9,amber);
+            float offset=can||sealed?28.f:0.f;
+            label(affixName20(code),tx+offset,y,19,picked?jade:pearl,0,sw-345-offset);
+            int was=0;
+            if(old>=0&&!vault)for(auto z:w.items[old].traits.lines)if((z>>8)==code+1)was=z&255;
+            const int v=x&255,t=choosing?2:modTier(v);
+            if(choosing||details)label(TEXT("T")+num(t)+TEXT("   ")+affixValue20(code,modMin(t))+TEXT(" … ")+affixValue20(code,modMax(t)),nextCol,y,18,jade,1,251);
+            else{
+                if(forge||was)tuple20(curr,y,code,forge?v:was,pearl);
+                else label(TEXT("—"),curr,y,18,fog,1);
+                if(forge&&(sealed||picked))label(lang(TEXT("Sealed"),TEXT("Scellé")),nextCol,y,19,jade,1,116);
+                else if(forge&&u.smithOp>=2&&u.smithOp<=4)label(TEXT("?"),nextCol,y,21,amber,1);
+                else{
+                    if(!vault&&!forge)arrow20(v-was,y);
+                    tuple20(nextCol,y,code,v,!forge&&!vault&&was!=v?(was>v?ember:jade):pearl);
+                }
+            }
+            rule(y+step20*.47f);
         }
         if(choosing&&count20>6){
             int maxPage=(count20-1)/6;
@@ -362,13 +619,25 @@ void arsenal(){
             if(cellButton(sx+sw-88,622,63,33,TEXT(">"))||(navKeys&&(key==EKeys::E||key==EKeys::Gamepad_RightThumbstick))){u.smithChoice=(u.smithChoice+1)%(maxPage+1);u.smithLine=-1;}
             label(num(u.smithChoice+1)+TEXT(" / ")+num(maxPage+1),sx+sw/2,639,18,fog,.5f);
         }
-        const auto note=inspection>=0&&inspection%10>=5?lang(TEXT("Direct hits · shared 1.5s cooldown"),TEXT("Coups directs · délai partagé de 1,5 s")):lang(TEXT("T1 is best · Alt shows ranges"),TEXT("T1 est le meilleur palier · Alt affiche les plages"));
-        label(note,sx+25,forge?677:660,17,fog,0,sw-50);
-        if(!forge&&previous.piece)label(gearBonus(slot,roll(previous.piece))+TEXT("  →  ")+gearBonus(slot,roll(it.piece)),sx+25,695,17,amber,0,sw-50);
+        FString note=lang(TEXT("T1 is best · Hover a trait to see its range."),TEXT("T1 est le meilleur palier · Survole un trait pour sa plage."));
+        if(vault)note=safe?lang(TEXT("Protected from dismantling."),TEXT("Protégé du démontage.")):TEXT("+")+num(4+grade(it.piece)*6)+lang(TEXT(" shards if dismantled."),TEXT(" éclats au démontage."));
+        if(forge&&u.smithOp==6)note=lang(TEXT("Click once to select, again to clear."),TEXT("Un clic sélectionne un trait. Un second annule le choix."));
+        if(removed)note=FString(lang(TEXT("Traits lost"),TEXT("Traits perdus")))+TEXT(" · ")+num(removed)+lang(TEXT("     C  Compare"),TEXT("     C  Comparer"));
+        if(inspection>=0)note=affixName20(inspection)+(inspection%10>=5?lang(TEXT(" · Direct hit · 1.5s shared CD"),TEXT(" · Coup direct · Délai partagé 1,5 s")):TEXT(""));
+        label(note,tx,forge?675:arm?696:753,18,removed&&inspection<0?ember:fog,0,sw-62);
+        if(inspection>=0&&!choosing){
+            for(auto z:ins.lines)if((z>>8)==inspection+1){
+                int t=modTier(z&255);
+                float y=FMath::Clamp(my-60,150.f,600.f);
+                box(sx+25,y,sw-50,42,ink);rim20(sx+25,y,sw-50,42,brass);
+                label(affixName20(inspection)+TEXT(" · T")+num(t)+TEXT(" · ")+affixValue20(inspection,modMin(t))+TEXT(" … ")+affixValue20(inspection,modMax(t)),sx+sw/2,y+21,19,gilding,.5f,sw-75);
+            }
+        }
         }
         if(arm){
             bool remove=old==sel;
-            if(link(sx+27,726,sw-54,remove?lang(TEXT("Unequip"),TEXT("Déséquiper")):lang(TEXT("Equip"),TEXT("Équiper")))||(navKeys&&submit))assign(remove?-1:sel,slot);
+            FString action=FString(lang(TEXT("Enter     "),TEXT("Entrée     ")))+(remove?lang(TEXT("Unequip"),TEXT("Déséquiper")):lang(TEXT("Equip"),TEXT("Équiper")))+TEXT(" · ")+roman[set];
+            if(primary20(sx+32,720,sw-64,55,action,true,remove)||(navKeys&&(submit||(remove&&key==EKeys::Delete))))assign(remove?-1:sel,slot);
         }
     }else{
         crest(sx+sw/2,328,57,brass);
@@ -376,14 +645,24 @@ void arsenal(){
         paragraph(lang(TEXT("Select an item or visit the merchant. Finish the act to keep your finds."),TEXT("Sélectionne un objet ou visite le marchand. Termine l’acte pour garder le butin.")),sx+sw/2,515,22,sw-78,pearl,.5f);
     }
     if(!arm){
-        const float cx=forge?616.f:505.f,cw=forge?477.f:428.f;
-        const float h=forge?273.f:336.f;
-        tablet(cx,146,cw,h,ink,brass);
+        const float cx=forge?621.f:shop?474.f:516.f,cw=forge?451.f:shop?468.f:423.f;
+        const float h=forge?290.f:394.f;
+        const float bottom20=top20+h;
         const int actor=forge?3:u.trader;
-        const float uvY=vault?.52f:actor==2?.512f:.012f;
-        const float uvH=vault?.47f:forge?.56f:.464f;
-        atelierArt(forge?10:11,cx+4,150,cw-8,h-8,vault||actor==1?.501f:0.f,uvY,.495f,uvH);
-        fade(cx+4,146+h-132,cw-8,129,opacity(ink,0),ink,true);
+        const float uvY=vault?.619f:actor==2?.512f:.012f;
+        const float uvH=vault?.377f:forge?.61f:.442f;
+        atelierArt(forge?10:11,cx+2,top20+2,cw-4,h-4,vault||actor==1?.501f:0.f,uvY,.495f,uvH);
+        fade(cx+2,bottom20-(vault?284:197),cw-4,vault?280:195,opacity(ink,0),ink,true);
+        if(vault)fade(cx+2,238,cw-4,200,opacity(ink,0),opacity(ink,.61f),true);
+        edge20(cx,top20,cw,h);
+        if(shop){
+            for(int d:{-1,1}){
+                float x=cx+cw/2+d*(cw/2-33);
+                if(cellButton(x-19,top20+168,38,45,TEXT("")))u.trader=(u.trader+3+d)%3;
+                arrow(x,top20+190,d,amber);
+            }
+            if(navKeys&&(key==EKeys::M||key==EKeys::Gamepad_Special_Right))u.trader=(u.trader+1)%3;
+        }
         FString speech;
         if(!vault){
             const TCHAR* talk[]={lang(TEXT("A keener edge, the same soul."),TEXT("Un fil plus vif, la même âme.")),lang(TEXT("Room for another rune?"),TEXT("Une place pour une autre rune ?")),lang(TEXT("Seal what you love first."),TEXT("Scelle d’abord ce qui t’est cher.")),lang(TEXT("The flame chooses what goes."),TEXT("La flamme choisit ce qui disparaît.")),lang(TEXT("Even good steel can bend."),TEXT("Même le bon acier peut plier.")),lang(TEXT("Your choice. My hammer."),TEXT("Ton choix. Mon marteau.")),lang(TEXT("Show me the trait to keep."),TEXT("Montre-moi le trait à protéger."))};
@@ -397,7 +676,7 @@ void arsenal(){
             if(soldHere)speech=actor==0?lang(TEXT("A good bargain. It's yours."),TEXT("Belle affaire. C’est à toi.")):actor==1?lang(TEXT("Travel well!"),TEXT("Bonne route !")):lang(TEXT("Our secret."),TEXT("Cela reste entre nous."));
             else if(shop&&bag.emptyCell()<0)speech=lang(TEXT("Make room in your vault first."),TEXT("Fais de la place dans ton coffre."));
 
-            if(u.resultUntil>u.time&&forge)speech=lang(TEXT("There. Feel the difference?"),TEXT("Alors, tu sens la différence ?"));
+            if(u.resultUntil>u.time&&forge&&u.lastSmithAction==3)speech=lang(TEXT("There. Feel the difference?"),TEXT("Alors, tu sens la différence ?"));
             const FString cue=num(actor)+speech+(forge?num(sel):num(shown));
             if(cue!=u.lastLine){u.lastLine=cue;u.spokenAt=u.time;}
             float elapsed=u.time-u.spokenAt;
@@ -405,9 +684,9 @@ void arsenal(){
                 speech=actor==0?lang(TEXT("A few shards short, friend."),TEXT("Il te manque quelques éclats.")):actor==1?lang(TEXT("Come back with a few shards."),TEXT("Reviens avec quelques éclats.")):lang(TEXT("No credit. Even for you."),TEXT("Pas de crédit. Même pour toi."));
                 elapsed-=3;
             }
-            if(!u.access.reducedMotion){
+            if(!u.access.reducedMotion&&!u.quietKeepers){
                 // Landmarks in each portrait. Animate jaw, eyelids and reflections independently.
-                auto pt=[&](float x,float y){return XY(cx+4+x*(cw-8)/(.495f*(forge?1774:1254)),150+(y-(forge?887:1254)*.012f)*(h-8)/(uvH*(forge?887:1254)));};
+                auto pt=[&](float x,float y){return XY(cx+2+x*(cw-4)/(.495f*(forge?1774:1254)),top20+2+(y-(forge?887:1254)*uvY)*(h-4)/(uvH*(forge?887:1254)));};
                 float beat=FMath::Clamp(1.8f-elapsed,0.f,1.f)*FMath::Max(0.f,FMath::Sin(19*elapsed+1.2f*FMath::Sin(7*elapsed)));
                 if(beat>.05f){
                     if(actor==0){
@@ -440,18 +719,23 @@ void arsenal(){
                 }
                 for(int j=0;j<12;++j){
                     float phase=FMath::Frac(u.time*(.24f+.03f*(j%5))+.173f*j);
-                    diamond(cx+21+FMath::Fmod(j*117.f,cw-47)+5*FMath::Sin(phase*6),146+h-50-phase*(h-80),1+2*phase,opacity(forge?amber:jade,FMath::Sin(phase*3.14f)*.88f));
+                    diamond(cx+21+FMath::Fmod(j*117.f,cw-47)+5*FMath::Sin(phase*6),bottom20-74-phase*(h-96),1+2*phase,opacity(forge?amber:jade,FMath::Sin(phase*3.14f)*.88f));
                 }
             }
-            label(TEXT("« ")+speech+TEXT(" »"),cx+cw/2,146+h-34,21,pearl,.5f,cw-38);
+            title(forge?TEXT("Brennor"):merchants[actor],cx+cw/2,bottom20-87,29,pearl,.5f,cw-52);
+            label(FString(forge?lang(TEXT("Master smith"),TEXT("Maître de forge")):trades[actor]).ToUpper(),cx+cw/2,bottom20-60,17,gilding,.5f,cw-60);
+            if(!u.quietKeepers)label(TEXT("« ")+speech+TEXT(" »"),cx+cw/2,bottom20-31,19,pearl,.5f,cw-45);
         }else{
-            label(lang(TEXT("Shared by all 9 classes"),TEXT("Commun aux 9 classes")),cx+cw/2,398,20,pearl,.5f);
+            title(tabs[3],cx+cw/2,348,34,pearl,.5f);
+            label(lang(TEXT("SHARED VAULT · 9 CLASSES"),TEXT("COFFRE COMMUN · 9 CLASSES")),cx+cw/2,379,18,gilding,.5f,cw-40);
             int price=bag.pagePrice();
-            FString expand=price?TEXT("+16    ·    ")+num(bag.capacity()+16)+TEXT(" / 160    ·    ")+num(price)+lang(TEXT(" shards"),TEXT(" éclats")):lang(TEXT("Maximum · 160 slots"),TEXT("Maximum · 160 places"));
-            if(cellButton(cx+20,419,cw-40,46,expand,true,price&&p.coins>=price)||(navKeys&&key==EKeys::N&&price&&p.coins>=price))issue(1,true,price);
+            label(price?TEXT("+16  ·  ")+num(bag.capacity())+TEXT(" → ")+num(bag.capacity()+16)+TEXT(" / 160"):FString(lang(TEXT("Maximum · 160 slots"),TEXT("Maximum · 160 places"))),cx+cw/2,414,21,jade,.5f,cw-47);
+            FString expand=FString(lang(TEXT("Expand vault"),TEXT("Agrandir le coffre")))+(price?TEXT(" · ")+num(price):FString());
+            bool afford=price&&p.coins>=price;
+            if(primary20(cx+24,440,cw-48,53,expand,afford,true,price>0)||(navKeys&&key==EKeys::N&&afford))issue(1,true,price);
         }
-        const float y=forge?433.f:499.f;
-        tablet(cx,y,cw,forge?271:295,deep,brass);
+        const float y=forge?434.f:536.f;
+        panel20(cx,y,cw,base20-y,hex(0x54b4a4));
         int cost=forge?bag.craftPrice(sel,u.smithOp,u.smithLine):shop?Arsenal::cost(it):-u.batch.quote(bag,p.coins);
         const bool soldOut=shop&&hour==bag.rotation&&(bag.sold&(1<<u.shopPos));
         bool ready=forge?cost>0:shop?hour>=bag.rotation&&!soldOut&&bag.emptyCell()>=0:cost<0;
@@ -470,34 +754,128 @@ void arsenal(){
         else if(shop&&hour<bag.rotation)info=lang(TEXT("Check your system clock."),TEXT("Vérifie l’horloge du PC."));
         if(forge&&!cost&&u.smithOp<5)info=lang(TEXT("Select an eligible item. Check its lock, traits and rarity limit."),TEXT("Sélectionne une pièce admissible. Vérifie verrou, traits et rareté."));
         if(forge&&u.smithOp==6&&meta.seal)info=lang(TEXT("This item already has a seal."),TEXT("Cette pièce a déjà un sceau."));
-        paragraph(info,cx+24,y+80,19,cw-48,pearl);
-        if(!soldOut&&cost>p.coins)label(lang(TEXT("Insufficient shards"),TEXT("Éclats insuffisants")),cx+24,y+135,17,ember);
-        const float by=forge?632.f:714.f;
-        label(FString(lang(TEXT("Balance   "),TEXT("Solde   ")))+num(p.coins)+(ready?TEXT("    →    ")+num(p.coins-cost):FString()),cx+24,by-30,20,ready?jade:fog);
-        if(cellButton(cx+20,by,cw-40,52,soldOut?FString(lang(TEXT("Sold"),TEXT("Vendu"))):!cost?verb:verb+TEXT("  ·  ")+(cost<0?TEXT("+"):TEXT(""))+num(FMath::Abs(cost)),ready,ready)||(navKeys&&submit&&ready))
+        if(forge&&it.piece&&(meta.flags&2))info=lang(TEXT("Unlock this item before forging."),TEXT("Déverrouille cette pièce avant de la forger."));
+        if(forge&&!it.piece)info=lang(TEXT("Choose an item on the right."),TEXT("Choisis un objet à droite."));
+        if(shop&&!soldOut&&bag.emptyCell()>=0&&hour>=bag.rotation){
+            label(FString(lang(TEXT("Shared vault · "),TEXT("Coffre commun · ")))+num(occupied)+TEXT(" / ")+num(bag.capacity()),cx+24,y+68,20,pearl,0,cw-48);
+            label(FString(lang(TEXT("Compared to "),TEXT("Comparé à ")))+fr(Pilots[hero].name)+TEXT(" · ")+roman[set],cx+24,y+98,18,fog,0,cw-48);
+            label(info,cx+24,y+123,17,fog,0,cw-48);
+        }else{
+            paragraph(info,cx+24,y+69,19,cw-48,pearl);
+            if(forge&&u.smithLine>=0&&(u.smithOp==6||u.smithOp==5)&&cost){
+                const int code=u.smithOp==5?u.smithLine:(ins.lines[u.smithLine]>>8)-1;
+                box(cx+24,y+106,cw-48,35,azure);box(cx+24,y+106,2,35,jade);
+                tick20(cx+43,y+124,jade);
+                label(affixName20(code),cx+59,y+123,19,jade,0,cw-93);
+            }
+            if(vault&&u.batch.count())label(FString(lang(TEXT("Selected · "),TEXT("Sélection · ")))+num(u.batch.count()),cx+24,y+127,19,jade,0,cw-48);
+        }
+        const float by=base20-73;
+        if(cost>p.coins&&!soldOut)label(lang(TEXT("Insufficient shards"),TEXT("Éclats insuffisants")),cx+cw-24,by-28,18,ember,1,cw*.56f);
+        else label(FString(lang(TEXT("After  "),TEXT("Après  ")))+num(ready?p.coins-cost:p.coins),cx+cw-24,by-28,22,ready?jade:fog,1,cw*.48f);
+        const FString quote=(soldOut||(forge&&!cost))?FString(TEXT("—")):num(FMath::Abs(cost));
+        label(FString(vault?lang(TEXT("Gain  "),TEXT("Gain  ")):lang(TEXT("Cost  "),TEXT("Coût  ")))+quote,cx+24,by-28,22,amber,0,cw*.32f);
+        FString action=soldOut?FString(lang(TEXT("Sold"),TEXT("Vendu"))):verb+TEXT(" · ")+(vault?TEXT("+"):TEXT(""))+quote;
+        if(primary20(cx+24,by,cw-48,52,action,ready,false,!soldOut&&cost!=0)||(navKeys&&submit&&ready))
             issue(shop?2:forge?3:5,true,cost);
-        if(forge)for(int j=0;j<7;++j){
-            if(cellButton(41+j*218,724,210,63,ops[j],u.smithOp==j)||(navKeys&&(digit(key)==j+1||(key==EKeys::Gamepad_Special_Left&&j==(u.smithOp+1)%7)))){
-                u.smithOp=j;u.smithLine=-1;u.smithChoice=0;u.resultUntil=0;break;
+        if(forge){
+            panel20(41,722,1518,78,steel);
+            for(int j=0;j<7;++j){
+                float x=51+215*j;
+                const bool on=j==u.smithOp,hot=over(x,731,209,60);
+                box(x,731,209,60,on?azure:hot?steel:deep);
+                rim20(x,731,209,60,on?jade:brass,on?2:1);
+                if(on)box(x,787,209,4,jade);
+                int price=bag.craftPrice(sel,j,-1);
+                if(j>=5)for(int t=0;t<(j==5?120:6)&&!price;++t)price=bag.craftPrice(sel,j,t);
+                const auto tone=on?jade:amber;
+                if(j==6)lock20(x+22,761,10,tone);
+                else if(j==4)star(x+22,761,12,tone);
+                else if(j==0){box(x+12,760,20,2,tone);box(x+21,751,2,20,tone);}
+                else if(j==2)weapon(x+22,761,13,1,tone);
+                else {ring(x+22,761,10,tone,j==5?6:4,0,1.7f);diamond(x+22,761,4,tone);}
+                label(ops[j],x+42,748,20,on?jade:pearl,0,153);
+                label(price?num(price):FString(TEXT("—")),x+42,774,18,price?amber:fog);
+                if(price)shardIcon(x+51+width(num(price),18*u.access.textScale()),774,9);
+                if((hot&&click)||(navKeys&&(digit(key)==j+1||(key==EKeys::Gamepad_Special_Left&&j==(u.smithOp+1)%7)))){
+                    u.smithOp=j;u.smithLine=u.inspectLine=-1;u.smithChoice=0;u.resultUntil=0;
+                }
             }
         }
     }
-    box(-x0,805,1600+2*x0,95+y0,ink);
-    if((back()||key==EKeys::I||key==EKeys::Gamepad_FaceButton_Right)&&!modal&&!u.typingFilter){
+    box(-x0,823,1600+2*x0,77+y0,ink);
+    line({-x0,823},{1600+x0,823},brass);
+    if(filterOpen){
+        const int d=dy+int(key==EKeys::Gamepad_DPad_Down)-int(key==EKeys::Gamepad_DPad_Up)+
+            8*(dx+int(key==EKeys::Gamepad_DPad_Right)-int(key==EKeys::Gamepad_DPad_Left));
+        u.rarityCursor=(u.rarityCursor+15+d)%15;
+        box(left+20,284,401,375,ink);rim20(left+20,284,401,375,brass);
+        for(int j=0;j<15;++j){
+            float x=left+26+(j/8)*196,y=290+45*(j%8);
+            if((wasClick&&over(x,y,192,42))||(submit&&u.rarityCursor==j))u.filterTier=j-1;
+            cellButton(x,y,192,42,filterLabel(j-1),j==u.rarityCursor);
+        }
+        label(lang(TEXT("Arrows   Browse    •    Enter   Select    •    Esc   Back"),TEXT("Flèches   Parcourir    •    Entrée   Sélectionner    •    Échap   Retour")),800,860,21,pearl,.5f,1260);
+        if(wasClick||cancel||submit)u.rarityMenu=false;
+        return;
+    }
+    bool return20=hit(34,829,193,62);
+    arrow(56,861,-1,amber);
+    label(lang(TEXT("Esc   Back"),TEXT("Échap   Retour")),80,861,21,pearl,0,147);
+    if((return20||esc||key==EKeys::I||key==EKeys::Gamepad_FaceButton_Right)&&!modal&&!u.typingFilter){
         if(u.movingItems){clear();return;}
         clear();this->set(u.back);return;
     }
-    if((arm||shop)&&(cellButton(1110,820,215,43,lang(TEXT("C  Compare"),TEXT("C  Comparer")),u.focus==1)||(navKeys&&(key==EKeys::C||key==EKeys::Gamepad_RightThumbstick))))u.focus=u.focus==1?0:1;
-    if(!shop){
-        if(cellButton(316,820,170,43,lang(TEXT("D  Details"),TEXT("D  Détails")),details))u.gearDetails=!u.gearDetails;
-        if(it.piece&&cell==sel){
-            if(cellButton(501,820,194,43,lang(TEXT("F  Favorite"),TEXT("F  Favori")),meta.flags&1)||(navKeys&&key==EKeys::F))issue(8);
-            if(cellButton(708,820,200,43,lang(TEXT("V  Lock"),TEXT("V  Verrouiller")),meta.flags&2)||(navKeys&&key==EKeys::V))issue(9);
-        }
-        if(u.canUndoRack&&cellButton(922,820,175,43,lang(TEXT("Z  Undo"),TEXT("Z  Annuler"))))issue(10);
+    if((arm||shop)&&(cellButton(1110,841,215,43,lang(TEXT("C  Compare"),TEXT("C  Comparer")),u.focus==1)||(navKeys&&(key==EKeys::C||key==EKeys::Gamepad_RightThumbstick))))u.focus=u.focus==1?0:1;
+    if(shop||forge){
+        if(cellButton(shop?280:229,841,shop?213:137,43,u.quietKeepers?lang(TEXT("Lines off"),TEXT("Répliques non")):lang(TEXT("Lines on"),TEXT("Répliques oui"))))u.quietKeepers=!u.quietKeepers;
+        if(shop)label(lang(TEXT("M   Change merchant"),TEXT("M   Changer de marchand")),723,863,20,fog,.5f,370);
     }
-    label(u.back==Page::Lobby?lang(TEXT("Lobby • Ready up again after editing"),TEXT("Salon • Confirme à nouveau ta présence")):lang(TEXT("Applies to new runs"),TEXT("Pour les nouvelles parties")),1540,842,18,fog,1,arm||shop?200:410);
+    if(!shop){
+        if(cellButton(forge?378:316,841,forge?114:170,43,lang(TEXT("D  Details"),TEXT("D  Détails")),details))u.gearDetails=!u.gearDetails;
+        if(it.piece&&cell==sel&&matches(cell)){
+            if(cellButton(501,841,194,43,lang(TEXT("F  Favorite"),TEXT("F  Favori")),meta.flags&1)||(navKeys&&key==EKeys::F))issue(8);
+            if(cellButton(708,841,200,43,lang(TEXT("V  Lock"),TEXT("V  Verrouiller")),meta.flags&2)||(navKeys&&key==EKeys::V))issue(9);
+        }
+        if(u.canUndoRack&&cellButton(arm?1039:922,841,arm?65:175,43,arm?TEXT("Z"):lang(TEXT("Z  Undo"),TEXT("Z  Annuler"))))issue(10);
+    }
+    label(u.back==Page::Lobby?lang(TEXT("Lobby • Ready up again after editing"),TEXT("Salon • Confirme à nouveau ta présence")):lang(TEXT("Applies to new runs"),TEXT("Pour les nouvelles parties")),1540,862,18,fog,1,200);
     if(u.dragCell>=0&&u.dragMoved)jewel20(bag.at(u.dragCell).index,mx-32,my-32,64);
+    if(cellButton(arm?918:shop?898:1110,841,arm?115:202,43,arm?lang(TEXT("F1   Help"),TEXT("F1   Aide")):lang(TEXT("H   History"),TEXT("H   Historique"))))u.atelierSheet=arm?2:1;
+    if(modal&&u.atelierSheet){
+        click=wasClick;
+        const bool log20=u.atelierSheet==1;
+        box(-x0,-y0,1600+2*x0,900+2*y0,opacity(ink,.86f));
+        panel20(330,149,940,596,steel);
+        title(log20?lang(TEXT("Session history"),TEXT("Historique de la session")):lang(TEXT("Armory controls"),TEXT("Commandes de l’armurerie")),800,205,35,amber,.5f,840);
+        if(log20){
+            label(lang(TEXT("Operation"),TEXT("Opération")),375,264,21,fog);
+            label(lang(TEXT("Shards"),TEXT("Éclats")),1030,264,21,fog,1);
+            label(lang(TEXT("After"),TEXT("Après")),1210,264,21,fog,1);
+            if(!u.receiptCount)label(lang(TEXT("No transactions yet."),TEXT("Aucune transaction pour le moment.")),800,425,24,pearl,.5f);
+            for(int i=0;i<u.receiptCount;++i){
+                const auto& entry20=u.receipts[i];
+                float y=313+47*i;
+                FString operation=entry20.action==1?lang(TEXT("Expand vault"),TEXT("Agrandir le coffre")):entry20.action==2?lang(TEXT("Buy"),TEXT("Achat")):entry20.action==3?ops[entry20.op]:lang(TEXT("Dismantle"),TEXT("Démontage"));
+                if(entry20.model>=0)operation+=TEXT(" · ")+pieceName(entry20.model);
+                line({375,y-24},{1210,y-24},steel);
+                label(operation,375,y,22,pearl,0,506);
+                label((entry20.delta>0?FString(TEXT("+")):FString())+num(entry20.delta),1030,y,22,entry20.delta>0?jade:amber,1,130);
+                label(num(entry20.balance),1210,y,22,pearl,1,140);
+            }
+        }else{
+            const TCHAR* help20[]={
+                lang(TEXT("Left / Right    Change hero     •     1 / 2 / 3    Switch loadout"),TEXT("Gauche / Droite    Changer de héros     •     1 / 2 / 3    Changer de configuration")),
+                lang(TEXT("Up / Down    Select an item     •     Page Up / Page Down    Change page"),TEXT("Haut / Bas    Choisir un objet     •     Page précédente / suivante    Changer de page")),
+                lang(TEXT("R    Filter all pages     •     Esc    Clear filters or go back"),TEXT("R    Filtrer toutes les pages     •     Échap    Effacer les filtres ou revenir")),
+                lang(TEXT("Enter    Equip or remove     •     Right-click an equipped item to remove it"),TEXT("Entrée    Équiper ou retirer     •     Clic droit sur une pièce portée pour la retirer")),
+                lang(TEXT("C    Compare     •     D    Trait ranges     •     F    Favorite     •     V    Lock"),TEXT("C    Comparer     •     D    Plages des traits     •     F    Favori     •     V    Verrouiller")),
+                lang(TEXT("U    Forge     •     Tab    Merchant     •     B    Vault     •     H    Session history"),TEXT("U    Forge     •     Tab    Marchand     •     B    Coffre     •     H    Historique de la session"))};
+            for(int i=0;i<6;++i)label(help20[i],800,281+i*60,22,pearl,.5f,847);
+        }
+        if(cellButton(660,642,280,62,lang(TEXT("Close"),TEXT("Fermer")),true)||cancel||submit||key==EKeys::F1||key==EKeys::H||(wasClick&&!over(330,149,940,596)))u.atelierSheet=0;
+        return;
+    }
     if(modal){
         click=wasClick;
         bool expired=u.pendingShop==2&&hour!=u.stockHour;
@@ -510,7 +888,7 @@ void arsenal(){
         paragraph(description,800,364,21,610,pearl,.5f);
         label(num(p.coins)+TEXT("    →    ")+num(p.coins-u.offerPrice)+lang(TEXT(" shards"),TEXT(" éclats")),800,512,26,jade,.5f);
         if(cellButton(477,567,300,58,lang(TEXT("Cancel"),TEXT("Annuler")))||cancel)u.pendingShop=-1;
-        else if(!expired&&(cellButton(822,567,300,58,lang(TEXT("Confirm"),TEXT("Confirmer")),true)||submit)){
+        else if(!expired&&(primary20(822,567,300,58,lang(TEXT("Confirm"),TEXT("Confirmer")),true)||submit)){
             request(Action::Smith,u.pendingShop);u.pendingShop=-1;
         }
     }

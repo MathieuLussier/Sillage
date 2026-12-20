@@ -189,9 +189,9 @@ void guideLoadout(){
     guideEntry(2,lang(TEXT("T    /    Hero talents"),TEXT("T    /    Talents des héros")),
         lang(TEXT("Kills earn points. Q / E or drag to browse schools. Pick one school per branch. Backspace refunds one branch. R resets the whole hero for free."),
              TEXT("Les victimes donnent des points. Q / E ou glisser pour voir les écoles. Une par branche. Retour arrière rembourse la branche. R réinitialise gratuitement le héros.")),4,amber);
-    guideEntry(3,lang(TEXT("Forge and talents    /    Solo and co-op"),TEXT("Forge et talents    /    Solo et coop")),
-        lang(TEXT("New runs use your own Forge and talents. Shared Forge bonuses apply once for the party. Resuming keeps your original bonuses."),
-             TEXT("Chaque héros part avec sa forge et ses talents. Les bonus de groupe ne se cumulent pas. À la reprise, chacun garde ses bonus de départ.")),7,jade);
+    guideEntry(3,lang(TEXT("Masteries and talents    /    Solo and co-op"),TEXT("Maîtrises et talents    /    Solo et coop")),
+        lang(TEXT("New runs use your own masteries and talents. Shared mastery bonuses apply once for the party. Resuming keeps your original bonuses."),
+             TEXT("Chaque héros part avec ses maîtrises et ses talents. Les bonus de groupe ne se cumulent pas. À la reprise, chacun garde ses bonus de départ.")),7,jade);
 }
 void guide(){
     const bool online=u.page==Page::Play,live=online||u.back==Page::Pause;

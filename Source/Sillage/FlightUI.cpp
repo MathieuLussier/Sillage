@@ -414,7 +414,7 @@ struct Grimoire
     {
         float w=0,h=0;
         hud.GetTextSize(str,w,h,body);
-        return w*size*1.085f/FMath::Max(1.f,h);
+        return w*size*((u.page==Page::Armory||u.page==Page::Home)?1.115f:1.085f)/FMath::Max(1.f,h);
     }
     // One type scale across menus, the HUD and the draft. Only display
     // headings use the serif face. Buttons share the same casing and inset.
@@ -439,7 +439,9 @@ struct Grimoire
         hud.GetTextSize(str,w,h,font);
         // Never rescale hit numbers or counters twice. Width-limited labels are fit after scaling.
         if(enlarge&&!title&&size<=34)size*=u.access.textScale();
-        float factor=size*(title ? 1.f : 1.085f)/FMath::Max(1.f,h);
+        // Match the optical weight of the workshop lettering without changing combat text.
+        const bool atelier=u.page==Page::Armory||u.page==Page::Home;
+        float factor=size*(title ? 1.f : atelier?1.115f:1.085f)/FMath::Max(1.f,h);
         if (fit>0 && w*factor>fit) factor=fit/w;
         XY pos=pixel({x-align*w*factor,y-h*factor*.5f});
         const float left=FMath::RoundToFloat(pos.X),topY=FMath::RoundToFloat(pos.Y);
@@ -450,6 +452,7 @@ struct Grimoire
                 hud.DrawText(str,border,left,topY+d,font,factor*scale);
             }
         }
+        if(atelier&&!title&&!u.access.contrast)hud.DrawText(str,opacity(co,.42f*co.A),left+FMath::Max(1.f,scale*.65f),topY,font,factor*scale);
         hud.DrawText(str,co,left,topY,font,factor*scale);
     }
     void title(const FString& str,float x,float y,float size,Color co=pearl,float align=0,float fit=0)
@@ -645,7 +648,12 @@ struct Grimoire
         const bool singular=useEnglish?p.coins==1:p.coins<2;
         FString text=num(p.coins)+(singular ? SKY_TEXT("  éclat") : SKY_TEXT("  éclats"));
         float w=width(text,25*u.access.textScale());
-        if (u.page==Page::Home || u.page==Page::Pilots)
+        if (u.page==Page::Home) {
+            tx=1540;
+            // Feather both edges so the sun remains continuous beneath the counter.
+            tri({1215,0},{1600,0},{1600,210},opacity(ink,0),opacity(ink,.57f),opacity(ink,0));
+        }
+        if (u.page==Page::Pilots)
             tablet(tx-w-63,41,w+93,58,opacity(ink,.86f),opacity(brass,.86f));
         shardIcon(tx-w-24,70,18);
         label(text,tx,70,25,amber,1);
@@ -672,27 +680,7 @@ struct Grimoire
         label(SKY_TEXT("Échap    Retour"),122,838,24,c);
         return esc || (click && hot);
     }
-    void home()
-    {
-        backdrop(true);
-        bank();
-        crest(360,73,45,amber);
-        for(float d:{-1.f,1.f}){
-            line({360.f+d*66,73},{360.f+d*196,73},opacity(brass,.76f));
-            diamond(360.f+d*196,73,4,brass);
-        }
-        title(SKY_TEXT("Sillage"),360,176+10*FMath::Exp(-age*7),132,pearl,.5f,488);
-        label(SKY_TEXT("L E   S E R M E N T   D E S   C E N D R E S"),360,254,23,amber,.5f,499);
-        flourish(360,284,218,brass);
-        const TCHAR* secondary[]={SKY_TEXT("Forge"),SKY_TEXT("Chroniques"),SKY_TEXT("Art du combat"),SKY_TEXT("Réglages"),SKY_TEXT("Crédits"),SKY_TEXT("Quitter")};
-        homeModes(secondary);
-        homeCamp();
-        // Direct controller access without remapping gameplay or menu shortcuts.
-        if(u.key==EKeys::Gamepad_Special_Right){u.back=Page::Home;set(Page::Options);}
-        if(esc)set(Page::Exit);
-        label(SKY_TEXT("Flèches    Parcourir    /    Entrée    Valider"),360,831,20,fog,.5f,406);
-        label(actVersion(),1510,850,20,fog,1);
-    }
+    #include "BannerUI.inl"
     #include "Atlas.inl"
     #include "FirstRunUI.inl"
     #include "FamiliarUI.inl"
@@ -1428,7 +1416,7 @@ struct Grimoire
                 u.pilot=r.pilot; u.seed=0; u.tier=r.route.tier; u.challenge=r.rules.challenge;request(Action::Start);
             }
             if (button(1,SKY_TEXT("Changer de héros"),93,420,462)) {u.seed=0; set(Page::Pilots);}
-            if (button(2,SKY_TEXT("Forge"),93,488,462)) set(Page::Workshop);
+            if (button(2,lang(TEXT("Masteries"),TEXT("Maîtrises")),93,488,462)) set(Page::Workshop);
             if (button(3,SKY_TEXT("Chroniques"),93,556,462)) set(Page::Log);
             if (button(4,SKY_TEXT("Menu principal"),93,624,462) || esc) set(Page::Home);
             label(SKY_TEXT("R    Rejouer avec le même héros"),95,790,24,fog);
@@ -1647,7 +1635,7 @@ struct Grimoire
     void workshop()
     {
         backdrop();
-        top(SKY_TEXT("Forge"));
+        top(lang(TEXT("Masteries"),TEXT("Maîtrises")));
         const TCHAR* seals[]={lang(TEXT("Beacon lit   •   +6 shield"),TEXT("Relais allumé   •   +6 de bouclier")),
             lang(TEXT("Enter a beacon or crypt   •   Dodge ready"),TEXT("Entrée au relais ou dans la crypte   •   Esquive prête")),
             lang(TEXT("Beacon lit   •   Shift recovers 3s"),TEXT("Relais allumé   •   Maj récupère 3 s")),
@@ -1955,9 +1943,11 @@ struct Grimoire
         if (!u.deferNotice() && u.time<u.noticeUntil && !u.notice.IsEmpty())
         {
             const bool homePage=u.page==Page::Home;
-            const float cx=homePage?1135.f:800.f;
-            const float cy=homePage?635.f:u.page==Page::Play?737.f:800.f;
-            const float half=FMath::Clamp(width(localized(*u.notice),25)*.5f+36.f,150.f,homePage?360.f:385.f);
+            const bool bench=u.page==Page::Armory;
+            const float cx=homePage?1135.f:bench?1395.f:800.f;
+            const float cy=homePage?492.f:bench?32.f:u.page==Page::Play?737.f:800.f;
+            const float half=FMath::Clamp(width(localized(*u.notice),25)*.5f+36.f,150.f,homePage?360.f:bench?175.f:385.f);
+            if(bench)box(1219,2,370,58,ink);
             tablet(cx-half,cy-27,half*2,54,ink,brass);
             label(localized(*u.notice),cx,cy,25,amber,.5f,half*2-36);
         }

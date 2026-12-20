@@ -209,12 +209,17 @@ struct UI
     float grabX=0,grabY=0,clickedAt=-1;
     uint32 stockHour=0;
     int selectedItem=0,vaultTab=0,salvage=-1;
-    int outfitHero=0,smithOp=0,smithLine=-1,smithChoice=0,filterTier=-1,heldCell=-1,inspectLine=-1;
+    int outfitHero=0,smithOp=0,smithLine=-1,smithChoice=0,filterTier=-1,rarityCursor=0,heldCell=-1,inspectLine=-1;
     int pendingShop=-1,offerPrice=0,askedPage=0;
     uint32 quotedSerial=0,quotedRevision=0;
     bool movingItems=false,gearDetails=false,holdAlt=false,stillHero=false,typingFilter=false;
     FString itemFilter;
     float resultUntil=0,spokenAt=0;
+    int atelierEntry=0,lastSmithAction=-1;
+    bool quietKeepers=false,rarityMenu=false;
+    struct Receipt {int action=0,op=0,delta=0,balance=0,model=-1;};
+    Receipt receipts[7]{};
+    int receiptCount=0,atelierSheet=0;
     int trader=0;FString lastLine;
     flight::Arsenal priorRack;
     bool canUndoRack=false;

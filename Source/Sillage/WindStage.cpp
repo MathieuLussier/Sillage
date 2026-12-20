@@ -105,6 +105,12 @@ void FWindStage::Init(UWorld* world)
             return m;
         };
         batch[i].Mesh=instance();
+        if(i==Sky){
+            if(auto* wall=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Fleet/fxSanctuary.fxSanctuary"))){
+                sanctuary.Mesh=instance();
+                sanctuary.Mesh->SetStaticMesh(wall);
+            }
+        }
         if(i>Sky&&i<RawAmber){
             auto* prop=instance();
             prop->SetCullDistances(0,7200);
@@ -213,18 +219,20 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     // Online offers and menus belong to the owner. The world underneath
     // them keeps advancing, including locally reconstructed pose and FX.
     const bool advancing=ui.finale()||ui.page==sail::Page::Play||(ui.lobby.playing&&r.act.active);
-    castRig->Begin(!game||advancing?dt:0,ui.quality,ui.inCamp()?2:game?1:0);
+    const bool fittingRoom=!game&&ui.page==sail::Page::Armory;
+    const bool freezePortrait=fittingRoom&&(ui.stillHero||ui.access.reducedMotion);
+    castRig->Begin(!freezePortrait&&(!game||advancing)?dt:0,ui.quality,ui.inCamp()?2:game?1:0);
     actingSeat=0;
-    if(!game || advancing) time=FMath::Fmod(time+dt,1200.f);
+    if(!freezePortrait&&(!game || advancing)) time=FMath::Fmod(time+dt,1200.f);
     rumble=FMath::Max(0.f,rumble-dt*2.6f);
     const bool act=game&&r.act.active&&!ui.inCamp();
     if(loam)loam->SetVisibility(act&&flight::wildFen(r.act));
     if(!act&&LastBiome==MarchesSector)for(auto& layer:terrain)layer.Flush();
-    if(ui.inCamp()){ResetEffects();Village(ui,dt,aspect);castRig->End();return;}
+    if(ui.inCamp()){sanctuary.Flush();ResetEffects();Village(ui,dt,aspect);castRig->End();return;}
     const bool cellar=game&&!act&&r.vault.room;
     const bool throne=game&&!act&&flight::guardianFloor(r);
     const float opening=throne&&r.nEnemies?FMath::SmoothStep(0.f,.68f,r.vault.entrance):0.f;
-    const float dist=game?32.f:6.25f;
+    const float dist=game?32.f:fittingRoom?19.3f:6.25f;
     float approach=0;
     const float age=act?flight::guardianShot(r):-1.f;
     const float reveal=FMath::SmoothStep(.02f,.89f,age)*(1-FMath::SmoothStep(2.03f,flight::Entrance-.04f,age));
@@ -241,8 +249,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     const FVector remains=pt(r.act.cache[4],.17f);
     const float closing=ending>0?FMath::SmoothStep(0.f,.95f,ending):0;
     const float playingHeight=act?19.f*FMath::Lerp(ui.magnification,1.f,FMath::Max(approach,closing))+approach*3.f-11.f*closing:cellar?19.5f:17.75f-6.5f*opening;
-    const bool fittingRoom=!game&&ui.page==sail::Page::Armory;
-    const float height=fittingRoom?6.2f*FMath::Max(1.f,1.778f/aspect):closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
+    const float height=fittingRoom?6.95f*FMath::Max(1.f,1.778f/aspect):closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
     Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
     FVector2D target=game?FVector2D(r.p.x*.92,r.p.y*.84):FVector2D::ZeroVector;
     if(cellar)target=FVector2D(r.p.x*.48,r.p.y*.28);
@@ -259,11 +266,20 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         reveal*(21.f-33.f*arc)-12*closing,0);
     Pitch.Pitch+=37*closing;
     FVector focal=game?FVector(Focus.X+j*FMath::Sin(145*time),Focus.Y+j*FMath::Cos(103*time),.52+1.6*opening):FVector(0,-height*FMath::Min(1.778f,aspect)*.21f,1.12);
-    if(fittingRoom)focal=FVector(0,3.59,.86);
+    if(fittingRoom)focal=FVector(0,4.03,1.035);
     focal=FMath::Lerp(focal,throneFocus,double(reveal));
     focal=FMath::Lerp(focal,remains+FVector(-.87,0,1.27),double(closing));
     Camera=(focal-Pitch.Vector()*dist)*100;
-    const int sector=act?MarchesSector:cellar?-4:throne?-5:game?r.biome:-1;
+    const bool studio=fittingRoom&&sanctuary.Mesh;
+    if(studio){
+        // Frame x44..512, drawn in camera space to preserve the same crop on ultrawide.
+        const double depth=dist+4,unit=6.95*depth/(900*dist);
+        const auto centre=Camera*.01+Pitch.RotateVector(FVector(depth,-522*unit,87*unit));
+        sanctuary.Poses.Emplace(Pitch,centre*100,FVector(1,472*unit,708*unit));
+        sanctuary.Dye.Append({1.04f,1.04f,1.04f,0.f,0.f,0.f});
+    }
+    sanctuary.Flush();
+    const int sector=studio?-7:act?MarchesSector:cellar?-4:throne?-5:game?r.biome:-1;
     BuildDecor=quality!=ui.quality || LastBiome!=sector || LastSeed!=r.seed || (act&&(terrainKey!=r.act.terrain||soundMap.plan!=r.act.plan));
     if(!effectBatch&&(LastBiome!=sector||snap))ResetEffects();
     quality=ui.quality;
@@ -333,7 +349,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
                 timber(-box.half.x+.17,0,.048,.34,1.19,ink(0xd09656));
             }
         }
-    }else if(!cellar&&!throne)Scenery(game?r.biome:0,game?r.seed:1167,game);
+    }else if(!cellar&&!throne&&!studio)Scenery(game?r.biome:0,game?r.seed:1167,game);
     if(game){
         const float step=advancing?dt:0.f;
         const float effects=o.intensity*.01f*(quality==0?.3f:quality==1?.65f:1.f)*(viewPrefs.reducedFlash?.52f:1.f);
@@ -443,7 +459,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     else
     {
         solo={};
-        solo.yaw=184+(fittingRoom&&(ui.stillHero||ui.access.reducedMotion)?0:FMath::Sin(time*.48f)*6);
+        solo.yaw=(fittingRoom?168.f:184.f)+(fittingRoom&&ui.access.reducedMotion?0:FMath::Sin(time*.48f)*6);
         for(auto& pose:party)pose={};
         if(ui.page==sail::Page::Beast){
             const int id=ui.beast;

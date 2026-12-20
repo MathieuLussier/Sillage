@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha20\Windows',
+    [string]$Root='Livraison\ActI-Alpha20-1\Windows',
     [ValidateSet('Solo','Duo','Trio','Four','Directory','Pair','All')][string]$Mode='Solo',
     [ValidateSet('en','fr')][string]$Lang='en',
     [switch]$GearPortraits,[switch]$FullHD,[switch]$QHD,[switch]$Wide,[switch]$UHD
@@ -23,14 +23,14 @@ if($Mode -in 'Solo','All'){
     $params="-SkyTest -ActTour -SkyLang=$Lang -windowed -ForceRes -ResX=$width -ResY=$height -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
     if($GearPortraits){$params+=" -GearPortraits"}
     $game=Start-Process -FilePath "$windows\Sillage.exe" -ArgumentList ($params+$testDirFlag) -WorkingDirectory $windows -PassThru -WindowStyle Hidden
-    if(!$game.WaitForExit(120000)){throw "ActTour timeout, PID $($game.Id)"}
+    if(!$game.WaitForExit(210000)){throw "ActTour timeout, PID $($game.Id)"}
     $rows=Get-Content -LiteralPath $log|Select-Object -Skip $before
     $rows
     if($game.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ') -or
        !($rows -match '^PASS Act I sealed') -or !($rows -match '^PASS Act I isolated')){throw 'Solo ActTour failed'}
     $captures=@('settings','arrival','gateway','gallery','crypt','treasure','combat','guardian','finale','results','tree','rival','study','equipment','vault','choices','compare','steam','prison','souls','hazards','hazards-low','reliquary','links','shared','banks','grove','tempest','village','abbey','heart','invitation','annex','pack','pack-low','passives','callings','evolutions','rare-hand','cedar','leaf','tide','night','sun','map','playtest','banner-hand','glossary','brazier','shield-note','map-start','fork')
     $captures+='rival-input'
-    $captures+=@('orme','ysilde','seal-selected','vault-moved','gear-comparison')
+    $captures+=@('banner','atelier-armory','atelier-forge','atelier-merchant','atelier-vault','atelier-large','atelier-filters','atelier-paladin','atelier-history','orme','ysilde','seal-selected','vault-moved','gear-comparison')
     $captures+=@('achievements','talent-builds','multi-dismantle')
     $captures+=@('discovery','pin','redrawn','school','merchant','smith','sight','sight-low','tactics')
     foreach($hero in 0..8){$captures+="tree-$hero"}

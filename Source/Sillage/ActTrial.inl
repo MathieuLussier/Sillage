@@ -156,7 +156,7 @@ void ArmoryTour(int tick){
         ui.collection=d.collection;ui.builds=Book.Builds={};
         Check(QA&&Book.Folder.EndsWith(TEXT("ActTour"))&&Save(),TEXT("Armory isolated suspended run"));
     }
-    if(tick==2)press(321,773);
+    if(tick==2)press(321,654);
     if(tick==5){
         Check(ui.page==Page::Achievements&&d.Profile.goals==1,TEXT("Achievements under talents"));
         Shot(TEXT("achievements"));
@@ -1064,7 +1064,7 @@ void ActTour(){
     if(extra==231)Key(EKeys::B);
     if(extra>=232&&extra<=234){
         ui.heldMouse=extra!=234;
-        ui.mouse=extra==232?TourPoint(109,305):TourPoint(121,227);
+        ui.mouse=extra==232?TourPoint(109,305):TourPoint(121,205);
         if(extra==232)Key(EKeys::LeftMouseButton);
     }
     if(extra==236){
@@ -1082,7 +1082,7 @@ void ActTour(){
     if(extra==240){ui.vaultTab=1;ui.smithOp=6;ui.smithLine=-1;ui.selectedItem=0;Key(EKeys::Enter);}
     if(extra==241){
         Check(ui.pendingShop<0,TEXT("Seal disabled until trait picked"));
-        ui.mouse=TourPoint(206,399);Key(EKeys::LeftMouseButton);
+        ui.mouse=TourPoint(206,403);Key(EKeys::LeftMouseButton);
     }
     if(extra==243){Shot(TEXT("seal-selected"));Key(EKeys::Enter);}
     if(extra==244){Check(ui.pendingShop==3,TEXT("Direct trait selection enables seal"));Key(EKeys::Escape);}
@@ -1101,5 +1101,52 @@ void ActTour(){
         if(step20%6==2||step20%6==5)Shot(*FString::Printf(TEXT("counter-%d"),step20));
         if(step20%6==5)Check(ui.trader==step20/6&&!ui.lastLine.IsEmpty(),TEXT("Keeper and dialogue active"));
     }
-    if(extra==268)StopQA();
+    if(extra==268){ui.page=Page::Home;ui.access={};ui.noticeUntil=0;ui.pilot=8;}
+    if(extra==270)Shot(TEXT("banner"));
+    if(extra>=271&&extra<295){
+        const int tab=(extra-271)/6,at=(extra-271)%6;
+        if(!at){ui.mouse=TourPoint(825+206*tab,675);Key(EKeys::LeftMouseButton);}
+        if(at==2)Check(ui.page==Page::Armory&&ui.vaultTab==tab,TEXT("Banner opens the requested station"));
+        if(at==3)Key(EKeys::Escape);
+        if(at==5)Check(ui.page==Page::Home,TEXT("Return from station to banner"));
+    }
+    if(extra==295){
+        auto& bag=ui.collection.rack;
+        bag={};bag.pages=2;bag.prepare();
+        for(int j=0;j<13;++j){
+            int model=j==0?2:j==1?1:(j-1)%6*3+j%3;
+            int q=j==0||j==1?3:j%5;
+            bag.deposit(model,uint16(flight::gearHouseOf(model)|(q==4?0x8000:q<<4)|((5+4*q)<<6)),j==0?108:37+j);
+        }
+        for(int j=0;j<6;++j)bag.assign(8,1+j,j);
+        bag.wardrobe.items[9].flags=1;bag.wardrobe.items[10].flags=2;
+        bag.last=0;ui.pilot=8;ui.page=Page::Armory;ui.atelierEntry=0;
+    }
+    if(extra==297){ui.selectedItem=0;ui.shelfPage=0;}
+    if(extra==300)Shot(TEXT("atelier-armory"));
+    if(extra==301){ui.vaultTab=1;ui.smithOp=6;ui.smithLine=0;}
+    if(extra==303)Shot(TEXT("atelier-forge"));
+    if(extra==304){ui.vaultTab=2;ui.shopPos=1;ui.trader=1;}
+    if(extra==306)Shot(TEXT("atelier-merchant"));
+    if(extra==307){ui.vaultTab=3;ui.selectedItem=0;}
+    if(extra==309)Shot(TEXT("atelier-vault"));
+    if(extra==310){ui.access.text=2;ui.vaultTab=1;ui.selectedItem=4;}
+    if(extra==312)Shot(TEXT("atelier-large"));
+    if(extra==313){
+        ui.access={};ui.vaultTab=0;ui.selectedItem=0;
+        auto& bag=ui.collection.rack;
+        bag.wardrobe.items[9].flags=0;bag.move(9,18);
+        bag.wardrobe.items[18].flags=1;
+        Key(EKeys::R);
+    }
+    if(extra==315){Check(ui.rarityMenu,TEXT("Inventory opens filters"));Shot(TEXT("atelier-filters"));ui.mouse=TourPoint(1414,487);Key(EKeys::LeftMouseButton);}
+    if(extra==318){Check(ui.filterTier==11&&ui.selectedItem==18&&ui.shelfPage==1,TEXT("Favorite filter reaches a real slot on page two"));Key(EKeys::Escape);}
+    if(extra==320){Check(ui.filterTier==-1&&ui.page==Page::Armory,TEXT("Clear filter before leaving"));Key(EKeys::Right);}
+    if(extra==322){Check(ui.outfitHero==0,TEXT("Armory arrows wrap hero selection"));Shot(TEXT("atelier-paladin"));Key(EKeys::Left);}
+    if(extra==324){Check(ui.outfitHero==8,TEXT("Return to necromancer"));Key(EKeys::H);}
+    if(extra==326){
+        Check(ui.atelierSheet==1&&ui.receiptCount>0&&ui.receipts[0].action==3&&ui.receipts[0].delta==-150,TEXT("History reflects a single paid seal"));
+        Shot(TEXT("atelier-history"));Key(EKeys::Escape);
+    }
+    if(extra==328){Check(!ui.atelierSheet&&ui.page==Page::Armory,TEXT("Close receipts without leaving"));ui.collection=d.collection;ui.access={};StopQA();}
 }

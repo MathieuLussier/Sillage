@@ -128,7 +128,7 @@ void companyMenu()
     const auto kit=c.resume?c.savedKit:flight::training(p,selectedHero);
     const bool equipment=link(340,460,203,lang(TEXT("I   Armory"),TEXT("I   Armurerie")))||(!c.editing&&u.key==EKeys::I);
     const bool talents=link(123,522,203,TEXT("T   Talents    ")+num(kit.learned())+TEXT("/10"))||(!c.editing&&u.key==EKeys::T);
-    const bool forge=link(340,522,203,TEXT("F   Forge    ")+num(kit.forgeCount())+TEXT("/20"))||(!c.editing&&u.key==EKeys::F);
+    const bool forge=link(340,522,203,FString(lang(TEXT("F  Masteries  "),TEXT("F  Maîtrises  ")))+num(kit.forgeCount())+TEXT("/20"))||(!c.editing&&u.key==EKeys::F);
     if(talents||forge||equipment){
         c.ready=false;
         u.back=u.page;

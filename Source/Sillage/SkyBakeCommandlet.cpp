@@ -2,6 +2,7 @@
 #include "MarchRig.h"
 #include "Misc/CommandLine.h"
 #if WITH_EDITOR
+#include "ImageUtils.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
@@ -81,7 +82,7 @@ UMaterial* Enamel(bool luminous=false,UTexture2D* veil=nullptr,FString variant={
     if(veil){
         auto* sample=node.operator()<UMaterialExpressionTextureSample>(-210,270);
         sample->Texture=veil;
-        sample->SamplerType=SAMPLERTYPE_LinearColor;
+        sample->SamplerType=veil->SRGB?SAMPLERTYPE_Color:SAMPLERTYPE_LinearColor;
         auto* mix=node.operator()<UMaterialExpressionMultiply>(40,80);
         mix->A.Connect(0,v);
         mix->B.Connect(0,sample);
@@ -212,6 +213,8 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat,const FM
             if(amber){
                 uv.Set(vi,0,FVector2f(f.p[j].X,f.p[j].Y));
                 uv.Set(vi,1,FVector2f(f.p[j].Z,0));
+            }else if(name==TEXT("fxSanctuary")){
+                uv.Set(vi,0,FVector2f(.5f+f.p[j].Y,.5f-f.p[j].Z));
             }else if(skin){
                 const auto& entry=skin[3*(&f-faces.GetData())+j];
                 for(int k=0;k<7;++k)uv.Set(vi,k,entry.uv[k]);
@@ -223,6 +226,22 @@ bool Bake(const FString& name, const TArray<Face>& faces,UMaterial* mat,const FM
     mesh->Build(true);
     UE_LOG(LogTemp,Display,TEXT("Silk %s : %d faces"),*name,faces.Num());
     return Store(mesh);
+}
+// A physical background behind the live rig, using the approved portrait framing.
+bool BakeSanctuary(){
+    FImage image;
+    if(!FImageUtils::LoadImage(*(FPaths::ProjectDir()/TEXT("docs/art/alpha20/R2/Sanctuaire.png")),image))return false;
+    image.ChangeFormat(ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+    auto* backdrop=Asset<UTexture2D>(TEXT("T_Sanctuary"));
+    backdrop->Source.Init(image.SizeX,image.SizeY,1,1,TSF_BGRA8,image.RawData.GetData());
+    backdrop->SRGB=true;
+    backdrop->AddressX=TA_Clamp;backdrop->AddressY=TA_Clamp;
+    backdrop->NeverStream=true;
+    backdrop->PostEditChange();
+    if(!Store(backdrop))return false;
+    auto* mat=Enamel(false,backdrop,TEXT("M_Sanctuary"));
+    const FVector3f a(0,-.5,.5),b(0,.5,.5),c(0,.5,-.5),d(0,-.5,-.5);
+    return mat&&Bake(TEXT("fxSanctuary"),{Face{{a,b,c},FColor::White,0},Face{{c,d,a},FColor::White,0}},mat);
 }
 #include "AmberBake.inl"
 #include "SpellInk.inl"
@@ -240,6 +259,7 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("SanctuaryOnly")))return BakeSanctuary()?0:15;
     if(FParse::Param(FCommandLine::Get(),TEXT("AmberOnly")))return BakeAmber()?0:14;
     if(FParse::Param(FCommandLine::Get(),TEXT("MotionCheck")))return CheckMotion()?0:13;
     if(FParse::Param(FCommandLine::Get(),TEXT("MotionOnly")))return BakeMotion()?0:12;

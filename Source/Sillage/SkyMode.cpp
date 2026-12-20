@@ -300,13 +300,20 @@ struct FSky
                 }
                 if(ok)w.revision=before.wardrobe.revision+1;
                 if(!ok||!bag.sound()||!Save()){bag=before;funds=balance;ui.sound=3;ui.collection=d.collection;return;}
+                // Local session history. Only a completed save creates a receipt.
+                if(ui.index==1||ui.index==2||ui.index==3||ui.index==5){
+                    ui.receiptCount=FMath::Min(7,ui.receiptCount+1);
+                    for(int j=ui.receiptCount-1;j>0;--j)ui.receipts[j]=ui.receipts[j-1];
+                    const int model=ui.index==2?bag.at(before.emptyCell()).index:ui.index==3?bag.at(cell).index:-1;
+                    ui.receipts[0]={ui.index,ui.smithOp,funds-balance,funds,model};
+                }
                 ui.canUndoRack=ui.index==0||(ui.index>=6&&ui.index<=9);
                 if(ui.canUndoRack){ui.priorRack=before;ui.undoRevision=w.revision;}
                 ui.batch={};ui.batching=false;ui.heldCell=-1;ui.smithLine=-1;ui.smithChoice=0;
                 if(ui.index==1){ui.shelfPage=bag.pages-1;ui.selectedItem=ui.shelfPage*16;}
                 if(ui.index==2){ui.selectedItem=before.emptyCell();ui.shelfPage=ui.selectedItem/16;}
                 if(ui.index==0){ui.selectedItem=ui.moveTo;ui.shelfPage=ui.moveTo/16;}
-                ui.resultUntil=ui.time+3;
+                ui.lastSmithAction=ui.index;ui.resultUntil=ui.time+3;
                 ui.collection=d.collection;c.gear=bag.kit(c.pilot);c.imprint=bag.imprint(c.pilot);ui.preview.Reset();return;
             }
             if(a==Action::Train&&ui.index>=100&&ui.index<=105){

@@ -103,6 +103,7 @@ struct FWindStage
         FLinearColor tint,FLinearColor bias,float draw,float strike,float effects,bool animated=false);
     void Hero(const Motion& pose,int id,FVector pos,float scale,FLinearColor light,bool dodge);
     FSilk batch[Count];
+    FSilk sanctuary;
     bool amberReady=false;
     // The same ribbons and shards used for spell effects also make up the paving
     // and river. Their static copy is built once, independently of combat.

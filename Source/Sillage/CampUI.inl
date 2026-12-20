@@ -1,10 +1,10 @@
 const TCHAR* stationLabel(int id)const{
-    const TCHAR* names[]={TEXT("Forge"),lang(TEXT("Talents"),TEXT("Talents")),lang(TEXT("Armory"),TEXT("Armurerie")),
+    const TCHAR* names[]={lang(TEXT("Masteries"),TEXT("Maîtrises")),lang(TEXT("Talents"),TEXT("Talents")),lang(TEXT("Armory"),TEXT("Armurerie")),
         lang(TEXT("Merchant"),TEXT("Marchand")),lang(TEXT("War table"),TEXT("Table de guerre")),lang(TEXT("Training"),TEXT("Entraînement"))};
     return names[id];
 }
 void homeCamp(){
-    if(link(740,601,331,lang(TEXT("B    Visit camp"),TEXT("B    Campement")))||u.key==EKeys::B){
+    {
         auto& c=u.lobby;
         c.camp=true;c.table=c.resume=c.editing=false;c.destination=-1;
         c.pilot=u.pilot;c.walkers[0]={};c.walkers[0].move(0,{},0);
@@ -133,7 +133,7 @@ void campMenu(){
     label(fr(flight::Pilots[k].name),524,791,23,pearl,.5f,204);
     if(link(710,767,207,lang(TEXT("I   Armory"),TEXT("I   Armurerie")))||u.key==EKeys::I)go=haven::Armourer;
     if(link(927,767,181,TEXT("T   Talents"))||u.key==EKeys::T)go=haven::Library;
-    if(link(1118,767,157,TEXT("F   Forge"))||u.key==EKeys::F)go=haven::Smith;
+    if(link(1118,767,157,lang(TEXT("F  Masteries"),TEXT("F  Maîtrises")))||u.key==EKeys::F)go=haven::Smith;
     if(room){
         const bool canLaunch=c.host&&c.ready&&(!c.resume||c.mask==c.partyMask)&&c.mask>1&&((c.mask&2)==0||c.party[1].ready)&&((c.mask&4)==0||c.party[2].ready)&&((c.mask&8)==0||c.party[3].ready);
         auto* command=canLaunch?lang(TEXT("Start battle"),TEXT("Lancer le combat")):

@@ -1,7 +1,7 @@
 // One adventure. Solo and co-op use the same act.
 const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
 const TCHAR* actTitle()const{return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));}
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.20");}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.20.1");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }
@@ -38,102 +38,7 @@ void modeIcon(float x,float y,int i,Color col){
         diamond(x,y+14,7,col);star(x,y-15,9,col);
     }
 }
-void homeModes(const TCHAR* const* secondary){
-    if(dy){
-        int i=u.focus==10?1:u.focus;
-        if(i==11)focus(dy<0?3:4);
-        else if(i<4)focus(i==0&&dy<0?7:i==3&&dy>0?11:i+dy);
-        else if(dy<0)focus(i<7?11:i-3);
-        else focus(i<7?i+3:0);
-    }
-    if(dx)focus(u.focus==1?10:u.focus==10?1:(u.focus<4||u.focus==11)?4:4+((u.focus-4+dx+6)%6));
-    u.back=Page::Home;
-    int chosen=-1;
-    for(int i=0;i<5;++i){
-        const float y=i?427+78.f*i:303.f;
-        const float h=i?70.f:132.f;
-        if(i==1){
-            tablet(89,447,542,128,opacity(azure,.94f),jade);
-            modeIcon(124,475,2,jade);
-            title(lang(TEXT("Multiplayer"),TEXT("Multijoueur")),164,475,28,pearl,0,266);
-            label(lang(TEXT("Co-op   •   2–4"),TEXT("Coop   •   2–4")),604,475,21,jade,1,164);
-            if(button(1,lang(TEXT("C    Create"),TEXT("C    Créer")),102,504,252,56,true,jade)||u.key==EKeys::C)chosen=1;
-            if(button(10,lang(TEXT("J    Join"),TEXT("J    Rejoindre")),366,504,252,56,true,jade)||u.key==EKeys::J)chosen=10;
-            continue;
-        }
-        const bool on=selected(i==4?11:i,89,y,542,h);
-        const Color accent=on?ink:i==1?jade:amber;
-        tablet(89,y,542,h,on?gilding:opacity(deep,.94f),on||!i?amber:opacity(brass,.78f));
-        if(on)fade(98,y+6,524,h-12,opacity(amber,.76f),opacity(gilding,.6f));
-        if(!i){
-            trim(96,y+7,528,h-14,opacity(accent,.62f),21);
-            crest(146,y+65,32,accent);
-            title(u.savedWave[1]?lang(TEXT("Resume solo"),TEXT("Reprendre en solo")):
-                lang(TEXT("Play solo"),TEXT("Jouer en solo")),204,y+46,37,on?ink:pearl,0,379);
-            FString detail=u.savedWave[1]?fr(flight::Pilots[u.savedHero[1]].name):FString(actTitle());
-            label(detail,206,y+89,22,on?ink:fog,0,357);
-            arrow(592,y+65,1,accent,9);
-        }else{
-            if(i==4)star(139,y+35,21,accent);
-            else modeIcon(139,y+35,i+1,accent);
-            const auto* name=i==2?lang(TEXT("Armory"),TEXT("Armurerie")):i==3?TEXT("Talents"):lang(TEXT("Achievements"),TEXT("Succès"));
-            const auto* tag=i==2?TEXT("I"):i==3?TEXT("T"):TEXT("H");
-            FString detail;
-            if(i==2&&u.newFinds)detail=FString(lang(TEXT("New gear in your vault   •   "),TEXT("Nouveautés dans le coffre   •   ")))+num(u.newFinds);
-            else if(i==2)detail=lang(TEXT("Compare, equip and upgrade your gear"),TEXT("Comparer, équiper et renforcer les objets"));
-            else if(i==4)detail=num(FMath::CountBits(p.goals&actGoals))+TEXT(" / ")+num(FMath::CountBits(actGoals))+lang(TEXT("    •    Act I"),TEXT("    •    Acte I"));
-            else{
-                int ready=0;
-                for(int j=0;j<flight::NPilots;++j)if(flight::canTrain(p,j)&&flight::points(p,j)>0)++ready;
-                detail=ready?FString(lang(TEXT("Heroes with points to spend   •   "),TEXT("Héros avec des points à dépenser   •   ")))+num(ready):
-                    FString(lang(TEXT("View mastery and train your heroes"),TEXT("Maîtrise et talents de chaque héros")));
-                if(ready)diamond(559,y+22,6,on?ink:jade);
-            }
-            title(name,188,y+22,29,on?ink:pearl,0,328);
-            label(tag,600,y+22,20,accent,1,50);
-            label(detail,188,y+50,21,on?ink:fog,0,409);
-        }
-        if((on&&accept)||hit(89,y,542,h)||(i==2&&u.key==EKeys::I)||(i==3&&u.key==EKeys::T)||(i==4&&u.key==EKeys::H))chosen=i==4?11:i;
-    }
-    const Page dest[]={Page::Workshop,Page::Log,Page::Guide,Page::Options,Page::Credits,Page::Exit};
-    for(int j=0;j<6;++j){
-        float x=739.f+266*(j%3),y=688.f+67*(j/3);
-        bool on=selected(4+j,x,y,253,55);
-        tablet(x,y,253,55,on?gilding:opacity(ink,.91f),on?amber:brass);
-        label(secondary[j],x+126,y+28,25,on?ink:pearl,.5f,226);
-        if((on&&accept)||hit(x,y,253,55)||(j==2&&u.key==EKeys::G))chosen=4+j;
-    }
-    if(u.noticeUntil<=u.time&&!u.inCamp()){
-        const TCHAR* details[]={lang(TEXT("Pick your hero and enter the marsh"),TEXT("Choisissez votre héros et entrez dans les Marais")),
-            lang(TEXT("Host a public or private game"),TEXT("Hébergez une partie publique ou privée")),
-            lang(TEXT("Change gear between runs"),TEXT("Changez d’équipement entre les parties")),
-            lang(TEXT("Prepare three builds for each hero"),TEXT("Préparez trois arbres pour chaque héros")),
-            lang(TEXT("Invest shards in permanent upgrades"),TEXT("Dépensez vos éclats en bonus permanents")),
-            lang(TEXT("Browse the creatures and powers you know"),TEXT("Retrouvez les créatures et pouvoirs connus")),
-            lang(TEXT("Learn the controls and look up combat tips"),TEXT("Retrouvez commandes et conseils de combat")),
-            lang(TEXT("Adjust readability, sound and graphics"),TEXT("Réglez la lisibilité, le son et les graphismes")),
-            lang(TEXT("Discover the artists behind Sillage"),TEXT("Découvrez les artistes de Sillage")),
-            lang(TEXT("Close Sillage"),TEXT("Fermer Sillage")),
-            lang(TEXT("Browse public games or enter a private code"),TEXT("Parcourez les parties publiques ou entrez un code")),
-            lang(TEXT("View trophies earned in the marsh"),TEXT("Consultez les trophées des Marais"))};
-        if(u.focus>=0&&u.focus<int(UE_ARRAY_COUNT(details))){
-            const auto* hint=(!u.focus&&u.savedWave[1])?lang(TEXT("Continue at your last solo checkpoint"),TEXT("Reprenez au dernier point de sauvegarde solo")):details[u.focus];
-            tablet(1082,601,444,49,opacity(ink,.91f),steel);
-            label(hint,1304,625,21,pearl,.5f,416);
-        }
-    }
-    if(chosen<0)return;
-    if(chosen==11){set(Page::Achievements);return;}
-    if(chosen==10){
-        set(Page::Company);u.lobby.campaign=true;
-        if(!u.lobby.nick.IsEmpty())request(Action::Browse);
-        else u.lobby.editing=true;
-    }
-    else if(chosen==0)request(Action::PlaySolo,1);
-    else if(chosen<3)set(chosen==1?Page::Company:Page::Armory);
-    else if(chosen==3)openTalents(Page::Home);
-    else set(dest[chosen-4]);
-}
+
 void settingsLink(){
     if(link(1094,214,412,lang(TEXT("N    Co-op options"),TEXT("N    Options coop")))||u.key==EKeys::N)set(Page::Network);
 }

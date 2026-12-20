@@ -32,14 +32,18 @@ def paint(materials):
         m.node_tree.links.new(brush.outputs[0],blend.inputs[2])
         m.node_tree.links.new(blend.outputs[0],shader.inputs['Base Color'])
 
-def export(code,rig,objects,actions):
+def export(code,rig,objects,actions,*,project=None,samples=None):
     """All coordinates in rest armature space, in metres. Preserve UV seams.
     Local deltas use the model axes, multiply by the animated parent at runtime.
     Unlike matrix_basis, this also bakes constraints and custom bone axes.
     """
     assert code.isascii() and code.isalnum()
-    geo=ROOT/'Rigs';geo.mkdir(exist_ok=True)
-    clips=ROOT.parent/'Content'/'Motions';clips.mkdir(parents=True,exist_ok=True)
+    if code.startswith('hero') and (project or ROOT.parent).resolve()==Path(__file__).resolve().parents[1]:
+        raise ValueError("Pour installer un héros, passer par Tools/Motion.ps1 -FromBlender -HeroesOnly")
+    geo=(project/'Art' if project else ROOT)/'Rigs'
+    geo.mkdir(parents=True,exist_ok=True)
+    clips=(project or ROOT.parent)/'Content'/'Motions'
+    clips.mkdir(parents=True,exist_ok=True)
     bones=list(rig.data.bones)
     indices={bone.name:i for i,bone in enumerate(bones)}
     assert 0<len(bones)<=BONES
@@ -76,7 +80,7 @@ def export(code,rig,objects,actions):
                 body+=struct.pack('<5f',*p,u,1-v)+weights
             total+=1
     assert len(body)==128*total and total>0
-    paint(mats)
+    if project is None:paint(mats)  # les scènes autonomes restent en lecture seule
     out=bytearray(struct.pack('<4sIIIf',b'SKA1',len(bones),len(actions),total,minimum))
     for bone in bones:
         parent=indices[bone.parent.name] if bone.parent else -1
@@ -92,9 +96,14 @@ def export(code,rig,objects,actions):
         for key,act in actions.items():
             assert len(key)<24 and key.isascii()
             tr.action=act
+            if len(act.slots)==1:
+                tr.action_slot=act.slots[0]
             lo,hi=act.frame_range
             duration=(hi-lo)*sc.render.fps_base/sc.render.fps
             count=max(3,min(49,1+int(math.ceil(hi-lo))))
+            if samples is not None:
+                count=samples[key]
+                assert 3<=count<=121,(code,key,count)
             out+=struct.pack('<24sIf',key.encode(),count,duration)
             previous=[None]*len(bones)
             for j in range(count):

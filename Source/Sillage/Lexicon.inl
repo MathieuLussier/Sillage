@@ -1,6 +1,5 @@
 // Hover information is a view of combat data. It never mutates a selection or a run.
-enum Rune : int { Flame=1,Frost=2,Brand=4,StormBolt=8,Guard=16,Precision=32,Roll=64,
-    Recovery=128,LegionSign=256,Spell=512,TechniqueSign=1024,Life=2048,Silenced=4096,BlinkSign=8192,HasteSign=16384,ShrineSign=32768,LastRune=ShrineSign };
+#include "Words.inl"
 int wordFocus=0,tipBits=0;
 float tipX=0,tipY=0;
 FString tipName,tipLine;
@@ -9,75 +8,97 @@ int runeOf(const FString& source)const{
     FString w=source.ToLower();
     while(!w.IsEmpty()&&FCString::Strchr(TEXT(".,;:?!)]»"),w[w.Len()-1]))w.LeftChopInline(1);
     while(!w.IsEmpty()&&FCString::Strchr(TEXT("([«"),w[0]))w.RightChopInline(1);
-    auto root=[&](const TCHAR* part){return w.Contains(part,ESearchCase::CaseSensitive);};
-    if(root(TEXT("brûl"))||root(TEXT("burn"))||root(TEXT("ignit"))||root(TEXT("embras"))||w==TEXT("feu")||w==TEXT("fire"))return Flame;
-    if(root(TEXT("givr"))||root(TEXT("chill"))||root(TEXT("gelé"))||root(TEXT("gèl"))||root(TEXT("glac"))||root(TEXT("frozen")))return Frost;
-    if(root(TEXT("marqu"))||(root(TEXT("mark"))&&!root(TEXT("marker"))&&!root(TEXT("market"))))return Brand;
-    if(root(TEXT("éclair"))||root(TEXT("foudre"))||root(TEXT("lightning")))return StormBolt;
-    if(root(TEXT("shield"))||root(TEXT("bouclier")))return Guard;
-    if(root(TEXT("haste"))||root(TEXT("hâte")))return HasteSign;
-    if(root(TEXT("shrine"))||root(TEXT("autel")))return ShrineSign;
-    if(root(TEXT("criti"))||w==TEXT("crit"))return Precision;
-    if(root(TEXT("blink"))||root(TEXT("traversée"))||root(TEXT("téléport"))||root(TEXT("saut")))return BlinkSign;
-    if(root(TEXT("esquive"))||root(TEXT("dodg")))return Roll;
-    if(root(TEXT("recharge"))||root(TEXT("cooldown")))return Recovery;
-    if(root(TEXT("skelet"))||root(TEXT("squelet"))||root(TEXT("ossuai"))||root(TEXT("ossuar"))||root(TEXT("serviteur"))||root(TEXT("servant")))return LegionSign;
-    if(root(TEXT("silenc")))return Silenced;
-    if((root(TEXT("heal"))&&!root(TEXT("health")))||root(TEXT("soin"))||root(TEXT("soign"))||w==TEXT("hp")||w==TEXT("pv"))return Life;
-    if(w==TEXT("shift")||w==TEXT("maj"))return TechniqueSign;
-    if(root(TEXT("pouvoir"))||w==TEXT("power"))return Spell;
-    return 0;
+    if(w.StartsWith(TEXT("d’"))||w.StartsWith(TEXT("l’")))w.RightChopInline(FString(TEXT("d’")).Len());
+    else if(w.StartsWith(TEXT("d'"))||w.StartsWith(TEXT("l'")))w.RightChopInline(2);
+    return runeToken(w);
 }
-int terms(const FString& text)const{
-    int bits=0;TArray<FString> words;text.ParseIntoArrayWS(words);
-    for(const auto& w:words)bits|=runeOf(w);
+// Match the whole title, including on a line break. Do not classify a
+// word inside the title as a separate trigger (e.g. Foudre vive).
+// Unreal and the offline catalogue both feed the same token matcher.
+#if defined(WITH_ENGINE) && WITH_ENGINE
+using WordRunes=TArray<int,TInlineAllocator<48>>;
+static int tokenCount(const TArray<FString>& a){return a.Num();}
+static int tokenPosition(const FString& word,const FString& term){return word.Find(term,ESearchCase::CaseSensitive);}
+int inspectedHero()const{
+    if(u.page==Page::Sheet&&u.back==Page::Pilots)return u.pilot;
+    return (u.page==Page::Play||u.page==Page::Draft||u.page==Page::Sheet||u.page==Page::Inventory||u.page==Page::Pause)?r.pilot:u.menuPilot();
+}
+#else
+using WordRunes=TArray<int>;
+static int tokenCount(const TArray<FString>& a){return int(a.size());}
+static int tokenPosition(const FString& word,const FString& term){
+    const auto pos=word.find(term);
+    return pos==FString::npos?-1:int(pos);
+}
+int inspectedHero()const{return r.pilot;}
+#endif
+int identify(const TArray<FString>& words,WordRunes& codes,int hero)const{
+    if(hero<0)hero=inspectedHero();
+    const int count=tokenCount(words);
+#if defined(WITH_ENGINE) && WITH_ENGINE
+    codes.Init(0,count);
+#else
+    codes.assign(count,0);
+#endif
+    for(int j=0;j<count;++j)codes[j]=runeOf(words[j]);
+    auto titleInText=[&](const FString& phrase,int code){
+        TArray<FString> parts;phrase.ParseIntoArrayWS(parts);
+        const int length=tokenCount(parts);
+        if(!length)return;
+        for(int j=0;j+length<=count;++j){
+            bool match=true;
+            for(int k=0;k<length;++k){
+                const auto& word=words[j+k];
+                const auto& part=parts[k];
+                // Leading quotation marks or an elision, trailing punctuation.
+                const int at=tokenPosition(word,part);
+                if(at<0||(at>0&&!FCString::Strchr(TEXT("«(’'"),word[at-1]))||
+                    (word.Len()>at+part.Len()&&!FCString::Strchr(TEXT(".,;:?!)]»"),word[at+part.Len()]))){
+                    match=false;break;
+                }
+            }
+            if(match)for(int k=0;k<length;++k)codes[j+k]=code;
+        }
+    };
+    titleInText(runeName(Precision),Precision);
+    titleInText(lang(TEXT("Critical Strikes"),TEXT("Coups critiques")),Precision);
+    titleInText(runeName(LifestealSign),LifestealSign);
+    titleInText(runeName(ExtraSign),ExtraSign);
+    titleInText(lang(TEXT("Secondary shots"),TEXT("Tirs secondaires")),ExtraSign);
+    titleInText(runeName(WeaponSign),WeaponSign);
+    titleInText(runeName(FocusSign),FocusSign);
+    titleInText(fr(flight::Powers[hero].name),Spell);
+    titleInText(fr(flight::Skills[hero].name),TechniqueSign);
+    int bits=0;
+    for(int code:codes)bits|=code;
     return bits;
 }
-int cardTerms(int id)const{
+int terms(const FString& text,int hero=-1)const{
+    TArray<FString> words;text.ParseIntoArrayWS(words);
+    WordRunes codes;
+    int bits=identify(words,codes,hero);
+    if(text.Contains(TEXT("vol de vie")))bits|=LifestealSign;
+    if(text.Contains(TEXT("Secondary shot"))||text.Contains(TEXT("tir secondaire")))bits|=ExtraSign;
+    return bits;
+}
+int cardTerms(int id)const{return effectTerms(r.pilot,id,rankEffect(id));}
+int effectTerms(int hero,int id,const FString& description)const{
     if(flight::classArt(id)){
         const int art=id-flight::NPerks;
-        const int trigger=flight::artAction(r.pilot,art);
+        const int trigger=flight::artAction(hero,art);
         const int key=trigger=='D'?Roll:trigger=='P'?Spell:trigger=='S'?TechniqueSign:0;
-        return terms(rankEffect(id))|key;
+        return terms(description,hero)|key;
     }
-    if(id>=flight::ArtEnd)return terms(rankEffect(id));
-    // Use the actual card id even if a translated synonym is used.
-    static constexpr int masks[]={
-        0,0,0,0,0,Flame,Frost,StormBolt|Precision,Precision,Brand|Precision,
-        0,0,0,0,0,Roll,Roll,Roll|Flame,Roll|Frost,Roll,
-        Roll|Recovery,Roll,Roll|Guard,Roll,Roll|Recovery,
-        Spell,Spell|Life,Spell|Recovery,Spell|Roll,Spell,
-        StormBolt|Spell,Brand|Frost|Spell,Guard|Spell,Spell,Spell,
-        Flame,Frost,Frost|Flame,Flame|Brand|StormBolt,Flame|Brand,
-        0,Roll,0,0,Life|Guard,Flame,Life,Life,Guard,0,
-        Guard,0,0,Precision,Life,0,Recovery,Roll|StormBolt,Life,0};
-    static_assert(UE_ARRAY_COUNT(masks)==flight::NPerks);
-    return id>=0&&id<flight::NPerks?masks[id]:0;
-}
-const TCHAR* runeName(int t)const{
-    switch(t){
-    case Flame:return lang(TEXT("Burn"),TEXT("Brûlure"));
-    case Frost:return lang(TEXT("Chill"),TEXT("Givre"));
-    case Brand:return lang(TEXT("Mark"),TEXT("Marque"));
-    case StormBolt:return lang(TEXT("Lightning"),TEXT("Foudre"));
-    case Guard:return lang(TEXT("Shield"),TEXT("Bouclier"));
-    case HasteSign:return lang(TEXT("Haste"),TEXT("Hâte"));
-    case ShrineSign:return lang(TEXT("Golden shrine"),TEXT("Autel doré"));
-    case Precision:return lang(TEXT("Critical hit"),TEXT("Coup critique"));
-    case BlinkSign:return lang(TEXT("Blink"),TEXT("Traversée"));
-    case Roll:return lang(TEXT("Dodge"),TEXT("Esquive"));
-    case Recovery:return lang(TEXT("Cooldown"),TEXT("Recharge"));
-    case LegionSign:return lang(TEXT("Skeletons"),TEXT("Squelettes"));
-    case Spell:return lang(TEXT("Power"),TEXT("Pouvoir"));
-    case TechniqueSign:return lang(TEXT("Class skill"),TEXT("Technique"));
-    case Silenced:return lang(TEXT("Silence"),TEXT("Silence"));
-    default:return lang(TEXT("Health"),TEXT("Vie"));
-    }
+    int mask=terms(description,hero);
+    if((id>=25&&id<=34)||id==56)mask|=Spell|FocusSign;
+    if(id==24||id==flight::QuickReprieve)mask|=Spell;
+    return mask;
 }
 Color runeTone(int t)const{
     switch(t){
     case Flame:return hex(0xff9966);
     case Frost:return hex(0x81dfff);
+    case BleedSign:return hex(0xff8189);
     case Brand:return hex(0xf5a5d0);
     case StormBolt:return hex(0xd0b3ff);
     case Guard:return hex(0x95baff);
@@ -86,7 +107,7 @@ Color runeTone(int t)const{
     default:return jade;
     }
 }
-void runeIcon(int t,float x,float y,float z=1){
+void runeIcon(int t,float x,float y,float z=1,int hero=-1){
     Color c=runeTone(t);
     auto stroke=[&](float a,float b,float d,float e){line({x+a*z,y+b*z},{x+d*z,y+e*z},c,2*z);};
     if(t==Flame){
@@ -104,60 +125,75 @@ void runeIcon(int t,float x,float y,float z=1){
     else if(t==HasteSign){for(int i:{-5,4}){stroke(i-6,6,i+1,-6);stroke(i+1,-6,i+4,6);}}
     else if(t==ShrineSign){diamond(x,y,12*z,c);diamond(x,y,8*z,deep);star(x,y,6*z,c);}
     else if(t==Life){box(x-3*z,y-10*z,6*z,20*z,c);box(x-10*z,y-3*z,20*z,6*z,c);}
+    else if(t==BleedSign){
+        for(int i:{-5,0,5})stroke(i+3,-9,i-3,8);
+    }else if(t==StackSign){for(int i:{-6,0,6})stroke(-8,i,8,i);}
+    else if(t==CrystalSign){ring(x,y,12*z,c,4,0,2*z);stroke(0,-10,0,10);}
+    else if(t==BoneSign){
+        stroke(-7,7,7,-7);for(int d:{-1,1}){diamond(x+d*5*z,y-d*9*z,3*z,c);diamond(x+d*9*z,y-d*5*z,3*z,c);}
+    }else if(t==LifestealSign||t==OverhealSign){
+        ring(x,y,11*z,c,16,0,2*z);stroke(0,-6,0,6);stroke(-6,0,6,0);
+    }else if(t==InvulnerabilitySign){ring(x,y,10*z,c,10,0,2*z);stroke(-6,6,6,-6);}
+    else if(t==WeaponSign)weapon(x,y,10*z,hero<0?inspectedHero():hero,c);
     else if(t==Silenced)barredBlade(x,y,11*z,c);
     else if(t==LegionSign)weapon(x,y,10*z,8,c);
     else if(t==Recovery){ring(x,y,9*z,c,12,0,2*z);stroke(0,-6,0,0);stroke(0,0,4,3);}
     else {if(t==TechniqueSign)ring(x,y,12*z,c,4,0,2*z);star(x,y,9*z,c);}
 }
 FString runeText(int t,const flight::Run& a,int id=-1,int next=0)const{
-    auto rank=[&](int i){return flight::rankValue(i,i==id&&next?next:a.perks[i]);};
+    const auto rank=[&](int i){return flight::rankValue(i,i==id&&next?next:a.perks[i]);};
+    FString rule=runeRule(t);
+    const auto fill=[&](const TCHAR* key,const FString& value){rule.ReplaceInline(key,*value);};
+    const auto amount=[&](const TCHAR* key,float value){fill(key,measure(value));};
     switch(t){
     case Flame:{
-        const float rate=10.5f*(rank(5)>0?rank(5)*.01f:1);
-        FString line=measure(rate)+lang(TEXT(" base DPS"),TEXT(" dégâts de base/s"));
-        if(rank(39))line+=TEXT(" → ")+measure(rate*rank(39))+lang(TEXT(" if marked"),TEXT(" si marqué"));
-        if(id==38||id==17||id==5)line+=TEXT("  •  ")+num(id==17?4:id==5&&a.pilot==4?6:3)+TEXT(" s");
-        return line+lang(TEXT(". Only the longest duration applies."),TEXT(". Durée la plus longue, sans cumul."));
+        const float rate=10.5f*(rank(5)?rank(5)*.01f:1);
+        amount(TEXT("{dps}"),rate);
+        if(rank(39))rule+=FString(lang(TEXT(" Against Mark, ×"),TEXT(" Sous Marque, ×")))+num(rank(39))+TEXT(".");
+        break;
     }
-    case Frost:return lang(TEXT("Slows enemies by 66% and bosses by 32%. Does not stack."),TEXT("Ralentit de 66 %, ou 32 % sur les boss. Aucun cumul."));
-    case Brand:{
-        FString v=lang(TEXT("All heroes deal +50% damage to the target"),TEXT("Tous les héros infligent +50 % de dégâts"));
-        if(id==38||id==31||id==9)v+=TEXT("  •  ")+measure(rank(id)*(id==9?.1f:1.f))+TEXT(" s");
-        return v+TEXT(".");
+    case Guard:
+        if(a.pending==9)return lang(TEXT("Your oath prevents all Shield gain."),TEXT("Votre serment bloque les gains de Bouclier."));
+        amount(TEXT("{cap}"),a.shieldCap());
+        break;
+    case ShrineSign:amount(TEXT("{hp}"),rank(49)?15.f:9.f);break;
+    case Precision:
+        amount(TEXT("{auto}"),100*flight::critChance(a,false));
+        amount(TEXT("{manual}"),100*flight::critChance(a,true));
+        break;
+    case BlinkSign:
+        fill(TEXT("{power3}"),fr(flight::Powers[3].name));
+        amount(TEXT("{range}"),flight::blinkRange(a));
+        break;
+    case Roll:
+        fill(TEXT("{key}"),bind(Dash));
+        amount(TEXT("{time}"),rank(21)?rank(21)*.01f:.34f);
+        break;
+    case Spell:
+        fill(TEXT("{power}"),fr(flight::Powers[a.pilot].name));
+        fill(TEXT("{key}"),bind(Power));
+        amount(TEXT("{time}"),flight::powerDelay(a));
+        break;
+    case TechniqueSign:
+        fill(TEXT("{technique}"),fr(flight::Skills[a.pilot].name));
+        fill(TEXT("{key}"),shiftKey());
+        amount(TEXT("{time}"),flight::techniqueDelay(a));
+        break;
+    case LegionSign:fill(TEXT("{power8}"),fr(flight::Powers[8].name));break;
+    case CrystalSign:fill(TEXT("{technique6}"),fr(flight::Skills[6].name));break;
+    case FocusSign:amount(TEXT("{damage}"),flight::wildFen(a.act)?8.5f:11.5f);break;
     }
-    case StormBolt:return id==38?lang(TEXT("Only your own lightning triggers Conductor. Try Thunderstorm."),TEXT("Seuls vos éclairs activent Conducteur. Essayez Orage.")):
-        lang(TEXT("Jumps up to 15 m from each hit. Conductor adds Burn and Mark."),TEXT("Rebondit sur 15 m par impact. Conducteur ajoute Brûlure et Marque."));
-    case Guard:return a.pending==9?lang(TEXT("Your oath prevents all shield gain."),TEXT("Votre serment empêche de gagner du bouclier.")):
-        FString(lang(TEXT("Absorbs damage before HP. Current cap "),TEXT("Absorbe les dégâts avant les PV. Plafond actuel ")))+num(int(a.shieldCap()))+TEXT(".");
-    case HasteSign:return lang(TEXT("+65% attack speed while active. Reapplying it renews the timer. It does not speed up movement or cooldowns."),TEXT("+65 % de cadence. Une nouvelle application renouvelle la durée. Aucun effet sur la marche ou les recharges."));
-    case ShrineSign:return FString(lang(TEXT("Touch the gold crystal for 4 base shards and up to "),TEXT("Touchez le cristal doré pour 4 éclats de base et jusqu’à ")))+num(rank(49)?15:9)+lang(TEXT(" HP. One use for the party."),TEXT(" PV. Un usage pour le groupe."));
-    case Precision:return FString(lang(TEXT("Shots ×2.1, melee ×2. Auto "),TEXT("Tirs ×2,1, mêlée ×2. Auto ")))+measure(100*flight::critChance(a,false))+lang(TEXT("%  •  Manual "),TEXT(" %  •  Manuel "))+measure(100*flight::critChance(a,true))+TEXT("%");
-    case BlinkSign:return fr(flight::Powers[3].name)+TEXT("  •  ")+bind(Power)+
-        lang(TEXT(" teleports the Arcanist toward the cursor. Crossing enemies damages and slows them. Dodge is separate."),TEXT(" téléporte l’Arcaniste vers le curseur. Les ennemis traversés sont blessés et ralentis. L’esquive est distincte."));
-    case Roll:return bind(Dash)+TEXT("   •   ")+measure(rank(21)?rank(21)*.01f:.34f)+lang(TEXT(" s of invulnerability. Dodge through bodies and shots."),TEXT(" s d’invulnérabilité. Traversez la horde et les tirs."));
-    case Recovery:return lang(TEXT("Time until you can cast again. Each ability has its own timer."),TEXT("Délai avant de relancer. Chaque capacité a son propre délai."));
-    case Spell:return fr(flight::Powers[a.pilot].name)+TEXT("  •  ")+bind(Power)+TEXT("  •  ")+measure(flight::powerDelay(a))+lang(TEXT(" s. Power damage applies to this ability only."),TEXT(" s. Les dégâts du pouvoir concernent cette capacité uniquement."));
-    case TechniqueSign:return fr(flight::Skills[a.pilot].name)+TEXT("  •  ")+shiftKey()+TEXT("  •  ")+measure(flight::techniqueDelay(a))+lang(TEXT(" s cooldown."),TEXT(" s de recharge."));
-    case LegionSign:
-        if(a.resonance.has(flight::LastRites))return lang(TEXT("Last Rites makes expiring or sacrificed skeletons explode for 36 damage within 3 m."),TEXT("Derniers rites déclenche 36 dégâts sur 3 m à l’expiration ou au sacrifice d’un squelette."));
-        if(a.pilot!=8)return lang(TEXT("Summoned skeletons fight for 4 s. You can command up to five."),TEXT("Les squelettes invoqués combattent 4 s. Vous pouvez en avoir jusqu’à cinq."));
-        return shiftKey()+lang(TEXT(" triggers each skeleton’s blast. Summon up to five."),TEXT(" déclenche une onde par squelette. Limite de cinq squelettes."));
-    case Silenced:return lang(TEXT("Weapon attacks stop. Your power still works and deals double damage."),TEXT("Arme bloquée. Votre pouvoir reste actif et frappe deux fois plus fort."));
-    default:return id==46?lang(TEXT("Regeneration starts below 35% HP and stops at the threshold."),TEXT("Régénération sous 35 % des PV. Elle cesse au seuil.")):
-        a.pilot==4&&a.art(0)?lang(TEXT("Overflowing Grace converts your excess healing into shield."),TEXT("Grâce débordante transforme vos soins excédentaires en bouclier.")):
-        lang(TEXT("HP is your health. At zero, you need a revival to keep fighting."),TEXT("Les PV représentent votre vie. À zéro, il faut vous ranimer pour continuer."));
-    }
+    return rule;
 }
 // A keyword and its miniature carry the same shape on every screen.
-void illuminated(const FString& row,float x,float y,float size,float fit,Color co,float align){
-    size*=u.access.textScale();
+void illuminated(const FString& row,float x,float y,float size,float fit,Color co,float align,const WordRunes& codes,int& cursor){
     const float original=width(row,size);
     const float sz=original>fit?size*fit/original:size;
     float left=x-FMath::Min(fit,original)*align;
     TArray<FString> words;row.ParseIntoArrayWS(words);
     int start=0;
     for(const auto& word:words){
-        int t=runeOf(word);
+        const int t=codes[cursor++];
         const int end=start+word.Len();
         float w=width(word,sz);
         if(t&&over(left,y-sz*.55f,w,sz*1.13f))wordFocus=t;
@@ -178,7 +214,10 @@ int focusRune(int context,int bits,bool activate=false){
     if(age==0||u.lookupCard!=context||(moved&&!activate)||dx||dy||!(bits&u.lookupRune)){
         u.lookupRune=0;u.lookupCard=context;
     }
-    if(activate||u.key==EKeys::F||u.key==EKeys::Gamepad_RightShoulder){
+    // In the tree F compares the two endings and RB changes schools.
+    const bool cycle=u.page==Page::Tree?(u.key==EKeys::L||u.key==EKeys::Gamepad_RightTrigger):
+        (u.key==EKeys::F||u.key==EKeys::Gamepad_RightShoulder);
+    if(activate||cycle){
         int t=u.lookupRune?u.lookupRune*2:1;
         while(t<=LastRune&&!(bits&t))t*=2;
         u.lookupRune=t<=LastRune?t:0;
@@ -192,17 +231,19 @@ void showNotes(){
     int count=0;
     for(int t=1;t<=LastRune;t*=2)if(bits&t)++count;
     count=FMath::Min(count,3);
-    const float w=430,head=tipLine.IsEmpty()?57:143,h=head+count*109+9;
+    const float w=430;
+    const float head=tipLine.IsEmpty()?57:tipLine.Len()<=112?143:tipLine.Len()<=196?190:266;
+    const float h=head+count*109+9;
     const float x=tipX>800?64:1106,y=FMath::Clamp(tipY-h*.5f,70.f,837.f-h);
     tablet(x+4,y+7,w,h,opacity(ink,.54f),ink);
     tablet(x,y,w,h,hex(0x0b1520),brass);
     fade(x+11,y+4,w-22,47,azure,deep);diamond(x+27,y+27,5,jade);
     label(tipName,x+47,y+27,25,gilding,0,w-67);
-    if(!tipLine.IsEmpty())cardParagraph(tipLine,x+23,y+73,20,w-46,67,pearl,0,false);
+    if(!tipLine.IsEmpty())cardParagraph(tipLine,x+23,y+73,20,w-46,head-77,pearl,0,false);
     int j=0;
     for(int t=1;t<=LastRune&&j<count;t*=2)if(bits&t){
         float yy=y+head+109*j++;
-        box(x+22,yy,w-44,1,steel);runeIcon(t,x+32,yy+21);
+        box(x+22,yy,w-44,1,steel);runeIcon(t,x+32,yy+21,1,a.pilot);
         label(runeName(t),x+55,yy+21,23,runeTone(t));
         cardParagraph(runeText(t,a),x+23,yy+50,20,w-46,56,pearl,0,false);
     }

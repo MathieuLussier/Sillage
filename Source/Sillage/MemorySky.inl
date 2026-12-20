@@ -94,7 +94,7 @@ void roadJournal(){
         lang(TEXT("No trader in the convoy"),TEXT("Aucun marchand dans le convoi")),847,581,25,jade);
     const TCHAR* buffs[]={lang(TEXT("Damage +12%"),TEXT("Dégâts +12 %")),lang(TEXT("18 shield per chapter"),TEXT("18 de bouclier par chapitre")),
         lang(TEXT("Right-click cooldown −22%"),TEXT("Recharge du clic droit −22 %")),lang(TEXT("Damage taken −15%"),TEXT("Dégâts subis −15 %")),
-        lang(TEXT("Damage to bosses +40%"),TEXT("Dégâts aux boss +40 %")),lang(TEXT("Dodge cooldown −32%"),TEXT("Recharge d’esquive −32 %"))};
+        lang(TEXT("Damage to bosses +40%"),TEXT("Dégâts aux boss +40 %")),lang(TEXT("Dodge Cooldown −32%"),TEXT("Recharge d’Esquive −32 %"))};
     int row=0;
     for(int i=0;i<6;++i)if(j.sigils&(1<<i)){
         float y=642+55*row++;star(861,y,10,amber);label(buffs[i],891,y,25,pearl);

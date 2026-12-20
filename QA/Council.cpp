@@ -145,4 +145,49 @@ static void hammer(){
     r.fire=0;r.perks[0]=1;fire(r,{});assert(r.nShots==r.rankValue(0));
     puts("PASS hammer reach, burn, no base bolt, purchased volleys");
 }
-int main(){bonusAndLevel();hammer();collection();schools();for(int n:{2,3,4}){deadline(n);simultaneous(n);}}
+// Use the command receiver, including its life-cycle for an already
+// marked-ready choice. The redraw must clear that vote, and only that vote.
+static void pins(){
+    auto& t=team;
+    int cases=0;
+    for(int k=0;k<NPilots;++k)for(int seed=1;seed<=16;++seed)
+    for(int seat=0;seat<4;++seat)for(int slot=0;slot<3;++slot)for(int mode=0;mode<3;++mode){
+        const bool bonus=mode==2;
+        int ids[4]{};
+        for(int i=0;i<4;++i)ids[i]=(NPilots+k+i-seat)%NPilots;
+        t.begin(seed,ids);t.enterAct();t.count=4;t.connected=15;
+        t.world.level=bonus?1:2;
+        for(int i=0;i<4;++i){
+            if(bonus)earnDiscovery(t.heroes[i].act,Discovery::Tale);
+            t.dealPersonal(i);
+        }
+        ChoiceClock clock;
+        assert(clock.hold(t,15,1)==!bonus);
+        const double end=clock.end;
+        const int other=(seat+1)%4;
+        auto& h=t.heroes[seat];
+        const auto token=handNumber(h.act);
+        const auto rng=h.rng;
+        const auto card=h.choice[slot];
+        assert(clock.submit(t,other,token,0,!bonus,2));
+        assert(clock.submit(t,seat,token,slot,mode==1,3));
+        const int ready=clock.ready&~(1<<seat);
+        assert(t.votes[seat]==slot&&((clock.ready>>seat)&1)==(mode==1));
+        assert(!clock.submit(t,seat,token,slot+3,false,4));
+        assert(clock.submit(t,seat,token,slot+3,true,5));
+        assert(clock.ready==ready&&t.votes[seat]==-1&&t.votes[other]==0&&clock.end==end);
+        assert(redrawn(h.act)&&!redrawn(t.heroes[other].act)&&h.rng==rng&&handNumber(h.act)==token+1);
+        assert(h.choice[slot]==card&&!h.stack(card));
+        assert(!clock.submit(t,seat,token,slot,true,6)&&!clock.submit(t,seat,token+1,slot+3,true,7));
+        assert(clock.submit(t,seat,token+1,slot,true,8));
+        if(!bonus){
+            assert(!h.stack(card)&&clock.hold(t,15,9)&&clock.end==end);
+            for(int i=0;i<4;++i)if(i!=seat&&i!=other)assert(clock.submit(t,i,token,2,true,10));
+            assert(clock.hold(t,15,11)&&!clock.ready&&!t.automatic&&!clock.end);
+        }
+        assert(h.stack(card)==1&&!h.reward&&!clock.submit(t,seat,token+1,slot,true,12));
+        ++cases;
+    }
+    std::printf("PASS %d redraws through ChoiceClock, preview, ready, discovery, retained card and other vote\n",cases);
+}
+int main(){pins();bonusAndLevel();hammer();collection();schools();for(int n:{2,3,4}){deadline(n);simultaneous(n);}}

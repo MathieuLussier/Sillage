@@ -7,6 +7,7 @@
 #include "GlobalRenderResources.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include <cmath>
 
 namespace sail
 {
@@ -101,7 +102,8 @@ struct Grimoire
         if (u.last!=u.page)
         {
             const bool restore=u.last==Page::Beast && u.page==Page::Log;
-            u.inspectPowers=false;u.powerNumbers=false;u.showArts=false;u.partyGuide=false;u.journalOpen=false;
+            u.inspectPowers=false;u.inspectStats=false;u.statDetails=false;u.powerNumbers=false;u.showArts=false;u.partyGuide=false;u.journalOpen=false;
+            if(u.page==Page::Log){u.guideHero=u.pilot;u.guideRank=1;}
             if(u.page==Page::Guide){u.guideHero=u.back==Page::Pause?r.pilot:u.pilot;u.guideSection=0;}
             u.accessOpen=false;
             if(u.page==Page::Armory)u.newFinds=0;
@@ -121,13 +123,14 @@ struct Grimoire
         age=u.time-u.entered;
         click=u.key==EKeys::LeftMouseButton;
         moved=click || (u.mouse-u.previous).SizeSquared()>.01;
+        if(moved&&!u.key.IsGamepadKey())u.padHints=false;
         u.previous=u.mouse;
         accept=u.key==EKeys::Enter || u.key==EKeys::SpaceBar;
         if(u.page!=Page::Play||!r.act.active||r.dead)u.termsOpen=u.actChart=u.trialPanel=false;
         esc=u.key==EKeys::Escape;
         dx=int(u.key==EKeys::Right)-int(u.key==EKeys::Left);
         dy=int(u.key==EKeys::Down || u.key==EKeys::MouseScrollDown)-int(u.key==EKeys::Up || u.key==EKeys::MouseScrollUp);
-        if(u.page==Page::Options||u.page==Page::Keys||u.page==Page::Pilots||u.page==Page::Browser||u.page==Page::Lobby||u.page==Page::Company){
+        if(u.page==Page::Tree||u.page==Page::Log||u.page==Page::Inventory||u.page==Page::Beast||u.page==Page::Pause||u.page==Page::Guide||u.page==Page::Options||u.page==Page::Keys||u.page==Page::Pilots||u.page==Page::Browser||u.page==Page::Lobby||u.page==Page::Company){
             dx+=int(u.key==EKeys::Gamepad_DPad_Right)-int(u.key==EKeys::Gamepad_DPad_Left);
             dy+=int(u.key==EKeys::Gamepad_DPad_Down)-int(u.key==EKeys::Gamepad_DPad_Up);
             accept|=u.key==EKeys::Gamepad_FaceButton_Bottom;
@@ -368,7 +371,7 @@ struct Grimoire
     }
     void emblem(float x,float y,float radius,int id,Color co)
     {
-        // The outer setting is specific to the spell, the central sign to its family.
+        // Achievement and bestiary badges. The workshop also extracts the historical family badges.
         float drift=u.time*.14f;
         ring(x,y,radius,opacity(co,.61f),60);
         ring(x,y,radius*.89f,opacity(co,.37f),60);
@@ -464,25 +467,96 @@ struct Grimoire
         label(str.ToUpper(),x,y,size,co,align,fit,true);
     }
     #include "Lexicon.inl"
-    int paragraph(const FString& str,float x,float y,float size,float fit,Color co,float align=0,bool rich=false)
+    #include "ChoiceIcons.inl"
+    // Keep the original tokens for glossary hit testing. Only line breaks
+    // change, so a number and its unit stay together in either language.
+    using TextRows=TArray<FString,TInlineAllocator<6>>;
+    static bool joinedWords(const TArray<FString>& words,const WordRunes& codes,int index){
+        const FString& left=words[index];
+        const FString& right=words[index+1];
+        if(left.IsEmpty()||right.IsEmpty())return false;
+        // One highlighted name (including all the words of a Power).
+        if(codes.Num()&&codes[index]&&codes[index]==codes[index+1])return true;
+        const TCHAR last=left[left.Len()-1];
+        if(last==TCHAR('%')&&right==TEXT("de")&&index+2<words.Num()&&words[index+2].StartsWith(TEXT("PV")))return true;
+        if(left==TEXT("de")&&(right.StartsWith(TEXT("PV"))||(codes.Num()&&codes[index+1]==Guard)))return true;
+        if(last==TCHAR('%'))return right.StartsWith(TEXT("HP"));
+        // Include the counted noun as well as time, range and health.
+        return FChar::IsDigit(last)&&(right[0]==TCHAR('%')||FChar::IsAlpha(right[0]));
+    }
+    // A lone word or a measurement at the very bottom is hard to scan.
+    // Break after a sentence when possible, without adding a line or
+    // reducing the type size. Only the final two rows can change.
+    void balanceTail(const TArray<FString>& words,const WordRunes& codes,TextRows& rows,int start,float size,float fit){
+        if(rows.Num()<2)return;
+        FString& prev=rows.Last(1);
+        FString& last=rows.Last();
+        if(last.Len()*3>=prev.Len()&&last.Contains(TEXT(" ")))return;
+        int cut=prev.Len(),pos=cut;
+        for(int j=start-1;j>0;--j){
+            pos-=words[j].Len();
+            if(pos<2||pos*2<prev.Len())break;
+            const int gap=pos--;
+            if(joinedWords(words,codes,j-1))continue;
+            cut=gap;
+            const int count=last.Len()+prev.Len()-cut;
+            if(prev[cut-2]==TCHAR('.')||count*5>=prev.Len()*2)break;
+        }
+        if(cut==prev.Len())return;
+        FString next=prev.Mid(cut)+TEXT(" ")+last;
+        if(width(next,size)>fit)return;
+        prev.LeftInline(cut-1,EAllowShrinking::No);
+        last=MoveTemp(next);
+    }
+    void wrapLines(const TArray<FString>& words,const WordRunes& codes,TextRows& rows,float size,float fit){
+        rows.Reset();
+        int start=0;
+        FString row;
+        for(int i=0;i<words.Num();++i){
+            const int first=i;
+            FString part=words[i];
+            while(i+1<words.Num()&&joinedWords(words,codes,i)){
+                part+=TEXT(" ");part+=words[++i];
+            }
+            if(row.IsEmpty()){row=MoveTemp(part);continue;}
+            FString next=row+TEXT(" ")+part;
+            if(width(next,size)>fit){
+                rows.Add(MoveTemp(row));
+                start=first;
+                row=MoveTemp(part);
+            }else row=MoveTemp(next);
+        }
+        rows.Add(MoveTemp(row));
+        balanceTail(words,codes,rows,start,size,fit);
+    }
+    float fitRows(const TArray<FString>& words,const WordRunes& codes,TextRows& rows,float size,float fit,float room,int maximum){
+        // Use the final lines for drawing too. A second scale pass could
+        // otherwise wrap at different points and overlap the next control.
+        size=FMath::RoundToFloat(size*u.access.textScale());
+        for(;;size-=1){
+            wrapLines(words,codes,rows,size,fit);
+            if(size<=14||(rows.Num()<=maximum&&((rows.Num()-1)*1.22f+.64f)*size<=room))return size;
+        }
+    }
+    int drawRows(const WordRunes& codes,const TextRows& rows,float x,float y,float size,float fit,Color co,float align,bool rich,bool fitted){
+        int cursor=0;
+        for(const FString& row:rows){
+            if(rich)illuminated(row,x,y,size,fit,co,align,codes,cursor);
+            else label(row,x,y,size,co,align,fit,false,!fitted);
+            y+=size*1.22f;
+        }
+        return rows.Num();
+    }
+    int paragraph(const FString& str,float x,float y,float size,float fit,Color co,float align=0,bool rich=false,bool fitted=false,int hero=-1)
     {
         TArray<FString> words;
         str.ParseIntoArrayWS(words);
-        int rows=1;
-        FString row;
-        for (const FString& word:words)
-        {
-            FString next=row.IsEmpty()?word:row+TEXT(" ")+word;
-            if (!row.IsEmpty() && width(next,size)>fit)
-            {
-                if(rich)illuminated(row,x,y,size,fit,co,align);else label(row,x,y,size,co,align,fit);
-                row=word;
-                ++rows;y+=size*1.22f;
-            }
-            else row=next;
-        }
-        if(rich)illuminated(row,x,y,size,fit,co,align);else label(row,x,y,size,co,align,fit);
-        return rows;
+        if(rich&&!fitted)size*=u.access.textScale();
+        TextRows rows;
+        WordRunes codes;
+        if(rich)identify(words,codes,hero);
+        wrapLines(words,codes,rows,size,fit);
+        return drawRows(codes,rows,x,y,size,fit,co,align,rich,fitted);
     }
     void set(Page page)
     {
@@ -676,12 +750,18 @@ struct Grimoire
         diamond(240,215,4,amber);
         diamond(1510,215,5,amber);ring(1491,215,6,brass,4);diamond(1476,215,3,brass);
     }
+    FString shortcut(const TCHAR* keyboard,const TCHAR* controller,const FString& caption)const
+    {
+        return FString(u.padHints?controller:keyboard)+TEXT("   ")+caption;
+    }
     bool back()
     {
         bool hot=over(68,806,236,62);
         Color c=hot ? amber : fog;
         arrow(95,838,-1,c);
-        label(SKY_TEXT("Échap    Retour"),122,838,24,c);
+        const bool padBack=u.padHints&&(u.page==Page::Tree||u.page==Page::Log||u.page==Page::Inventory||
+            u.page==Page::Sheet||u.page==Page::Beast||u.inspectPowers);
+        label(padBack?lang(TEXT("B    Back"),TEXT("B    Retour")):SKY_TEXT("Échap    Retour"),122,838,24,c);
         return esc || (click && hot);
     }
     #include "BannerUI.inl"
@@ -927,12 +1007,21 @@ struct Grimoire
         tablet(x-12,y-10,410,91,opacity(ink,.76f),opacity(amber,.67f));
         float low=r.hp<r.maxHp*.33f ? (u.access.reducedFlash?.65f:.5f+.5f*FMath::Sin(u.time*7)) : 0.f;
         Color hp=Color::LerpUsingHSV(hex(0xDC5248),ember,low);
-        ring(x+34,y+35,32,brass,8,PI/8,1.5f);
-        ring(x+34,y+35,28,opacity(brass,.57f),8,PI/8);
-        weapon(x+34,y+35,21,r.pilot,amber);
+        menuFace(r.pilot,x+3,y+4,62);
         gauge(x+84,y+12,286,14,r.hp,r.maxHp,hp);
         box(x+84,y+12,286*FMath::Clamp(r.hp/r.maxHp,0.f,1.f),4,opacity(gilding,.26f));
         for (int j=1;j<4;++j) box(x+84+j*71.5f,y+12,1.5f,14,opacity(ink,.57f));
+        // A notch stays on the precise threshold, even on a visually
+        // rounded HP number. Fill the guard only when a hit can pay.
+        if(r.pilot==5&&r.art(0)&&r.pending!=9){
+            const bool ready=r.hp>0&&r.hp<r.maxHp*.5f&&r.line.guard<=0&&r.shield<r.shieldCap();
+            const float threshold=x+227;
+            box(threshold-2,y+11,4,16,ink);
+            box(threshold-1,y+12,2,14,pearl);
+            diamond(threshold,y+27,6,ink);
+            diamond(threshold,y+27,4.5f,ready?jade:pearl);
+            if(!ready)diamond(threshold,y+27,2.8f,ink);
+        }
         diamond(x+81,y+19,4.5f,amber); diamond(x+373,y+19,4.5f,amber);
         gauge(x+84,y+32,286,4,r.xp,r.need,jade);
         if (r.shield>.1f) gauge(x+84,y+5,286,4,r.shield,r.shieldCap(),pearl);
@@ -940,6 +1029,19 @@ struct Grimoire
         FString hpStr=num(FMath::CeilToInt(r.hp))+TEXT(" / ")+num(FMath::CeilToInt(r.maxHp))+SKY_TEXT(" PV");
         if (r.shield>.1f) hpStr+=lang(TEXT("   Shield "),TEXT("   Bouclier "))+num(FMath::CeilToInt(r.shield));
         label(hpStr,x+370,y+54,22,low>0?ember:pearl,1,214);
+        if(!r.pilot){
+            for(int j=0;j<3;++j){
+                const float px=x+18+16*j;
+                const bool next=r.signature.strikes==j;
+                diamond(px,y+72,next?6.f:4.f,next?(j==2?gilding:pearl):steel);
+                if(!next)diamond(px,y+72,2,ink);
+            }
+        }
+        if(r.pilot==1&&r.signature.strikes==1){
+            diamond(x+34,y+70,7,gilding);
+            diamond(x+34,y+70,4,ink);
+            box(x+31,y+69,6,2,pearl);
+        }
         if(!r.pilot&&r.art(3)&&r.line.ember>0){
             ring(x+34,y+35,36,jade,8,PI/8,2.5f);
             star(x+62,y+10,9,gilding);
@@ -948,10 +1050,22 @@ struct Grimoire
             // The second pip opens the retreat burst. Keep the last second
             // legible without adding another card over the battlefield.
             for(int j=0;j<3;++j)diamond(x+18+16*j,y+72,5,j>=r.line.streak?steel:r.line.streak<2?amber:jade);
-            if(r.line.streak>=2)gauge(x+9,y+79,50,3,r.line.ember,2,amber);
+            if(r.line.ember>0)gauge(x+9,y+78,50,3,r.line.ember,2,r.line.streak>=2?jade:amber);
         }
-        if(flight::wideFen(r.act)&&r.pilot==3&&r.art(2)&&r.line.ember>0&&!r.signature.lock)
-            gauge(x+9,y+71,50,4,r.line.ember,4,jade);
+        if(flight::wideFen(r.act)&&r.pilot==3){
+            // The two hits can be delivered together. Let a completed pair
+            // read as a joined shape even when no half-pair was ever drawn.
+            const bool together=u.time>=u.orbPairAt&&u.time-u.orbPairAt<.24f;
+            const auto tone=hex(0xd5a6ff);
+            if(together)box(x+24,y+71,20,2,tone);
+            for(int j=0;j<2;++j){
+                const float px=x+24+j*20;
+                const bool lit=together||(!j&&r.line.guard>0);
+                ring(px,y+72,5,lit?tone:steel,10,0,1.5f);
+                if(lit)diamond(px,y+72,3.5f,pearl);
+            }
+            if(r.art(2)&&r.line.ember>0&&!r.signature.lock)gauge(x+9,y+78,50,3,r.line.ember,4,jade);
+        }
         if((r.pilot==8&&(r.art(0)||r.art(1)))||(flight::wideFen(r.act)&&r.pilot==6&&(r.art(0)||r.art(3)))){
             for(int j=0;j<4;++j){
                 const float life=r.line.nodes[j].life;
@@ -1078,6 +1192,7 @@ struct Grimoire
         }
         for (int i=0;i<r.nZones;++i) if (r.zones[i].kind==flight::Shrine) bearing(r.zones[i].a,amber);
 
+        float pouchLeft=554;
         // Keep key hints in the same place as the timer. Only a ready ability has a full rim.
         {
         const float hZoom=u.access.hudScale();
@@ -1117,14 +1232,19 @@ struct Grimoire
         dial(1,charged?0:remaining,flight::powerDelay(r),bind(Power),r.power.ticks!=0);
         dial(2,r.skill.cooldown,flight::techniqueDelay(r),shiftKey(),r.skill.active>0);
         if(silent)label(SKY_TEXT("Dégâts du pouvoir ×2"),x+150,b-101,20,gilding,.5f,222);
-        if(r.pilot==8)ossuaryPanel(x-87,b+35);
+        if(r.pilot==8){
+            const float edge=ossuaryPanel(x+319,b+35);
+            // The satchel is unscaled. Reserve space using the same pivot
+            // as the dials and keep the panel clear even at 110% HUD.
+            pouchLeft=FMath::Max(pouchLeft,x+(edge-x)*hZoom+12);
+        }
         skillHints(x,b);
         }
         tablet(t-298,b-52,312,62,opacity(ink,.74f),opacity(amber,.64f));
         label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-274,b-21,23,pearl,0,137);
         shardIcon(t-138,b-22,14);
         label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,110);
-        if(r.act.active&&u.page==Page::Play)actPouch(b);
+        if(r.act.active&&u.page==Page::Play)actPouch(b,pouchLeft);
         if (r.pending>0&&!(r.act.active&&r.reward))
         {
             fade(t-280,b-100,293,43,opacity(ink,.09f),opacity(ink,.78f));
@@ -1157,7 +1277,7 @@ struct Grimoire
             lang(TEXT("M    Field map    /    Hover a symbol to inspect it"),TEXT("M    Carte    /    Survolez un symbole pour l’examiner")),
             lang(TEXT("Your shards fly to you within 3.2 m. Keep moving!"),
                  TEXT("À 3,2 m, vos éclats viennent à vous sans vous arrêter.")),
-            SKY_TEXT("Échap    Pause, sorts et art du combat")};
+            SKY_TEXT("Échap    Pause, cartes et guide de combat")};
         const int tip=s.hints?int((u.time-u.entered)/6)%(u.lobby.playing?5:6):0;
         label(hints[tip],x+346,y+121,21,fog,.5f,651);
     }
@@ -1200,7 +1320,7 @@ struct Grimoire
         else
         {
             label(rare?SKY_TEXT("BUTIN RARE"):SKY_TEXT("NIVEAU  ")+num(r.level),800,48,Type::bodyText,accent,.5f);
-            title(SKY_TEXT("Choisissez un sort"),800,108,Type::page,pearl,.5f,1200);
+            title(SKY_TEXT("Choisissez une carte"),800,108,Type::page,pearl,.5f,1200);
         }
         if (dx || dy) focus((u.focus+count+dx+dy)%count);
         const int hotkey=digit(u.key);
@@ -1244,15 +1364,15 @@ struct Grimoire
                 const auto artTone=flight::rareCard(id)?gilding:jade;
                 ring(x+211,y+100,48,artTone,a%2?6:4,u.time*.12f,2);
                 ring(x+211,y+100,43,opacity(artTone,.43f),16,-u.time*.18f,1);
-                weapon(x+211,y+100,33,r.pilot,artTone);
+                choiceIcon(offeredMark(id),r.pilot,x+211,y+100,31,artTone);
                 for(int m=0;m<=a;++m)diamond(x+211+13*(m-.5f*a),y+154,4,artTone);
             }
             else if(evolve||calling){
                 const Color pathTint=i==0?jade:i==1?gilding:ember;
                 ring(x+211,y+100,57,pathTint,i==0?4:i==1?6:32,0,2);
-                weapon(x+211,y+100,39,r.pilot,pathTint);
+                choiceIcon(offeredMark(id),r.pilot,x+211,y+100,36,pathTint);
                 for(int j=0;j<=i;++j)diamond(x+211+(j-i*.5f)*17,y+168,5,pathTint);
-            }else emblem(x+211,y+100,guided?47:59,peak?100+id:id,tint);
+            }else choiceSeal(x+211,y+100,guided?47:59,offeredMark(id),r.pilot,tint);
             label(num(i+1),x+47,topY+48,23,tint,.5f);
             const TCHAR* group=calling?SKY_TEXT("Voie"):evolve?SKY_TEXT("Évolution"):loot?(i==0?SKY_TEXT("Arme"):i==1?SKY_TEXT("Armure"):SKY_TEXT("Repos")):peak ? SKY_TEXT("Serment") : id<15 ? SKY_TEXT("Arme") : id<25 ? SKY_TEXT("Esquive")
                                 : id<35 ? SKY_TEXT("Pouvoir") : id<45 ? SKY_TEXT("Réaction") : id<55 ? SKY_TEXT("Survie") : SKY_TEXT("Rare");
@@ -1345,7 +1465,7 @@ struct Grimoire
             nav(7);
             u.back=Page::Pause;
             if (button(0,SKY_TEXT("Reprendre"),93,352,462) || esc) set(r.reward&&!r.act.active?Page::Draft:Page::Play);
-            if (button(1,SKY_TEXT("Mes sorts"),93,420,462)) set(Page::Inventory);
+            if (button(1,SKY_TEXT("Mes cartes"),93,420,462)) set(Page::Inventory);
             if (button(2,TEXT("G    ")+FString(SKY_TEXT("Art du combat")),93,488,462)||u.key==EKeys::G) set(Page::Guide);
             if (button(3,SKY_TEXT("Réglages"),93,556,462)) set(Page::Options);
             if (button(4,SKY_TEXT("Sauvegarder et revenir au menu"),93,624,462)) request(Action::Suspend);
@@ -1524,18 +1644,9 @@ struct Grimoire
         const auto& item=flight::Meta[id];
         int cost=flight::cost(id);
         bool owned=p.meta[id]!=0, canBuy=!owned && p.coins>=cost;
-        emblem(1288,351,81,100+id,owned?jade:amber);
+        choiceSeal(1288,351,81,MasteryMarks[id],u.pilot,owned?jade:amber);
         title(fr(item.name),1288,491,39,pearl,.5f,451);
-        const FString effect=id==4?lang(TEXT("+1 base damage per shot and +2 on melee swings."),TEXT("+1 dégât de base par tir et +2 par frappe au corps à corps.")):
-            id==7?lang(TEXT("Your first level needs 17% less XP."),TEXT("Le premier niveau demande 17 % d’expérience en moins.")):
-            id==8?lang(TEXT("Gain 1 s of protection when a beacon or crypt encounter starts nearby."),TEXT("Gagnez 1 s de protection au début d’un combat de relais ou de crypte à proximité.")):
-            id==9?lang(TEXT("Gain 3 s of rapid fire when a beacon or crypt encounter starts nearby."),TEXT("Gagnez 3 s de tir rapide au début d’un combat de relais ou de crypte à proximité.")):
-            id==10?lang(TEXT("Restore 5 more HP when a beacon lights."),TEXT("Chaque relais allumé rend 5 PV supplémentaires.")):
-            id==13?lang(TEXT("A shrine at every beacon and in the crypt."),TEXT("Un autel à chaque relais et dans la crypte.")):
-            id==14?lang(TEXT("Each elite grants 3 extra XP to the party."),TEXT("Chaque élite rapporte 3 XP de plus au groupe.")):
-            id==19?lang(TEXT("Your first level uses the enhanced skill draw."),TEXT("Le premier niveau utilise le tirage amélioré.")):
-            fr(item.desc);
-        paragraph(effect,1288,548,23,424,fog,.5f);
+        cardParagraph(fr(item.desc),1288,544,23,424,94,fog,.5f,false);
         const bool shared=id==6||id==7||id==13||id==14;
         label(shared?SKY_TEXT("Coop   •   Groupe, sans cumul"):
             SKY_TEXT("Coop   •   Votre héros uniquement"),1288,656,21,jade,.5f,421);
@@ -1571,14 +1682,20 @@ struct Grimoire
         brief(842,449,654,SKY_TEXT("Succès"),num(goals)+TEXT(" / ")+num(FMath::CountBits(actGoals)),jade);
         brief(842,512,654,SKY_TEXT("Régions"),num(regions)+TEXT(" / 1"));
         brief(842,575,654,SKY_TEXT("Créatures"),num(foes)+TEXT(" / 25"));
-        brief(842,638,654,SKY_TEXT("Sorts"),num(found)+TEXT(" / 60"));
+        brief(842,638,654,SKY_TEXT("Cartes communes"),num(found)+TEXT(" / 60"));
         brief(842,701,654,SKY_TEXT("Secrets"),num(secrets));
     }
+    FString goalText(int id)const{
+        if(id==5)return lang(TEXT("Light the first beacon."),TEXT("Allumez le premier relais."));
+        return fr(flight::Goals[id].desc);
+    }
+    #include "CollectionUI.inl"
     void journal()
     {
         bool inventory=u.page==Page::Inventory;
         backdrop();
-        top(inventory ? SKY_TEXT("Mes sorts") : SKY_TEXT("Chroniques"), !inventory);
+        top(inventory ? SKY_TEXT("Mes cartes") : SKY_TEXT("Chroniques"), !inventory);
+        if(inventory)menuFace(r.pilot,614,110,78);
         if (inventory && r.pending>0)
         {
             label(SKY_TEXT("SERMENT ACTIF"),763,97,21,amber);
@@ -1587,9 +1704,9 @@ struct Grimoire
         }
         if (!inventory)
         {
-            const TCHAR* tabs[]={SKY_TEXT("Records"),SKY_TEXT("Succès"),SKY_TEXT("Créatures"),SKY_TEXT("Sorts")};
+            const TCHAR* tabs[]={SKY_TEXT("Records"),SKY_TEXT("Succès"),SKY_TEXT("Créatures"),SKY_TEXT("Cartes communes")};
             int section=u.section;
-            if (u.key==EKeys::Tab) section=(section+1)%4;
+            if (u.key==EKeys::Tab||u.key==EKeys::Gamepad_FaceButton_Left) section=(section+1)%4;
             for (int i=0;i<4;++i)
             {
                 float x=87+i*358.f;
@@ -1607,17 +1724,22 @@ struct Grimoire
         }
         if (!inventory && u.section==0)
         {
-            label(SKY_TEXT("Tab    Changer d’onglet"),1508,838,23,fog,1);
+            label(u.padHints?lang(TEXT("X    Switch tabs"),TEXT("X    Changer d’onglet")):SKY_TEXT("Tab    Changer d’onglet"),1508,838,23,fog,1);
             records();
             return;
         }
+        const FString navigation=u.padHints?
+            (inventory?lang(TEXT("D-pad    Browse"),TEXT("Croix    Parcourir")):
+             lang(TEXT("D-pad    Browse     •     X    Switch tabs"),TEXT("Croix    Parcourir     •     X    Changer d’onglet"))):
+            (inventory?SKY_TEXT("Flèches    Parcourir"):SKY_TEXT("Flèches    Parcourir         /         Tab    Changer d’onglet"));
         bool powers=inventory || u.section==3, goals=u.section==1 && !inventory;
+        if(powers&&!inventory)collectionHero();
         int ids[flight::CardCount],count=0;
-        for (int i=0;i<(inventory?flight::CardCount:powers?flight::NPerks:flight::NGoals);++i)
+        for (int i=0;i<(inventory?flight::CardCount:powers?flight::NPerks:goals?flight::NGoals:flight::NTypes);++i)
             if ((!inventory||r.stack(i))&&(!goals||(actGoals&(1u<<i)))) ids[count++]=i;
         if (!count)
         {
-            label(SKY_TEXT("Montez de niveau pour obtenir votre premier sort."),800,482,29,fog,.5f);
+            label(SKY_TEXT("Gagnez un niveau pour choisir votre première carte."),800,482,29,fog,.5f);
             return;
         }
         u.focus=FMath::Clamp(u.focus,0,count-1);
@@ -1665,35 +1787,27 @@ struct Grimoire
         int id=ids[u.focus];
         bool found=known(id);
         Color tint=found?jade:amber;
-        emblem(1293,442,65,powers ? id : 100+id,tint);
-        FString status=goals ? (found?SKY_TEXT("ACCOMPLI"):SKY_TEXT("OBJECTIF")) : (found?SKY_TEXT("DÉCOUVERTE"):SKY_TEXT("À DÉCOUVRIR"));
-        if(inventory)status=rankLine(id,r.stack(id),false);
-        if(inventory&&id==58)status+=TEXT("   /   ")+num(r.rules.spent)+lang(TEXT(" used"),TEXT(" utilisées"));
-        label(status,1293,565,22,tint,.5f,389);
-        if (goals || (powers && found))
-        {
-            const auto& item=goals ? flight::Goals[id] : cardInfo(id);
-            title(fr(item.name),1293,621,32,pearl,.5f,397);
-            const FString details=goals&&id==5?FString(lang(TEXT("Light the first beacon."),TEXT("Allumez le premier relais."))):
-                inventory||id==50?rankEffect(id):fr(item.desc);
-            paragraph(details,1293,680,24,396,fog,.5f,true);
-            if(inventory){
-                const int cell=u.focus%25;
-                const float cx=88+195.f*(cell%5),cy=278+83.f*(cell/5);
-                const auto note=rankLine(id,r.stack(id),r.stack(id)<flight::cardCap(id))+(r.stack(id)==flight::cardCap(id)?lang(TEXT("   •   Max rank"),TEXT("   •   Rang max")):TEXT(""));
-                inspectArea(cx,cy,185,73,fr(item.name),cardTerms(id),note);
-                inspectArea(1060,312,458,483,fr(item.name),cardTerms(id),note);
-            }
+        if(powers&&found){
+            collectionCard(id,inventory);
+            label(navigation,1508,838,22,fog,1,692);
+            return;
         }
-        else if (found)
-        {
-            if(link(1108,724,371,SKY_TEXT("Entrée   Bestiaire")) || accept || (click && over(88+195.f*(id%5),343+83.f*(id/5),185,73))){
+        // Unseen entries retain a neutral seal until the first discovery.
+        if(powers)choiceSeal(1293,442,65,GlyphSeal,u.guideHero,tint);
+        else emblem(1293,442,65,100+id,tint);
+        const auto status=goals?(found?SKY_TEXT("ACCOMPLI"):SKY_TEXT("OBJECTIF")):(found?SKY_TEXT("DÉCOUVERTE"):SKY_TEXT("À DÉCOUVRIR"));
+        label(status,1293,565,22,tint,.5f,389);
+        if(goals){
+            title(fr(flight::Goals[id].name),1293,621,32,pearl,.5f,397);
+            paragraph(goalText(id),1293,680,24,396,fog,.5f,true);
+        }else if(found){
+            if(link(1108,724,371,u.padHints?lang(TEXT("A   Bestiary"),TEXT("A   Bestiaire")):SKY_TEXT("Entrée   Bestiaire")) || accept || (click && over(88+195.f*(id%5),343+83.f*(id/5),185,73))){
                 u.beast=id;set(Page::Beast);
             }
             title(fr(flight::Types[id]),1293,620,37,pearl,.5f,410);
             label(id>=20 ? SKY_TEXT("Gardien majeur") : id>=15 ? SKY_TEXT("Sentinelle") : SKY_TEXT("Adversaire"),1293,682,25,fog,.5f);
         }
-        label(inventory?SKY_TEXT("Flèches    Parcourir"):SKY_TEXT("Flèches    Parcourir         /         Tab    Changer d’onglet"),1508,838,22,fog,1);
+        label(navigation,1508,838,22,fog,1,692);
     }
 
     #include "VaultUI.inl"
@@ -1773,7 +1887,7 @@ struct Grimoire
             else if(u.pickOpen&&r.act.active&&r.reward&&!r.dead&&flight::guardianShot(r)<0&&
                     !u.actChart&&!u.termsOpen&&!u.trialPanel){
                 u.pickHover=true;
-                if(tabFree()&&u.key==EKeys::Tab){u.pickOpen=false;u.sound=1;}
+                if((tabFree()&&u.key==EKeys::Tab)||u.key==EKeys::Gamepad_FaceButton_Top){u.pickOpen=false;u.sound=1;}
                 councilDraft();
             }
             else{

@@ -5,7 +5,8 @@ static void trainingCheck(){
     profile.mastery[1]=80;
     assert(canTrain(profile,1)&&train(profile,1,1)&&!(profile.pilots&2)&&valid(profile));
     assert(!validTraining({1u<<NMeta,0,0})&&!validTraining({0,8,1})&&!validTraining({0,3,1}));
-    assert(!validTraining({0,31,4})&&!validTraining({0,1,5})&&!validTraining({0,64,4}));
+    assert(!validTraining({0,31,4})&&!validTraining({0,1,MaxTraining+1})&&!validTraining({0,64,4}));
+    assert(validTraining({0,1,5})&&validTraining({0,1,MaxTraining}));
     static Team squad;
     for(int k=0;k<NPilots;++k){
         profile.mastery[k]=3000;profile.talents[k]=54; // health, cooldown and their two advanced nodes
@@ -30,7 +31,7 @@ static void trainingCheck(){
         assert(r.nZones==1&&r.zones[0].kind==Shrine); // two beacons, one extra shrine
         squad.world.zones[0].a=squad.world.p;
         squad.tick(15);
-        assert(squad.world.shrines==1&&squad.world.coins==6&&squad.world.xp>0&&squad.world.rules.bank>.80f);
+        assert(squad.world.shrines==1&&squad.world.coins==6&&squad.world.xp==0&&squad.world.rules.bank==0);
         squad.world.xp=squad.world.need;
         squad.tick(15);
         assert(squad.world.reward&&squad.world.level==2);
@@ -62,7 +63,7 @@ static void trainingCheck(){
     world.enemies[0].elite=1;
     squad.attacker[0]=0;
     squad.tick(15);
-    assert(world.xp>0&&world.rules.bank>.95f&&world.eliteKills==1&&world.coins==1);
+    assert(std::abs(world.xp-7*.44f/1.93f)<.001f&&world.rules.bank==0&&world.eliteKills==1&&world.coins==1);
     world.nEnemies=1;world.enemies[0]=Enemy{};world.enemies[0].type=20;
     squad.tick(15);
     assert(!world.reward&&world.queued==1&&world.bosses==1&&world.coins==16);
@@ -72,7 +73,7 @@ static void trainingCheck(){
     assert(squad.scores[0].bosses==1&&squad.scores[1].heals==90&&squad.scores[2].heals==90);
     for(int i=0;i<4;++i){squad.view(i,r);assert(valid(r)&&r.premium);}
     std::cout<<"training elite shared payout, boss heal per owner, shared boss rarity"<<std::endl;
-    std::cout<<"training 9 heroes, 20 forge flags, selection, shared shrine and XP, personal first rarity, rest and reconnect"<<std::endl;
+    std::cout<<"training 9 heroes, 20 forge flags, selection, shared shrine, XP on kills only, personal first rarity, rest and reconnect"<<std::endl;
 }
 #include "VaultTest.inl"
 static void expeditionCheck(){

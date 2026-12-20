@@ -1,4 +1,4 @@
-// One pass at impact, before a combo consumes statuses. Only a primary hit
+// One pass at impact, before weapon effects apply new statuses. Only a primary hit
 // can restore resources. No queued hit or RNG consumption from an affix.
 float runeHit(Run& r,const Enemy& e,bool direct,bool crit,bool reaction,int family){
     if(!r.imprint.schema)return 1;
@@ -16,12 +16,12 @@ float runeHit(Run& r,const Enemy& e,bool direct,bool crit,bool reaction,int fami
         else if(direct&&!reaction&&r.modLock<=0)gain[effect-5]+=value;
     }
     if(gain[0]||gain[1]||gain[2]||gain[3]||gain[4]){
-        r.modLock=1.5f;
-        if(gain[0])protect(r,lower(8.f,gain[0]*.2f));
-        if(gain[1])heal(r,lower(4.f,gain[1]*.1f));
-        decay(r.dashCD,lower(.5f,gain[2]*.01f));
-        decay(r.skill.cooldown,lower(1.f,gain[3]*.02f));
-        decay(r.power.cooldown,lower(1.f,gain[4]*.02f));
+        r.modLock=AffixLock;
+        if(gain[0])protect(r,affixAmount(5,gain[0]));
+        if(gain[1])heal(r,affixAmount(6,gain[1]));
+        decay(r.dashCD,affixAmount(7,gain[2]));
+        decay(r.skill.cooldown,affixAmount(8,gain[3]));
+        decay(r.power.cooldown,affixAmount(9,gain[4]));
     }
-    return 1+.01f*lower(bonus,65);
+    return 1+.01f*lower(bonus,AffixBonusCap);
 }

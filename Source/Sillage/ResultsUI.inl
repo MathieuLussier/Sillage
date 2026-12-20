@@ -66,7 +66,7 @@ void actResults(){
         const bool self=!coop||i==c.seat;
         const int pilot=coop?c.party[i].pilot:r.pilot;
         tablet(88,y,1422,50,self?azure:deep,self?amber:steel);
-        weapon(131,y+25,17,pilot,self?amber:jade);
+        menuFace(pilot,110,y+4,42);
         label(coop?c.party[i].name:fr(flight::Pilots[pilot].name),172,y+25,25,pearl,0,288);
         const auto score=coop?c.scores[i]:flight::Score{r.dealt,r.healing,r.bestHit,r.kills,r.bosses,0};
         const FString values[]={decimal(score.damage,0),num(score.kills),decimal(score.heals,0),
@@ -159,7 +159,7 @@ void results(){
         auto& m=c.party[i];
         int pilot=coop?m.pilot:r.pilot;
         tablet(88,y,1422,66,own?azure:deep,own?amber:brass);
-        weapon(137,y+32,21,pilot,own?amber:jade);
+        menuFace(pilot,109,y+5,56);
         label(coop?m.name:fr(flight::Pilots[pilot].name),185,y+33,27,pearl,0,279);
         auto score=coop?c.scores[i]:flight::Score{r.dealt,r.healing,r.bestHit,r.kills,r.bosses,0};
         FString values[]={decimal(score.damage,0),num(score.kills),decimal(score.heals,0),num(score.bosses),num(score.rescues),decimal(score.best,0)};

@@ -1,7 +1,7 @@
 // One adventure. Solo and co-op use the same act.
 const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
 const TCHAR* actTitle()const{return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));}
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.20.3");}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.21");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }
@@ -173,11 +173,14 @@ void skills(){
     }
     const auto& skill=flight::Skills[u.focus];
     tablet(590,239,920,525,opacity(deep,.93f),brass);
-    ring(1050,342,66,brass);weapon(1050,342,41,u.focus,amber);
+    fitting(1050,342,u.focus);
     title(fr(skill.name),1050,471,53,pearl,.5f,815);
-    label(FString(lang(TEXT("SHIFT     /     Cooldown   "),TEXT("MAJ     /     Recharge   ")))+decimal(skill.cooldown,0)+TEXT(" s"),1050,540,28,jade,.5f);
-    paragraph(fr(skill.details),656,610,29,790,pearl,0,true);
-    if(over(641,316,820,412))inspectArea(641,316,820,412,fr(skill.name),terms(fr(skill.details))|Recovery,decimal(skill.cooldown)+TEXT(" s  •  ")+shiftKey(),&previewRun(u.focus,false));
+    const auto& hero=previewRun(u.focus,false);
+    const auto lesson=explain(hero,flight::powerStats(hero));
+    const auto delay=measure(flight::techniqueDelay(hero))+TEXT(" s");
+    label(shiftKey()+lang(TEXT("     /     Cooldown   "),TEXT("     /     Recharge   "))+delay,1050,540,28,jade,.5f);
+    cardParagraph(lesson.shift.effect,656,610,29,790,124,pearl,0,true);
+    if(over(641,316,820,412))inspectArea(641,316,820,412,fr(skill.name),terms(lesson.shift.effect)|Recovery,delay+TEXT("  •  ")+shiftKey(),&hero);
     inspectButton(824,797,453);
     if(back())set(u.helpReturn);
 }

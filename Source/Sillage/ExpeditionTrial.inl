@@ -326,7 +326,7 @@ void SoloJourneyTrial(){
         ui.mouse=FVector2D(.5*ui.output.X,.5*ui.output.Y)+(mouse-FVector2D(800,450))*scale;
     }
     if(frame==846){
-        Check(ui.focus==0&&ui.previewCard==1&&ui.glossaryMask==13,TEXT("border hover shows all three effects without changing pick"));
+        Check(ui.focus==0&&ui.previewCard==1&&ui.glossaryMask==9,TEXT("Conductor shows Burn and Lightning without Mark or changing the pick"));
         Shot(TEXT("preview-rank"));
     }
     if(frame==855){

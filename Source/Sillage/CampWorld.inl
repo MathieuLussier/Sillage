@@ -63,16 +63,20 @@ void FWindStage::Village(const sail::UI& ui,float dt,float aspect){
     }
     for(int i=0;i<4;++i)if((room?c.mask:1)&(1<<i)){
         const auto& walker=c.walkers[i];
-        sail::Avatar actor;
+        sail::Avatar actor=i==local?sail::Avatar{}:c.party[i].pose;
         actor.p=walker.p;actor.velocity=walker.v;actor.dir=walker.dir;actor.hp=actor.max=100;
         actor.pilot=i==local?(c.resume?c.savedPilot:c.pilot):c.party[i].pilot;
         actor.gear=i==local?(c.resume?c.savedGear:ui.collection.rack.kit(c.pilot)):c.party[i].pose.gear;
-        actor.shots=walker.swings;
         if(i==local&&ui.practice){
             const auto& target=*ui.practice;
-            actor.dir=target.dir;actor.skill=target.skill;actor.casts=target.casts;
-            actor.ticks=target.power.ticks;actor.radius=flight::powerRadius(target);actor.focus=target.power.focus;
-            for(int k=0;k<target.nShots;++k)Show(Bolt,pt(target.shots[k].p,.8f),.16,gold);
+            actor=sail::Avatar::read(target,walker.practice.swings,target.casts);
+            auto inCamp=[&](flight::V point){
+                return flight::V{walker.p.x+(point.x-target.p.x),walker.p.y+(point.y-target.p.y)};
+            };
+            actor.p=walker.p;
+            actor.focus=inCamp(actor.focus);
+            for(auto& pet:actor.skill.minions)if(pet.life>0)pet.p=inCamp(pet.p);
+            for(int k=0;k<target.nShots;++k)Show(Bolt,pt(inCamp(target.shots[k].p),.8f),.16,gold);
         }
         Animate(actor,party[i],dt,quality?.75f:.32f,i!=local);
     }

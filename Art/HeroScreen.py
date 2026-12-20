@@ -1,7 +1,6 @@
-"""Profiles from evaluated armatures and material renders.
-blender -b Art/HeroRigs.blend -t 2 --python-exit-code 1 -P Art/HeroScreen.py -- 8 0
-Append --film for 30 Hz video frames, --paint for Cycles, --checker for UV review.
-"""
+"""Alpha.19 historical studio for the archived collection only.
+For the current source profiles, run Art/HeroPreview.py in a fresh Blender.
+Keep the archived poses, exports and camera scripts in their own checkout."""
 from pathlib import Path
 from mathutils import Vector as V
 import sys

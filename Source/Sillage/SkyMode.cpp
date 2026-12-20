@@ -49,6 +49,10 @@ struct FSky
     bool QA=false, InFlight=false, dash=false, cast=false;
     bool skill=false,actReel=false;
     int frame=0;
+    // The ActTour Oracle rehearsal holds Shift to trigger Shatter.
+    // Release it before measuring effects in later live frames.
+    bool inspectOffers=false;
+    int reserveTick=0;
     float acc=0, hold=0, checkpoint=0;
     // DrawHUD is still using the swap chain when a button is clicked. Resize
     // only from PlayerTick on the following frame, before drawing starts.
@@ -142,6 +146,7 @@ struct FSky
         PendingLoad=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPendingLoad"));
         PendingSave=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPendingSave"));
         Marathon=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyMarathon"));
+        proof.active=QA&&FParse::Param(FCommandLine::Get(),TEXT("InputProof"));
         bool ok=Book.Open(QA);
         ui.builds=Book.Builds;
         FString preset;
@@ -277,9 +282,12 @@ struct FSky
             const int hero=c.resume?c.savedPilot:c.pilot;
             ui.practice=MakeShared<flight::Run>();sparTime=0;
             flight::startTrained(*ui.practice,c.resume?c.savedKit:flight::training(d.Profile,hero),671u,hero);
+            flight::beginAct(*ui.practice);
+            const int seat=ui.page==Page::Lobby?c.seat:0;
+            if(seat>=0&&seat<4)c.walkers[seat].practice={};
             ui.practice->charm=c.resume?c.savedCharm:d.charm;
             ui.practice->gear=c.resume?c.savedGear:d.collection.rack.kit(c.pilot);
-            if(!c.resume)ui.practice->imprint=d.collection.rack.imprint(c.pilot);
+            ui.practice->imprint=c.resume?c.savedImprint:d.collection.rack.imprint(hero);
             return;
         }
         if(a==Action::Train||a==Action::Buy||a==Action::Smith||a==Action::Charm){
@@ -429,6 +437,7 @@ struct FSky
     }
     void Key(FKey key)
     {
+        ui.padHints=key.IsGamepadKey();
         if(ui.page==Page::Play&&!ui.lobby.help&&ui.tips.current>=0){
             bool bound=false;
             for(int i=0;i<sail::BindCount;++i)if(d.Options.key(i)==EKeys::F2)bound=true;
@@ -440,6 +449,11 @@ struct FSky
            (key==EKeys::MouseScrollUp||key==EKeys::MouseScrollDown)){
             ui.magnification=FMath::Clamp(ui.magnification+(key==EKeys::MouseScrollDown?.08f:-.08f),.72f,1.24f);
             return;
+        }
+        if(ui.page==Page::Play&&!ui.lobby.help&&Current().act.active){
+            if(key==EKeys::Gamepad_Special_Left&&!ui.pickOpen)key=EKeys::F1;
+            if(key==EKeys::Gamepad_FaceButton_Right&&(ui.termsOpen||ui.actChart||ui.trialPanel))key=EKeys::Escape;
+            if(key==EKeys::Gamepad_Special_Right&&!ui.pickOpen)key=Net.wire?EKeys::Escape:EKeys::Tab;
         }
         if(ui.page==Page::Play&&key==EKeys::Escape&&(ui.termsOpen||ui.actChart||ui.trialPanel)){
             ui.termsOpen=ui.actChart=ui.trialPanel=false;ui.key=FKey();return;
@@ -522,8 +536,9 @@ struct FSky
             in.cast=cast;in.dash=dash;in.skill=skill;
             cast=dash=skill=false;
             if(QA && !peerTest && !Gallery && !Benchmark && !KeyTest && !PowerTest && !WaveTest && !SilenceTest && !CursorTest && !LegendTest) in=flight::autopilot(r);
+            if(proof.active)ProofControls(in);
             if(QA&&!peerTest&&frame>=573&&FParse::Param(FCommandLine::Get(),TEXT("ActTour"))){
-                in={};in.skill=frame>=575;
+                in={};in.skill=frame>=575&&!inspectOffers;
             }
             if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy"))){
                 in={};in.cast=frame==213;in.skill=frame==231;
@@ -548,6 +563,7 @@ struct FSky
             if(Marathon) r.hp=r.maxHp;
             const bool wasSilent=r.event==flight::SilenceEvent;
             flight::step(r,in);
+            if(proof.active)ProofStep();
             if(r.act.active||!QA||peerTest)Grant(r,0,d.soloGranted);
             if(r.route.ending){
                 flight::recordVictory(d.collection,r);ui.collection=d.collection;
@@ -597,6 +613,7 @@ struct FSky
     #include "Party.inl"
     #include "PartyTest.inl"
     #include "ActTrial.inl"
+    #include "InputProof.inl"
     #include "MotionLab.inl"
     #include "AmberStudy.inl"
     void Tick(float delta)
@@ -642,7 +659,8 @@ struct FSky
         ui.holdAlt=Controller->IsInputKeyDown(EKeys::LeftAlt)||Controller->IsInputKeyDown(EKeys::RightAlt);
         ui.heldMouse=!QA&&Controller->IsInputKeyDown(EKeys::LeftMouseButton);
         if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
-        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))AmberStudy();
+        if(proof.active){if(!ProofFrame())return;}
+        else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))AmberStudy();
         else if(actReel)ActReel();
         else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))ActTour();
         else if(peerTest)PartyTest();

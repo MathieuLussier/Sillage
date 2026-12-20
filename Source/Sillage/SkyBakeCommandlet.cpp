@@ -262,6 +262,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
     if(FParse::Param(FCommandLine::Get(),TEXT("SanctuaryOnly")))return BakeSanctuary()?0:15;
     if(FParse::Param(FCommandLine::Get(),TEXT("AmberOnly")))return BakeAmber()?0:14;
     if(FParse::Param(FCommandLine::Get(),TEXT("MotionCheck")))return CheckMotion()?0:13;
+    if(FParse::Param(FCommandLine::Get(),TEXT("HeroesOnly")))return BakeMotion(true)?0:16;
     if(FParse::Param(FCommandLine::Get(),TEXT("MotionOnly")))return BakeMotion()?0:12;
     if(FParse::Param(FCommandLine::Get(),TEXT("SpellsOnly")))return spellInk()?0:7;
     const bool marshOnly=FParse::Param(FCommandLine::Get(),TEXT("MarshOnly"));
@@ -342,6 +343,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
     const bool accentsOnly=FParse::Param(FCommandLine::Get(),TEXT("AccentsOnly"));
     const bool dynastyOnly=FParse::Param(FCommandLine::Get(),TEXT("DynastyOnly"));
     auto storePart=[&](){
+        if(IsHeroPart(name))return true; // Dedicated sources also feed the five fallback pieces.
         if(accentsOnly&&name!=TEXT("FlightAxe")&&name!=TEXT("FlightQuarrel")&&name!=TEXT("HollowEyes"))return true;
         if(dynastyOnly&&!name.StartsWith(TEXT("Cache"))&&!name.StartsWith(TEXT("Regent")))return true;
         const bool torso=name.StartsWith(TEXT("Reach"))&&name.EndsWith(TEXT("_0"));
@@ -392,7 +394,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
     if(!faces.Num()||!storePart())return 5;
     if(reliefsOnly||fenOnly||campOnly||vaultOnly||watchOnly)return 0;
     if(rigCount!=MarchRig::Count)return 6;
-    return rigOnly||accentsOnly||dynastyOnly||(BakeAmber()&&BakeMotion())?0:12;
+    return rigOnly||accentsOnly||dynastyOnly||(BakeAmber()&&BakeMotion(false,M))?0:12;
 #else
     return 1;
 #endif

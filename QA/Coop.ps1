@@ -1,11 +1,20 @@
-param([string]$Root='Livraison\ActI-Alpha20-3\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[string]$GuestRoot,[switch]$MotionTrace)
+param([string]$Root='Livraison\ActI-Alpha21\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
+      [guid]$CheckpointStudy=[guid]::Empty)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Optional checkout-local test root. Never share Room.txt between simultaneous QA builds.
 $testRoot="$env:LOCALAPPDATA\Sillage"
 $testDirFlag=''
+if($CheckpointStudy -ne [guid]::Empty -and ($Mode -notin 'Story','Restore' -or $env:SILLAGE_QA_LOCAL -ne '1')){
+    throw 'CheckpointStudy nécessite Story ou Restore et SILLAGE_QA_LOCAL=1'
+}
 if($env:SILLAGE_QA_LOCAL -eq '1'){
     $testRoot=Join-Path $PWD 'Local/QAProfile'
+    if($CheckpointStudy -ne [guid]::Empty){
+        $testRoot=Join-Path $testRoot $CheckpointStudy.ToString('N')
+        if($Mode -eq 'Story' -and (Test-Path -LiteralPath $testRoot)){throw 'Dossier de reprise occupé'}
+        if($Mode -eq 'Restore' -and !(Test-Path -LiteralPath "$testRoot/Saved/BancEssai/Peer1/Company.sav")){throw 'Reprise absente'}
+    }
     $testDirFlag=' -UserDir="'+$testRoot+'"'
 }
 $env:SILLAGE_QA_BENCH=Join-Path $testRoot 'Saved/BancEssai'
@@ -17,6 +26,12 @@ $processes=@{}
 $before=@{}
 $pair=[guid]::NewGuid().ToString('N')
 $resolution=if($Mode -in 'Pair','Showcase','Guide','UI','Lobby','Fates','Effects'){'-ResX=1280 -ResY=720'}else{'-ResX=768 -ResY=432'}
+if($WithoutShield -and $Mode -ne 'Effects'){throw 'WithoutShield nécessite -Mode Effects'}
+if($LobbyHeroes -and $Mode -ne 'Lobby'){throw 'LobbyHeroes nécessite -Mode Lobby'}
+if($StampedCheckpoint){
+    if($LegacyCheckpoint -or !$Render -or $CheckpointStudy -eq [guid]::Empty){throw 'StampedCheckpoint demande une paire Story / Restore isolée avec rendu'}
+    $resolution='-ResX=1280 -ResY=720'
+}
 if($GuideUHD){
     if($Mode -ne 'Guide'){throw 'GuideUHD nécessite -Mode Guide'}
     $resolution='-ResX=3840 -ResY=2160'
@@ -40,16 +55,17 @@ function Start-PartyPeer([int]$Id){
     if($Mode -eq 'FenTrial'){$flags+=' -FenTrial'}
     if($Mode -eq 'Guardian'){$flags+=' -MarchGuardian'}
     if($Mode -eq 'Fates'){$flags+=' -FateTrial'}
-    if($Mode -eq 'Effects'){$flags+=' -EffectsTrial'}
+    if($Mode -eq 'Effects'){$flags+=' -EffectsTrial';if($WithoutShield){$flags+=' -WithoutShield'}}
     if($Mode -eq 'Depths'){$flags+=' -StoryRun -VaultTrial'}
-    if($Mode -eq 'Lobby'){$flags+=' -LobbyPrep'}
+    if($Mode -eq 'Lobby'){$flags+=' -LobbyPrep';if($LobbyHeroes){$flags+=' -LobbyHeroes'}}
     if($Mode -in 'Story','Restore'){$flags+=' -StoryRun'}
     if($Mode -eq 'Restore'){$flags+=' -RestoreRun'}
+    if($StampedCheckpoint){$flags+=' -StampedCheckpoint'}
     if($LegacyCheckpoint -and $Mode -eq 'Restore'){$flags+=' -LegacyCheckpoint'}
     if($MotionTrace -and $Id -le $size){
         $flags+=' -MotionTrace'
         if($Render -or $Mode -eq 'Effects'){$flags+=' -PartyPreview -RenderOffscreen'}else{$flags+=' -nullrhi'}
-    }elseif($Mode -notin 'Guardian','Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag -and $Mode -ne 'FenTrial'))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview -RenderOffscreen'}
+    }elseif(!$StampedCheckpoint -and $Mode -notin 'Guardian','Pair','Showcase','Guide','UI','Lobby','Fates','Effects','Depths','Browser','Graphics','Reload' -and (!$Render -or ($Id -gt 1 -and !$SimLag -and $Mode -ne 'FenTrial'))){$flags+=' -nullrhi'}else{$flags+=' -PartyPreview -RenderOffscreen'}
     if($Mode -in 'Epic','Directory'){$flags+=' -EpicProbe'}
     if($Mode -in '2','3','4'){$flags+=' -MarchPeers'}
     if($Mode -eq 'Pair'){$flags+=" -DirectoryPair=$pair"}
@@ -138,6 +154,43 @@ foreach($id in ($processes.Keys|Sort-Object)){
     "Peer $id"
     $rows
     if($proc.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ')){$failed=$true}
+    if($StampedCheckpoint){
+        if(!($rows -ceq 'PASS Original stamps in first live view')){$failed=$true}
+        if($Mode -eq 'Restore'){
+            foreach($receipt in 'Saved copy received instead of current copy','Resumed dummy uses original inscriptions','Resumed power page uses original inscriptions'){
+                if(!($rows -ceq "PASS $receipt")){$failed=$true}
+            }
+            foreach($name in 'restore-dummy','restore-powers'){
+                $shot=Get-Item -LiteralPath "$bench\Peer$id\$name.png" -ErrorAction SilentlyContinue
+                if(!$shot -or $shot.LastWriteTimeUtc -lt $start -or !$shot.Length){$failed=$true}
+            }
+        }
+    }
+    if($LobbyHeroes){
+        if(@($rows -match '^PASS Both lobby portraits match the replicated pilots').Count -ne 9){
+            $failed=$true
+            "FAIL missing lobby acknowledgements for peer $id"
+        }
+        if(@($rows -match '^PASS Study without spending or changing lobby').Count -ne 6 -or
+           !($rows -match '^PASS Different outcomes in lobby') -or !($rows -match '^PASS Combat identities after launch')){
+            $failed=$true
+            "FAIL missing school or launch acknowledgements for peer $id"
+        }
+        foreach($view in 'lobby-study','lobby-combat'){
+            $capture=Get-Item -LiteralPath "$bench\Peer$id\$view.png" -ErrorAction SilentlyContinue
+            if(!$capture -or $capture.LastWriteTimeUtc -lt $start -or !$capture.Length){
+                $failed=$true
+                "FAIL missing fresh $view for peer $id"
+            }
+        }
+        foreach($hero in 0..8){
+            $portrait=Get-Item -LiteralPath "$bench\Peer$id\lobby-hero-$hero.png" -ErrorAction SilentlyContinue
+            if(!$portrait -or $portrait.LastWriteTimeUtc -lt $start -or !$portrait.Length){
+                $failed=$true
+                "FAIL missing fresh lobby hero $hero for peer $id"
+            }
+        }
+    }
     if($Mode -eq 'FenTrial' -and $Render){
         if(!($rows -match '^PASS Personal shard balance and remaining pile per seat')){
             $failed=$true
@@ -181,6 +234,13 @@ if($failed){throw 'Un test de jeu a échoué'}
 if($MotionTrace){
     & python -B QA/MotionPeers.py $motionFolder --size $size
     if($LASTEXITCODE){throw 'Contrôle des gestes réseau en échec'}
+    if($guestDir -eq $homeDir -and (Test-Path -LiteralPath "$homeDir/Sillage/Content/Paks/Sillage-Windows.pak")){
+        $version=(Get-Item -LiteralPath "$homeDir/Sillage.exe").VersionInfo.ProductVersion
+        if($version){
+            & python -X utf8 -B QA/MotionEvidence.py $homeDir --record $motionFolder --kind coop --version $version
+            if($LASTEXITCODE){throw 'Identité du paquet non vérifiée'}
+        }
+    }
 }
 if($Mode -in 'Profile7','Profile8','Profile9','Profile10','Profile11'){
     & python QA/Profile7.py $Mode
@@ -188,7 +248,9 @@ if($Mode -in 'Profile7','Profile8','Profile9','Profile10','Profile11'){
 }
 if($Mode -eq 'Guide'){
     $width,$height=if($GuideUHD){3840,2160}else{1280,720}
-    $shots=@('talentsHome','talentsHomeFR','guideHome','guideHomeFR','guidePaused','talentsLocked')+@(0..15|ForEach-Object {'topic{0:D2}' -f $_})
+    if(@($rows -match '^PASS hero controls and techniques fit').Count -ne 18 -or
+       @($rows -match '^PASS bilingual combat guide fits').Count -ne 18){throw 'Visite du guide incomplète'}
+    $shots=@('talentsHome','talentsHomeFR','guideHome','guideHomeFR','guidePaused','talentsLocked')+@(0..17|ForEach-Object {'topic{0:D2}' -f $_})
     foreach($name in $shots){
         $file=Get-Item -LiteralPath "$bench\Peer94\$name.png"
         if($file.LastWriteTimeUtc -lt $start){throw "Capture périmée $name"}

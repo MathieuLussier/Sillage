@@ -1,29 +1,30 @@
 void technique(Run& r,const Input& input){
     auto& s=r.skill;
-    decay(s.cooldown);decay(s.active);
+    tickEffect(s.cooldown);tickEffect(s.active);
     if(input.skill&&s.cooldown==0){
         const auto& skill=Skills[r.pilot];
         s.cooldown=techniqueDelay(r);s.active=skill.duration;++s.uses;
         // A Shift has a single footprint. A non-radial technique only gets a cast flash.
-        const float reach=shiftRadius(r);
+        const auto stats=techniqueStats(r);
+        const float reach=stats.radius;
         if(r.pilot!=8)emit(r,PowerWave,r.p,reach,r.p,{0,-1});
         if(legendary(r.gear,5))heal(r,6);
         starfall(r,1,r.p);
         shiftArts(r,input);
         // Resolve the new path before the base Shift heals, freezes or spends servants.
         if(r.spec==4)switch(r.pilot){
-        case 0:blaze(r,r.p,5,4);heal(r,6);break;
+        case 0:pulse(r,r.p,5,45,false,true);heal(r,6);break;
         case 1:lightning(r,r.p,5,48);break;
         case 2:rime(r,r.p,7);break;
-        case 3:markRing(r,r.p,6,4,true,true);break;
+        case 3:markRing(r,r.p,6,0,true,true);break;
         case 4:r.dashCD=0;decay(r.power.cooldown,3);break;
-        case 5:markRing(r,r.p,7,3,true,true);if(r.hp<.5f*r.maxHp)protect(r,16);break;
+        case 5:markRing(r,r.p,7,0,true,true);if(r.hp<.5f*r.maxHp)protect(r,16);break;
         case 6:rime(r,r.p,5);break;
         case 7:r.invuln=higher(.8f,r.invuln);r.dashCD=0;break;
         }
         if(r.spec==3)switch(r.pilot){
         case 0:wardCircle(r,12,0);r.dashCD=0;break;
-        case 1:markRing(r,r.p,8,4,true,true);r.dashCD=0;protect(r,9);break;
+        case 1:r.dashCD=0;protect(r,9);break;
         case 2:spread(r,r.p,8,36,34);r.dashCD=0;break;
         case 3:decay(r.power.cooldown,3);protect(r,12);break;
         case 4:blaze(r,r.p,6,4);wardCircle(r,10,0);break;
@@ -36,85 +37,88 @@ void technique(Run& r,const Input& input){
         }
         case 7:markRing(r,r.p,6,3,false,true);break;
         }
-        int drains=0,warded=0;
+        int drains=0,warded=0,chilled=0;
         switch(r.pilot){
         case 0:
             if(r.talent(7))wardCircle(r,10,0);
-            protect(r,r.spec==1?32.f:18.f);
+            protect(r,stats.shield);
             if(r.spec==2)lightning(r,r.p,5,55);
             break;
         case 1:
         case 6:
         case 7:{
+            AreaFusion area{r.p};
             if(r.pilot==1&&r.spec==1)protect(r,18);
             if(r.pilot==7&&r.talent(10)){r.dashCD=0;r.frenzy=higher(r.frenzy,1.5f);}
             for(int i=0;i<r.nEnemies;++i){
                 auto& e=r.enemies[i];
-                if(e.hp<=0||!touchesDisc(r.p,reach,e.p,e.r))continue;
+                if(!targetable(r,e)||!touchesDisc(r.p,reach,e.p,e.r))continue;
                 if(r.pilot==1){
                     if(r.talent(7)&&warded++<4)protect(r,3);
-                    hit(r,e,r.spec==2?160.f:60.f);e.mark=higher(e.mark,3.f);
-                    if(r.spec==1)e.chill=3;
-                    if(e.type<15)e.vel=normal(r.p-e.p)*32;
+                    hit(r,e,stats.damage);
+                    if(r.spec==1)e.chill=higher(e.chill,3.f);
+                    if(e.type<15){e.warn=e.rush=0;e.vel=normal(r.p-e.p)*32;}
                 }else if(r.pilot==6){
                     const float before=e.hp;
+                    // Avalanche and Crystal bursts have already primed the area.
+                    // Read the very same targets and instant as Shatter itself.
                     const bool frozen=e.chill>0;
-                    hit(r,e,frozen?(r.spec==2?290.f:135.f):45.f,false,false,false,FrostHit);
+                    if(frozen)++chilled;
+                    hit(r,e,frozen?stats.conditional:stats.damage,false,false,false,FrostHit);
                     if(e.hp<before){
                         if(frozen&&drains++<3){
-                            protect(r,r.talent(4)?6.f:4.f);
+                            protect(r,stats.shield);
                             if(r.talent(7))decay(r.dashCD,.4f);
                         }
-                        if(frozen&&r.talent(8))e.mark=higher(e.mark,3.f);
+                        if(frozen&&r.talent(8))e.chill=higher(e.chill,5.f);
                         emit(r,FrostBreak,e.p,frozen?1.f:.5f,normal(e.p-r.p),{0,-1});
                     }
                     if(r.spec==1)e.chill=higher(e.chill,4.f);
                 }else{
                     if(r.spec==1&&e.mark>0&&e.hp>0&&drains++<5)heal(r,4);
-                    if(e.mark>0&&warded++<4)protect(r,float(reaperGuard(r)));
-                    hit(r,e,e.mark>0?(r.spec==2?320.f:198.f):66.f);
+                    if(e.mark>0&&warded++<4)protect(r,stats.shield);
+                    hit(r,e,e.mark>0?stats.conditional:stats.damage);
                     if(r.talent(11)&&e.mark>0)e.mark=higher(e.mark,5.f);
                 }
-                fuse(r,e);
+                area.consider(r,e);
             }
+            if(r.pilot==6&&r.art(2)&&chilled)protect(r,float(lower(6,chilled)*r.art(2)));
+            area.resolve(r);
             break;
         }
         case 2:{
             V d=input.hasTarget?normal(input.target-r.p,r.dir):r.dir;
-            if(r.spec==2)spread(r,r.p,18,39,32);
-            else if(r.spec==1){for(int j=-2;j<=2;++j)shoot(r,r.p,rot(d,j*.065f)*42,96,1.1f);}
-            else for(int j=-4;j<=4;++j)shoot(r,r.p,rot(d,j*.145f)*39,32,1.1f);
+            if(r.spec==2)spread(r,r.p,stats.count,39,stats.damage);
+            else for(int j=-stats.count/2;j<=stats.count/2;++j){
+                const float spacing=r.spec==1?.065f:.145f,speed=r.spec==1?42.f:39.f;
+                shoot(r,r.p,rot(d,j*spacing)*speed,stats.damage,1.1f,-1,Secondary);
+            }
             break;
         }
         case 3:
-            lightning(r,r.p,(r.spec==1?12:7)+(r.talent(8)?3:0),r.spec==1?72.f:52.f);
+            lightning(r,r.p,stats.count,stats.damage);
             if(r.spec==2){r.dashCD=0;pulse(r,r.p,8,48,true);}
             break;
         case 4:{
-            const float range=reach,cure=r.spec==1?32.f:20.f;
+            const float range=reach,cure=stats.heal;
             if(r.spec==2)pulse(r,r.p,reach,140);
             for(int i=0;i<(group?4:1);++i){
                 if(group&&!(group->connected&(1<<i)))continue;
                 Run& h=group&&i!=group->current?group->heroes[i]:r;
                 if(h.dead||len2(h.p-r.p)>sq(range))continue;
                 if(r.talent(7))protect(h,9);
-                // The blessing follows all skeletons, including gear echoes.
+                // Bless only an army that is already present.
                 for(const auto& pet:h.skill.minions)if(pet.life>0){h.blessed=8;combo(r,4,h.p);break;}
-                if(&h==&r)heal(r,cure);
-                else{
-                    float delta=lower(cure,h.maxHp-h.hp);
-                    h.hp+=delta;group->scores[group->current].heals+=delta;
-                    emit(r,Heal,h.p,delta,{},{},i);
-                }
+                heal(h,cure);
             }
             break;
         }
         case 5:
             if(r.talent(7)&&r.hp<r.maxHp*.6f)protect(r,12);
             if(r.talent(10)){heal(r,8);r.dashCD=0;}
-            if(r.talent(11))markRing(r,r.p,6,3);
+            if(r.talent(11))pulse(r,r.p,6,44,false,true);
             r.frenzy=higher(4.f,r.frenzy);
-            if(r.spec==2)pulse(r,r.p,8,180,true,true);
+            if(r.spec==2)pulse(r,r.p,8,180,false,true);
             break;
         case 8:{
             const auto rule=legion(r);
@@ -125,7 +129,8 @@ void technique(Run& r,const Input& input){
                 if(!rule.keep)pet.life=0;
                 pulse(r,pet.p,rule.radius,rule.blast,false,false,BoneBurst,rule.keep?1.f:2.f);
                 if(!rule.keep)funeral(r,pet.p);
-                if(r.charm==8||r.talent(11))blaze(r,pet.p,rule.radius,5);
+                if(r.charm==8)blaze(r,pet.p,rule.radius,5);
+                if(r.talent(11))pulse(r,pet.p,rule.radius,42,false,false,BoneBurst,2);
                 if(rule.hp>0)heal(r,rule.hp);
             }
             if(active&&r.spec==4)wardCircle(r,5.f*active,0);
@@ -144,14 +149,24 @@ void technique(Run& r,const Input& input){
     for(int i=0;i<5;++i){
         auto& pet=s.minions[i];
         if(pet.life<=0)continue;
-        if(decay(pet.life)<=0){
+        if(tickEffect(pet.life)<=0){
             emit(r,PetEnd,pet.p);
             funeral(r,pet.p);
-            if(r.charm==7)for(int sign:{-1,1})shoot(r,pet.p,rot(pet.dir,.8f*sign)*18,66,2,-1,1);
+            if(r.charm==7)for(int sign:{-1,1})shoot(r,pet.p,rot(pet.dir,.8f*sign)*18,66,2,-1,Seeking|Secondary);
             continue;
         }
-        decay(pet.wait);
-        Enemy* target=nearest(r,pet.p,-1,25);
+        tickEffect(pet.wait);
+        Enemy* target=nullptr;
+        if(r.pilot==8&&r.line.ember>0){
+            for(int j=0;j<r.nEnemies;++j){
+                auto& foe=r.enemies[j];
+                if(foe.uid==r.line.target&&targetable(r,foe)&&len2(foe.p-r.p)<=sq(14)&&
+                   len2(foe.p-pet.p)<=sq(25)&&!crossesWall(r.act,pet.p,foe.p,.12f)){
+                    target=&foe;break;
+                }
+            }
+        }
+        if(!target)target=nearest(r,pet.p,-1,25);
         const bool marsh=wideFen(r.act);
         if(marsh&&target&&(len2(target->p-r.p)>sq(14)||crossesWall(r.act,pet.p,target->p,.12f))){
             target=nullptr;
@@ -159,7 +174,7 @@ void technique(Run& r,const Input& input){
             for(int j=0;j<r.nEnemies;++j){
                 auto& other=r.enemies[j];
                 const float d=len2(other.p-pet.p);
-                if(other.hp>0&&d<best&&len2(other.p-r.p)<=sq(14)&&!crossesWall(r.act,pet.p,other.p,.12f)){
+                if(targetable(r,other)&&d<best&&len2(other.p-r.p)<=sq(14)&&!crossesWall(r.act,pet.p,other.p,.12f)){
                     target=&other;best=d;
                 }
             }
@@ -170,7 +185,7 @@ void technique(Run& r,const Input& input){
         float reach=target?target->r+1.1f*(1+.01f*r.rankValue(25)):.1f;
         if(len2(delta)>sq(reach))pet.p=walkRoom(r,pet.p,pet.p+pet.dir*lower((marsh&&target?9.6f:12.f)*Dt,std::sqrt(len2(delta))-.04f),.3f);
         else if(target&&pet.wait<=.0001f){
-            pet.wait=r.pilot==8&&r.talent(5)?.65f:.75f;
+            pet.wait=skeletonInterval(r);
             if(r.pilot!=8){
                 // Gear echoes share a modest attack. A class power's damage,
                 // hit count and healing budget remain specific to its caster.
@@ -185,16 +200,23 @@ void technique(Run& r,const Input& input){
                 // targets, even at range, so stepping back cannot bank hits.
                 if(windingFen(r.act)&&r.power.hits<=3&&
                    len2(target->p-r.p)<=sq(6)&&!crossesWall(r.act,target->p,r.p,.18f)){
-                    const bool infused=braidedFen(r.act)&&(target->chill>0||target->mark>0||target->burn>0);
-                    protect(r,infused?4.f:2.f);emit(r,Chain,target->p,0,r.p);
+                    const bool ordered=target->uid==r.line.target&&r.line.ember>0;
+                    protect(r,ordered?4.f:2.f);emit(r,Chain,target->p,0,r.p);
                 }
                 if(r.perks[26]&&r.power.hits<=5)heal(r,float(r.rankValue(26)));
                 if(r.perks[28]&&r.power.hits==r.rankValue(28))r.dashCD=0;
             }
+            // Focus fire rewards a connected order, even when the only
+            // target is a guardian. Five simultaneous swings pay once.
+            if(target->uid==r.line.target&&r.line.ember>0&&!r.signature.lock){
+                r.signature.lock=1.5f;
+                protect(r,4);
+                emit(r,Chain,target->p,0,r.p);
+            }
             float previous=target->hp;
-            hit(r,*target,powerStats(r).damage*(r.blessed>0?1.6f:1.f)*(r.perks[33]&&previous<target->maxHp*.5f?float(r.rankValue(33)):1.f),false,false,false,MinionHit);
-            if(r.perks[31]){target->chill=higher(target->chill,3.f);target->mark=higher(target->mark,float(r.rankValue(31)));}
-            if(r.talent(9))target->mark=higher(target->mark,2.f);
+            hit(r,*target,powerStats(r).damage*(r.perks[33]&&previous<target->maxHp*.5f?float(r.rankValue(33)):1.f),false,false,false,MinionHit);
+            if(r.perks[31])target->chill=higher(target->chill,float(r.rankValue(31)));
+            if(r.talent(9)&&target->uid==r.line.target&&r.line.ember>0)decay(r.skill.cooldown,.15f);
             fuse(r,*target);
             r.powerDamage+=lower(previous,previous-target->hp);
             emit(r,PetStrike,pet.p,1,target->p);

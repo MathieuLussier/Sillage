@@ -67,28 +67,32 @@ static void waveTest(int id,uint32_t seed,int limit,bool all=false,bool god=fals
     std::cout<<id<<" "<<seed<<" "<<r.seconds<<" "<<r.wave<<" "<<r.level<<" "<<r.kills<<" "<<r.bosses<<" "<<int(r.incoming)<<" "<<int(r.dealt)<<" "<<r.lastHit<<" "<<r.bestPower<<" "<<r.coins<<" "<<choices<<" "<<maxCount<<" "<<maxBullets<<" "<<maxZones<<" "<<std::hex<<r.seen<<" "<<events<<" "<<oaths<<std::dec<<" "<<oathCount<<" "<<first<<" "<<std::setprecision(4)<<(guardian?guardianTime:0.f)<<" "<<elapsed<<std::endl;
 }
 static void checkSilence(){
-    constexpr int seeds[NPilots][2]={{40,23},{35,2},{32,10},{11,11},{11,37},{2,8},{16,2},{6,7},{27,30}};
     for(int hero=0;hero<NPilots;++hero)for(int manual=0;manual<2;++manual){
-        start(r,p,seeds[hero][manual],hero);
-        r.wave=2;r.invuln=80;r.need=100000;
         Input input{};input.manual=manual!=0;input.aim={1,0};
-        int prior=0,muted=0;
+        int seed=0,prior=0,muted=0;
         bool resumed=false;
-        for(int n=0;n<60*30;++n){
-            step(r,input);
-            bool shot=false;
-            for(int i=0;i<r.nFx;++i)if(r.fx[i].kind==Fire)shot=true;
-            if(r.event==SilenceEvent){
-                assert(!shot && r.nEnemies>0);
-                ++muted;
-            }else if(muted){
-                assert(shot && r.nEnemies>0);
-                resumed=true;
-                break;
-            }else if(shot)++prior;
+        // Reproduce a naturally rolled Silence without fixing the weapon RNG stream.
+        while(!muted&&seed<256){
+            start(r,p,++seed,hero);
+            r.wave=2;r.invuln=80;r.need=100000;
+            prior=0;
+            for(int n=0;n<60*30;++n){
+                step(r,input);
+                if(r.event>=0&&r.event!=SilenceEvent)break;
+                bool shot=false;
+                for(int i=0;i<r.nFx;++i)if(r.fx[i].kind==Fire)shot=true;
+                if(r.event==SilenceEvent){
+                    assert(!shot && r.nEnemies>0);
+                    ++muted;
+                }else if(muted){
+                    assert(shot && r.nEnemies>0);
+                    resumed=true;
+                    break;
+                }else if(shot)++prior;
+            }
         }
         if(!prior || muted!=720 || !resumed)
-            std::cerr<<"Silence seed "<<seeds[hero][manual]<<" hero "<<hero<<" manual "<<manual<<" duration "<<muted<<std::endl;
+            std::cerr<<"Silence seed "<<seed<<" hero "<<hero<<" manual "<<manual<<" duration "<<muted<<std::endl;
         assert(prior>0 && muted==720 && resumed);
     }
     start(r,p,42,1);r.waveTime=15;r.stage=2;r.waiting=2;r.spawn=5;r.fire=2;
@@ -158,11 +162,14 @@ static void checkMelee(){
         assert(r.fx[0].c.x>=2);
         if(k==0)assert(r.parries==1);
         if(k==1){
-            assert(r.enemies[0].mark>0 && r.shield==0);
-            r.enemies[2]=r.enemies[0];r.enemies[2].p={1,0};r.enemies[2].uid=3;
-            r.nEnemies=3;r.fire=0;
+            assert(!r.enemies[0].mark && r.shield==0 && r.signature.strikes==1);
+            r.enemies[2]=r.enemies[0];r.enemies[2].p={2,0};r.enemies[2].uid=3;
+            r.nEnemies=3;r.fire=0;r.nShots=0;
             step(r,attack);
-            assert(r.shield==3);
+            assert(r.shield==3); // three bodies in the arc
+            for(int frame=0;frame<12;++frame)step(r,attack);
+            assert(r.shield==5); // first impact of the loaded shot, once
+
         }
         if(k==4)assert(r.enemies[0].burn>0);
     }
@@ -190,7 +197,7 @@ static void checkPowers(){
             case 0:assert(r.nShots==1&&!r.shots[0].hostile);break;
             case 1:assert(r.enemies[0].vel.y<0);break;
             case 2:assert(r.enemies[0].mark>0&&r.power.focus.x==9);break;
-            case 3:assert(r.p.x>8.9f&&r.enemies[0].chill>0);break;
+            case 3:assert(r.p.x>8.9f&&!r.enemies[0].chill&&r.invuln>0);break;
             case 4:assert(r.hp>before&&r.shield>0&&r.enemies[0].burn>0);break;
         }
         Profile earned{};
@@ -251,7 +258,7 @@ static void checkPowerUpgrades(){
     float initial=r.hp;
     step(r,use);
     assert(r.power.hits==6 && r.dashCD==0 && r.hp==initial+10);
-    assert(r.enemies[0].mark>0 && r.enemies[0].chill>0);
+    assert(!r.enemies[0].mark && r.enemies[0].chill>0);
     for(int tick=0;tick<22;++tick)step(r,{});
     assert(r.hp==initial+10 && r.power.hits==6);
     std::cout<<"power upgrades 5/5, cooldown stacking, radius, timed repeat, healing cap, status and dash reset"<<std::endl;
@@ -337,6 +344,7 @@ static void checkEveryPower(){
         }
         for(int i=0;i<NPerks;++i)assert(r.perks[i]==MaxRank*int(!(i==29&&r.pilot==8)));
         for(auto n:r.line.ranks)assert(n==MaxRank);
+        for(auto n:r.signature.ranks)assert(!n);
         assert(r.pending!=0);
     }
     std::cout<<"completion 60/60 seeded drafts, all compatible powers at rank III then distinct oaths"<<std::endl;
@@ -349,8 +357,8 @@ static void checkLegends(){
         for(int i=0;i<3;++i){
             assert(!train(f,k,i+3)&&train(f,k,i)&&train(f,k,i+3)&&!train(f,k,i));
             start(r,f,422,k);
-            assert(r.talent(i)&&r.talent(i+3)&&points(f,k)==2&&valid(r));
-            assert(train(f,k,RefundTraits)&&points(f,k)==4);
+            assert(r.talent(i)&&r.talent(i+3)&&points(f,k)==6&&valid(r));
+            assert(train(f,k,RefundTraits)&&points(f,k)==8);
         }
         start(r,f,372,k);
         const auto base=powerStats(r);

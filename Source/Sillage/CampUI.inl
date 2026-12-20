@@ -128,7 +128,11 @@ void campMenu(){
         int delta=dx;
         if(link(355,767,58,TEXT("<")))delta=-1;
         if(link(634,767,58,TEXT(">")))delta=1;
-        if(delta)c.pilot=(c.pilot+flight::NPilots+delta)%flight::NPilots;
+        if(delta){
+            c.pilot=(c.pilot+flight::NPilots+delta)%flight::NPilots;
+            c.gear=u.collection.rack.kit(c.pilot);
+            c.imprint=u.collection.rack.imprint(c.pilot);
+        }
     }
     label(fr(flight::Pilots[k].name),524,791,23,pearl,.5f,204);
     if(link(710,767,207,lang(TEXT("I   Armory"),TEXT("I   Armurerie")))||u.key==EKeys::I)go=haven::Armourer;

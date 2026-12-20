@@ -211,7 +211,7 @@ static void necro(){
     for(int i=0;i<3;++i){
         shoot(r,r.p,{32,0},10,1);for(int t=0;t<22;++t)projectiles(r,Dt);
     }
-    assert(single.mark&&r.skill.minions[0].life>0&&!r.kills);
+    assert(!single.mark&&r.line.target==single.uid&&r.line.ember>0&&r.skill.minions[0].life>0&&!r.kills);
     for(int distance:{4,8}){
         field(8);auto& pet=r.skill.minions[0];pet.life=8;
         for(int i=0;i<4;++i){
@@ -227,23 +227,33 @@ static void necro(){
         if(element==2)victim.chill=2;
         if(element==4)victim.mark=2;
         for(int j=0;j<2;++j){pet.wait=0;technique(r,{});}
-        assert(r.power.hits==1&&r.shield==4);
+        assert(r.power.hits==1&&r.shield==2);
     }
-    std::puts("PASS infused skeleton guard, 3 single statuses, no double shield");
+    for(int distance:{4,8}){
+        field(8);auto& pet=r.skill.minions[0];pet.life=8;
+        auto& victim=foe(0,{float(distance),0});pet.p=victim.p;
+        orderLegion(r,victim);assert(r.line.target==victim.uid);
+        for(int j=0;j<2;++j){pet.wait=0;technique(r,{});}
+        assert(r.power.hits==1&&r.shield==(distance==4?8:4));
+        for(int j=0;j<130;++j)advanceArts(r);
+        pet.wait=0;technique(r,{});assert(r.shield==(distance==4?8:4));
+    }
+    std::puts("PASS ordered skeleton guard, 3 foreign statuses excluded, expiry and per-target limits");
     std::puts("Solo target summoned on 3rd hit, 4 distinct targets twice at 4m/8m -> 6/0 shield");
 }
 static void flanks(){
     // Each hero can change the outcome with the exact same flank closing.
     for(int hero:{1,3,4,5,6,7}){
         field(hero);auto& e=foe(0,{2,0});
-        if(hero==1){r.artRank(2)=1;dashArts(r);assert(e.mark&&e.vel.x<0);}
+        if(hero==1){r.artRank(2)=1;dashArts(r);assert(!e.mark&&e.vel.x<0);}
         if(hero==3){r.artRank(1)=1;castArts(r,r.p,r.p+V{9,0});r.p.x+=9;}
         if(hero==4||hero==7){r.artRank(hero==4?1:3)=1;dashArts(r);r.p.y+=5;}
         if(hero==5){
             r.artRank(1)=1;
             for(int j=0;j<3;++j)swing(r,r.dir,{3,1},false);
             dashArts(r);assert(r.line.streak==2);
-            r.dashDir={-1,0};dashArts(r);assert(!r.line.streak&&e.mark);
+            const float before=e.hp;
+            r.dashDir={-1,0};dashArts(r);assert(!r.line.streak&&!e.mark&&before-e.hp==50);
         }
         if(hero==6){
             r.artRank(0)=1;castArts(r,r.p,e.p);
@@ -252,7 +262,7 @@ static void flanks(){
         for(int i=0;i<54;++i)advanceArts(r);
         if(hero!=1)assert(e.hp<1000);
         if(hero==4)assert(e.burn);
-        if(hero==7)assert(e.chill&&e.mark);
+        if(hero==7)assert(!e.chill&&e.mark);
         std::printf("hero %d delayed/position interaction: dealt %.1f, marked %d chilled %d burning %d\n",hero,1000-e.hp,int(e.mark>0),int(e.chill>0),int(e.burn>0));
     }
 }

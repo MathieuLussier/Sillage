@@ -45,7 +45,7 @@ void historyPanel(){
     const TCHAR* family[]={
         lang(TEXT("Physical"),TEXT("Physique")),lang(TEXT("Fire"),TEXT("Feu")),
         lang(TEXT("Frost"),TEXT("Givre")),lang(TEXT("Summons"),TEXT("Invocations")),
-        lang(TEXT("Wounds"),TEXT("Plaies")),lang(TEXT("Lightning"),TEXT("Foudre")),
+        runeName(BleedSign),runeName(StormBolt),
         lang(TEXT("Blasts"),TEXT("Explosions")),lang(TEXT("Power"),TEXT("Pouvoir")),
         lang(TEXT("Fusions"),TEXT("Fusions"))};
     static_assert(UE_ARRAY_COUNT(family)==flight::ShieldGain);

@@ -27,11 +27,12 @@ static void combat(int rank){
     for(int i=0;i<3;++i){r.shots[i]={};r.shots[i].p=r.p;r.shots[i].life=3;r.shots[i].hostile=i!=1;}
     advanceArts(r);assert(r.parries==1&&r.line.ember==10&&r.nShots==2&&!r.shots[1].hostile);
     advanceArts(r);assert(r.parries==1);
-    setup(1,0,rank);swing(r,r.dir,{3,1},false);assert(!r.shield&&e.mark>0);
+    setup(1,0,rank);swing(r,r.dir,{3,1},false);assert(!r.shield&&!e.mark);
+    r.nEnemies=2;r.enemies[1]=e;r.enemies[1].uid=++r.serial;
     r.line.guard=0;swing(r,r.dir,{3,1},false);assert(r.shield==3);
     r.artRank(1)=1;castArts(r,r.p,e.p);assert(!r.shield&&r.line.ember==3);
     setup(2,2,rank);e.p=r.p+V{5,0};springTrap(r,r.p);assert(e.hp==10000);
-    e.mark=1;springTrap(r,r.p);assert(e.hp<10000&&e.chill>0);
+    e.mark=1;springTrap(r,r.p);assert(e.hp<10000&&!e.chill);
     setup(3,2,rank);r.signature.origin=r.p;r.p.x+=5;r.line.ember=4;
     dashArts(r);assert(r.signature.lock==4&&e.hp<10000);
     const float dmg=10000-e.hp;dashArts(r);assert(10000-e.hp<1.7f*dmg);
@@ -42,12 +43,12 @@ static void combat(int rank){
     for(int j=0;j<14;++j)pilot(r,{});
     assert(!r.line.ember&&r.hp==hp+6);
     setup(5,1,rank);for(int j=0;j<3;++j)swing(r,r.dir,{3,1},false);
-    assert(r.line.streak==2&&(elements(r)&4));dashArts(r);assert(r.line.streak==2&&!e.mark);
-    r.dashDir={-1,0};dashArts(r);assert(!r.line.streak&&e.mark==3);
+    assert(r.line.streak==2&&!(elements(r)&4));dashArts(r);assert(r.line.streak==2&&!e.mark);
+    const float old=e.hp;r.dashDir={-1,0};dashArts(r);assert(!r.line.streak&&!e.mark&&e.hp==old-50);
     const float after=e.hp;dashArts(r);assert(e.hp==after);
     for(int hail=0;hail<2;++hail){
         setup(6,hail?3:0,rank);traceAt(r,r.p,1,hail!=0);traceAt(r,r.p+V{12,0},1);
-        technique(r,shift);assert(!r.line.nodes[0].life&&r.line.nodes[1].life&&e.chill>0&&bool(e.mark)==bool(hail));
+        technique(r,shift);assert(!r.line.nodes[0].life&&r.line.nodes[1].life&&e.chill>0&&!e.mark);
         const float once=e.hp;for(int j=0;j<50;++j)advanceArts(r);assert(e.hp==once);
     }
     for(int marked:{0,1}){

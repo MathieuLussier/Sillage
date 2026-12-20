@@ -1,8 +1,6 @@
-"""Épreuve des neuf héros. Compare les pivots historiques aux clips animés
-dans un repère à trois axes. Voir ART_DIRECTION.md pour la portée des tests.
-blender -b Art/HeroRigs.blend --python-exit-code 1 -P Art/Poses.py
-blender -b Art/Sillage.blend --python-exit-code 1 -P Art/Poses.py
-"""
+"""Étude de poses des anciennes silhouettes dans une copie de leur révision.
+Pour les héros actuels, ouvrir Art/HeroRigs.md et utiliser le contrôle
+des appuis d’Art/HeroAudit.py et les surfaces d’Art/HeroClearance.py."""
 import bpy
 from mathutils import Vector as V, Matrix
 from mathutils.bvhtree import BVHTree

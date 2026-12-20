@@ -31,7 +31,7 @@ struct Record {
 };
 struct Study {
     int frame=0,tick=0,section=motion::Idle,invalid=0,overflow=0;
-    bool team=false;
+    bool team=false,combatProfile=false;
     uint32 sequence[4][3]{};
     int mask=0;
     float dt=0;
@@ -43,6 +43,10 @@ struct Study {
     TMap<uint64,int> models;
     TSet<int> bends;
     TArray<Record> events;
+    // Opt-in hero fixture only. Each record holds a header, three
+    // instance axes and the exact displaced rows sent to the material.
+    int skinHero=-1;
+    TArray<uint8> skin;
     Drift phase[3][motion::Sections]{};
 };
 inline Study* active=nullptr;
@@ -87,6 +91,13 @@ inline void Foot(uint64 actor,int limb,FVector heel,FVector toe,bool support,boo
     }
     auto& prev=s.feet.FindOrAdd((actor<<5)|uint64(limb));
     if(prev.frame==s.frame){++s.invalid;return;}
+    // A planted-only comparison misses the very frame on which the
+    // ankle returns to the ground. Retain those steps in the opt-in
+    // skin fixture. Bits 1 and 2 distinguish release, swing and landing.
+    if(s.skinHero>=0&&actor==Hero(0)&&limb<2&&prev.frame+1==s.frame&&s.dt>0){
+        const double travel=FMath::Max((heel-prev.heel).Size(),(toe-prev.toe).Size());
+        Event(TEXT("soleDelta"),actor,limb+2*int(prev.support)+4*int(support),float(travel));
+    }
     auto& d=s.phase[group][s.section];
     if(support){
         ++d.contacts;

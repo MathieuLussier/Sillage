@@ -23,9 +23,29 @@ inline int nearby(V p){
     for(int j=0;j<Total;++j)if(gap(p,sites[j])<best){pick=j;best=gap(p,sites[j]);}
     return pick;
 }
+// Presentation of the camp dummy only. These counters never act as
+// combat input edges and are not part of the checkpoint or the ledger.
+struct Rehearsal {
+    uint32 swings=0;
+    uint16 casts=0,techniques=0,ticks=0;
+    uint8 nextBeat=0,feast=0;
+    float reload=0;
+    bool valid()const{
+        return FMath::IsFinite(reload)&&reload>=0&&reload<=5&&ticks<=300&&
+            nextBeat<=flight::TwinAxe&&(feast==0||feast==6||feast==8);
+    }
+    void record(const flight::Run& r){
+        for(int j=0;j<r.nFx;++j)if(r.fx[j].kind==flight::Fire)++swings;
+        casts=uint16(r.casts);techniques=uint16(r.skill.uses);ticks=r.power.ticks;
+        nextBeat=uint8(flight::weaponBeat(r));
+        feast=uint8(r.pilot==5?flight::feastStrikes(r):0);
+        reload=FMath::Max(0.f,r.fire);
+    }
+};
+static_assert(sizeof(Rehearsal)==16);
 struct Visitor{
     V p{},v{},dir{-1,0};
-    uint32 swings=0;
+    Rehearsal practice;
     bool placed=false;
     void move(int seat,V input,float dt){
         if(!placed){p=spawn(seat);placed=true;}

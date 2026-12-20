@@ -1,10 +1,6 @@
 // Drives the actual home, guide and talent menus in an isolated test profile.
 void GuideTrial(){
-    auto click=[&](float x,float y){
-        const float scale=FMath::Min(ui.output.X/1600.f,ui.output.Y/900.f);
-        ui.mouse=FVector2D(ui.output.X*.5f+(x-800)*scale,ui.output.Y*.5f+(y-450)*scale);
-        Key(EKeys::LeftMouseButton);
-    };
+    auto click=[&](float x,float y){ui.mouse=TourPoint(x,y);Key(EKeys::LeftMouseButton);};
     if(frame==3){
         d.Profile=flight::Profile{};
         d.Profile.mastery[5]=1200;d.Profile.mastery[8]=80;
@@ -42,13 +38,15 @@ void GuideTrial(){
         Check(ui.treeHero==1&&!d.Profile.talents[1],TEXT("locked tree is read only"));
         Shot(TEXT("talentsLocked"));
     }
-    if(frame==33){d.Profile.mastery[1]=80;click(304,411);}
-    if(frame==34){
+    // The first talent commits on release, after the drag threshold.
+    if(frame==33){d.Profile.mastery[1]=80;click(680,403);}
+    if(frame==34||frame==38)ui.mouse=TourPoint(680,403);
+    if(frame==35){
         Check(!(d.Profile.pilots&2)&&d.Profile.talents[1]==1,TEXT("co-op mastery trains a solo-locked hero"));
         click(1472,149);
     }
-    if(frame==36)click(304,411);
-    if(frame==38){
+    if(frame==37)click(680,403);
+    if(frame==39){
         Check(ui.treeHero==8&&d.Profile.talents[8]==1&&d.Profile.talents[5]==9,TEXT("mouse selects and trains a second hero"));
         Key(EKeys::R);
     }
@@ -64,27 +62,27 @@ void GuideTrial(){
     }
     if(frame==44){
         Check(ui.page==Page::Home&&!InFlight,TEXT("back from tree to home"));
-        click(310,720);
+        click(310,510);
     }
     if(frame==47){Check(ui.page==Page::Tree&&ui.treeHero==5,TEXT("home talent button"));Key(EKeys::T);}
-    if(frame==51)click(1376,711);
-    if(frame>=54&&frame<118){
+    if(frame==51)click(257,862);
+    if(frame>=54&&frame<126){
         int index=(frame-54)/4,part=(frame-54)%4;
         if(!part){
-            d.Options.french=index>=8;
-            if(index==8){
+            d.Options.french=index>=9;
+            if(index==9){
                 FCStringAnsi::Strcpy(d.Options.keys[sail::Up],"Z");
                 FCStringAnsi::Strcpy(d.Options.keys[sail::Left],"Q");
                 FCStringAnsi::Strcpy(d.Options.keys[sail::Power],"F");
                 Key(EKeys::One);
-            }else if(index==1)click(311,364);
+            }else if(index==1)click(311,325);
             else if(index==2)Key(EKeys::MouseScrollDown);
             else if(index==3)Key(EKeys::Down);
             else if(index>0)Key(EKeys::Tab);
         }
         if(part==3){
             Log(FString::Printf(TEXT("TOPIC section=%d french=%d rows=%d"),ui.guideSection,int(d.Options.french),ui.guideWrap));
-            Check(ui.page==Page::Guide&&ui.guideSection==index%8&&ui.guideWrap>0&&ui.guideWrap<=2,TEXT("bilingual combat guide fits"));
+            Check(ui.page==Page::Guide&&ui.guideSection==index%9&&ui.guideWrap>0&&ui.guideWrap<=2,TEXT("bilingual combat guide fits"));
             Shot(*FString::Printf(TEXT("topic%02d"),index));
         }
     }
@@ -93,7 +91,7 @@ void GuideTrial(){
         int i=(frame-129)/3;
         if((frame-129)%3==0){d.Options.french=i>=9;Key(EKeys::Right);}
         if((frame-129)%3==2){
-            Check(ui.guideHero==(6+i)%9&&ui.guideWrap<=2&&ui.preview&&ui.preview->pilot==ui.guideHero,TEXT("hero controls and techniques fit"));
+            Check(ui.guideHero==(6+i)%9&&ui.guideWrap>0&&ui.guideWrap<=2&&ui.preview&&ui.preview->pilot==ui.guideHero,TEXT("hero controls and techniques fit"));
         }
     }
     if(frame==184)Key(EKeys::Left);

@@ -103,7 +103,11 @@ void takeRoad(Run& r,int slot){
     }
 }
 static bool routeValid(const Run& r){
-    if(!(r.skill.cooldown>=0&&r.skill.cooldown<=15&&r.skill.active>=0&&r.skill.active<=4))return false;
+    // Bloodlust is the only duration that can be extended. Check the
+    // untrusted rank before indexing the table on a restored snapshot.
+    const bool extended=r.pilot==5&&r.artRank(10)>0&&r.artRank(10)<=MaxRank;
+    const float duration=4.f+(extended?r.art(10):0);
+    if(!(r.skill.cooldown>=0&&r.skill.cooldown<=15&&r.skill.active>=0&&r.skill.active<=duration))return false;
     for(auto& pet:r.skill.minions)if(!(pet.life>=0&&pet.life<=(r.act.active?18:16)&&pet.wait>=0&&pet.wait<=1&&len2(pet.p)<=(r.act.active?57600:441)&&len2(pet.dir)<=4))return false;
     if(!vaultValid(r))return false;
     const Journey& j=r.route;

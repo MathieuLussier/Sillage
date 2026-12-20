@@ -3,7 +3,7 @@ void FCompanyNet::FindSave(sail::Cabin& c,const FString& folder){
     c.canResume=save->read(folder/TEXT("Company.sav"));
     if(c.canResume){
         const auto& h=save->team.heroes[0];
-        c.savedPilot=h.pilot;c.savedKit=flight::training(h);c.savedGear=h.gear;c.savedCharm=h.charm;
+        c.savedPilot=h.pilot;c.savedKit=flight::training(h);c.savedGear=h.gear;c.savedImprint=h.imprint;c.savedCharm=h.charm;
     }
     c.checkpointCampaign=c.canResume&&save->team.world.route.active;
     c.checkpointWave=c.canResume?save->team.world.wave:0;
@@ -195,7 +195,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
     cmd.tuneSerial=c.tuneSerial;cmd.tuneAction=c.tuneAction;
     cmd.ping=c.pingId;cmd.marker=c.marker;cmd.latency=c.ms;
     // Repeat the loadout with Ready so packet loss cannot leave a stale cloak or weapon.
-    if(!w.playing&&c.seat>=0&&c.seat<4)cmd.skill=c.walkers[c.seat].swings;
+    cmd.practice=!w.playing&&c.camp&&c.seat>=0&&c.seat<4?c.walkers[c.seat].practice:haven::Rehearsal{};
     cmd.pilot=c.pilot;cmd.kit=c.kits[c.pilot];cmd.gear=c.gear;cmd.imprint=c.imprint;cmd.charm=c.charm;
     cmd.cast+=uint32(input.cast);cmd.dash+=uint32(input.dash);
     if(w.browsing){
@@ -274,6 +274,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
             if(c.resume){
                 const auto& m=w.state.members[w.state.seat];
                 c.savedPilot=c.pilot=m.pilot;c.savedKit=m.savedKit;c.savedGear=m.pose.gear;c.savedCharm=m.charm;
+                c.savedImprint=w.server&&w.restore?w.restore->team.heroes[0].imprint:w.state.run.imprint;
             }
             c.participants=w.state.participants;c.round=w.state.round;c.answered=w.state.answered;c.secondsLeft=w.state.secondsLeft;
             c.chosen=w.state.selected;c.automatic=w.state.automatic;
@@ -307,7 +308,6 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
                     target.p.y+=(pose.p.y-target.p.y)*gain;
                 }
                 target.dir=pose.dir;target.v=pose.velocity;
-                if(i!=c.seat)target.swings=pose.shots;
             }
         }
         if(c.playing){

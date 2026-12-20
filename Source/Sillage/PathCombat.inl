@@ -11,35 +11,41 @@ void traceAt(Run& r,V p,float delay,bool hail=false){
 }
 void markRing(Run& r,V p,float radius,float duration,bool pull=false,bool footprint=false){
     emit(r,PowerWave,p,radius);
+    AreaFusion area{p};
     for(int i=0;i<r.nEnemies;++i){
         auto& e=r.enemies[i];
         if(e.hp<=0||!touchesDisc(p,radius,e.p,footprint?e.r:0.f)||(pull&&e.type>=15))continue;
         if(r.act.active&&e.type==20&&e.age<Entrance)continue;
         e.mark=higher(e.mark,duration);
-        if(duration>0)fuse(r,e);
+        if(duration>0)area.consider(r,e);
         if(pull){e.rush=e.warn=0;e.vel=normal(p-e.p)*lower(40.f,8.f*std::sqrt(len2(p-e.p)));}
     }
+    area.resolve(r);
 }
 void blaze(Run& r,V p,float radius,float duration){
     emit(r,EmberPulse,p,radius,{},{1,0});
+    AreaFusion area{p};
     for(int i=0;i<r.nEnemies;++i){
         auto& e=r.enemies[i];
         if(e.hp<=0||!touchesDisc(p,radius,e.p,e.r))continue;
         if(r.act.active&&e.type==20&&e.age<Entrance)continue;
         ignite(r,e,duration);
-        fuse(r,e);
+        area.consider(r,e);
     }
+    area.resolve(r);
 }
 // Apply only the status. A zero-damage hit would still claim kill credit.
 void chillRing(Run& r,V p,float radius){
     emit(r,PowerWave,p,radius,{},{1,0});
+    AreaFusion area{p};
     for(int i=0;i<r.nEnemies;++i){
         auto& e=r.enemies[i];
         if(e.hp<=0||!touchesDisc(p,radius,e.p,e.r))continue;
         if(r.act.active&&e.type==20&&e.age<Entrance)continue;
         e.chill=higher(e.chill,2.f);
-        fuse(r,e);
+        area.consider(r,e);
     }
+    area.resolve(r);
 }
 #include "ResonantCombat.inl"
 #include "Signatures.inl"
@@ -48,11 +54,19 @@ void riposte(Run& r){
     r.line.guard=1;pulse(r,r.p,4,float(r.art(0)),false,true);
 }
 void parryArts(Run& r){
+    if(r.pilot==0&&wildFen(r.act)&&!r.signature.lock){
+        // One successful interception can open the Shield loop. A dense
+        // volley is still a single defensive window, including in co-op.
+        protect(r,float(swordGuard(r)));
+        if(r.spec==1)heal(r,2);
+        r.signature.lock=1.f;
+    }
     if(!r.pilot&&r.art(3)){r.line.ember=10;r.line.streak=0;emit(r,Spark,r.p,1.8f);}
     riposte(r);
 }
-// Only a real collection can trigger this echo. A direct, non-proccing
-// secondary hit keeps normal credit without generating bones from its victims.
+// Only a real collection can trigger this echo. A victim grants its usual
+// kill effects but cannot replace the collected Bone. Resolve the credited
+// kills in defeat(), after collection, without re-entering this loop.
 void hollowEcho(Run& r,V at){
     const float force=legendary(r.gear,5)?24.f:16.f;
     emit(r,BoneBurst,at,2,{},{2,force});
@@ -70,7 +84,7 @@ void breakCrystal(Run& r,int index){
     n.life=0;
     const bool hail=(r.line.target&(1<<index))!=0;
     pulse(r,n.p,3,float(hail?r.art(3):r.art(0)),true);
-    if(hail)markRing(r,n.p,3,2,false,true);
+
 }
 void springTrap(Run& r,V p){
     V center=p;
@@ -85,15 +99,16 @@ void springTrap(Run& r,V p){
         }
         if(len2(center-p)>.04f)emit(r,Chain,p,1,center);
     }
-    pulse(r,center,4,float(r.art(2)),true);
+    markRing(r,center,4,0,true);
+    pulse(r,center,4,float(r.art(2)));
 }
 void advanceArts(Run& r){
     signatureStep(r);
-    decay(r.resonance.weapon);decay(r.resonance.helm);decay(r.resonance.ring);
+    tickEffect(r.resonance.weapon);tickEffect(r.resonance.helm);tickEffect(r.resonance.ring);
     auto& l=r.line;
-    decay(l.guard);decay(l.tempo);
-    if(r.pilot==3)decay(l.ember);
-    if(r.pilot==5&&decay(l.ember)==0)l.streak=0;
+    tickEffect(l.guard);tickEffect(l.tempo);
+    if(r.pilot==3||r.pilot==8)tickEffect(l.ember);
+    if(r.pilot==5&&tickEffect(l.ember)==0)l.streak=0;
     for(auto& n:l.nodes){
         if(!n.life)continue;
         if(r.pilot==8){
@@ -102,10 +117,10 @@ void advanceArts(Run& r){
                 n.life=0;
                 protect(r,float(r.art(0)));emit(r,Heal,n.p,float(r.art(0)),{},{},-1,-1,ShieldEcho);
                 if(r.hollow())hollowEcho(r,n.p);
-            }else decay(n.life);
+            }else tickEffect(n.life);
             continue;
         }
-        if(decay(n.life)>0)continue;
+        if(tickEffect(n.life)>0)continue;
         switch(r.pilot){
         case 0:
             if(wideFen(r.act))for(int j=r.nShots-1;j>=0;--j){
@@ -117,22 +132,25 @@ void advanceArts(Run& r){
                 count(r.parries);parryArts(r);break;
             }
             pulse(r,n.p,2.5f,float(r.art(1)));break;
-        case 1:blaze(r,n.p,6,2);pulse(r,n.p,6,float(r.art(3)),false,true);break;
+        case 1:pulse(r,n.p,6,float(r.art(3)),false,true);break;
         case 2:springTrap(r,n.p);break;
         case 3:pulse(r,n.p,5,float(r.art(1)));break;
         case 4:pulse(r,n.p,2.5f,float(r.art(1)));blaze(r,n.p,2.5f,3);break;
         case 6:breakCrystal(r,int(&n-l.nodes));break;
-        case 7:pulse(r,n.p,4,float(r.art(3)),true);break;
+        case 7:pulse(r,n.p,4,float(r.art(3)));break;
         }
     }
 }
 void dashArts(Run& r){
+    // Prime Veil Gate before Black Ink inspects the same Dodge. Only
+    // the delayed hit follows the ground marker.
+    if(r.pilot==7&&r.art(3)){markRing(r,r.p,6,2);traceAt(r,r.p,.6f);}
     signatureDash(r);
     relicDash(r);
     if((r.pilot==0&&r.art(1))||(r.pilot==4&&r.art(1))||(r.pilot==6&&r.art(3))){
         for(int i=0;i<3;++i)traceAt(r,r.p+r.dashDir*(2.7f*i),.6f,r.pilot==6);
     }
-    if(r.pilot==1&&r.art(2))markRing(r,r.p,float(r.art(2)),2,true);
+    if(r.pilot==1&&r.art(2))markRing(r,r.p,float(r.art(2)),0,true);
     if(r.pilot==2&&r.art(2))traceAt(r,r.p,.6f);
     if(r.pilot==3&&r.art(2)){
         lightning(r,r.p,r.art(2),29);
@@ -156,16 +174,13 @@ void dashArts(Run& r){
             const V center=e.p;
             const int charges=r.line.streak;
             r.line.streak=0;r.line.ember=0;
-            markRing(r,center,4,3,false,true);
             pulse(r,center,4,25.f*charges);
             break;
         }
     }
     if(r.pilot==5&&r.art(3)){
-        blaze(r,r.p,4,2);
         pulse(r,r.p,4,r.art(3)*(r.hp<.35f*r.maxHp?2.f:1.f));
     }
-    if(r.pilot==7&&r.art(3)){markRing(r,r.p,6,2);traceAt(r,r.p,.6f);}
 }
 void castArts(Run& r,V startPoint,V target){
     if(r.pilot==3){r.signature.origin=startPoint;r.line.ember=4;r.signature.lock=0;}
@@ -177,7 +192,7 @@ void castArts(Run& r,V startPoint,V target){
         if(r.art(2)){
             int countTargets=0;
             for(int i=0;i<r.nEnemies;++i)countTargets+=r.enemies[i].hp>0&&len2(r.enemies[i].p-r.p)<=36;
-            markRing(r,r.p,6,3);protect(r,float(r.art(2)*lower(5,countTargets)));
+            protect(r,float(r.art(2)*lower(5,countTargets)));
         }
         break;
     case 1:
@@ -190,18 +205,20 @@ void castArts(Run& r,V startPoint,V target){
         break;
     case 6:if(r.art(0))traceAt(r,target,1);break;
     case 8:
-        if(r.art(2)){markRing(r,r.p,9,3);protect(r,float(r.art(2)*legion(r).size));}
+        if(r.art(2))protect(r,float(r.art(2)*legion(r).size));
         break;
     }
 }
 void shiftArts(Run& r,const Input& input){
     relicShift(r);
-    signatureShift(r,input.aim);
+    // Prepare Grace before its verdict and count the prey of Judgment
+    // before a lethal wound spend can remove an eligible target.
+    if(r.pilot==4&&r.art(2))blaze(r,r.p,float(r.art(2)),4);
+    if(r.pilot!=7)signatureShift(r,input.hasTarget?input.target-r.p:input.aim);
     if(r.charm==8&&r.pilot!=8)blaze(r,r.p,8,5);
     switch(r.pilot){
     case 0:riposte(r);break;
     case 1:if(r.art(3))traceAt(r,r.p,.8f);break;
-    case 4:if(r.art(2)){markRing(r,r.p,float(r.art(2)),4);blaze(r,r.p,float(r.art(2)),4);}break;
     case 5:if(r.art(2)){heal(r,float(r.art(2)));pulse(r,r.p,5,85);}break;
     case 6:{
         if(wideFen(r.act))for(int j=0;j<4;++j){
@@ -209,34 +226,29 @@ void shiftArts(Run& r,const Input& input){
             if(node.life>0&&len2(node.p-r.p)<=sq(shiftRadius(r))&&
                !crossesWall(r.act,r.p,node.p,.05f))breakCrystal(r,j);
         }
-        if(r.art(2)){
-            int frozen=0;
-            for(int i=0;i<r.nEnemies;++i){
-                const auto& e=r.enemies[i];
-                frozen+=e.hp>0&&e.chill>0&&touchesDisc(r.p,shiftRadius(r),e.p,e.r);
-            }
-            protect(r,float(lower(6,frozen)*r.art(2)));
-        }
         if(r.art(1)){
             auto* foe=nearest(r,r.p);
             V aim=input.hasTarget?input.target:foe?foe->p:r.p+r.dir;
             V end=constrainRoom(r,r.p+normal(aim-r.p,r.dir)*15);
+            AreaFusion area{r.p};
             for(int j=1;j<=5;++j)emit(r,PowerWave,r.p+(end-r.p)*(j*.2f),1.65f,end,{0,1});
             for(int j=0;j<r.nEnemies;++j){
                 auto& e=r.enemies[j];
                 if(e.hp>0&&segment(e.p,r.p,end)<sq(1.65f+e.r)){
-                    hit(r,e,float(r.art(1)));e.chill=higher(e.chill,3.f);fuse(r,e);
+                    hit(r,e,float(r.art(1)));e.chill=higher(e.chill,3.f);area.consider(r,e);
                 }
             }
+            area.resolve(r);
         }
         break;
     }
     case 7:
         if(r.art(2)){
             int marked=0;
-            for(int j=0;j<r.nEnemies;++j)marked+=r.enemies[j].hp>0&&r.enemies[j].mark>0&&len2(r.enemies[j].p-r.p)<=64;
+            for(int j=0;j<r.nEnemies;++j)marked+=r.enemies[j].hp>0&&r.enemies[j].mark>0&&touchesDisc(r.p,shiftRadius(r),r.enemies[j].p,r.enemies[j].r);
             if(marked)heal(r,float(lower(5,marked)*r.art(2)));
         }
+        signatureShift(r,input.aim);
         break;
     case 8:{
         int bones=0;
@@ -255,9 +267,8 @@ void shiftArts(Run& r,const Input& input){
         if(r.art(3)){
             spread(r,r.p,r.art(3),25,35,-1,0,1);
             if(!bones){
-                chillRing(r,r.p,7);
                 decay(r.dashCD,2.f);
-                emit(r,FrostBreak,r.p,7);
+                emit(r,PowerWave,r.p,7);
             }
         }
         break;

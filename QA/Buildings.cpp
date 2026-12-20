@@ -5,7 +5,26 @@
 using namespace flight;
 static Run r{};
 static Profile profile{};
+static void towerEdge(){
+    // Last stride approaching the north bank of the first relay. A point
+    // declared walkable by occupancy must not start *inside* a sweep slab.
+    start(r,profile,116423,4);beginAct(r);
+    const V edge={-100.38021088f,-32.60184479f};
+    const auto& map=land(r.act);
+    const auto& post=map.solids[2];
+    const auto outward=side(post.axis);
+    const auto hit=buildingHit(r.act,edge,edge+outward,.4f);
+    std::printf("tower plan=%d distance=%.9f inside=%d outward blocked=%d contact=%.8f\n",
+        int(r.act.plan),dot(edge-post.p,outward),int(inFooting(r.act,edge,.4f)),int(hit.blocked),hit.when);
+    std::fflush(stdout);
+    assert(onTrail(r.act,edge,.4f)&&!hit.blocked);
+    assert(buildingHit(r.act,edge,edge-outward,.4f).blocked);
+    const V escape=edge+outward*.06f-post.axis*.1f;
+    assert(len2(walkRoom(r,edge,escape,.4f)-edge)>.0025f);
+    assert(len2(walkRoom(r,edge,edge-outward*.8f,.4f)-edge)<1.e-6f);
+}
 int main(){
+    towerEdge();
     start(r,profile,53,3);beginAct(r);
     int sweeps=0,doors=0,blockedBefore=0;
     float clearance=1000;

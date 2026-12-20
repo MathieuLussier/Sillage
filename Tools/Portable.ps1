@@ -25,6 +25,12 @@ try {
         Copy-Item -LiteralPath "$source\$file" -Destination $win
     }
     Copy-Item -LiteralPath Tools\COOP.txt,Tools\LIRE-MOI.txt -Destination $win
+    $actual=(Get-Item -LiteralPath "$win\Sillage.exe").VersionInfo.ProductVersion
+    if($actual -ne $Version){throw "Version du lanceur $actual, archive $Version"}
+    foreach($guide in 'COOP.txt','LIRE-MOI.txt'){
+        $header=Get-Content -LiteralPath "$win\$guide" -First 1
+        if(!$header -or !$header.StartsWith("SILLAGE $Version ",[StringComparison]::Ordinal)){throw "Version différente dans $guide"}
+    }
     $bin="$win\Sillage\Binaries\Win64"
     foreach($name in 'Sillage-Win64-Shipping.exe','SillageEOS.ini'){
         if(!(Test-Path -LiteralPath "$bin\$name")){throw "Absent $name"}

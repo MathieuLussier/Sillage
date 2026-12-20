@@ -1,11 +1,22 @@
 // Two real rendered peers. Exercise the same clicks, keys and ready acknowledgements
 // as the lobby, including a launch attempt while the guest is still preparing.
 bool lobbyProbe=false;
+int portraitStep=0,schoolStep=0;
+bool combatPortraits=false;
+bool portraitInput=false,portraitSeen=false;
 int prepPhase=-11,prepEquip=0,prepCash=200;
 uint16 prepSword=0;
+bool sentPractice=false;
+double trainingUntil=0;
 bool prepTab=false,prepFilterCleared=false;
 double prepNext=0;
 FGuid prepRoom;
+bool HeroModelDrawn(int seat,int hero) const{
+    // pose is temporary scratch space, also used for Wisp and other companions.
+    const auto* bank=Stage.castRig.Get();
+    const auto* actor=bank?bank->tracks.Find(sillage::probe::Hero(seat)):nullptr;
+    return actor&&actor->model==hero&&actor->tick==bank->frame;
+}
 void LobbyTrial(double now){
     auto& c=ui.lobby;
     const bool host=peerTest==1;
@@ -28,12 +39,37 @@ void LobbyTrial(double now){
             Check(prepPhase==26&&Net.match!=prepRoom,TEXT("both ready after lobby preparation"));
             Check(Net.view.pilot==id&&correct(flight::training(Net.view))&&Net.view.maxHp==(host?122:130),
                   TEXT("lobby changes applied to correct fighter"));
+            Check(!Net.view.casts&&!Net.view.skill.uses,TEXT("Camp input cannot spend a combat cooldown"));
             Check(matchesGear(Net.view.gear),TEXT("lobby gear applied without legacy enchantments"));
+        }
+        if(!combatPortraits&&now-combatAt>.55&&FParse::Param(FCommandLine::Get(),TEXT("LobbyHeroes"))){
+            Check(c.seat==id&&c.party[id].pilot==id&&c.party[1-id].pilot==1-id&&
+                  HeroModelDrawn(id,id)&&HeroModelDrawn(1-id,1-id),TEXT("Combat identities after launch"));
+            Shot(TEXT("lobby-combat"));combatPortraits=true;
         }
         if(host&&now-combatAt>1.5){LeaveParty();done=true;}
         return;
     }
     if(c.mask!=3||now<prepNext)return;
+    if(prepPhase==-11&&portraitStep<9&&FParse::Param(FCommandLine::Get(),TEXT("LobbyHeroes"))){
+        // Host advances by keyboard. The guest responds with the pointer
+        // only after receiving the new host portrait. The party snapshots
+        // must agree on both pilots before advancing to the next pair.
+        const int mine=(portraitStep+1+id)%9;
+        if(!host&&c.party[0].pilot!=(portraitStep+1)%9)return;
+        if(!portraitInput){
+            if(host)Key(EKeys::Right);
+            else if(!ui.heroMenu){click(189,744);prepNext=now+.10;return;}
+            else click(337+116*mine,420);
+            prepNext=now+.13;portraitInput=true;return;
+        }
+        if(c.party[0].pilot!=(portraitStep+1)%9||c.party[1].pilot!=(portraitStep+2)%9)return;
+        if(!portraitSeen){portraitSeen=true;prepNext=now+.10;return;}
+        Check(ui.page==Page::Lobby&&!ui.heroMenu&&!c.ready&&c.pilot==mine&&c.seat==id,
+              TEXT("Both lobby portraits match the replicated pilots"));
+        Shot(*FString::Printf(TEXT("lobby-hero-%d"),mine));
+        ++portraitStep;portraitInput=portraitSeen=false;prepNext=now+(host||portraitStep==9?.53:.16);return;
+    }
     auto advance=[&](double delay=.16){++prepPhase;prepNext=now+delay;};
     switch(prepPhase){
     case -11:
@@ -71,10 +107,23 @@ void LobbyTrial(double now){
         c.destination=haven::Dummy;advance(2.5);break;
     case -3:
         Check(ui.practice&&ui.practice->dealt>0,TEXT("camp training dealt damage"));
-        Key(EKeys::RightMouseButton);advance(.25);break;
-    case -2:
-        Shot(TEXT("practice"));Key(EKeys::E);advance();break;
+        Key(d.Options.key(sail::Power));trainingUntil=now+4;advance(.25);break;
+    case -2:{
+        if(!sentPractice){
+            sentPractice=true;Key(EKeys::LeftShift);prepNext=now+.10;break;
+        }
+        const auto& pose=c.party[1-id].pose;
+        const auto& other=Stage.party[1-id];
+        const auto& own=Stage.party[id];
+        const bool seen=pose.shots&&pose.casts&&pose.skill.uses&&other.shots&&other.casts&&other.shifts&&
+            own.shots&&own.casts&&own.shifts&&other.balance.hero==1-id&&own.balance.hero==id&&
+            HeroModelDrawn(id,id)&&HeroModelDrawn(1-id,1-id);
+        if(!seen&&now<trainingUntil)return;
+        Check(seen,TEXT("Training attacks, power and technique reached both seats"));
+        Shot(TEXT("practice"));advance(.45);break;
+    }
     case -1:
+        if(sentPractice){sentPractice=false;Key(EKeys::E);prepNext=now+.2;break;}
         Check(ui.inCamp()&&!ui.practice&&d.Profile.coins==prepCash,TEXT("left dummy without rewards"));
         Key(EKeys::B);advance();break;
     case 0:
@@ -95,6 +144,27 @@ void LobbyTrial(double now){
         Check(!d.Profile.talents[id],TEXT("lobby talent refund"));
         Key(host?EKeys::Two:EKeys::Three);advance();break;
     case 5:
+        if(FParse::Param(FCommandLine::Get(),TEXT("LobbyHeroes"))&&schoolStep<6){
+            // Both seats compare the first two Dawn endings before buying
+            // the original starting talent. No local preview may change a kit.
+            Check(!d.Profile.talents[id]&&!c.ready&&c.pilot==id&&Net.match==prepRoom,
+                  TEXT("Study without spending or changing lobby"));
+            switch(schoolStep++){
+            case 0:Key(EKeys::E);break;
+            case 1:
+                Check(ui.studyBook==1&&ui.studyLane==node,TEXT("Study requested school"));
+                Key(EKeys::F);break;
+            case 2:
+                Check(ui.comparing==id*3+node&&ui.samples[0]!=ui.samples[1]&&
+                    ui.samples[0]!=flight::SchoolSample{}&&ui.samples[1]!=flight::SchoolSample{},
+                    TEXT("Different outcomes in lobby"));
+                Shot(TEXT("lobby-study"));break;
+            case 3:Key(EKeys::F);break;
+            case 4:Key(EKeys::Q);break;
+            case 5:Check(ui.comparing<0&&!ui.studyBook&&ui.focus==node,TEXT("Returned to Origins"));break;
+            }
+            prepNext=now+.16;break;
+        }
         if(prepEquip==3){Key(EKeys::Enter);++prepEquip;prepNext=now+.25;break;}
         Check(d.Profile.talents[id]==(1<<node),TEXT("lobby talent learned"));
         Shot(TEXT("lobby-talents"));Key(EKeys::Escape);advance();break;

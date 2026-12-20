@@ -84,7 +84,43 @@ static void arms(){
     assert(enlist(r,8,6,r.p));
     assert(!r.enemies[9].phase);
 }
+static void forecast(){
+    for(int path:{0,1})for(int rank=0;rank<=3;++rank){
+        start(r,{},662,8);beginAct(r);
+        r.path=path;
+        if(rank)r.artRank(8)=uint8_t(rank);
+        const int seconds=lower(18,(path?16:12)+2*rank);
+        const int announced=powerStats(r).ticks;
+        r.power.cooldown=0;
+        beginPower(r,{});
+        const int present=legion(r).size;
+        assert(present==3);
+        for(int i=0;i<present;++i)assert(r.skill.minions[i].life==seconds);
+        std::printf("Legion path %d rank %d actual %d announced %d ticks\n",path,rank,seconds,announced);
+        std::fflush(stdout);
+        assert(announced==60*seconds);
+        const auto full=legionStatus(r);
+        assert(full.active==3&&full.expires==seconds&&!full.bones);
+        r.artRank(1)=1;
+        raiseEchoes(r,r.p,2);
+        auto mixed=legionStatus(r);
+        assert(mixed.active==5&&mixed.expires==4&&mixed.bones==2);
+        for(int i=0;i<239;++i)technique(r,{});
+        const auto last=legionStatus(r);
+        assert(last.active==5&&last.expires>0&&last.expires<.017f);
+        technique(r,{});
+        mixed=legionStatus(r);
+        assert(mixed.active==3&&std::abs(mixed.expires-(seconds-4))<.001f&&mixed.bones==4);
+        for(int i=240;i<60*seconds-1;++i)technique(r,{});
+        assert(legionStatus(r).active==3);
+        technique(r,{});
+        assert(!legionStatus(r).active&&legionStatus(r).expires==0);
+        assert(!r.skill.minions[0].life);
+        assert(r.casts==1);
+    }
+}
 int main(){
+    forecast();
     for(int players:{1,2,3,4})mass(players);
     arms();
     std::puts("Legion passed");

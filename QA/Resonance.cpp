@@ -83,6 +83,13 @@ static void interactions(){
     r.resonance.passives[0]=RedWake;
     dashArts(r);
     assert(r.frenzy==0&&r.dealt==18*3);
+    // Legacy arena only above. In the act an invested boot supplies
+    // Chill, never Mark. Red Wake retains the low-life damage branch.
+    setup(5);beginAct(r);r.hp=19;r.gear.pieces[3]=makePiece(2,3);
+    r.resonance.passives[0]=RedWake;
+    for(int i=0;i<r.nEnemies;++i)r.enemies[i].p=r.p+V{1,float(i)};
+    dashArts(r);
+    assert(r.frenzy>0&&r.dealt==36*3&&r.enemies[0].chill==2&&!r.enemies[0].mark);
     // A weapon, a class spell, a technique and death triggers use one
     // formation with five slots. Check both expiration and sacrifice.
     setup(8);
@@ -90,7 +97,7 @@ static void interactions(){
     r.gear.pieces[0]=makePiece(3,19);
     r.line.ranks[2]=1;
     for(int k=0;k<7;++k)hit(r,r.enemies[0],10,false,true);
-    assert(companions(r)==4&&r.shield==16&&r.enemies[0].mark>0);
+    assert(companions(r)==4&&r.shield==16&&!r.enemies[0].mark);
     beginPower(r,{});
     assert(companions(r)==5&&legion(r).size==5);
     Input command{};command.skill=true;
@@ -105,9 +112,10 @@ static void interactions(){
     r.resonance.passives[0]=BlackIce;
     r.gear.pieces[0]=makePiece(2,3);
     for(int k=0;k<4;++k)hit(r,r.enemies[0],10,false,true);
-    assert(r.enemies[0].mark>0&&r.enemies[1].chill>0);
-    r.enemies[1].mark=0;
+    assert(!r.enemies[0].mark&&r.enemies[0].chill==2&&r.enemies[1].chill==2);
     hit(r,r.enemies[1],33);
+    assert(!r.enemies[1].mark); // non-weapon damage cannot apply Black Ice
+    hit(r,r.enemies[1],33,false,true);
     assert(r.enemies[1].mark==2);
     std::puts("PASS Berserker, Necromancer and Oracle cross-source effects");
 }
@@ -192,7 +200,10 @@ static void crowded(){
     r.gear.pieces[1]=makePiece(1,21);
     r.enemies[0].hp=1;
     hit(r,r.enemies[0],10,true,true);
-    assert(r.dealt==r.bestHit+1+28.75f);
+    // The helmet improves a weapon Critical Strike, not triggered
+    // Lightning. Its two jumps must neither crit nor call the helmet.
+    assert(r.dealt==47&&r.bestHit==23&&r.resonance.helm==1.5f);
+    assert(r.enemies[1].hp==9977&&r.enemies[2].hp==9977);
     setup(8);
     r.gear.pieces[0]=makePiece(3,22);
     r.resonance.passives[0]=TwinSouls;

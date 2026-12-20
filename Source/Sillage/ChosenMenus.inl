@@ -2,7 +2,7 @@
 void menuFrame(const FString& name,const FString& section,bool hall=false){
     box(-x0,-y0,1600+2*x0,900+2*y0,ink);
     if(hall)atelierArt(13,0,0,1600,900,0,.23f,1,.375f);
-    else atelierArt(12,0,0,1600,900,.207f,0,.58f,1);
+    else atelierArt(14,0,0,1600,900,.207f,0,.58f,1);
     fade(0,0,1600,900,opacity(ink,.52f),opacity(ink,.98f),true);
     box(-x0,-y0,1600+2*x0,108+y0,ink);
     ring(84,54,29,amber,5,-HALF_PI,3);star(84,54,22,gilding);
@@ -17,7 +17,7 @@ void menuFoot(){
 bool menuBack(){
     const bool hot=over(45,826,214,66);
     arrow(76,859,-1,hot?amber:fog);
-    label(SKY_TEXT("Échap    Retour"),101,859,22,hot?jade:pearl,0,151);
+    label(u.page==Page::Pilots&&u.padHints?lang(TEXT("B    Back"),TEXT("B    Retour")):SKY_TEXT("Échap    Retour"),101,859,22,hot?jade:pearl,0,151);
     return esc||hot&&click;
 }
 // Stroked menu symbols use the same reference coordinates as the text.
@@ -104,7 +104,7 @@ void pilots(){
     const int k=u.pilot;
     const bool open=p.pilots&(1u<<k);
     box(-x0,-y0,1600+2*x0,900+2*y0,ink);
-    atelierArt(12,0,0,1600,900,.291f,0,.58f,1);
+    atelierArt(14,0,0,1600,900,.291f,0,.58f,1);
     fade(0,0,1600,360,opacity(ink,.90f),opacity(ink,.19f),true);
     fade(0,360,1600,370,opacity(ink,.19f),ink,true);box(0,730,1600,100,ink);
     fade(0,0,390,730,opacity(ink,.75f),opacity(ink,0));fade(1210,0,390,730,opacity(ink,0),opacity(ink,.75f));
@@ -135,7 +135,8 @@ void pilots(){
     atelierArt(k,519+sway,73,562,562);
     if(!open)lock20(800,421,36,amber);
     label(open?FString(heroRhythm(k)):fr(flight::Unlock[k]),800,624,24,open?fog:amber,.5f,1200);
-    const FString keyText[]={lang(TEXT("Automatic"),TEXT("Automatique")),bind(Power),shiftKey()};
+    const FString keyText[]={lang(TEXT("Automatic"),TEXT("Automatique")),
+        u.padHints?lang(TEXT("Y   Powers"),TEXT("Y   Pouvoirs")):bind(Power),shiftKey()};
     const FString moves[]={heroAttack(k),fr(flight::Powers[k].name),fr(flight::Skills[k].name)};
     for(int j=0;j<3;++j){
         float x=143+442*j;
@@ -149,11 +150,11 @@ void pilots(){
         arrow(x+398,706,1,fog);
         if(hot&&click){if(j==2){u.helpReturn=Page::Pilots;set(Page::Abilities);}else openSheet(Page::Pilots,1);return;}
     }
-    if(u.key==EKeys::P)openSheet(Page::Pilots,1);
+    if(u.key==EKeys::P||u.key==EKeys::Gamepad_FaceButton_Top){openSheet(Page::Pilots,1);return;}
     if(u.key==EKeys::LeftShift||u.key==EKeys::RightShift){u.helpReturn=Page::Pilots;set(Page::Abilities);}
     menuFoot();
     if(menuBack()){if(!open)u.pilot=0;set(Page::Home);return;}
-    if((menuBtn(287,831,160,56,SKY_TEXT("T   Talents"),false,false,open)||u.key==EKeys::T)&&open)openTalents(Page::Pilots);
+    if((menuBtn(287,831,160,56,u.padHints?TEXT("RT   Talents"):SKY_TEXT("T   Talents"),false,false,open)||u.key==EKeys::T||u.key==EKeys::Gamepad_RightTrigger)&&open){openTalents(Page::Pilots);return;}
     if((menuBtn(469,831,199,56,lang(TEXT("I   Armory"),TEXT("I   Armurerie")),false,false,open)||u.key==EKeys::I)&&open){
         u.back=Page::Pilots;u.atelierEntry=0;set(Page::Armory);
     }

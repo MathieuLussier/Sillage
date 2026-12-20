@@ -1,6 +1,6 @@
-"""Read back cooked-input data against the saved authoring scene.
-blender -b Art/HeroRigs.blend -t 2 --python-exit-code 1 -P Art/HeroCheck.py
-"""
+"""Historical parity check for a matched alpha.19 scene and export.
+The nine active scenes are verified independently by Art/HeroAudit.py.
+Use Tools/Motion.ps1 -HeroesOnly -VerifyOnly from the project root."""
 import bpy
 import json
 import math

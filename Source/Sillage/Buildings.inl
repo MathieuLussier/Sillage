@@ -34,10 +34,13 @@ void FenLayout::placeBuildings(int plan){
         pair(node[site]+end*10.7f,end,2.85f*1.1f,.68f*1.1f);
     }
 }
+// Keep the operation order identical in occupancy and swept collision.
+// One ULP between the two faces can trap a hero moving away from a post.
+static float wallExtent(float half,float margin){return (half+margin)-.0001f;}
 static bool insideBox(const FenFooting& b,V p,float margin){
     const V offset=p-b.p;
-    return std::abs(dot(offset,b.axis))<b.half.x+margin-.0001f&&
-        std::abs(dot(offset,side(b.axis)))<b.half.y+margin-.0001f;
+    return std::abs(dot(offset,b.axis))<wallExtent(b.half.x,margin)&&
+        std::abs(dot(offset,side(b.axis)))<wallExtent(b.half.y,margin);
 }
 static bool inFooting(const Act& a,V p,float margin){
     if(!wildFen(a))return false;
@@ -94,7 +97,7 @@ static FenHit buildingHit(const Act& a,V from,V to,float margin){
         V face{};
         auto slab=[&](V axis,float extent){
             const float v=dot(velocity,axis),u=dot(rel,axis);
-            extent+=margin-.0001f;
+            extent=wallExtent(extent,margin);
             if(std::abs(v)<.000001f)return std::abs(u)<extent;
             const float nearPlane=v>0?-extent:extent;
             const float t=(nearPlane-u)/v;

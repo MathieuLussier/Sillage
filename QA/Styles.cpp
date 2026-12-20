@@ -14,7 +14,7 @@ static bool rescue=false;
 static constexpr int trials=96;
 struct Result {int early,active,late,declines,rank,master,miss,hands,first,variants;};
 static void trial(int index,int policy,bool coop,unsigned seed,Result& sample,bool explore=false){
-    int hero=index/5;
+    int hero=index/6;
     const auto plan=plans[index];
     if(coop){
         const int ids[]={0,hero,0,0};
@@ -96,11 +96,11 @@ static void trial(int index,int policy,bool coop,unsigned seed,Result& sample,bo
 int main(int argc,char**){
     rescue=argc>1;
     std::puts("seat policy hero style n L9 L12 L20 declines coreII coreIII misses hands firstSum alt");
-    for(int mode=0;mode<2;++mode)for(int policy=0;policy<3;++policy)for(int i=0;i<45;++i){
+    for(int mode=0;mode<2;++mode)for(int policy=0;policy<3;++policy)for(int i=0;i<54;++i){
         Result stats{};
         for(unsigned seed=1;seed<=trials;++seed)trial(i,policy,mode!=0,seed,stats);
         std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
-            mode,policy,i/5,i%5,trials,stats.early,stats.active,stats.late,stats.declines,
+            mode,policy,i/6,i%6,trials,stats.early,stats.active,stats.late,stats.declines,
             stats.rank,stats.master,stats.miss,stats.hands,stats.first,stats.variants);
         if(policy==1)assert(stats.active>0&&stats.late>0);
     }
@@ -111,11 +111,11 @@ int main(int argc,char**){
         sameRole,roleHands,pairBone,boneHands,repeats,deadOffers);
     assert(!deadOffers);
     if(!verifyActions())return 1;
-    for(int mode=0;mode<2;++mode)for(int policy=0;policy<3;++policy)for(int i=0;i<45;++i){
+    for(int mode=0;mode<2;++mode)for(int policy=0;policy<3;++policy)for(int i=0;i<54;++i){
         Result stats{};
         for(unsigned seed=1;seed<=trials;++seed)trial(i,policy,mode!=0,seed,stats,true);
         std::printf("BONUS %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
-            mode,policy,i/5,i%5,trials,stats.early,stats.active,stats.late,stats.declines,
+            mode,policy,i/6,i%6,trials,stats.early,stats.active,stats.late,stats.declines,
             stats.rank,stats.master,stats.miss,stats.hands,stats.first,stats.variants);
     }
     assert(!deadOffers);

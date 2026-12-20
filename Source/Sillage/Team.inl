@@ -133,6 +133,12 @@ bool Team::vote(int seat,uint32_t round,int slot){
     answered|=1<<seat;
     return true;
 }
+// MSVC 19.44 can move a caller's read of votes[seat] ahead of its
+// reset when consecutive preview and redraw commands are inlined.
+// Keep the command boundary, including in optimized single-TU builds.
+#if defined(_MSC_VER) && !defined(__clang__)
+__declspec(noinline)
+#endif
 bool Team::pick(int seat,uint32_t round,int slot,bool confirm){
     if(world.act.active){
         if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending)return false;
@@ -150,8 +156,15 @@ bool Team::pick(int seat,uint32_t round,int slot,bool confirm){
         if(slot< -1||slot>=options(seat)||(confirm&&slot<0))return false;
         votes[seat]=slot;
         if(!confirm)return true;
-        choose(h,slot);
+        const int oldCoins=h.coins;
+        chooseIn(h,slot,world);
         if(h.reward)return false;
+        // A premium oath pays only this seat. Team::view combines the
+        // shared purse with personally secured shards, never h.coins.
+        if(h.coins>oldCoins){
+            flight::count(h.shards.collected,h.coins-oldCoins);
+            h.coins=oldCoins;
+        }
         votes[seat]=-1;
         dealPersonal(seat);
         if(seat==current)personal(world,h);
@@ -256,6 +269,11 @@ void Team::tick(int mask){
     int lead=-1;
     for(int i=0;i<4;++i)if((mask&(1<<i))&&!heroes[i].dead){lead=i;break;}
     if(lead<0)return;
+    // enterAct resets the shared XP threshold before the seat mask is
+    // available. Count a guest Grimoire once, excluding empty seats.
+    if(r.act.active&&!r.tick&&!r.seconds&&r.level==1){
+        for(int i=0;i<4;++i)if(mask&(1<<i))r.need=lower(r.need,heroes[i].need);
+    }
     bool aliveBefore[4]{};
     for(int i=0;i<4;++i)aliveBefore[i]=!heroes[i].dead;
     group=this;

@@ -9,6 +9,34 @@ static Profile book;
 static int events(const Run& run,int k){
     int n=0;for(int i=0;i<run.nFx;++i)n+=run.fx[i].kind==k;return n;
 }
+// Reproduce four approaches to the real camp dummy. Plan 178 puts the
+// same absolute coordinates in the marsh. A book preview uses plan 51.
+static void trainingGround(){
+    const V targetAt{-4,0};
+    for(int hero=0;hero<NPilots;++hero){
+        for(V point: {V{-2.15f,.32f},V{-3,2},V{-4.9f,1},V{-6,0}}){
+            startTrained(r,{},671,hero);beginAct(r);
+            startTrained(v,{},301,hero);beginAct(v);
+            const V startAt=r.p,reference=v.p;
+            assert(!onTrail(r.act,point,.4f)||!onTrail(r.act,targetAt,.4f));
+            int swings=0;
+            for(int frame=0;frame<120;++frame){
+                Input input{};
+                input.cast=frame==55;input.skill=frame==96;
+                spar(r,point,targetAt,input);
+                spar(v,reference,reference+(targetAt-point),input);
+                swings+=events(r,Fire);
+                assert(len2(r.p-startAt)<.000001f);
+                assert(len2((r.enemies[0].p-startAt)-(targetAt-point))<.000001f);
+                if(frame==50)assert(swings>0&&r.dealt>0&&v.dealt>0);
+                if(hero==4)assert(!r.nShots&&!v.nShots);
+            }
+            assert(r.casts==1&&r.skill.uses==1&&!r.kills&&!r.coins&&!r.reward&&!r.xp);
+            assert(v.casts==1&&v.skill.uses==1&&!v.kills&&!v.coins&&!v.reward&&!v.xp);
+        }
+    }
+    std::puts("PASS Act I dummy, 9 heroes x 4 local positions, both scenes, no loot or XP");
+}
 static void paths(){
     for(int hero=0;hero<9;++hero){
         book.mastery[hero]=1200;
@@ -115,4 +143,4 @@ static void warning(){
     }
     std::puts("PASS four hazard families, inside and outside visual radius at 5 mm");
 }
-int main(){paths();pairs();cross();warning();}
+int main(){trainingGround();paths();pairs();cross();warning();}

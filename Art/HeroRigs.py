@@ -1,7 +1,7 @@
-"""Rebuild Art/HeroRigs.blend with Blender, leaving Forge and its witnesses untouched.
+"""Historical reconstitution of the original heroes in Local/A16 only.
 
-blender -b -t 2 --factory-startup --python-exit-code 1 -P Art/HeroRigs.py
-For local diagnosis only, add -- --study 8 0 (no export or production save).
+blender -b -t 2 --factory-startup --python-exit-code 1 -P Art/HeroRigs.py -- --study 8 0
+Use Tools/Motion.ps1 -FromBlender -HeroesOnly for the game.
 Coordinates are in metres, +X forward, +Y right, Z up. Keep original winding.
 """
 from pathlib import Path
@@ -302,15 +302,16 @@ def assemble(index,origin,truth,study):
     bpy.context.view_layer.update()
     actions=animate(index,rig,objects)
     check_poses(index,rig,objects,actions,OUT)
-    if not study or '--interop' in sys.argv:
+    if '--interop' in sys.argv:
         import MotionExport
-        MotionExport.export('hero'+str(index),rig,objects,actions)
+        MotionExport.export('hero'+str(index),rig,objects,actions,project=OUT)
     rig.animation_data_create().action=actions['idle']
     scene.frame_set(1)
     return rig,objects
 
 def main():
     study='--study' in sys.argv
+    if not study:raise SystemExit('Archive. Utiliser --study avec les indices des héros.')
     ids=[int(v) for v in sys.argv[sys.argv.index('--study')+1:] if v.isdigit()] if study else list(range(9))
     truth=original()
     for j,index in enumerate(ids):
@@ -327,5 +328,5 @@ def main():
             area.spaces.active.region_3d.view_distance=13
             area.spaces.active.region_3d.view_location=(0,0,1)
             area.spaces.active.region_3d.view_rotation=V((-8,6,-6)).to_track_quat('-Z','Y')
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'Study.blend' if study else ART/'HeroRigs.blend'),compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'Study.blend'),compress=True)
 if __name__=='__main__':main()

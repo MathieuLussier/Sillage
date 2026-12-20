@@ -36,7 +36,7 @@ static void necro(){
         auto& e=prepare(8);r.artRank(3)=r.artRank(10)=r.artRank(11)=1;r.dashCD=3;
         for(int j=0;j<n;++j)r.skill.minions[j]={r.p,r.dir,8,.2f};
         Input in{};in.skill=true;technique(r,in);
-        assert(r.nShots==8&&bool(e.chill)==!n&&r.dashCD==(n?3:1)&&r.shield==3*n);
+        assert(r.nShots==8&&!e.chill&&r.dashCD==(n?3:1)&&r.shield==3*n);
         assert(bool(r.signature.echo)==bool(n));
     }
     for(int i=3;i<=22;++i){
@@ -127,15 +127,20 @@ static void variants(){
                 auto& foe=r.enemies[0];foe={};r.nEnemies=1;
                 foe.uid=++r.serial;foe.p=r.p+V{1,0};foe.hp=foe.maxHp=10000;foe.r=.45f;
                 r.dir={1,0};r.nShots=0;
-                if(row==0){signatureShift(r);assert(foe.burn>0&&foe.hp<10000);}
+                if(row==0){signatureShift(r);assert(!foe.burn&&foe.hp<10000);}
                 if(row==1){
                     const V startAt=r.p;castArts(r,r.p,foe.p);r.p.y+=3;
                     signatureDash(r);assert(r.nShots==r.art(key)&&len2(r.shots[0].p-startAt)<.01f);
                 }
-                if(row==2){signatureDash(r);assert(foe.mark>0);}
+                if(row==2){
+                    foe.p=r.p+V{6,0};r.fire=r.pulse=20;
+                    Input in{};in.dash=true;in.move=r.dir;
+                    pilot(r,in);for(int frame=0;frame<13;++frame)pilot(r,{});
+                    assert(!foe.mark&&!foe.burn&&foe.hp<10000);
+                }
                 if(row==3){signatureShift(r);assert(r.nShots==r.art(key));}
                 if(row==4){
-                    r.hp=20;signatureShift(r);float force=1;signatureHit(r,foe,force);
+                    r.hp=20;signatureShift(r);swing(r,r.dir,{2,1},false);
                     assert(foe.mark>0&&r.hp>20);
                 }
                 std::printf("PASS variant hero=%d arts=%d,%d seed=%u level=%d\n",r.pilot,key,other,seed,level);

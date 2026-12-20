@@ -5,19 +5,9 @@ int equippedEffect(const Run& r,int slot){
     const int house=design(r.gear.pieces[slot]);
     return house?pieceMagnitude(gearIndex(slot,house),legendary(r.gear,slot)):0;
 }
-void rime(Run& r,V centre,float radius){
-    // Status only. Avoid a zero-damage hit overwriting kill credit or a
-    // short, weak frost cancelling the Oracle's longer-lasting chill.
-    emit(r,PowerWave,centre,radius);
-    for(int i=0;i<r.nEnemies;++i){
-        auto& target=r.enemies[i];
-        if(target.hp>0&&len2(target.p-centre)<=sq(radius+target.r)){
-            target.chill=higher(target.chill,2.f);
-            fuse(r,target);
-        }
-    }
-}
+void rime(Run& r,V centre,float radius){chillRing(r,centre,radius);}
 void raiseEchoes(Run& r,V at,int countPets){
+    if(r.pilot!=8||countPets<=0)return;
     int slots=broodSize(r,countPets);
     int raised=0;
     for(auto& pet:r.skill.minions){
@@ -29,7 +19,6 @@ void raiseEchoes(Run& r,V at,int countPets){
         if(++raised==slots)break;
     }
     if(raised&&r.pilot==8&&r.art(2)){
-        markRing(r,r.p,9,3);
         protect(r,float(r.art(2)*raised));
     }
 }
@@ -43,8 +32,9 @@ void funeral(Run& r,V where){
 void relicHit(Run& r,Enemy& e,float&,bool critical,bool direct){
     if(r.dead)return;
     auto& b=r.resonance;
+    const bool chilled=e.chill>0; // test before any effect from this hit
     if(critical&&b.has(Firefly))ignite(r,e,3);
-    // Only a direct projectile can advance the weapon or helm counters.
+    // Only an attack with the weapon advances these two counters.
     // Area bursts, burns, summons and secondary lightning cannot feed them.
     if(direct){
         if(critical)applySchool(r,0,e.p);
@@ -58,7 +48,12 @@ void relicHit(Run& r,Enemy& e,float&,bool critical,bool direct){
             if(weapon==1)blaze(r,e.p,float(magnitude),3);
             if(weapon==2)rime(r,e.p,float(magnitude));
             if(weapon==3){
-                raiseEchoes(r,e.p,magnitude);
+                if(r.pilot==8)raiseEchoes(r,e.p,magnitude);
+                else{
+                    // A weapon may borrow life, never a class summon.
+                    heal(r,float(3*magnitude));
+                    pulse(r,e.p,3,float(32*magnitude));
+                }
                 b.weapon=2;
             }
         }
@@ -82,7 +77,7 @@ void relicHit(Run& r,Enemy& e,float&,bool critical,bool direct){
             }
         }
     }
-    if(b.has(BlackIce)&&e.chill>0)e.mark=higher(e.mark,2.f);
+    if(b.has(BlackIce)&&chilled&&e.hp>0){e.mark=higher(e.mark,2.f);fuse(r,e);}
 }
 void relicHurt(Run& r,float absorbed){
     applySchool(r,3,r.p);
@@ -96,7 +91,8 @@ void relicHurt(Run& r,float absorbed){
     if(absorbed>0&&r.resonance.has(Thornward))pulse(r,r.p,4,32,false,true);
 }
 void relicKill(Run& r,const Enemy& e){
-    if(r.kills&&r.kills%6==0)applySchool(r,1,e.p);
+    const int personalKills=group?group->scores[group->current].kills:r.kills;
+    if((personalKills+1)%6==0)applySchool(r,1,e.p);
     if(r.dead)return;
     auto& b=r.resonance;
     if(b.has(Firefly)&&e.burn>0)blaze(r,e.p,3,3);
@@ -115,7 +111,6 @@ void relicKill(Run& r,const Enemy& e){
 }
 void relicDash(Run& r){
     applySchool(r,2,r.p);
-    if(r.resonance.has(SecondWind))r.frenzy=higher(r.frenzy,1.f);
     const int boots=design(r.gear.pieces[3]);
     const float radius=float(equippedEffect(r,3));
     if(boots==4&&r.power.cooldown>0)protect(r,5);
@@ -142,14 +137,16 @@ void relicCast(Run& r){
     if(design(r.gear.pieces[4])==2)pulse(r,r.p,float(equippedEffect(r,4)),29,true);
     if(design(r.gear.pieces[5])==1){
         const float reach=float(equippedEffect(r,5));
+        AreaFusion area{r.p};
         for(int i=0;i<r.nEnemies;++i){
             auto& e=r.enemies[i];
             if(e.hp>0&&e.burn>0&&len2(e.p-r.p)<=sq(reach)){
                 e.mark=higher(e.mark,4.f);
                 emit(r,Spark,e.p);
-                fuse(r,e);
+                area.consider(r,e);
             }
         }
+        area.resolve(r);
     }
 }
 void relicShift(Run& r){

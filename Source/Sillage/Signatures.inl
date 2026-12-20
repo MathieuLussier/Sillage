@@ -1,8 +1,8 @@
 // Resolved only in the authoritative seat. A wound follows a spawn UID, not
 // the enemy array index (kills compact that array before the next tick).
 int woundCount(const Run& r,int uid){
-    for(const auto& w:r.signature.wounds)if(w.time&&w.uid==uid)return w.stacks;
-    return 0;
+    const auto* w=bleedOn(r,uid);
+    return w?w->stacks:0;
 }
 void addWounds(Run& r,int uid,int countNew){
     auto* place=&r.signature.wounds[0];
@@ -13,78 +13,30 @@ void addWounds(Run& r,int uid,int countNew){
     const int older=place->time&&place->uid==uid?place->stacks:0;
     *place={uid,180,uint16_t(lower(5,older+countNew))};
 }
-void signatureHit(Run& r,Enemy& e,float& force){
-    if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance))return;
-    auto& sig=r.signature;
-    const bool third=(sig.strikes=(sig.strikes+1)%3)==0;
-    const int a=r.art(4),b=r.art(5);
-    const bool up=sig.surge>0;
-    switch(r.pilot){
-    case 0:
-        if(r.shield>0)force*=1+.01f*a;
-        if(third&&b){protect(r,float(b));e.mark=higher(e.mark,3.f);}
-        if(up){e.mark=higher(e.mark,3.f);e.chill=higher(e.chill,2.f);}
-        break;
-    case 1:
-        if(e.mark>0||e.chill>0)force*=1+.01f*a;
-        if(third&&b)blaze(r,e.p,float(b),3);
-        break;
-    case 2:
-        if(a)e.mark=higher(e.mark,float(a));
-        if(e.mark>0)force*=1+.01f*b;
-        if(up)force*=1.35f;
-        break;
-    case 3:
-        if(b)ignite(r,e,float(b));
-        if(third&&a)lightning(r,e.p,a,18,e.uid);
-        break;
-    case 4:
-        if(a){if(e.burn>0&&third)blaze(r,e.p,3,float(a));else ignite(r,e,float(a));}
-        if(third&&b)heal(r,float(b*(e.burn>0?2:1)));
-        if(up)decay(r.power.cooldown,.3f);
-        break;
-    case 5:
-        if(e.hp<.5f*e.maxHp)force*=1+.01f*a;
-        if(third&&b){e.mark=higher(e.mark,4.f);heal(r,float(b));}
-        if(up){if(e.mark>0)force*=1.4f;else e.mark=2;}
-        break;
-    case 6:
-        if(e.chill>0)force*=1+.01f*a;
-        if(third&&b)markRing(r,e.p,float(b),4);
-        if(up)chillRing(r,e.p,3);
-        break;
-    case 7:
-        if(a){
-            addWounds(r,e.uid,1);
-        }
-        if(third&&b){e.mark=higher(e.mark,4.f);force+=b*higher(1,woundCount(r,e.uid));}
-        if(up){e.mark=higher(e.mark,4.f);heal(r,1);}
-        break;
-    case 8:
-        if(third&&b){e.mark=higher(e.mark,4.f);raiseEchoes(r,e.p,b);}
-        if(a){
-            int active=0;
-            for(const auto& pet:r.skill.minions)active+=pet.life>0;
-            force*=1+.01f*a*active;
-        }
-        break;
+int consumeWounds(Run& r,int uid){
+    for(auto& w:r.signature.wounds)if(w.time&&w.uid==uid){
+        const int n=w.stacks;w={};return n;
     }
+    return 0;
 }
 void signatureStep(Run& r){
     auto& sig=r.signature;
-    decay(sig.surge);
-    if(sig.lock>0){
-        decay(sig.lock);
-        if(!sig.lock&&r.pilot==1)spread(r,sig.origin,r.art(9),30,35);
-    }
+    if(r.pilot!=5)tickEffect(sig.surge); // Bloodlust stores unspent extension seconds here.
+    tickEffect(sig.lock);
     if(sig.echo>0){
-        decay(sig.echo);
+        tickEffect(sig.echo);
         if(!sig.echo){
             const V p=sig.anchor;
             switch(r.pilot){
-            case 1:blaze(r,p,5,3);pulse(r,p,5,float(r.art(11)));break;
-            case 3:chillRing(r,p,6);pulse(r,p,6,float(r.art(11)));break;
-            case 6:blaze(r,p,5,3);pulse(r,p,5,float(r.art(9)));break;
+            case 3:pulse(r,p,6,float(r.art(11)));break;
+            case 6:
+                emit(r,FrostBreak,p,5);
+                for(int j=0;j<r.nEnemies;++j){
+                    auto& e=r.enemies[j];
+                    if(e.hp>0&&touchesDisc(p,5,e.p,e.r))
+                        hit(r,e,r.art(9)*(e.chill>0?2.f:1.f),false,false,false,FrostHit);
+                }
+                break;
             case 8:raiseEchoes(r,p,r.art(10));break;
             }
         }
@@ -121,7 +73,7 @@ void imprint(Run& r,float radius,float amount){
     for(int i=0;i<r.nEnemies;++i){
         auto& e=r.enemies[i];
         if(e.hp<=0||len2(e.p-r.p)>sq(radius+e.r))continue;
-        const int bonus=r.pilot==4?int(e.burn>0):r.pilot==7&&radius>6?woundCount(r,e.uid):int(e.mark>0);
+        const int bonus=r.pilot==4?int(e.burn>0):r.pilot==7&&radius>6?consumeWounds(r,e.uid):int(e.mark>0);
         hit(r,e,amount*(1+bonus));
     }
 }
@@ -134,17 +86,22 @@ void signatureDash(Run& r){
             // The blades travel out in front of the dodge, leaving the
             // all-direction volley to Impulse.
             const V forward=normal(r.dashDir,r.dir),cross=side(forward);
-            for(int j=0;j<b;++j)shoot(r,p,normal(forward+cross*(2.f*j/(b-1)-1.f))*31,18,1);
+            for(int j=0;j<b;++j)shoot(r,p,normal(forward+cross*(2.f*j/(b-1)-1.f))*31,18,1,-1,Secondary);
         }break;
-    case 1:if(a)pulse(r,p,float(a),1,true,true);if(b)protect(r,float(b*crowd(r,5,4)));break;
-    case 2:if(a)pulse(r,p,float(a),1,true,true);if(b)r.signature.surge=float(b);break;
-    case 3:if(a){chillRing(r,p,float(a));markRing(r,p,float(a),3);}if(b)spread(r,r.line.ember>0?r.signature.origin:p,b,29,22);break;
-    case 4:if(a){markRing(r,p,4,4);pulse(r,p,4,float(a));}if(b){protect(r,float(b));heal(r,2);}break;
-    case 5:if(a){markRing(r,p,float(a),0,true);chillRing(r,p,float(a));}if(b)markRing(r,p,4,2);break;
-    case 6:if(a)blaze(r,p,float(a),2);if(b){protect(r,float(b));chillRing(r,p,4);}break;
+    case 1:if(b)protect(r,float(b*crowd(r,5,4)));break;
+    case 2:if(a)pulse(r,p,float(a),8,false,true);if(b)r.signature.surge=float(b);break;
+    case 3:
+        if(a)markRing(r,p,float(a),0,true);
+        if(b)spread(r,r.line.ember>0?r.signature.origin:p,b,29,22,-1,0,Seeking);
+        break;
+    case 4:if(b){protect(r,float(b));heal(r,2);}break;
+    case 5:if(a)markRing(r,p+r.dashDir*3,float(a),0,true);break;
+    case 6:if(a)markRing(r,p,float(a),0,true);if(b){protect(r,float(b));chillRing(r,p,4);}break;
     case 7:if(a)markRing(r,p,float(a),3,true);if(b)imprint(r,5,float(b));break;
-    case 8:if(a)markRing(r,p,float(a),4,true);
-        if(b){protect(r,float(b));for(auto& pet:r.skill.minions)if(pet.life>0)chillRing(r,pet.p,4);}break;
+    case 8:
+        if(a)markRing(r,p,float(a),0,true);
+        if(b)protect(r,float(b));
+        break;
     }
 }
 void signatureCast(Run& r,V target){
@@ -152,28 +109,34 @@ void signatureCast(Run& r,V target){
     if(!(a||b))return;
     const V p=r.p;
     switch(r.pilot){
-    case 0:if(a)blaze(r,p,5,float(a));if(b)decay(r.skill.cooldown,float(b));break;
-    case 1:if(a)markRing(r,p,float(a),4,true);if(b){r.signature.lock=.7f;r.signature.origin=p;}break;
-    case 2:if(a)blaze(r,target,5,float(a));if(b)lightning(r,target,b,32);break;
-    case 3:if(a)markRing(r,target,float(a),3,true);if(b){pulse(r,p,3,float(b));pulse(r,target,3,float(b));}break;
-    case 4:if(a){chillRing(r,p,float(a));markRing(r,p,float(a),0,true);}if(b)spread(r,p,b,31,30);break;
-    case 5:if(a)heal(r,float(a*crowd(r,5)));if(b)spread(r,p,b,26,32);break;
-    case 6:if(a)markRing(r,target,float(a),4,true);if(b){r.signature.echo=.7f;r.signature.anchor=target;}break;
+    case 0:if(b)decay(r.skill.cooldown,float(b));break;
+    case 1:if(a)markRing(r,p,float(a),0,true);break;
+    case 2:if(b)spread(r,target,b,32,30);break;
+    case 3:
+        if(a)markRing(r,target,float(a),0,true);
+        if(b){pulse(r,r.signature.origin,3,float(b));pulse(r,target,3,float(b));}
+        break;
+    case 4:if(a)markRing(r,p,float(a),0,true);if(b)spread(r,p,b,31,30,-1,0,HotShot);break;
+    case 5:if(b)spread(r,p,b,26,32);break;
+    case 6:if(a)markRing(r,target,float(a),0,true);if(b){r.signature.echo=.7f;r.signature.anchor=target;}break;
     case 7:{
         int caught=0;
-        V gate=target;float best=49;
         for(int j=0;j<r.nEnemies;++j){
-            const auto& e=r.enemies[j];const float d=len2(e.p-target);
-            if(e.hp<=0||d>49)continue;
-            ++caught;if(e.mark>0&&d<best){gate=e.p;best=d;}
+            auto& e=r.enemies[j];
+            if(e.hp<=0||len2(e.p-target)>49)continue;
+            ++caught;
+            if(b&&e.mark>0){
+                emit(r,Chain,e.p,float(b),target);
+                hit(r,e,float(b));
+                if(e.type<15)e.vel=normal(target-e.p)*28;
+            }
         }
         if(a)protect(r,float(a*lower(caught,5)));
-        if(b)raiseEchoes(r,gate,b);
         break;
     }
     case 8:for(auto& pet:r.skill.minions)if(pet.life>0){
-        if(a)pet.life=lower(r.act.active?18.f:16.f,pet.life+a);
-        if(b)blaze(r,pet.p,4,float(b));
+        if(a)pet.life=extendSkeleton(r,pet.life);
+        if(b){pet.wait=0;pulse(r,pet.p,3,float(b),false,false,BoneBurst,1);}
     }break;
     }
 }
@@ -190,26 +153,29 @@ void signatureShift(Run& r,V aim={}){
         if(b){
             // Sweep the line of the pull immediately. Twin Fault still
             // controls delayed damage around the original position.
-            const V end=p+forward*10;
+            const V end=walkRoom(r,p,p+forward*10,.1f);
             emit(r,Chain,p,float(b),end);
             for(int j=0;j<r.nEnemies;++j){
                 auto& e=r.enemies[j];
                 if(e.hp<=0||segment(e.p,p,end)>sq(1.6f+e.r))continue;
-                ignite(r,e,3);hit(r,e,float(b));fuse(r,e);
+                hit(r,e,float(b));
             }
         }
         break;
     case 2:if(a){decay(r.dashCD,float(a));pulse(r,p,4,1,false,true);}if(b){
+        AreaFusion area{p};
         for(int j=0;j<r.nEnemies;++j){
             auto& e=r.enemies[j];const V d=e.p-p;
             if(e.hp<=0||len2(d)>sq(12+e.r)||dot(normal(d),forward)<.5f)continue;
-            e.mark=higher(e.mark,float(b));emit(r,Chain,p,35,e.p);hit(r,e,35);fuse(r,e);
-        }}break;
+            e.mark=higher(e.mark,float(b));emit(r,Chain,p,35,e.p);hit(r,e,35);area.consider(r,e);
+        }
+        area.resolve(r);
+    }break;
     case 3:if(a)protect(r,float(a*crowd(r,8)));if(b){sig.echo=.7f;sig.anchor=r.line.ember>0?sig.origin:p;}break;
     case 4:if(a)sig.surge=float(a);if(b)imprint(r,6,float(b));break;
-    case 5:if(a)sig.surge=float(a);if(b){markRing(r,p,7,5);pulse(r,p,7,float(b),false,true);}break;
+    case 5:sig.surge=float(a);break;
     case 6:if(a)for(int i=0;i<a;++i){
-        const V d=forward;shoot(r,p,normal(d+side(d)*(2.f*i/(a-1)-1))*31,30,1.2f,-1,1);
+        const V d=forward;shoot(r,p,normal(d+side(d)*(2.f*i/(a-1)-1))*31,30,1.2f,-1,Secondary|ColdShot);
     }if(b)sig.surge=float(b);break;
     case 7:if(a)imprint(r,7,float(a));if(b)sig.surge=float(b);break;
     case 8:{

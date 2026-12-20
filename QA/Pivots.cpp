@@ -15,11 +15,11 @@ static int decide(Run& h,RoutePicks& j,int seat,bool use){
     if(h.gift!=Normal||overdrive(h))return (seat+h.level)%3;
     ++j.handCount;
     j.bonus+=discovery(h.act)!=Discovery::None;
-    if(j.plan<0)j.first=j.plan=h.pilot*5+int((h.seed+seat)%5);
+    if(j.plan<0)j.first=j.plan=h.pilot*6+int((h.seed+seat)%6);
     // Pivot towards an adjacent style once the hero sees level four.
     // Keep the first style's arts. Never change plans to match future cards.
     if(j.change<0&&h.act.offered>=4){
-        j.change=h.act.offered;j.plan=h.pilot*5+(j.first%5+1)%5;
+        j.change=h.act.offered;j.plan=h.pilot*6+(j.first%6+1)%6;
     }
     const auto plan=plans[j.plan];
     auto pick=[&]{
@@ -104,7 +104,7 @@ static void match(int hero,int size,int seedIndex,int variant){
     const auto& j=info[0];
     const auto& h=size==1?view:party.heroes[0];
     int styles=0,mask=0,linked=0;
-    for(int i=0;i<5;++i)if(online(h,plans[hero*5+i]))styles|=1<<i;
+    for(int i=0;i<6;++i)if(online(h,plans[hero*6+i]))styles|=1<<i;
     for(int i=0;i<ClassCards;++i)if(h.art(i)){
         mask|=1<<i;
         for(int a=0;a<i;++a)linked+=h.art(a)&&linkedArts(hero,i,a);

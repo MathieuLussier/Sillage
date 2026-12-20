@@ -2,10 +2,12 @@ float sparTime=0;
 void CampInput(float dt){
     auto& c=ui.lobby;
     c.campInput={};
+    const int me=ui.page==Page::Lobby?c.seat:0;
+    if(me>=0&&me<4&&!ui.practice)c.walkers[me].practice={};
     if(!ui.inCamp()||c.table||ui.showDifficulty){
+        if(me>=0&&me<4)c.walkers[me].practice={};
         ui.practice.Reset();sparTime=0;return;
     }
-    int me=ui.page==Page::Lobby?c.seat:0;
     if(me<0||me>=4)return;
     auto& walker=c.walkers[me];
     if(!walker.placed)walker.move(me,{},0);
@@ -20,9 +22,8 @@ void CampInput(float dt){
         if(in.cast||in.skill)sparTime=FMath::Max(sparTime,flight::Dt);
         while(sparTime>=flight::Dt){
             sparTime-=flight::Dt;
-            float previous=test.fire;
             flight::spar(test,walker.p,haven::sites[haven::Dummy],in);
-            if(test.fire>previous)++walker.swings;
+            walker.practice.record(test);
         }
         return;
     }

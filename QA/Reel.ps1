@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha20-3\Windows',
+    [string]$Root='Livraison\ActI-Alpha21\Windows',
     [ValidateSet('Watch','Steps','Places','Performance')][string]$Mode='Watch',
     [ValidateSet('en','fr')][string]$Lang='fr',
     [switch]$ScoreStudy,

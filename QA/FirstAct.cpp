@@ -2,6 +2,7 @@
 #include "Flight.cpp"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
 using namespace flight;
 static Team test;
 static Run view;
@@ -11,6 +12,10 @@ static bool play(int count,int pilot,unsigned seed){
     test.begin(seed,ids);
     test.enterAct();
     const int mask=(1<<count)-1;
+    int down[4]{},began=0;
+    float entering[4]{};
+    float kingHP=0;
+
     for(int frame=0;frame<60*600;++frame){
         bool alive=false;
         for(int i=0;i<count;++i){
@@ -25,6 +30,14 @@ static bool play(int count,int pilot,unsigned seed){
         }
         if(!alive||test.world.route.ending)break;
         test.tick(mask);
+        if((test.world.act.started&16)&&!began){
+            began=frame/60;
+            for(int i=0;i<count;++i)entering[i]=test.heroes[i].hp+test.heroes[i].shield;
+        }
+        for(int i=0;i<count;++i)if(test.heroes[i].dead&&!down[i])down[i]=frame/60;
+        for(int j=0;j<test.world.nEnemies;++j){
+            const auto& foe=test.world.enemies[j];if(foe.type==20)kingHP=100*foe.hp/foe.maxHp;
+        }
     }
     const auto& w=test.world;
     assert(w.seconds<600);
@@ -36,6 +49,8 @@ static bool play(int count,int pilot,unsigned seed){
     for(int i=0;i<count;++i){
         test.view(i,view);
         assert(valid(view));
+        if(!w.act.won()&&began)std::printf("  hero=%d boss=%ds life+shield=%.0f down=%ds dealt=%.0f healing=%.0f boss_left=%.1f%%\n",
+            view.pilot,began,entering[i],down[i],test.scores[i].damage,test.scores[i].heals,kingHP);
         Collection book;
         Profile profile;
         int receipt=0;
@@ -46,12 +61,20 @@ static bool play(int count,int pilot,unsigned seed){
     }
     return w.act.won();
 }
-static bool solo(int pilot,bool explore,bool reverse=false){
-    start(view,{},11367+pilot,pilot);beginAct(view);
+static bool solo(int pilot,bool explore,bool reverse=false,int trial=0,int column=0,int budget=750){
+    const unsigned seed=11367+pilot+trial*1009;
+    start(view,{},seed,pilot);beginAct(view);
     constexpr int stops[]={1,5,1,6,2,7,3,8,3,4};
     int index=0;
-    for(int frame=0;frame<60*750&&!view.dead&&!view.route.ending;++frame){
-        if(view.reward)choose(view,0);
+    float guardianLife=0,entry=0;
+    for(int frame=0;frame<60*budget&&!view.dead&&!view.route.ending;++frame){
+        if(frame==60*750)std::printf(" overtime(%d,%d,%.1f,%.1f,%.1f)",index,view.kills,view.p.x,view.p.y,guardianLife);
+        if(view.reward){
+            const int pick=view.gift==Normal?column:0;
+            if(reverse||explore)std::printf(" %d:%d",view.gift,view.choice[pick]);
+            choose(view,pick);
+            assert(!view.reward);
+        }
         Input in=autopilot(view);
         if(explore){
             int site=stops[index];
@@ -66,10 +89,17 @@ static bool solo(int pilot,bool explore,bool reverse=false){
         if(reverse&&!(view.act.done&4))in=detour(view,2,frame,0);
         if(reverse&&!(view.act.done&6))assert(!(view.act.started&2));
         step(view,in);
+        for(int j=0;j<view.nEnemies;++j)if(view.enemies[j].type==20){
+            if(!entry)entry=view.hp+view.shield;
+            guardianLife=100*view.enemies[j].hp/view.enemies[j].maxHp;
+        }
         if(reverse&&((view.act.done&6)==2))assert(false);
         if(reverse&&(view.act.done&6)!=6)assert(!(view.act.started&8));
         if(frame%41==0)assert(valid(view));
     }
+    if(reverse||explore)std::printf(" entry %.0f left %.1f%% parry=%d in=%.0f healed=%.0f blocked=%.0f hits=%d critical=%d ",
+        entry,guardianLife,view.parries,view.incoming,view.healing,view.blocked,view.lastHit,view.criticals);
+    std::printf("seed=%u column=%d ",seed,column);
     if(reverse)std::printf("Crossroads first: ");
     printf("solo pilot=%d detours=%d seconds=%d level=%d kills=%d done=%d bag=%d won=%d\n",pilot,int(explore),view.seconds,view.level,view.kills,view.act.done,view.act.taken,int(view.act.won()));
     assert(valid(view));
@@ -122,8 +152,27 @@ static bool raid(unsigned seed,int swap){
     assert(tick<240*60);
     return picked[0]&&picked[1];
 }
-int main(){
+// Repeat the historical test with the same map sequence and no redraws.
+// Each column policy affects ordinary offers only. The first trial in
+// column zero contains the original solo controls, with no hand selection.
+static int routes(){
+    int expired=0;
+    for(int i=0;i<NPilots;++i)for(int route=0;route<3;++route)for(int column=0;column<3;++column){
+        int victories=0,boss=0,stalled=0;
+        for(int trial=0;trial<16;++trial){
+            victories+=solo(i,route==1,route==2,trial,column,1500);
+            boss+=bool(view.act.started&16);
+            stalled+=!view.dead&&!view.route.ending;
+        }
+        std::printf("ROUTE %d %d %d %d %d %d %d\n",i,route,column,16,boss,victories,stalled);
+        expired+=stalled;
+    }
+    std::printf("Completed 1296 trials, %d timeouts\n",expired);
+    return expired?1:0;
+}
+int main(int argc,char** argv){
     setvbuf(stdout,nullptr,_IONBF,0);
+    if(argc==2&&!std::strcmp(argv[1],"routes"))return routes();
     int wins=0;
     for(int pilot=0;pilot<NPilots;++pilot)wins+=play(1,pilot,24915+pilot);
     printf("solo team model wins=%d/9\n",wins);
@@ -140,7 +189,7 @@ int main(){
     printf("solo %d/9 direct and %d/4 with every detour\n",direct,complete);
     int reverse=0;
     for(int i:{5,4,8,0})reverse+=solo(i,false,true);
-    std::printf("PASS order Crossroads, Watch, Gate, guardian: %d/4 victories\n",reverse);
+    std::printf("Order Crossroads, Watch, Gate, guardian: %d/4 victories\n",reverse);
     assert(reverse>0);
     int chests=0;
     for(unsigned seed:{141u,582u,619u,912u})for(int swap:{0,1})chests+=raid(seed,swap);

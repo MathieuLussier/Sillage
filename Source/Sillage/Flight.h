@@ -157,17 +157,26 @@ struct Enemy {
     V p{}, dir{1,0}, vel{};
     float r=0.5f, hp=0, maxHp=0, flash=0, chill=0, burn=0, warn=0, clock=0, age=0, rush=0, mark=0;
     // The upper half of the former v22 type is zero for all 25 base types.
-    int type:16=0;
-    unsigned breed:8=0, ward:8=0;
+    // Valid types (0..24) and phases (0..1) never set these high
+    // bits in old saves. Keep all original offsets, including ward.
+    int type:10=0;
+    unsigned nextReaction:6=0, breed:8=0, ward:8=0;
     int elite=-1;
     // Existing v21 phases are 0/1. The high byte stays with this enemy
     // when the host compacts the array. Opening strikes are personal.
-    int16_t phase:8=0;
+    int16_t phase:2=0;
+    uint16_t lastReaction:6=0;
     uint16_t opened:4=0, secondary:1=0, spare:3=0;
     // Low four bits are the original per-seat hit flags. The upper
     // bits bound overlapping reactions on this enemy across all seats.
     uint16_t powerHit:4=0,reactionTime:8=0,reactionType:4=0;
     int uid=0, action=0; // elite -1 or 0..7
+};
+// The low three bits retain the original projectile appearance. Generated
+// shots, the return trip and a once-per-shot split survive saves and seat changes.
+enum ShotFlag : int {
+    ShotForm=7, Seeking=1, MineShot=3, BladeShot=4, Secondary=8, CoreShot=16,
+    Returning=32, SpentFork=64, Tempered=128, ColdShot=256, HotShot=512
 };
 struct Shot {
     V p{}, vel{};
@@ -177,6 +186,9 @@ struct Shot {
     int source=0, pierce=0, last=-1, style=0;
 };
 enum ZoneKind { Blast, Beam, Shrine, Mine, Drain, Sanctuary, Vortex }; // beam capsule a->b, others circle at a
+inline bool weaponShot(const Shot& s){
+    return !s.hostile&&s.source<0&&!(s.style&Secondary)&&(s.style&ShotForm)!=MineShot;
+}
 struct Zone {
     V a{}, b{};
     float r=0, time=0, total=0;
@@ -193,7 +205,10 @@ inline float deathMark(int uid,int element){
 // have the low byte set and no live FX are replayed on restoration.
 // Impact/Critical/Supplement use b=(attacking seat, enemy UID), c=impulse.
 // Hurt uses b=(actual HP lost, absorbed), c=direction toward the aggressor.
-// Major uses attack for the fen skin (0 base, 1 or 2 variant).
+// Fire uses attack for WeaponBeat. Major uses attack for the fen skin (0 base, 1 or 2 variant).
+// The second orb reuses attack on its damage number, including two hits
+// received in one render frame. No extra event, sound or stored timer.
+inline constexpr unsigned OrbPairContact=1;
 // A Supplement is HUD-only. It never starts an extra sound or recoil.
 enum HitFamily { PhysicalHit, FlameHit, FrostHit, MinionHit, WoundHit, ArcHit,
                  BlastHit, PowerHit, FusionHit, ShieldGain, ShieldEcho };
@@ -303,8 +318,29 @@ constexpr int school(int mask,int branch){return (mask>>(21+branch*2))&3;}
 constexpr int schoolBits(int lane,int book){return book<<(21+2*lane);}
 constexpr int branchBits(int lane){return 0x49249<<lane;}
 constexpr int catalyst(int lane,int book){return lane*2+book-1;}
+namespace SchoolRule {
+enum Id : uint8_t {
+    Plating, Ash, Hunt, Tide, Toll, Scales, Mercy, Grasp, Snowdrift, FleetFoot,
+    Backdraft, Hunger, Stoke, Recoil, Scourge, Reveille, ShieldPulse,
+    Pursuit, LastStand, Static, Pendulum, Count
+};
+constexpr bool area(int id){
+    switch(id){
+    case Ash:case Hunt:case Tide:case Scales:case Grasp:case Snowdrift:case Stoke:
+    case Recoil:case Scourge:case Reveille:case ShieldPulse:case Pursuit:case Static:return true;
+    default:return false;
+    }
+}
+}
+
 constexpr int lessonSize(int event,int depth){
     return ((depth>=2&&depth!=4)?5:depth==0?2:3)-(event==0?1:0)+(event>=4?1:0);
+}
+constexpr float lessonMagnitude(int id,int event,int depth){
+    using namespace SchoolRule;
+    const float scale=id==Toll||id==Backdraft?.25f:id==FleetFoot?.12f:
+        id==Hunger?.2f:id==Reveille?.1f:id==Pendulum?.15f:1.f;
+    return float(lessonSize(event,depth))*scale;
 }
 int lesson(int hero,int event,int depth);
 const Text& lessonText(int index,bool english);
@@ -568,24 +604,67 @@ bool train(Profile& p,int pilot,int node);
 const Field* fields(int biome);
 bool nearSite(const Run& r);
 PowerStats powerStats(const Run& r);
+struct CriticalSources {
+    float base,talent,dagger,helmet,manualBonus,autoFactor;
+    bool certain;
+};
+CriticalSources criticalSources(const Run& r);
+inline bool dodgeCritical(const Run& r){return r.pilot==0&&r.dashTime>0;}
 float critChance(const Run& r,bool manual);
 float resistance(const Run& r);
 float enemyLife(int type,int wave);
+struct AttackProfile {
+    V arc;                       // reach and half angle in radians
+    float damage,shot,speed,life,period;
+    int count;
+    // This release is sampled before swing advances the cycle. Extra
+    // arrows, rear shots and the temporary echo keep their own base.
+    float centreBonus=0;
+    float frontShot(int index,int total)const{return shot+(index==total/2?centreBonus:0.f);}
+};
+AttackProfile attackProfile(const Run& hero);
 float attackRate(const Run& r);
+float attackInterval(const Run& r,int phase);
+float missileSpeed(const Run& r);
+float shotDamage(const Run& r,float base,bool primary,bool critical);
+float volleyScale(const Run& r,int index,int total,bool solo,int phase);
+float dodgeDelay(const Run& r);
 float stride(const Run& r);
 int waveSize(const Run& run);
 float powerDelay(const Run& run);
+inline float blinkRange(const Run& r){return r.pilot==3&&r.talent(5)?15.f:11.f;}
 float shiftRadius(const Run&);
 float powerRadius(const Run& run);
 V powerTarget(const Run& run,V cursor);
 bool overdrive(const Run& run);
+enum class CardGate : uint8_t {
+    Open, Class, FullHealth, Burn, Chill, Lightning, MissingEffect, ShortChill, Later, Closed
+};
+CardGate startingGate(const Run& hero,int id);
+inline bool soloCandidate(const Run& hero,int id){return startingGate(hero,id)==CardGate::Open;}
 const Text& offering(const Run& run,int slot);
+struct OathReceipt {
+    int card=-1,rank=0,coins=0;
+    float hp=0,shield=0;
+};
+OathReceipt previewOath(const Run& hero,int slot,Run& scratch);
 const Text& stance(const Run& run); // pending = active stance (0 none)
 int cost(int index);
 bool buy(Profile& profile,int index);
 void start(Run& run,const Profile& profile,uint32_t seed,int pilot);
+// Concrete results of one school trigger, excluding the hit or cast itself.
+// Time deltas are in hundredths of a second, matching the displayed amounts.
+struct SchoolSample {
+    int damage=0,shield=0,heal=0,dodge=0,power=0,skill=0,haste=0;
+    int marked=0,chilled=0,burning=0,pulled=0,pushed=0,raised=0;
+    bool operator==(const SchoolSample&)const=default;
+};
+SchoolSample sampleSchool(Run& scratch,int hero,int last,int book);
+
 struct Practice {int damage=0,shield=0,heal=0,marks=0,chill=0,fire=0;};
 Practice study(Run& run,int hero,int last,int book=0);
+// For Act I the run stays at its initial position. Reproject the
+// positions of its companions, area effects and shots for the camp.
 void spar(Run& run,V origin,V dummy,Input input);
 bool adjustTrial(Run& run,int actor,int action);
 void step(Run& run,Input input); // 60Hz, no-op when reward or dead
@@ -597,4 +676,5 @@ bool valid(const Profile& profile);
 bool valid(const Run& run);
 Input autopilot(const Run& run,int seat=0);
 #include "CombatRules.inl"
+#include "WeaponRhythm.inl"
 } // namespace flight

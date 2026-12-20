@@ -2,6 +2,7 @@
 #include "Flight.cpp"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
 #include <set>
 using namespace flight;
 static Run r,copyRun;
@@ -9,7 +10,7 @@ static Team party;
 static int signature(const Run& h){
     return (h.choice[0]*100+h.choice[1])*100+h.choice[2];
 }
-static void sample(){
+static void sample(bool trace){
     int actual[3]{},normal[3]{},slots[3][3]{},hands=0;
     for(int p=0;p<NPilots;++p){
         int mask[2]{},seen=0;
@@ -23,6 +24,8 @@ static void sample(){
                 auto combat=r.rng;const int before=r.rules.reserved[1]>>2;
                 actHand(r);
                 assert(r.rng==combat);
+                if(trace)std::printf("HAND %u %d %d %d %d %d %d %d %u\n",
+                    seed,p,l,int(r.gift),r.choice[0],r.choice[1],r.choice[2],int(r.rules.reserved[1]),r.rng);
                 for(int j=0;j<17;++j)draw(copyRun);
                 actHand(copyRun);
                 assert(signature(r)==signature(copyRun)&&copyRun.rules.reserved[1]==r.rules.reserved[1]);
@@ -38,7 +41,7 @@ static void sample(){
                     if(r.gift==Normal){
                         assert(r.stack(id)<cardCap(id));
                         if(classArt(id)){++classes;seen|=1<<(id-NPerks);}
-                        else if(id<NPerks)assert(travellerCard(r,id));
+                        else if(id<NPerks)assert(readyForHand(r,r,id,elements(r),0));
                         ++normal[tier];
                     }else if(l==3)passive[j]=id;
                     else if(l==7){for(int prev:passive)assert(prev!=id);}
@@ -94,11 +97,12 @@ static void multiplayer(){
     assert(hands.size()==4);
     std::puts("PASS four identical heroes: independent hands, resume, cancel, confirm, replay rejected");
 }
-int main(){
+int main(int argc,char** argv){
+    assert(argc==1||(argc==2&&!std::strcmp(argv[1],"trace")));
     start(r,{},77,1);beginAct(r);
     r.rules.reserved[1]=3;
     for(int i=0;i<72;++i)logOffer(r,0);
     assert(r.rules.reserved[1]==255);
     logOffer(r,55);assert(r.rules.reserved[1]==3);
-    sample();multiplayer();
+    sample(argc==2);multiplayer();
 }

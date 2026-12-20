@@ -133,7 +133,7 @@ void options(){
         ring(center,368,42,amber);menuIcon(0,center,368,23,amber);
     }else{
         atelierArt(13,1044,290,470,185,0,.53f,1,.37f);
-        menuFace(u.lobby.playing?u.lobby.pilot:u.pilot,1227,336,104);
+        menuFace(u.lobby.playing||u.back==Page::Pause?r.pilot:u.menuPilot(),1227,336,104);
         if(cat==3&&u.access.numbers)label(TEXT("−64"),1394,337,28,amber);
         if(cat==5){menuFace(2,1097,336,104);menuFace(6,1357,336,104);}
         if(cat==4)label(value(id),center,456,22,gilding,.5f,366);

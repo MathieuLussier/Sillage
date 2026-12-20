@@ -20,7 +20,13 @@ void starfall(Run& r,int gesture,V point){
         case 11:if(r.hp>=r.maxHp)decay(r.dashCD,.6f);else heal(r,5);break;
         case 12:blaze(r,r.p,4,2);break;
         case 13:if(!r.shield)protect(r,9);else decay(r.power.cooldown,1);break;
-        case 14:for(auto& pet:r.skill.minions)if(pet.life>0){pulse(r,pet.p,3,24,false,false,BoneBurst);break;}break;
+        case 14:
+            if(r.pilot==8){
+                for(auto& pet:r.skill.minions)if(pet.life>0){
+                    pulse(r,pet.p,3,24,false,false,BoneBurst);break;
+                }
+            }else if(auto* foe=nearest(r,r.p,-1,10))pulse(r,foe->p,3,24);
+            break;
         case 15:chillRing(r,r.p,2.5f);break;
         case 16:if(auto* foe=nearest(r,r.p,-1,7))ignite(r,*foe,3);break;
         case 17:if(r.hp<r.maxHp*.5f)decay(r.skill.cooldown,.7f);else decay(r.power.cooldown,.35f);break;

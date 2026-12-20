@@ -132,7 +132,13 @@ struct Scene {
             r.p=at;r.velocity={0,speed};r.dir=dir;r.fire=wait;
             r.dashTime=k>=233&&k<239?(239-k)*flight::Dt:0.f;
             r.dashDir={0,1};r.flash=k>=151&&k<157?(157-k)*flight::Dt:0;
-            if(fire)r.fx[r.nFx++]={flight::Fire,r.p,r.dir,{},float(model)};
+            if(fire){
+                auto& release=r.fx[r.nFx++];
+                release={flight::Fire,r.p,r.dir,{},float(model)};
+                release.attack=flight::weaponBeat(r);
+                if(model==5)r.signature.strikes=1-r.signature.strikes;
+                if(model==0)r.signature.strikes=(r.signature.strikes+1)%3;
+            }
             if(k==181){++r.casts;r.fx[r.nFx++]={flight::PowerCast,r.p,{}, {float(model+1),0},2};}
             if(k==314)++r.skill.uses;
         }else if(model==Legion||model==Echo){

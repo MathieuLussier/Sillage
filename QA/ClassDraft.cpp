@@ -79,20 +79,20 @@ static void parties(){
 }
 static void signatures(){
     auto& r=draftRun;
-    constexpr int aspects[]={4,1,2,6,4,1,6,6,2};
-    constexpr int fusion[]={SoulFire,SteamBurst,StarPrison,StarPrison,SoulFire,SteamBurst,StarPrison,StarPrison,SteamBurst};
+    // Native producers, independent of any item, partner or passive.
+    constexpr int aspects[]={0,0,4,0,1,0,2,4,0};
     for(int p=0;p<NPilots;++p)for(int rank=1;rank<=MaxRank;++rank){
         start(r,{},113,p);
         r.line.ranks[3]=uint8_t(rank);
-        assert((elements(r)&aspects[p])==aspects[p]);
+        assert(elements(r)==aspects[p]);
         r.waiting=4;
         r.dashDir={1,0};
         spawn(r,0,{1,0});
         auto& foe=r.enemies[0];
         foe.maxHp=foe.hp=10000;
-        if(p==0||p==4||p==8)foe.burn=2;
-        if(p==1||p==5)foe.chill=2;
-        if(p==2)foe.mark=2;
+        const int fusion=aspects[p]==4?StarPrison:aspects[p]==0?0:SteamBurst;
+        if(p==2||p==4||p==7)foe.chill=2;
+        if(p==6)foe.burn=2;
         Input in{};
         switch(p){
         case 0:
@@ -110,9 +110,15 @@ static void signatures(){
         default:dashArts(r);break;
         }
         for(int j=0;j<52;++j)advanceArts(r);
-        if(r.resonance.fusion!=1+fusion[p]-SteamBurst)std::fprintf(stderr,"Fusion hero %d rank %d origin %d\n",p,rank,r.resonance.fusion);
-        assert(r.resonance.fusion==1+fusion[p]-SteamBurst);
-        assert(pairing(foe)==fusion[p]);
+        if(!fusion){
+            assert(!r.resonance.fusion&&!pairing(foe));
+            assert(!foe.mark&&!foe.chill&&!foe.burn);
+            if(p==8)assert(r.nShots==r.art(3));
+            else assert(foe.hp<10000);
+            continue;
+        }
+        assert(r.resonance.fusion==1+fusion-SteamBurst);
+        assert(pairing(foe)==fusion);
         const float before=foe.hp;
         fuse(r,foe);assert(before==foe.hp);
     }
@@ -131,7 +137,7 @@ static void prerequisites(){
     r.talents=4|32|256;assert(hasCardSource(r,38,0));
     start(r,{},9,6);beginAct(r);
     r.talents=1;
-    assert(!readyForHand(r,r,6,elements(r),0));
+    assert(readyForHand(r,r,6,elements(r),0)&&rankValue(6,1)*.1f>2);
     assert(!readyForHand(r,r,26,elements(r),0));
     r.hp=19;
     assert(readyForHand(r,r,26,elements(r),0));
@@ -190,7 +196,7 @@ static void identity(){
     r.line.ranks[3]=1;r.path=1;r.waiting=1;
     spawn(r,0,{1,0});auto& foe=r.enemies[0];foe.hp=foe.maxHp=4000;
     r.velocity={3,0};beginPower(r,{});advancePower(r);
-    assert(foe.mark>0&&foe.burn>0&&r.resonance.fusion==3);
+    assert(!foe.mark&&foe.burn>0&&!r.resonance.fusion&&foe.hp<4000-r.art(3));
     std::puts("PASS four personal dodge effects, Shatter cap, moving aura with Day Pilgrim.");
 }
 int main(){
@@ -200,5 +206,5 @@ int main(){
     signatures();
     prerequisites();
     identity();
-    std::puts("PASS 9 heroes, depleted tiers, four independent drafts and 27 signature fusions.");
+    std::puts("PASS 9 heroes, depleted tiers, four independent drafts and 27 signature and element boundaries.");
 }

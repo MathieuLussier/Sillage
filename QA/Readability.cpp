@@ -45,6 +45,21 @@ int main(){
     assert(!Readability::coversPlayer(-1,1,-18,0,26,true));
     assert(!Readability::coversPlayer(-1,0,-18,0,0,false));
     assert(!Readability::coversPlayer(-5,0,-18,0,26,false));
+    // The local camera protects the viewer from both friendly and own
+    // rock bursts. Never flatten an entire row or the far side.
+    assert(Readability::rubbleScale(-1,0,-18,0,26)==.14f);
+    assert(Readability::rubbleScale(0,-1,0,-18,26)==.14f);
+    assert(Readability::rubbleScale(1.5f,0,-18,0,26)==1.f);
+    assert(Readability::rubbleScale(-1,0,-18,0,0)==1.f);
+    float height=0;
+    for(int j=0;j<=500;++j){
+        const float side=j*.01f;
+        const auto rock=Readability::rubbleScale(-1,side,-18,0,26);
+        assert(rock>=.14f&&rock>=height&&rock<=1);
+        assert(rock==Readability::rubbleScale(side,1,0,18,26));
+        if(j>0)assert(rock-height<.025f);
+        height=rock;
+    }
     // A distant warning never costs a player their name. A close warning
     // or an incoming shot takes precedence, even when numbers are hidden.
     flight::FigureLayout space;

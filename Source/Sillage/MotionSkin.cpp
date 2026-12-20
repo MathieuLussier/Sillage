@@ -1,4 +1,5 @@
 #include "MotionSkin.h"
+#include <initializer_list>
 #include "MotionProbe.h"
 #include "Engine/Texture2D.h"
 #include "Engine/StaticMesh.h"
@@ -27,7 +28,7 @@ FTransform3f FMovingCast::FPose::joint(FName name) const{
     const int i=model?model->find(name):-1;
     return i<0?FTransform3f::Identity:delta[i];
 }
-bool FMovingCast::FModel::load(const FString& file){
+bool FMovingCast::FModel::load(const FString& file,int modelIndex){
     TArray<uint8> data;
     if(!FFileHelper::LoadFileToArray(data,*(file+TEXT(".pose")))||data.Num()<20||FMemory::Memcmp(data.GetData(),"SKA1",4))return false;
     FMemoryReader r(data);
@@ -47,7 +48,7 @@ bool FMovingCast::FModel::load(const FString& file){
         b.cloth=FCStringAnsi::Strncmp(name,"cape",4)==0;
         b.skirt=b.cloth&&(b.pivot.X>-.09f||FCStringAnsi::Strncmp(name,"cape.skirt",10)==0);
     }
-    static const ANSICHAR* names[]={"idle","walk","run","attack","cast","skill","guard","dodge","hit","death","rise"};
+    static const ANSICHAR* names[Clips]={"idle","walk","run","attack","cast","skill","guard","dodge","hit","death","rise","cast.carnage"};
     for(int j=0;j<clips;++j){
         if(r.Tell()+32>r.TotalSize())return false;
         ANSICHAR tag[25]{};r.Serialize(tag,24);
@@ -56,7 +57,7 @@ bool FMovingCast::FModel::load(const FString& file){
         if(k==Clips||actions[k].samples)return false;
         auto& a=actions[k];
         r<<a.samples<<a.duration;
-        if(a.samples<2||a.samples>49||!(a.duration>0)||r.Tell()+40*count*a.samples>r.TotalSize())return false;
+        if(a.samples<2||a.samples>121||!(a.duration>0)||r.Tell()+40*count*a.samples>r.TotalSize())return false;
         a.data.Reserve(a.samples*count);
         for(int n=0;n<a.samples*count;++n){
             float f[10];
@@ -72,7 +73,8 @@ bool FMovingCast::FModel::load(const FString& file){
     if(!FFileHelper::LoadFileToArray(contact,*(file+TEXT(".sole")))||contact.Num()<12)return false;
     FMemoryReader s(contact);
     s<<stride[0]<<stride[1]<<numFeet;
-    if(numFeet<0||numFeet>Feet||contact.Num()!=12+28*numFeet)return false;
+    const bool archer=modelIndex==2;
+    if(numFeet<0||numFeet>Feet||contact.Num()!=12+28*numFeet+(archer?40:0))return false;
     // Some creatures plant their hands. Even with just two supports their
     // chest must stay out of the reaction, as on four-legged creatures.
     const int chest=find(TEXT("chest")),head=find(TEXT("head"));
@@ -92,6 +94,59 @@ bool FMovingCast::FModel::load(const FString& file){
         }
     }
     reactionHinge=!chestSupports?chest:headSupports?-1:head;
+    if(modelIndex<Foe){
+        if(chest<0||reactionHinge!=chest||bones[chest].parent<0)return false;
+        for(int j=0;j<count;++j)
+            bones[j].upper=j==chest||(bones[j].parent>=0&&bones[bones[j].parent].upper);
+        if(!BindHands())return false;
+    }
+    if(archer){
+        // Additional markers follow the arrow and string independently
+        // of the wrist pivots in Ranger.blend.
+        arrow=find(TEXT("weapon.R"));cord=find(TEXT("weapon.L"));
+        if(arrow<0||cord<0||bones[arrow].parent!=find(TEXT("hand.R"))||
+           bones[cord].parent!=find(TEXT("hand.L"))||!bones[arrow].upper||!bones[cord].upper)return false;
+        uint8 marker[4]{};s.Serialize(marker,4);
+        s.Serialize(&nock,12);s.Serialize(&shaft,12);s.Serialize(&knot,12);
+        if(s.IsError()||FMemory::Memcmp(marker,"BOW1",4)||nock.ContainsNaN()||
+           shaft.ContainsNaN()||knot.ContainsNaN())return false;
+        shaft-=nock;
+        if(shaft.Size()<.5f||shaft.Size()>2.f)return false;
+        shaft.Normalize();
+        // The same shaft travels with the chest until the glove reaches
+        // it at frame 3. Derive that socket from the original idle pose,
+        // before recentering the keys below.
+        int link=arrow;
+        while(link!=chest){
+            if(link<0)return false;
+            quiver=quiver*actions[Idle].data[link];
+            link=bones[link].parent;
+        }
+    }
+    if(modelIndex==7){
+        gripHand=find(TEXT("hand.R"));
+        secondHand=find(TEXT("hand.L"));
+        if(secondHand<0||gripHand<0)return false;
+        const int elbow=bones[secondHand].parent;
+        if(elbow<0||bones[elbow].parent<0)return false;
+        auto rest=[&](int link){
+            FTransform3f transform=FTransform3f::Identity;
+            for(;link>=0;link=bones[link].parent)transform=transform*actions[Idle].data[link];
+            return transform;
+        };
+        secondGrip=rest(secondHand).GetRelativeTransform(rest(gripHand));
+    }
+    if(modelIndex<Foe){
+        // Animated keys store the delta relative to the armature origin.
+        // Interpolate the local displacement of the joint itself. This
+        // preserves both rigid elbows and intentional translations such
+        // as pelvis motion, the floating crystal and the Ranger's nock.
+        for(auto& clip:actions)for(int j=0;j<clip.data.Num();++j){
+            auto& key=clip.data[j];
+            const FVector3f at=anchor(j%count);
+            key.SetTranslation(key.TransformPosition(at)-at);
+        }
+    }
     return true;
 }
 void FMovingCast::Init(AActor* scene,FWindStage* stage){
@@ -112,7 +167,9 @@ void FMovingCast::Init(AActor* scene,FWindStage* stage){
             i<Regent?FString::Printf(TEXT("foe%d"),i-Foe):i==Regent?FString(TEXT("regent")):
             i<Iron?FString::Printf(TEXT("breed%d"),1+i-Breed):FString(i==Iron?TEXT("ironmask"):i==Rook?TEXT("rook"):i==Moth?TEXT("moth"):i==Toad?TEXT("toad"):i==Crow?TEXT("crow"):TEXT("wisp"));
         auto& model=models[i];
-        if(!model.load(FPaths::ProjectContentDir()/TEXT("Motions")/code)){
+        if(!model.load(FPaths::ProjectContentDir()/TEXT("Motions")/code,i)||
+           (i<Foe&&(!model.actions[Attack].samples||!model.actions[Skill].samples||
+                    !model.actions[Cast].samples||(i==5&&!model.actions[Carnage].samples)))){
             UE_LOG(LogTemp,Warning,TEXT("Motion data unavailable %s"),*code);
             continue;
         }
@@ -149,6 +206,45 @@ void FMovingCast::End(){
     for(auto& m:models)m.batch.Flush();
 }
 
+// A long weapon links two branches. The artist's left glove travels
+// with the shaft. Blending the shoulders independently can leave the
+// cuff behind. Bend the elbow in its animated plane and preserve twist.
+void FMovingCast::SupportGrip(const FModel& model){
+    const int c=model.secondHand,b=model.bones[c].parent,a=model.bones[b].parent;
+    const auto target=model.secondGrip*pose.delta[model.gripHand];
+    const auto u=model.bones[a].pivot,v=model.bones[b].pivot,w=model.bones[c].pivot;
+    const auto shoulder=pose.delta[a].TransformPosition(u);
+    const auto elbow=pose.delta[b].TransformPosition(v);
+    const auto wrist=pose.delta[c].TransformPosition(w);
+    const auto delta=target.TransformPosition(w)-shoulder;
+    const float upper=(elbow-shoulder).Size(),lower=(wrist-elbow).Size();
+    const auto oldAxis=(wrist-shoulder).GetSafeNormal(),n=delta.GetSafeNormal();
+    if(oldAxis.IsNearlyZero()||n.IsNearlyZero())return;
+    const auto align=FQuat4f::FindBetweenNormals(oldAxis,n);
+    const auto pole=FVector3f::VectorPlaneProject(align.RotateVector(elbow-shoulder),n).GetSafeNormal();
+    if(pole.IsNearlyZero())return;
+    const float d=FMath::Clamp(delta.Size(),FMath::Abs(upper-lower)+.0001f,upper+lower-.0001f);
+    const float x=(upper*upper-lower*lower+d*d)/(2*d);
+    const auto next=shoulder+x*n+pole*FMath::Sqrt(FMath::Max(0.f,upper*upper-x*x));
+    const auto end=shoulder+n*d;
+    auto place=[&](int bone,FVector3f previous,FVector3f direction,FVector3f point){
+        auto& poseBone=pose.delta[bone];
+        const auto turn=FQuat4f::FindBetweenVectors(previous,direction);
+        poseBone.SetRotation((turn*poseBone.GetRotation()).GetNormalized());
+        poseBone.AddToTranslation(point-poseBone.TransformPosition(model.bones[bone].pivot));
+    };
+    place(a,elbow-shoulder,next-shoulder,shoulder);
+    place(b,wrist-elbow,end-next,next);
+    const auto old=pose.delta[c];
+    auto hand=target;
+    hand.AddToTranslation(end-target.TransformPosition(w));
+    pose.delta[c]=hand;
+    for(int i=c+1;i<model.count;++i)
+        if(model.bones[i].parent==c)pose.delta[i]=pose.delta[i].GetRelativeTransform(old)*hand;
+}
+
+#include "WeaponClearance.inl"
+
 // Two-link inverse kinematics. Preserve the anatomical pole in bind space
 // (front knees and rear hocks point in opposite directions). During stance
 // lock position AND toe direction. A pivot too large for the limb starts a
@@ -174,6 +270,8 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
         const FVector rest=p+root.RotateVector(FVector(w))*scale;
         const bool displaced=pin.planted&&((pin.world-rest).Size2D()>reach*1.42+.06*scale||
             FMath::Abs(FMath::FindDeltaAngleDegrees(pin.angle,angle))>48.f);
+        const auto lastPoint=pin.world;
+        const float lastHeading=pin.angle;
         previous[j]=pin.planted;fresh[j]=pin.tickless;
         if(displaced){pin.planted=false;pin.from=pin.world;}
         const float height=FMath::Max(0.f,pose.delta[ankle].TransformPosition(foot.heel).Z);
@@ -196,7 +294,25 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
             }
             pin.planted=false;
         }
-        pin.tickless=false;
+        if(track.model<Foe&&(!pin.tickless||pin.landing)&&(!previous[j]||!pin.planted)){
+            // The direction of travel can reverse on the last frame of
+            // the swing. Chase the new contact instead of teleporting the
+            // boot across the other leg. Once planted, never slide it.
+            const double flightStep=dt*scale*FMath::Lerp(6.f,16.f,rate);
+            const FVector delta=pin.world-lastPoint;
+            if(delta.SizeSquared()>flightStep*flightStep){
+                pin.world=lastPoint+delta.GetSafeNormal()*flightStep;
+                pin.planted=false;
+            }
+            // The torso turns first. Keep the toe from jumping to the
+            // opposite side of the heel during a hard reversal. The boot
+            // must catch up before taking another fixed ground contact.
+            const float arc=2000.f*dt;
+            const float bend=FMath::FindDeltaAngleDegrees(lastHeading,angle);
+            pin.angle=FMath::UnwindDegrees(lastHeading+FMath::Clamp(bend,-arc,arc));
+            if(FMath::Abs(bend)>arc)pin.planted=false;
+        }
+        pin.tickless=pin.landing=false;
         goals[j]=FVector3f(root.UnrotateVector(pin.world-p)/scale);
         if(!pin.planted){
             const auto boot=pose.delta[ankle].GetRotation();
@@ -241,7 +357,8 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
         place(b,FQuat4f::FindBetweenVectors(w-v,goals[j]-knee),v,knee);
         auto& pin=track.pins[j];
         const FQuat4f flat(FVector3f::UpVector,FMath::DegreesToRadians(pin.angle-angle));
-        const auto boot=pin.planted?flat:pose.delta[c].GetRotation();
+        auto boot=pin.planted?flat:pose.delta[c].GetRotation();
+        if(track.model<Foe&&!pin.planted)boot=flat*boot;
         place(c,boot,w,goals[j]);
         if(pin.planted&&!previous[j]&&!fresh[j]&&track.pace>.16f){
             pose.landed=true;
@@ -273,7 +390,8 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         state={};state.model=index;state.angle=yaw;travel=FVector::ZeroVector;
         state.clock=.013f*(uid%137);
     }
-    if(!FMath::IsNearlyEqual(state.scale,scale,.0001f))for(auto& pin:state.pins)pin={};
+    const bool resized=!FMath::IsNearlyEqual(state.scale,scale,.0001f);
+    if(resized)for(auto& pin:state.pins)pin={};
     state.scale=scale;
     state.tick=frame;
     const float turn=FMath::FindDeltaAngleDegrees(state.angle,yaw);
@@ -303,7 +421,7 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         }
     }
     pose.model=&model;pose.landed=false;
-    struct FBlend {const FTransform3f *from,*to;float weight,t;int clip;};
+    struct FBlend {const FTransform3f *from,*to;float weight,t;int clip;float upper;};
     TArray<FBlend,TInlineAllocator<10>> layers;
     auto layer=[&](int key,float t,float weight){
         if(weight<.0001f)return;
@@ -312,7 +430,8 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         float at=FMath::Clamp(t,0.f,1.f)*(clip.samples-1);
         int lo=FMath::Min(clip.samples-2,int(at));
         const auto* a=clip.data.GetData()+lo*model.count;
-        layers.Add({a,a+model.count,FMath::Min(1.f,weight),at-lo,key});
+        weight=FMath::Min(1.f,weight);
+        layers.Add({a,a+model.count,weight,at-lo,key,weight});
     };
     const float idle=input.cycle>=0?FMath::Frac(input.cycle):FMath::Frac(state.clock/model.actions[Idle].duration);
     if(RequireMotionBase(state.pace,model.actions[Walk].samples,model.actions[Run].samples))layer(Idle,idle,1);
@@ -323,26 +442,75 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         if(sillage::probe::active)++sillage::probe::active->invalid;
         layers.Reset();layer(Idle,idle,1);
     }
-    if(input.guard>0)layer(Guard,.45f,input.guard);
-    if(input.prepare>0&&!input.attack)layer(input.spell?Cast:Attack,input.prepare*.37f,input.prepare);
-    if(input.attack>0)layer(input.spell?Cast:Attack,1-.6f*input.attack,FMath::Min(1.f,3*input.attack));
-    if(input.cast>0)layer(Cast,1-.6f*input.cast,FMath::Min(1.f,3*input.cast));
-    if(input.skill>0)layer(Skill,1-.6f*input.skill,FMath::Min(1.f,3*input.skill));
+    // A manual ability can interrupt a long sweep on any frame. Sample
+    // its contact immediately but admit the new pose over the first 45 ms.
+    // The gesture clock, impact and traces still start on the command.
+    auto enter=[](float remaining,float speed){
+        return FMath::SmoothStep(-.02f,.045f,(1-remaining)/speed);
+    };
+    const float castIn=index<Foe?enter(input.cast,2.25f):1.f;
+    const float skillIn=index<Foe?enter(input.skill,1.85f):1.f;
+    // Limit a fully occupied arm once. Multiplying the authored exit
+    // fade a second time can roll the Ironbreaker's barrel into his cuff.
+    const float manual=index<Foe?input.timing.commandWeight:1.f;
+    const bool lowering=input.prepare>0&&input.timing.intent==0;
+    const float entry=index<Foe?state.lift.update(input.attack,input.prepare,dt,reset,lowering):1.f;
+    if(input.guard>0)layer(Guard,.45f,input.guard*castIn);
+    if(index<Foe){
+        const auto& hero=input.timing;
+        if(model.arrow<0)layer(Attack,hero.attackPhase,hero.attackWeight*entry);
+        if(index==5){
+            layer(hero.carnage?Carnage:Cast,hero.feastPhase,FMath::Min(manual,hero.feastWeight));
+        }else if(input.cast>0)layer(Cast,1-.6f*input.cast,castIn*FMath::Min(manual,3*input.cast));
+    }else{
+        if(input.prepare>0&&!input.attack)layer(input.spell?Cast:Attack,input.prepare*.37f,input.prepare);
+        if(input.attack>0)layer(input.spell?Cast:Attack,1-.6f*input.attack,FMath::Min(1.f,3*input.attack));
+        if(input.cast>0)layer(Cast,1-.6f*input.cast,FMath::Min(1.f,3*input.cast));
+    }
+    if(input.skill>0)layer(Skill,1-.6f*input.skill,skillIn*FMath::Min(manual,3*input.skill));
     if(input.hit>0)layer(Hit,1-input.hit,.7f*input.hit);
-    if(input.dodge>0)layer(Dodge,index==Toad?input.dodge:.42f,index==Toad?1.f:input.dodge);
+    if(input.dodge>0)layer(Dodge,index==Toad?input.dodge:input.dodgePhase,index==Toad?1.f:input.dodge);
+    // Archery is a two-handed constraint. A cast, dodge or hit may still
+    // animate the lower body. Keep the arms and chest together during the
+    // draw, then return to the concurrent action during recovery.
+    if(model.arrow>=0)layer(Attack,input.timing.attackPhase,input.timing.attackWeight*entry);
     if(index==Crow&&input.flying)layer(Walk,idle,1);
     if(input.rise>=0)layer(Rise,input.rise,1.f);
     if(input.death>=0)layer(Death,input.death,1.f);
-    const int hinge=input.bend.IsZero()||input.death>=0||input.rise>=0?-1:model.reactionHinge;
+    const bool standing=input.death<0&&input.rise<0;
+    if(standing&&index<Foe){
+        float alpha[Clips]{};
+        for(const auto& a:layers)alpha[a.clip]=a.weight;
+        const int spell=alpha[Carnage]>0?Carnage:Cast;
+        const auto parts=flight::upperCommands(alpha[spell],alpha[Skill],alpha[Hit],alpha[Dodge],manual);
+        alpha[spell]=parts.cast;alpha[Skill]=parts.skill;
+        alpha[Hit]=parts.hit;alpha[Dodge]=parts.dodge;
+        for(auto& a:layers)a.upper=alpha[a.clip];
+    }
+    const int hinge=input.bend.IsZero()||!standing?-1:model.reactionHinge;
+    const int bowHand=model.cord>=0?model.bones[model.cord].parent:-1;
+    const float shotFrame=1.f+20*input.timing.attackPhase;
     for(int i=0;i<model.count;++i){
         const auto& bone=model.bones[i];
         auto& value=pose.delta[i];
         for(const auto& a:layers){
-            if(bone.leg&&a.clip>=Attack&&a.clip<=Guard&&state.pace>.1f)continue;
+            if(bone.leg&&((a.clip>=Attack&&a.clip<=Guard)||a.clip==Carnage)&&state.pace>.1f)continue;
+            if(model.arrow>=0&&a.clip==Attack&&!bone.upper)continue;
             FTransform3f local;
             local.Blend(a.from[i],a.to[i],a.t);
-            if(a.weight>=1)value=local;
-            else value.BlendWith(local,a.weight);
+            if(i==model.arrow&&a.clip==Attack&&!input.attack&&input.prepare>=.25f){
+                // During extraction the fingers let the shaft slide between
+                // them. Retain the authored distance along the rotating axis.
+                const float slide=FMath::Lerp(a.from[i].GetTranslation().Size(),a.to[i].GetTranslation().Size(),a.t);
+                local.SetTranslation(-slide*local.TransformVector(model.shaft));
+            }
+            const float mix=bone.upper?a.upper:a.weight;
+            if(mix>=1)value=local;
+            else value.BlendWith(local,mix);
+        }
+        if(index<Foe){
+            const auto at=model.anchor(i);
+            value.AddToTranslation(at-value.TransformVector(at));
         }
         if(i==hinge){
             const FQuat4f q(input.bend.Quaternion());
@@ -357,10 +525,116 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
             }
         }
         if(bone.parent>=0)value=value*pose.delta[bone.parent];
+        if(!standing||index>=Foe)continue;
+        // Rotate the entire branch about a point in the evaluated model.
+        // Children inherit the new transform without moving a pinned foot.
+        auto tilt=[&](FVector3f centre,FVector3f axis,float degrees){
+            const FQuat4f q(axis,FMath::DegreesToRadians(degrees));
+            value=value*FTransform3f(q,centre-q.RotateVector(centre));
+        };
+        if(i==bowHand&&state.pace>0&&input.timing.attackWeight>0){
+            // Cant the bow away from the forward boot while reaching for
+            // a shaft and when lowering the bow. Square it before nocking.
+            const float bank=4.25f*(1-FMath::SmoothStep(5.f,6.8f,shotFrame))
+                             +2.75f*(1-FMath::SmoothStep(6.76f,7.f,shotFrame))
+                             +2.75f*FMath::SmoothStep(11.f,15.f,shotFrame);
+            tilt(value.TransformPosition(bone.pivot),FVector3f::RightVector,
+                -bank*input.timing.attackWeight*state.pace);
+        }else if(i==model.arrow&&shotFrame>4.5f&&shotFrame<5.f){
+            // The tip leaves the quiver between two samples. Roll it past
+            // the outside of the forearm, keeping the shaft in the fingers.
+            const float t=FMath::Min3(1.f,(shotFrame-4.5f)/.19f,(5.f-shotFrame)/.165f);
+            const auto& pelvis=pose.delta[model.bones[model.reactionHinge].parent];
+            tilt(pose.delta[bone.parent].TransformPosition(model.nock),
+                pelvis.TransformVectorNoScale(FVector3f::RightVector),38.f*t*(2-t));
+        }else if(index==7&&i==model.reactionHinge&&state.pace>0){
+            // Lift the long two-handed shaft as one piece on the stride.
+            // Release the adjustment during authored actions.
+            const float carry=state.pace*(1-input.timing.attackWeight)*(1-input.dodge)*
+                (1-FMath::Min(1.f,3*FMath::Max(input.cast,input.skill)));
+            tilt(value.TransformPosition(bone.pivot),FVector3f::RightVector,-5.f*carry);
+        }
     }
+    if(model.secondHand>=0)SupportGrip(model);
     if(input.dodge>.05f||input.rise>=0||input.death>=0||input.flying)for(auto& f:state.pins)f={};
+    if(standing&&index<Foe&&input.dodge>.05f){
+        // A planted foot has no authority during a dodge. Remember the
+        // airborne boot only as a starting point for the next landing.
+        const FQuat facing=FRotator(0,yaw,0).Quaternion();
+        for(int j=0;j<model.numFeet;++j){
+            auto& pin=state.pins[j];
+            const int boot=model.feet[j].bone;
+            const auto local=pose.delta[boot].TransformPosition(model.bones[boot].pivot);
+            pin.world=p+facing.RotateVector(FVector(local))*scale;
+            pin.angle=yaw;pin.landing=true;
+        }
+    }
     Support(state,input,p,yaw,scale,rate,uid);
+    if(standing&&index<Foe)ClearHands(model,index,input);
+    if(model.arrow>=0){
+        auto& arrow=pose.delta[model.arrow];
+        auto& cord=pose.delta[model.cord];
+        if(input.attack>0){
+            // From contact on, only Flight draws the projectile. The other
+            // arrows in the quiver are unaffected.
+            arrow=FTransform3f(FQuat4f::Identity,FVector3f(0,0,1.1f),FVector3f::ZeroVector);
+        }else if(!standing||input.prepare<.25f){
+            arrow=model.quiver*pose.delta[model.reactionHinge];
+        }else if(input.prepare>=.75f){
+            // Frames 7..9. Correct the sub-frame interpolation of the string
+            // centre only. Both bow tips stay attached to the other hand.
+            cord.AddToTranslation(arrow.TransformPosition(model.nock)-cord.TransformPosition(model.knot));
+        }
+    }
+    if(index<Foe&&sillage::probe::active&&!sillage::probe::active->team){
+        // Record what was actually sampled at Draw, separately from the
+        // FX and Action counters. No traces in performance or player runs.
+        for(const auto& a:layers){
+            const auto& clip=model.actions[a.clip];
+            const float sample=float((a.from-clip.data.GetData())/model.count)+a.t;
+            sillage::probe::Event(TEXT("pose"),uid,100*index+a.clip,1+sample);
+        }
+        if(model.arrow>=0&&(input.attack>0||input.prepare>=.25f)&&input.rise<0&&input.death<0){
+            const auto& arrow=pose.delta[model.arrow];
+            const auto nock=arrow.TransformPosition(model.nock);
+            if(input.attack>0)sillage::probe::Event(TEXT("flight"),uid,2,arrow.GetScale3D().Size());
+            else{
+                const auto glove=pose.delta[model.bones[model.arrow].parent].TransformPosition(model.nock);
+                const auto axis=arrow.TransformVector(model.shaft).GetSafeNormal();
+                const float slide=FMath::Clamp(FVector3f::DotProduct(glove-nock,axis),0.f,.43f);
+                sillage::probe::Event(TEXT("grip"),uid,2,(nock+slide*axis-glove).Size()*1000);
+                if(input.prepare>=.75f){
+                    const auto knot=pose.delta[model.cord].TransformPosition(model.knot);
+                    sillage::probe::Event(TEXT("nock"),uid,2,(nock-knot).Size()*1000);
+                }
+            }
+        }
+    }
     if(input.poseOnly)return true; // Continue foot locks behind a local occlusion marker.
+    if(watchInputs&&index<Foe&&uid==sillage::probe::Hero(0)){
+        // Inspect the submitted layers, including interruptions. On the
+        // upper body each successive layer blends with the previous result.
+        // A zero remainder means an earlier action was fully overwritten.
+        submitted={};
+        submitted.tick=frame;
+        submitted.offset=rows.Num();
+        submitted.poseInfo=FVector4f(input.timing.intent,input.attack,input.dodge,state.pace);
+        submitted.approach=input.prepare;
+        // Metres, before conversion to UE centimetres. The two contact
+        // bits follow .sole order. Do not carry a pin through a reset.
+        const int flags=int(state.pins[0].planted)+2*int(state.pins[1].planted)+4*int(reset||resized);
+        submitted.origin=FVector4f(float(p.X),float(p.Y),float(p.Z),float(flags));
+        float left=1;
+        for(int j=layers.Num()-1;j>=0;--j){
+            const auto& a=layers[j];
+            const auto& clip=model.actions[a.clip];
+            const float sample=float((a.from-clip.data.GetData())/model.count)+a.t;
+            const bool twice=(index==2&&a.clip==Attack)||a.clip==Carnage;
+            submitted.key[a.clip]=1+sample*(twice?.5f:1.f);
+            submitted.upper[a.clip]=a.upper*left;
+            left*=1-a.upper;
+        }
+    }
     auto& b=model.batch;
     const FQuat rot=FRotator(0,yaw,0).Quaternion();
     b.Poses.Emplace(rot,p*100,FVector(scale));
@@ -375,6 +649,24 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         const auto x=axis(FVector3f::ForwardVector),y=axis(FVector3f::RightVector),z=axis(FVector3f::UpVector);
         const auto t=orient.RotateVector(d.GetTranslation())*(scale*100);
         for(int j=0;j<3;++j)row[3*i+j]=FVector4f(x[j],y[j],z[j],t[j]);
+    }
+    auto* study=sillage::probe::active;
+    const bool report=watchInputs&&index<Foe&&uid==sillage::probe::Hero(0);
+    if(report||(study&&study->skinHero==index)){
+        // Full local-to-world basis, without actor translation. Adding a
+        // material row to this basis reconstructs the visible skin in cm.
+        const auto x=orient.RotateVector(FVector3f::ForwardVector)*(scale*100);
+        const auto y=orient.RotateVector(FVector3f::RightVector)*(scale*100);
+        const auto z=orient.RotateVector(FVector3f::UpVector)*(scale*100);
+        static_assert(sizeof(FVector4f)==16);
+        FVector4f header[4];
+        for(int j=0;j<3;++j)header[1+j]=FVector4f(x[j],y[j],z[j],0.f);
+        if(report)for(int j=0;j<3;++j)submitted.axes[j]=header[j+1];
+        if(study&&study->skinHero==index){
+            header[0]=FVector4f(2101.f,float(study->frame),float(index),float(model.count));
+            study->skin.Append(reinterpret_cast<const uint8*>(header),int32(sizeof(header)));
+            study->skin.Append(reinterpret_cast<const uint8*>(row),3*model.count*16);
+        }
     }
     return true;
 }

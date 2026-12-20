@@ -7,12 +7,18 @@ import math
 from pathlib import Path
 import re
 import struct
+import sys
 from dataclasses import dataclass
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/"QA"))
+import MotionEvidence
+sys.path.insert(0, str(ROOT/"Art"))
+from HeroSources import SCENES, frames as hero_frames, sample_count
 DOC = ROOT / "docs/animations"
-LOCAL = ROOT / "Local/A16"
+HISTORY = ROOT / "Local/A16"
+LOCAL = ROOT / "Local/MotionMatrix" / MotionEvidence.current()[0]
 SRC = ROOT / "Source/Sillage"
 BOOK = DOC / "VALIDATIONS.json"
 CRITERIA = ("os", "articulations", "poids", "actions", "tissu", "uv")
@@ -22,7 +28,7 @@ CODES = ([f"hero{i}" for i in range(9)] + [f"foe{i}" for i in range(25)] + ["reg
 GAITS = {"biped":"bipède", "trot":"quatre appuis", "crawl":"reptation", "float":"lévitation",
          "fly":"vol", "hop":"saut", "hover":"suspension"}
 HANDS = ["lame et écu","hache et épaulières","arc et corde","bâton et orbes","marteau et halo",
-         "deux haches alternées","trident et éclats","faux et grimoire","sceptre et crâne"]
+         "deux haches alternées","trident et éclats","faux à deux mains","sceptre et crâne"]
 BREEDS = [
     ("Crabe", "dérouler le câble, pincer, réarmer"),
     ("Gueule des eaux", "charger, freiner, fermer la mâchoire"),
@@ -161,7 +167,7 @@ def inspect(code, catalog):
     try:
         geo, data, contacts = [p.read_bytes() for p in files]
         magic,n,clips,faces,floor = struct.unpack_from("<4sIIIf",data)
-        require(magic==b"SKA1" and 1<=n<=64 and 1<=clips<=11 and math.isfinite(floor),"entête de pose")
+        require(magic==b"SKA1" and 1<=n<=64 and 1<=clips<=(12 if code=="hero5" else 11) and math.isfinite(floor),"entête de pose")
         require(geo[:12]==struct.pack("<4sII",b"SKM1",n,faces) and len(geo)==12+128*faces and faces, "géométrie")
         bones=[]
         for j in range(n):
@@ -174,18 +180,32 @@ def inspect(code, catalog):
         for _ in range(clips):
             key,frames,duration=struct.unpack_from("<24sIf",data,offset)
             name=key.split(b"\0")[0].decode()
-            require(name and name not in actions and 2<=frames<=49 and duration>0, "action")
+            require(name and name not in actions and 2<=frames<=(121 if code.startswith("hero") else 49) and duration>0, "action")
+            if code.startswith("hero"):
+                span=hero_frames(int(code[-1])).get(name,0)
+                require(span and abs(duration-span/30)<.00001 and frames==sample_count(int(code[-1]),name),
+                        f"{code} {name} cadence inattendue")
             offset+=32+40*n*frames
             actions.append(name)
         require(offset==len(data), "taille des clips")
         walk,run,m=struct.unpack_from("<2fI",contacts)
-        require(m<=8 and len(contacts)==12+m*28, "taille des marqueurs")
+        require(m<=8 and len(contacts)==12+m*28+(40 if code=="hero2" else 0), "taille des marqueurs")
+        if code=="hero2":
+            marker,*values=struct.unpack_from("<4s9f",contacts,12+m*28)
+            require(marker==b"BOW1" and all(map(math.isfinite,values)) and
+                    .5<math.dist(values[:3],values[3:6])<2,"encoche, pointe et corde")
         feet=[]
         for k in range(m):
             ix,*coords=struct.unpack_from("<i6f",contacts,12+k*28)
             require(0<=ix<n and all(map(math.isfinite,coords)), "semelle")
             feet.append(bones[ix])
-        if not code.startswith("hero"):
+        if code.startswith("hero"):
+            index=int(code[-1])
+            partition=(ROOT/f"Art/Rigs/{code}.parts").read_bytes()
+            require(len(partition)==faces and set(partition)==set(range(5)), "découpe de repli")
+            require(set(actions)==set(hero_frames(index)) and feet==["foot.L","foot.R"], "actions ou appuis du héros")
+            require((ROOT/"Art"/SCENES[index]).is_file() and (ROOT/f"Content/Atelier/{code}.png").is_file(), "scène ou portrait absent")
+        else:
             row=catalog[code]
             require(set(row["bones"])==set(bones) and row["triangles"]==faces and set(row["actions"])==set(actions)
                     and row["feet"]==feet, "catalogue périmé")
@@ -204,17 +224,22 @@ def inspect(code, catalog):
     return result
 
 
-def traces():
+def traces(takes=None):
+    if takes is None:
+        _, takes = MotionEvidence.selected()
     rows = {}
     perf = {}
     scans = set()
-    for log in sorted((LOCAL/"Motion").glob("*/*.log")):
+    logs = ((log,kind) for folder,kind in takes if kind not in ("coop","carnage")
+            for log in sorted(folder.glob("*.log")))
+    for log,kind in logs:
         lines=log.read_text(encoding="utf-8-sig")
         if not re.search(r"^(DONE .*|BATCH end=\d+ )failed=0",lines,re.M) or "PASS Motion fixtures rendered" not in lines:
             continue
         scene,_,path=log.stem.rpartition("-")
         if scene=="Batch":
-            scans.add(log.parent)
+            if kind=="full":
+                scans.add(log.parent)
             continue
         key="profile" if "-Profile-" in log.parent.name else "game"
         if "-Batch-" in log.parent.name:
@@ -233,8 +258,16 @@ def traces():
         with trace.open(encoding="utf-8-sig") as f:
             take=list(csv.DictReader(f))
         signals={(int(e["id"]),int(e["actor"])>>32) for e in take if e["kind"]=="model"}
-        if "combat=1" in lines:
-            key="combat"
+        if kind=="combat":
+            key="timeline"
+        elif "combat=1" in lines:
+            # A profile or low-quality capture must not replace the main
+            # camera just because its folder is newer.
+            key="combat_profile" if key=="profile" else "combat"
+            if " quality=0 " in lines:
+                key+="_low"
+        elif kind=="actions" and key=="batch":
+            key="actions"
         rows[scene,key]=(log,signals,lines)
         ab = log.parent / f"{scene}-AB.mp4"
         if ab.is_file():
@@ -251,7 +284,10 @@ def applied(row, traces_by_scene):
     idx=CODES.index(row.model)
     refs=[]
     seen=False
-    for key,tag in (("game","banc"),("profile","profil"),("combat","combat"),("batch","série")):
+    for key,tag in (("game","banc"),("profile","profil"),("combat","combat"),
+                    ("combat_profile","combat de profil"),("combat_low","combat Q0"),
+                    ("combat_profile_low","profil Q0"),("actions","gestes"),
+                    ("timeline","contacts"),("batch","série")):
         scene=row.scene
         if not scene and row.key in ambient:
             # Ambient models are drawn incidentally. A CSV proves a submitted
@@ -329,7 +365,7 @@ def combat_rows(bench):
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     rows=[]
     for (scene,view),(log,_,_) in sorted(bench.items()):
-        if view!="combat":
+        if view!="timeline":
             continue
         hero=int(scene[1:])
         for path in ("Legacy","Current"):
@@ -337,7 +373,7 @@ def combat_rows(bench):
             if not file.is_file() or not file.with_suffix(".log").is_file():
                 continue
             evidence=file.with_suffix(".log").read_text(encoding="utf-8-sig")
-            if "PASS Motion combat events" not in evidence or not re.search("^DONE .*failed=0",evidence,re.M):
+            if "PASS Motion combat events" not in evidence or not re.search(r"^(DONE .*|BATCH end=\d+ )failed=0",evidence,re.M):
                 continue
             with file.open(encoding="utf-8-sig") as stream:
                 events=[(r["kind"],int(r["id"]),int(r["tick"])) for r in csv.DictReader(stream)]
@@ -365,7 +401,8 @@ def register():
     status=json.loads(BOOK.read_text(encoding="utf8")) if BOOK.exists() else {}
     require(not set(status)-{r.key for r in inventory}, "attestation orpheline")
     data={code:inspect(code,catalog) for code in CODES}
-    bench,perf,scans=traces()
+    version,takes=MotionEvidence.selected()
+    bench,perf,scans=traces(takes)
     raw,entries,observed=[],[],set()
     totals=[[0,0,0,0,0] for _ in CRITERIA]
     by_model=[{} for _ in CRITERIA]
@@ -380,7 +417,7 @@ def register():
                 refs.append(link("entrée",intro.with_suffix(".jpg")))
         ishero=row.model.startswith("hero")
         if ishero:
-            report=link("poses",LOCAL/f"HeroAudit/{row.model}.json")
+            report=link("poses",ROOT/f"Art/Heroes/{row.model}.json")
             if report:
                 refs.append(report)
         if not seen:
@@ -429,17 +466,19 @@ def register():
               *cells," · ".join(refs) or "validation visuelle en attente"]
         entries.append("| "+" | ".join(info)+" |")
     for code,d in data.items():
-        source="HeroRigs" if code.startswith("hero") else "CreatureRigs"
-        refs=[link("Blender",ROOT/f"Art/{source}.blend"),link("recette",ROOT/f"Art/{source}.py")]
+        hero=code.startswith("hero")
+        source=SCENES[int(code[-1])] if hero else "CreatureRigs.blend"
+        refs=[link("Blender",ROOT/"Art"/source),link("export","Art/HeroExport.py" if hero else "Art/CreatureRigs.py")]
+        if hero:refs.append(link("portrait",f"Content/Atelier/{code}.png"))
         refs.extend(link(label,path) for label,path in zip(("mesh","poses","sol","Unreal"),[*d["files"],d["source"]]))
         raw.append(f"| {code} | {d['note']} | {' · '.join(filter(None,refs))} | {d['sign'] or 'à compléter'} |")
     ready=sum(d["ok"] for d in data.values())
     cooked=sum(d["mesh"] for d in data.values())
     rows=[
-        "# Sillage · Registre des animations de l’alpha.16",
+        f"# Sillage · Registre des animations de {version}",
         "",
         "[Cahier des charges](../PROMPT_ANIMATIONS_SILLAGE.md) · [Reprise](PROGRESSION.md) · "
-        "[Galerie locale](../../Local/A16/Galerie.html) · [Générateur](../../QA/MotionMatrix.py) · [Décisions de validation](VALIDATIONS.json)",
+        f"[Galerie locale](../../Local/MotionMatrix/{version}/Galerie.html) · [Générateur](../../QA/MotionMatrix.py) · [Décisions de validation](VALIDATIONS.json)",
         "",
         f"Le registre suit **{len(inventory)} usages ou variantes** pour **{len(data)} modèles sources**. "
         f"Les fichiers de {ready} modèles passent la lecture de structure. "
@@ -457,6 +496,9 @@ def register():
         rows.append(f"| {name} | {a} | {b} | {c} | {v} / {len(inventory)-x} | {x} | {done} / {len(models)} |")
     rows.extend(["",
         "## Règles de lecture", "",
+        "Seules les prises liées au même jeu Windows, à ses conteneurs et à la banque de héros retenue sont relues. "
+        "Les attestations des autres modèles conservent leur date et leur preuve antérieures. "
+        "Une entrée de série compte un usage par corps. Le mur et l’entrée du Régent sont des situations supplémentaires.", "",
         "Un nom de fichier marque au plus un travail en cours. Pour passer à « intégré à vérifier », le banc doit signaler "
         "le bon index de modèle et le bon genre d’acteur après les contrôles de chargement de Draw. "
         "Une capture du chemin de repli ne suffit pas. La trace identifie le modèle soumis au rendu, sans garantir sa visibilité. "
@@ -474,7 +516,7 @@ def register():
         "Au camp, vérifier l’armurerie et les gestes d’entraînement. En groupe, contrôler le relevage et la réutilisation des sièges. "
         "Le mannequin de paille fixe reçoit un changement de couleur. Les statues, boucliers posés et effigies de décor "
         "restent immobiles. Lanternes, particules et signes magiques sont des accessoires. Les insignes de classe "
-        "se vérifient dans [Fittings](../../Source/Sillage/Fittings.inl). Comparer les neuf portraits avec et sans équipement, à pose identique.",
+        "font partie des [scènes individuelles](../../Art/HeroSources.py). Comparer les neuf portraits avec et sans équipement, à pose identique.",
         "",
         "## Couverture par usage", "",
         "| Cas | Source et anatomie | Apparition | Geste distinctif | Témoin et correction visée | "+" | ".join(LABELS)+" | Preuves disponibles |",
@@ -491,13 +533,12 @@ def register():
         "[Semelles](../../Art/MotionContacts.py) · [Peinture](../../Art/PaintMotion.py) · "
         "[Matériau](../../Source/Sillage/MotionBake.inl) · [Animation et appuis](../../Source/Sillage/MotionSkin.cpp)",
         "",
-        "Atelier héros · "+" · ".join(filter(None,[link("méthode","Art/HeroRigs.md"),link("contrôle","Art/HeroCheck.py"),
-          link("relecture",LOCAL/"HeroAudit/readback.json"),link("surfaces",LOCAL/"HeroAudit/surface-tests.json"),
-          link("profils",LOCAL/"HeroAudit/profiles-all.mp4")])),
+        "Atelier héros · "+" · ".join(filter(None,[link("méthode","docs/animations/INTEGRATION.md"),link("contrôle","Art/HeroAudit.py"),
+          link("portraits","Art/HeroPortrait.py"),link("comparaison","docs/art/alpha21/README.md")])),
         "",
         "Atelier créatures · "+" · ".join(filter(None,[link("contrôle","Art/CreatureCheck.py"),
-          link("rapport",LOCAL/"FauneAudit/validation.json"),link("inventaire",LOCAL/"FauneAudit/Inventaire.csv"),
-          link("damier",LOCAL/"FauneAudit/Grid.png"),link("mouvement",LOCAL/"FauneAudit/Prototypes.mp4")])),
+          link("rapport",HISTORY/"FauneAudit/validation.json"),link("inventaire",HISTORY/"FauneAudit/Inventaire.csv"),
+          link("damier",HISTORY/"FauneAudit/Grid.png"),link("mouvement",HISTORY/"FauneAudit/Prototypes.mp4")])),
         "",
         "Un atlas partagé de 512 × 512 pixels en BGRA8 représente 1 Mio avant compression et niveaux de détail. "
         "La palette dynamique 192 × 384 en quatre flottants représente 1,125 Mio de données brutes. "
@@ -562,7 +603,7 @@ def register():
         "Les événements de présence rétablissent la base de comparaison à la reconnexion. "
         "Les écarts hôte et invité portent sur le même siège, le même geste et le même numéro dans les deux chronologies.",
         "",
-        " · ".join(link(p.parent.name,p) for p in sorted((LOCAL/"Coop").glob("*/Rapport.md"))) or "Rapports réseau en attente.",
+        " · ".join(link(folder.name,folder/"Rapport.md") for folder,kind in takes if kind=="coop") or "Rapports réseau en attente.",
         "",
         "## Reprise et vérification", "",
         "1. Relire le registre de [progression](PROGRESSION.md), les [régressions](../../Connaissances/Regressions.md) et le cahier. "
@@ -579,13 +620,14 @@ def register():
         "4. Après visionnage et vérifications, ajouter dans VALIDATIONS.json une entrée pour la clé du cas et l’un des critères "
         "os, articulations, poids, actions, tissu ou uv. Dans chaque objet, enregistrer signature (colonne de l’export), "
         "preuve (chemin de rapport relatif à la racine) et observation (geste, contexte et constat). "
+        "Pour retenir les prises de la livraison, exécuter python -B QA/MotionEvidence.py $windows --select. "
         "Lancer python -B QA/MotionMatrix.py puis python -B QA/MotionMatrix.py --check. "
         "Revoir les attestations à chaque modification du rendu. Les journaux, profils et captures restent en local.",
         "",
         "Témoins locaux de l’alpha.15 · "+" · ".join(filter(None,[
-            link("Steps",LOCAL/"Before/Reel-Steps.mp4"),link("mesure Steps",LOCAL/"Before/Steps.log"),
-            link("Watch",LOCAL/"Before/Reel-Watch.mp4"),link("mesure Watch",LOCAL/"Before/Watch.log"),
-            link("atelier héros",LOCAL/"HeroAudit"),link("atelier faune",LOCAL/"FauneAudit")]))])
+            link("Steps",HISTORY/"Before/Reel-Steps.mp4"),link("mesure Steps",HISTORY/"Before/Steps.log"),
+            link("Watch",HISTORY/"Before/Reel-Watch.mp4"),link("mesure Watch",HISTORY/"Before/Watch.log"),
+            link("atelier héros",HISTORY/"HeroAudit"),link("atelier faune",HISTORY/"FauneAudit")]))])
     return "\n".join(rows)+"\n"
 
 

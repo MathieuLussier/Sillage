@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20200;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20210;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -40,8 +40,9 @@ struct Command
     uint32 rulesRevision=0;
     uint32 tuneSerial=0,tuneAction=0;
     flight::Imprint imprint;
+    haven::Rehearsal practice;
 };
-static_assert(sizeof(Command)==224); // QA/Protocol.py
+static_assert(sizeof(Command)==240&&offsetof(Command,practice)==220); // QA/Protocol.py
 struct Status
 {
     ANSICHAR name[16]{};
@@ -117,7 +118,9 @@ bool validState(const State& data){
        !(data.pingTime>=0&&data.pingTime<=4)||data.roster<0||data.roster>15)return false;
     for(int i=0;i<4;++i){
         const auto& a=data.members[i].pose;
-        if(!(a.reload>=-.02f&&a.reload<=120)||!(a.aura>=0&&a.aura<=4)||a.elements<0||a.elements>7||a.shotTraits<0||a.shotTraits>7||a.burning<0||a.burning>1)return false;
+        if(!(a.reload>=-.02f&&a.reload<=120)||!(a.aura>=0&&a.aura<=4)||a.elements<0||a.elements>7||a.shotTraits<0||a.shotTraits>7||a.burning>1)return false;
+        if(a.longDodge>1||a.nextBeat>flight::TwinAxe||
+           (a.feast&&(a.pilot!=5||(a.feast!=6&&a.feast!=8))))return false;
         if(!(a.blessed>=0&&a.blessed<=8)||data.members[i].charm<0||data.members[i].charm>flight::TrophyCount||!flight::valid(a.gear)||!flight::validTraining(data.members[i].savedKit))return false;
         for(auto& pet:a.skill.minions)if(!point(pet.p)||!point(pet.dir)||!(pet.life>=0&&pet.life<=18&&pet.wait>=0&&pet.wait<=1))return false;
         auto& score=data.scores[i];
@@ -126,7 +129,7 @@ bool validState(const State& data){
           &&down.time>=0&&down.time<=31&&down.progress>=0&&down.progress<=2&&down.helper>=-1&&down.helper<4))return false;
     }
     const auto& r=data.run;
-    if(!data.playing)return true;
+    if(!data.playing)return data.mode!=2||r.imprint.sound(data.members[data.seat].pose.gear);
     if(!flight::valid(r)||r.rules.challenge!=data.challenge||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
     for(int i=0;i<r.nFx;++i){
         const auto& f=r.fx[i];
@@ -281,7 +284,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.20.3";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.21";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -408,6 +411,11 @@ struct FWire
                 }
                 auto& h=team.heroes[0];
                 h.p={};h.spec=2;
+                // Silent Watch on the host is the sole Mark producer.
+                // Without prior Shield it grants Shield instead. The Oracle's
+                // Long Winter extends Chill and cannot supply both elements.
+                h.gear.pieces[5]=uint16(6|(3<<6));
+                h.shield=FParse::Param(FCommandLine::Get(),TEXT("WithoutShield"))?0.f:4.f;
                 for(int j=0;j<3;++j)h.skill.minions[j]={{4.f,float(j-1)},{1,0},8,.95f};
                 w=h;w.waveTime=1;w.spawn=30;w.stage=2;w.nEnemies=w.serial=3;w.waiting=flight::waveSize(w)-3;
                 team.heroes[1].p={-3,0};
@@ -418,7 +426,8 @@ struct FWire
                 team.heroes[1].charm=7;
                 for(int j=0;j<3;++j){
                     auto& target=w.enemies[j];
-                    target.p=j==2?flight::V{-4,1}:flight::V{4.f,j==1?7.f:0.f};
+                    // The third chain target is outside the amulet and Crown.
+                    target.p=j==2?flight::V{-8,1}:flight::V{4.f,j==1?7.f:0.f};
                     target.uid=j+1;target.warn=15;target.hp=target.maxHp=5000;
                 }
             }

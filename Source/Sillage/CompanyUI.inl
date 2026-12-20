@@ -80,7 +80,7 @@ void companyHUD()
         tablet(x,y-27,408,56,opacity(ink,.92f),down?ember:steel);
         seatMark(i,x+25,y,i==1?22:17,hue);
         label(num(i+1),x+25,y+(i==1?4:0),16,hue,.5f,14);
-        weapon(x+63,y-2,13,m.pilot,hue);
+        menuFace(m.pilot,x+45,y-18,36);
         label(m.name,x+89,y-11,18,pearl,0,139);
         const bool silent=on&&!down&&r.event==flight::SilenceEvent;
         const auto heroName=fr(flight::Pilots[FMath::Clamp(m.pilot,0,flight::NPilots-1)].name);

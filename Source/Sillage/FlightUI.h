@@ -67,14 +67,16 @@ struct Avatar{
     flight::Loadout gear;
     flight::Technique skill;
     float blessed=0,aura=0;
-    int elements=0,burning=0;
+    int elements=0;
+    // Four explicit bytes in the former burning word (protocol 20210).
+    uint8 burning=0,nextBeat=0,feast=0,longDodge=0;
     float reload=0;
     int shotTraits=0; // Projectiles only. elements describes all available fusion sources.
     static Avatar read(const flight::Run& r,uint32 fired=0,uint32 powers=0){
         return {r.p,r.dir,r.dashTime>0?flight::V{42.f*r.dashDir.x,42.f*r.dashDir.y}:r.velocity,r.power.focus,r.pilot,r.weapon,r.armour,int(r.power.ticks),
-            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),int(r.perks[45]!=0),r.fire,
-            ((flight::burningShots(r))?1:0)|
-            ((r.pilot==6||r.perks[6])?2:0)|(r.perks[7]?4:0)};
+            flight::powerRadius(r),r.dashTime,r.flash,r.shield,r.invuln,r.hp,fired,powers,r.maxHp,int(r.dashCD>0),r.gear,r.skill,r.blessed,flight::auraRadius(r),flight::elements(r),uint8(r.perks[45]!=0),
+            uint8(flight::weaponBeat(r)),uint8(r.pilot==5?flight::feastStrikes(r):0),uint8(r.perks[21]!=0),r.fire,
+            flight::weaponTraits(r)};
     }
 };
 void LogTrial(const flight::Run& run,const FString& checkpoint);
@@ -96,6 +98,7 @@ struct Cabin
     flight::Imprint imprint;
     flight::Training kits[flight::NPilots]{},savedKit{};
     flight::Loadout savedGear;
+    flight::Imprint savedImprint;
     int charm=0,savedCharm=0;
     int savedPilot=0;
     uint32 unreadySeq=0;
@@ -153,8 +156,9 @@ struct UI
     flight::VitalHistory chronicle;
     float observedDamage[flight::ShieldGain]{};
     int observedPairs[3]{};
+    float orbPairAt=-10;
     void resetFigures(){
-        tips.startRun();figures={};chronicle={};lastSample=-1;nextHit=0;
+        orbPairAt=-10;tips.startRun();figures={};chronicle={};lastSample=-1;nextHit=0;
         for(auto& total:observedDamage)total=0;
         for(auto& total:observedPairs)total=0;
     }
@@ -183,7 +187,10 @@ struct UI
     }
     void contact(const flight::Fx& fx){
         if(int(fx.owner)==(lobby.playing?lobby.seat:0)){
-            if(flight::impactNumber(fx)&&flight::validNumber(fx))observedDamage[fx.family]+=fx.value;
+            if(flight::impactNumber(fx)&&flight::validNumber(fx)){
+                observedDamage[fx.family]+=fx.value;
+                if(fx.attack==flight::OrbPairContact)orbPairAt=time;
+            }
             if(fx.kind>=flight::SteamBurst&&fx.kind<=flight::SoulFire)++observedPairs[fx.kind-flight::SteamBurst];
         }
         if(figures.push(fx,time,lobby.playing?lobby.seat:0,access,chronicle))++nextHit;
@@ -219,7 +226,7 @@ struct UI
     flight::TalentBuilds builds;
     flight::DismantleList batch;
     bool batching=false;
-    int overwriteBuild=-1;
+    int overwriteBuild=-1,buildKey=-1;
     float overwriteUntil=0;
     int studyBook=0,studyLane=-1,studyPressed=-1;
     float studyX=0;
@@ -260,6 +267,7 @@ struct UI
     }
     int pilot = 0;
     bool suspended = false;
+    bool padHints=false;         // follow the last key, including while it is released
     FKey key;                    // one newly pressed key, including mouse, per frame
     Action action = Action::None; // set by draw, caller handles immediately
     int index = 0;               // Buy or Choose index
@@ -289,12 +297,35 @@ struct UI
     float entered = 0;
     int focus = 0, section = 0, binding = -1;
     TSharedPtr<flight::Run> preview;
+    TSharedPtr<flight::Run> cardPreview;
     int panel=0, beast=0;
-    bool powerNumbers=false,showArts=false,inspectPowers=false,partyGuide=false;
+    bool powerNumbers=false,showArts=false,inspectPowers=false,partyGuide=false,inspectStats=false,statDetails=false;
     flight::Practice testPaths[2]{};
+    flight::SchoolSample samples[2]{};
     int comparing=-1;
     int treeHero=0,guideHero=0,guideSection=0,guideWrap=0;
     int artPage=0,guideRank=0,vaultPage=0,vaultCell=0;
+    // The viewed class can differ from the last solo pick or equipped kit.
+    // Keep UI previews local. Never change the active fighter to browse.
+    int menuPilot()const{
+        const int party=lobby.resume?lobby.savedPilot:lobby.pilot;
+        const bool fromRoom=(back==Page::Lobby||back==Page::Company)&&
+            (page==Page::Workshop||page==Page::Options||page==Page::Keys);
+        const int hero=page==Page::Armory?outfitHero:page==Page::Tree?treeHero:
+            (page==Page::Guide||(page==Page::Log&&section==3))?guideHero:page==Page::Abilities?focus:
+            (page==Page::Company||page==Page::Lobby||fromRoom)?party:pilot;
+        return FMath::Clamp(hero,0,flight::NPilots-1);
+    }
+    // Filled only by the isolated ActTour inspection, outside the save.
+    bool measureSchools=false;
+    TArray<FString> measuredSchools;
+    bool measureTraits=false,inspectByKey=false;
+    int visibleTrait=-1;
+    TArray<FString> measuredTraits;
+    bool measureRecords=false;
+    TArray<FString> measuredRecords;
+    bool measureOffers=false;
+    TArray<FString> measuredOffers,measuredTerms,measuredLines;
     int guideLines=0; // Longest wrapped description in the current guide.
     Page returnTo=Page::Pause;
     FVector2D previous = FVector2D(-1000,-1000);

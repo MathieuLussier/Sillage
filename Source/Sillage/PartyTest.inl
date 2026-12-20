@@ -10,7 +10,7 @@ bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shat
 bool shardSeen=false,fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
 int fenSteps=0,fenSkill=-1,fenPickStep=0;
 bool fenLearned=false;
-bool effectsTrial=false,burstShot=false,iceShot=false;
+bool effectsTrial=false,burstShot=false,iceShot=false,priorShield=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
 FString LobbyFile()const{return FPaths::ProjectSavedDir()/(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("SimLag"))?TEXT("BancEssai/DelayRoom.txt"):TEXT("BancEssai/Room.txt"));}
@@ -41,6 +41,55 @@ bool matchesKit(flight::Training actual,bool changed=false)const{
     const auto expected=trialKit(changed);
     return actual.forge==expected.forge&&actual.talents==expected.talents;
 }
+// Isolated two-player checkpoint. Each seat wears a different copy, then
+// changes its current copy before returning. The former one must appear in
+// the saved preview, the training dummy and the first snapshot in combat.
+bool stampProbe=false;
+int stampVisit=0;
+static void stampOutfit(flight::Arsenal& rack,int pilot,int seat,bool changed){
+    rack={};rack.prepare();
+    const int slot=seat==1?4:5;
+    const int house=changed?2:seat==1?1:3;
+    rack.deposit(flight::gearIndex(slot,house),uint16(house|(19<<6)|0x8000),932+seat+100*int(changed));
+    rack.assign(pilot,0,slot);
+}
+bool sameStamp(const flight::Loadout& gear,const flight::Imprint& imprint)const{
+    flight::Arsenal rack{};
+    const int hero=peerTest==1?8:5;
+    stampOutfit(rack,hero,peerTest,false);
+    const auto correct=rack.imprint(hero);
+    const auto kit=rack.kit(hero);
+    return imprint.schema==1&&imprint.sound(gear)&&!FMemory::Memcmp(&correct,&imprint,sizeof(correct))&&
+        !FMemory::Memcmp(&gear,&kit,sizeof(kit));
+}
+bool inspectSavedStamp(){
+    auto& c=ui.lobby;
+    if(!stampProbe||!restoreProbe||c.playing||c.mask!=3||stampVisit>=8)return false;
+    c.ready=false;
+    if(stampVisit==0){
+        Check(c.resume&&sameStamp(c.savedGear,c.savedImprint)&&!sameStamp(c.gear,c.imprint),
+            TEXT("Saved copy received instead of current copy"));
+        c.camp=true;c.table=false;
+        Handle(sail::Action::Practice);
+    }
+    if(stampVisit==2){
+        Check(ui.practice&&sameStamp(ui.practice->gear,ui.practice->imprint),
+            TEXT("Resumed dummy uses original inscriptions"));
+        Shot(TEXT("restore-dummy"));
+    }
+    if(stampVisit==3){
+        ui.practice.Reset();c.camp=false;
+        ui.inspectPowers=true;ui.powerNumbers=false;ui.showArts=false;
+    }
+    if(stampVisit==6){
+        Check(ui.inspectPowers&&ui.preview&&sameStamp(ui.preview->gear,ui.preview->imprint),
+            TEXT("Resumed power page uses original inscriptions"));
+        Shot(TEXT("restore-powers"));
+    }
+    if(stampVisit==7)ui.inspectPowers=false;
+    ++stampVisit;
+    return true;
+}
 void ValidateParty(){
     Check(matchesKit(flight::training(Net.view)),TEXT("own forge and talents retained"));
     if(peerTest>1){
@@ -60,7 +109,7 @@ void TestEnd(){
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
     else if(fenTrial)Check(shardSeen&&trialSeen&&fenSteps==14&&fenPaid&&fenLearned&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
     else if(guardianTrial)Check(entranceSeen&&lanesSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
-    else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==1&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
+    else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==int(priorShield)&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
     else if(lobbyProbe)Check(combatAt>0&&Net.error.Contains(TEXT("L’hôte est parti")),TEXT("lobby trial host exit"));
     else if(vaultProbe)Check(cashed&&Net.error.Contains(TEXT("Host left")),TEXT("guest banked loot and returned"));
@@ -164,9 +213,19 @@ void PartyTest(){
     }
     if(peerTest==96){
         if(frame==10)Key(EKeys::J);
-        if(frame==110){Check(ui.page==Page::Browser&&!ui.lobby.searching&&ui.lobby.listingError.IsEmpty(),TEXT("open public browser"));Shot(TEXT("browser"));}
-        if(frame==116)Key(EKeys::Escape);
-        if(frame==120){Check(ui.page==Page::Home&&!ui.lobby.pending,TEXT("browser back"));StopQA();}
+        // An offscreen client can draw 110 frames before the first reply.
+        // Require one completed search and the picker before testing Back.
+        if(!directoryPhase&&frame>12){
+            const auto& browser=ui.lobby;
+            if(!browser.searching||FPlatformTime::Seconds()-startedAt>30){
+                Log(FString::Printf(TEXT("BROWSER scans=%d pending=%d error=%d"),browser.scans,int(browser.searching),int(!browser.listingError.IsEmpty())));
+                Check(ui.page==Page::Browser&&browser.scans>0&&!browser.searching&&browser.listingError.IsEmpty(),
+                      TEXT("open public browser"));
+                Shot(TEXT("browser"));directoryPhase=frame;
+            }
+        }
+        if(directoryPhase&&frame==directoryPhase+6)Key(EKeys::Escape);
+        if(directoryPhase&&frame==directoryPhase+10){Check(ui.page==Page::Home&&!ui.lobby.pending,TEXT("browser back"));StopQA();}
         return;
     }
     if(peerTest==98){
@@ -239,7 +298,10 @@ void PartyTest(){
         fateProbe=FParse::Param(FCommandLine::Get(),TEXT("FateTrial"));
         if(fateProbe){d.collection.endings=0x402;ui.tier=3;c.campaign=true;}
         effectsTrial=FParse::Param(FCommandLine::Get(),TEXT("EffectsTrial"));
-        if(effectsTrial){c.campaign=false;c.pilot=peerTest==1?8:6;}
+        if(effectsTrial){
+            c.campaign=false;c.pilot=peerTest==1?8:6;
+            priorShield=!FParse::Param(FCommandLine::Get(),TEXT("WithoutShield"));
+        }
         vaultProbe=FParse::Param(FCommandLine::Get(),TEXT("VaultTrial"));
         storyProbe=FParse::Param(FCommandLine::Get(),TEXT("StoryRun"));
         restoreProbe=FParse::Param(FCommandLine::Get(),TEXT("RestoreRun"));
@@ -247,6 +309,12 @@ void PartyTest(){
             priorCredit=d.sessions[0];
             c.campaign=true;
             c.pilot=peerTest==1?8:5;
+            stampProbe=!epicProbe&&FParse::Param(FCommandLine::Get(),TEXT("StampedCheckpoint"));
+            if(stampProbe){
+                stampOutfit(d.collection.rack,c.pilot,peerTest,restoreProbe);
+                ui.collection=d.collection;
+                Check(d.collection.rack.consistent(),TEXT("Isolated stamped equipment"));
+            }
             d.networkPrefs=ui.networkPrefs=7;
             if(restoreProbe&&peerTest==1){
                 Check(c.canResume,TEXT("checkpoint detected"));
@@ -294,6 +362,7 @@ void PartyTest(){
         Log(FString::Printf(TEXT("ROSTER mask=%d seat=%d"),c.mask,c.seat));
     }
     if(lobbyProbe){LobbyTrial(now);return;}
+    if(inspectSavedStamp())return;
     if(epicProbe){
         if(FParse::Param(FCommandLine::Get(),TEXT("DirectoryProbe"))){
             if(!c.listingError.IsEmpty()||now-startedAt>37){
@@ -380,13 +449,20 @@ void PartyTest(){
             Check(c.party[1].pose.burning==1,TEXT("rank III aura is a single replicated flag"));
             Check(c.host?(world.stack(45)==0&&world.stack(63)==0&&world.charm==0):
                 (world.stack(45)==3&&world.stack(63)==2&&world.charm==7),TEXT("independent class art, aura rank and trophy"));
-            Check(blastsSeen==3&&world.enemies[0].maxHp-world.enemies[0].hp==780&&world.enemies[1].hp==world.enemies[1].maxHp,TEXT("3 blasts inside 780 outside 0"));
+            const int expected=priorShield?1170:780;
+            Check(blastsSeen==3&&world.enemies[0].maxHp-world.enemies[0].hp==expected&&world.enemies[1].hp==world.enemies[1].maxHp,
+                  priorShield?TEXT("3 marked blasts inside 1170 outside 0"):TEXT("3 blasts inside 780 outside 0"));
+            if(c.host){
+                Check((world.enemies[0].mark>0)==priorShield&&world.enemies[1].mark==0&&world.enemies[2].mark==0,
+                      TEXT("Silent Watch marks only the nearby target with prior Shield"));
+                Check(world.shield==(priorShield?4.f:7.f),TEXT("Shield grant is exclusive with Mark"));
+            }
             Log(FString::Printf(TEXT("OSSUARY %d %.0f %.0f"),blastsSeen,world.enemies[0].hp,world.enemies[1].hp));
             Shot(TEXT("ossuary"));
         }
         if(!iceShot&&iceSeen){iceShot=true;Shot(TEXT("frost"));}
         if(c.host&&world.seconds>=6){
-            Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==1,TEXT("host exact effects"));
+            Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==int(priorShield),TEXT("host exact effects"));
             LeaveParty();done=true;
         }
         return;
@@ -395,6 +471,8 @@ void PartyTest(){
         combatAt=now;
         if(draftProbe)Check(Net.view.rules.challenge==1&&c.challenge==1,TEXT("Veteran received in combat"));
         const auto activeKit=flight::training(Net.view);
+        if(stampProbe)Check(sameStamp(Net.view.gear,Net.view.imprint)&&(!restoreProbe||stampVisit==8),
+            TEXT("Original stamps in first live view"));
         if(restoreProbe&&FParse::Param(FCommandLine::Get(),TEXT("LegacyCheckpoint"))){
             Check(!activeKit.forge&&!activeKit.talents&&!c.savedKit.forge&&!c.savedKit.talents,
                 TEXT("pre-1.6.3 party resumed with original empty bonuses"));

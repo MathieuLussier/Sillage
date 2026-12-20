@@ -81,6 +81,11 @@ struct FWindStage
         FVector wake[9]{};
         int samples=0;
         float remainder=0,fade=0;
+        flight::AttackMotion weaponMotion;
+        int anticipated=flight::PlainBeat;
+        flight::HeroTiming timing;
+        float dodgePhase=0,studyGuard=0;
+        bool castStart=false;
         bool dashing=false,fallen=false;
         float downTime=0,returnTime=0;
         int hero=-1;
@@ -140,6 +145,7 @@ struct FWindStage
     FVector2D Focus=FVector2D::ZeroVector;
     FRotator Pitch=FRotator(-76,0,0);
     float Fov=54;
+    float tableauNear=-1; // Camera override in Unreal centimetres, finale only.
     void Init(UWorld* World);
     void Show(int index,FVector pos,FVector scale,FLinearColor dye,FLinearColor bias=FLinearColor::Black,FRotator rot=FRotator::ZeroRotator);
     void Show(int i,FVector p,double s,FLinearColor dye,FLinearColor bias=FLinearColor::Black,FRotator rot=FRotator::ZeroRotator)

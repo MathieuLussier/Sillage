@@ -7,48 +7,61 @@ void fieldTools(){
     if(shortcut&&u.key==EKeys::F8){u.trialPanel=!u.trialPanel;u.termsOpen=u.actChart=false;u.sound=1;}
     if(shortcut&&u.key==EKeys::F1){u.termsOpen=!u.termsOpen;u.trialPanel=u.actChart=false;u.sound=1;}
     if(u.termsOpen){
-        if(over(349,133,902,642))u.pickHover=true;
-        tablet(349,133,902,642,opacity(ink,.986f),brass);
-        label(lang(TEXT("Combat glossary"),TEXT("Lexique de combat")),383,172,30,gilding);
-        label(lang(TEXT("F1    Close"),TEXT("F1    Fermer")),1218,172,22,jade,1,170);
-        if(hit(1042,143,192,56)){u.termsOpen=false;return;}
+        if(over(242,133,1116,642))u.pickHover=true;
+        tablet(242,133,1116,642,opacity(ink,.986f),brass);
+        label(lang(TEXT("Combat glossary"),TEXT("Lexique de combat")),278,172,30,gilding);
+        label(lang(TEXT("F1    Close"),TEXT("F1    Fermer")),1322,172,22,jade,1,170);
+        if(hit(1146,143,192,56)){u.termsOpen=false;return;}
+        constexpr int rows=(RuneCount+1)/2;
+        int selection=0;
+        for(int i=0;i<RuneCount;++i)if(u.fieldTerm==(1<<i))selection=i;
+        const int step=u.key==EKeys::Down||u.key==EKeys::Gamepad_DPad_Down?1:
+            u.key==EKeys::Up||u.key==EKeys::Gamepad_DPad_Up?-1:
+            u.key==EKeys::Right||u.key==EKeys::Gamepad_DPad_Right?rows:
+            u.key==EKeys::Left||u.key==EKeys::Gamepad_DPad_Left?-rows:0;
+        if(step)u.fieldTerm=1<<((selection+step+RuneCount)%RuneCount);
         for(int t=1,j=0;t<=LastRune;t*=2,++j){
-            const float top=201+j*34;
-            if(over(376,top,273,33))u.fieldTerm=t;
-            if(u.fieldTerm==t)tablet(376,top,273,33,azure,brass);
-            runeIcon(t,398,top+17,.76f);
-            label(runeName(t),424,top+17,21,t==u.fieldTerm?pearl:fog,0,216);
+            const float top=214+(j%rows)*37,left=267+(j/rows)*252;
+            if((moved||click)&&!step&&over(left,top,245,36))u.fieldTerm=t;
+            if(u.fieldTerm==t)tablet(left,top,245,36,azure,brass);
+            runeIcon(t,left+22,top+18,.76f);
+            label(runeName(t),left+46,top+18,21,t==u.fieldTerm?pearl:fog,0,188);
         }
         const int term=u.fieldTerm;
-        box(678,216,1,508,steel);
-        runeIcon(term,742,288,1.58f);
-        label(runeName(term),792,288,32,runeTone(term),0,408);
-        paragraph(runeText(term,r),721,351,25,466,pearl);
-        if(term==Precision||term==Spell||term==HasteSign||term==Guard){
-            const auto stats=flight::powerStats(r);
-            FString value;
-            if(term==Precision)value=r.perks[53]?FString(lang(TEXT("Guaranteed below "),TEXT("Garanti à partir de ")))+num(r.rankValue(53))+lang(TEXT("% HP or less."),TEXT(" % de PV ou moins.")):
-                lang(TEXT("A 100% chance guarantees a critical hit on eligible attacks."),TEXT("À 100 %, chaque attaque éligible inflige un coup critique."));
-            if(term==Spell)value=FString(lang(TEXT("Base damage per hit   "),TEXT("Dégâts de base par coup   ")))+measure(stats.damage)+lang(TEXT(". Press P in the pause menu for the full sequence."),TEXT(". Tapez P dans le menu de pause pour le détail."));
-            if(term==HasteSign)value=measure(flight::attackRate(r))+lang(TEXT(" attacks per second right now."),TEXT(" attaques par seconde en ce moment."));
-            if(term==Guard)value=FString(lang(TEXT("Current shield   "),TEXT("Bouclier actuel   ")))+measure(r.shield);
-            paragraph(value,721,535,23,446,jade);
+        box(786,214,1,508,steel);
+        runeIcon(term,849,263,1.58f);
+        label(runeName(term),899,263,32,runeTone(term),0,393);
+        cardParagraph(runeText(term,r),828,329,25,463,128,pearl,0,false);
+        FString current;
+        const auto pair=[&](float value,float cap){return measure(value)+TEXT(" / ")+measure(cap);};
+        switch(term){
+        case Precision:
+            if(r.perks[53])current=FString(lang(TEXT("Guaranteed at "),TEXT("Garanti à ")))+num(r.rankValue(53))+lang(TEXT("% HP or less."),TEXT(" % de PV ou moins."));
+            break;
+        case Spell:current=FString(lang(TEXT("Base damage per hit   "),TEXT("Dégâts de base par coup   ")))+measure(flight::powerStats(r).damage);break;
+        case HasteSign:case WeaponSign:current=measure(flight::attackRate(r))+lang(TEXT(" attacks per second right now."),TEXT(" attaques par seconde en ce moment."));break;
+        case Guard:current=FString(runeName(Guard))+TEXT("   ")+pair(r.shield,r.shieldCap());break;
+        case Life:current=FString(runeName(Life))+TEXT("   ")+pair(r.hp,r.maxHp);break;
+        case Recovery:case TechniqueSign:
+            current=fr(flight::Powers[r.pilot].name)+TEXT("   ")+pair(r.power.cooldown,flight::powerDelay(r))+TEXT(" s    •    ")+
+                fr(flight::Skills[r.pilot].name)+TEXT("   ")+pair(r.skill.cooldown,flight::techniqueDelay(r))+TEXT(" s");break;
+        case Roll:current=FString(runeName(Roll))+TEXT("   ")+pair(r.dashCD,flight::dodgeDelay(r))+TEXT(" s");break;
+        case Flame:case Frost:case Brand:
+            current=lang(TEXT("Two compatible effects can trigger a Fusion. The first hero to complete the pair owns the burst."),
+                TEXT("Deux effets compatibles peuvent déclencher une Fusion. L’onde appartient au héros qui complète la paire."));break;
+        case FusionSign:
+            current=lang(TEXT("The same Fusion cannot hit a target again for 0.8 s, even from another hero."),
+                TEXT("Une cible ne peut pas subir la même Fusion pendant 0,8 s, même si elle vient d’un autre héros."));break;
+        case BleedSign:current=lang(TEXT("A hero can maintain Bleed on 16 enemies. The shortest remaining duration expires first."),
+            TEXT("Un héros peut maintenir Saignement sur 16 cibles. La durée restante la plus courte expire en premier."));break;
+        case FocusSign:current=FString(runeName(term))+TEXT("   ")+num(flight::focusRanks(r));break;
         }
-        if(term==Flame||term==Frost||term==Brand){
-            label(lang(TEXT("Combines on the same enemy"),TEXT("Sur le même ennemi")),721,487,22,gilding);
-            const TCHAR* recipe=term==Flame?lang(TEXT("Add Chill for a burst of steam. It deals 48 damage and pushes regular foes back."),
-                TEXT("Ajoutez du givre pour libérer de la vapeur. Elle inflige 48 dégâts et repousse les ennemis ordinaires.")):
-                term==Frost?lang(TEXT("Add Mark to deal 26 damage, interrupt regular foes and chill the group for 3 s."),
-                TEXT("Ajoutez une marque pour infliger 26 dégâts, interrompre les ennemis ordinaires et givrer le groupe 3 s.")):
-                lang(TEXT("Add Burn for 20 damage and 2 shield per target, up to 6 shield."),
-                TEXT("Ajoutez une brûlure pour infliger 20 dégâts et gagner 2 de bouclier par cible, jusqu’à 6."));
-            paragraph(recipe,721,522,21,460,pearl);
-        }
-        box(721,637,462,1,steel);
-        label(lang(TEXT("Right click"),TEXT("Clic droit")),721,671,20,fog);
-        label(fr(flight::Powers[r.pilot].name),1180,671,22,jade,1,305);
-        label(lang(TEXT("Shift"),TEXT("Maj")),721,711,20,fog);
-        label(fr(flight::Skills[r.pilot].name),1180,711,22,gilding,1,305);
+        if(!current.IsEmpty())cardParagraph(current,828,508,22,463,105,jade,0,false);
+        box(828,637,462,1,steel);
+        label(bind(Power),828,671,20,fog,0,125);
+        label(fr(flight::Powers[r.pilot].name),1288,671,22,jade,1,305);
+        label(shiftKey(),828,711,20,fog,0,125);
+        label(fr(flight::Skills[r.pilot].name),1288,711,22,gilding,1,305);
         return;
     }
     if(trial.enabled&&!u.trialPanel){
@@ -94,14 +107,14 @@ void fieldTools(){
         }
         const auto& e=r.enemies[chosen];FString tags;
         auto tag=[&](const TCHAR* effect,float value){
-            if(value>0)tags+=FString(TEXT("   •   "))+effect+TEXT(" ")+num(FMath::CeilToInt(value))+TEXT("s");
+            if(value>0)tags+=FString(TEXT("   •   "))+effect+TEXT(" ")+measure(value)+TEXT(" s");
         };
-        tag(lang(TEXT("Chill"),TEXT("Givre")),e.chill);
-        tag(lang(TEXT("Burn"),TEXT("Brûlure")),e.burn);
-        tag(lang(TEXT("Mark"),TEXT("Marque")),e.mark);
+        tag(runeName(Frost),e.chill);
+        tag(runeName(Flame),e.burn);
+        tag(runeName(Brand),e.mark);
         if(e.ward)tags+=lang(TEXT("   •   Guard"),TEXT("   •   Garde"));
         for(const auto& mark:r.signature.wounds)if(mark.uid==e.uid&&mark.time&&mark.stacks)
-            tags+=FString(lang(TEXT("   •   Wounds ×"),TEXT("   •   Plaies ×")))+num(mark.stacks);
+            tags+=FString(TEXT("   •   "))+runeName(BleedSign)+TEXT(" ×")+num(mark.stacks)+TEXT("  ")+measure(mark.time*flight::Dt)+TEXT(" s");
         const float span=FMath::Clamp(float(width(tags,19))+176,174.f,630.f);
         const float x=FMath::Clamp(mx-span*.5f,28.f,1572.f-span),y=FMath::Clamp(my-85.f,115.f,716.f);
         tablet(x,y,span,42,opacity(ink,.94f),steel);

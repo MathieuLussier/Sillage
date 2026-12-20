@@ -113,10 +113,12 @@ void skillHints(float x,float b){
     inspectArea(xx,b-82,w,96,name,bits,slot?lesson.effect:bind(Dash));
     tipX=x+215;tipY=b-324;
 }
-void ossuaryPanel(float x,float b){
+float ossuaryPanel(float x,float b){
+    constexpr float width=225;
     const auto rule=flight::legion(r);
-    int count=0;float life=13;
-    for(const auto& pet:r.skill.minions)if(pet.life>0){++count;life=FMath::Min(life,pet.life);}
+    const auto formation=flight::legionStatus(r);
+    const int count=formation.active,bones=formation.bones;
+    const float life=formation.expires;
     if(u.boneUses!=r.skill.uses){
         u.boneUses=r.skill.uses;u.boneTime=u.time+1.35f;u.boneBefore=u.boneCount;
     }
@@ -128,30 +130,44 @@ void ossuaryPanel(float x,float b){
         if(u.boneBefore>0)info=FString(rule.keep?lang(TEXT("Kept   "),TEXT("Conservés   ")):lang(TEXT("Sacrificed   "),TEXT("Sacrifiés   ")))+num(u.boneBefore);
         else info=lang(TEXT("Solo pulse"),TEXT("Onde solo"));
     }else{
-        info=num(count)+TEXT(" / ")+num((r.resonance.has(flight::LastRites)||flight::design(r.gear.pieces[0])==3)?5:FMath::Max(rule.size,count));
+        info=num(count)+TEXT(" / 5");
         if(count)info+=TEXT("   •   ")+decimal(life)+TEXT(" s");
         else info+=lang(TEXT("   •   Pulse"),TEXT("   •   Onde"));
     }
-    int bones=0;for(const auto& node:r.line.nodes)if(node.life>0)++bones;
+    const bool collect=bones&&r.art(0)&&r.pending!=9&&r.shield<r.shieldCap();
+    const bool detonate=bones&&r.art(1)&&ready&&!collect;
     if(bones){
-        const bool collect=r.art(0)&&r.pending!=9&&r.shield<r.shieldCap();
-        const auto reason=collect?lang(TEXT("Walk over bones"),TEXT("Marcher sur les os")):r.art(1)?lang(TEXT("Shift • Detonate"),TEXT("Maj • Détoner")):lang(TEXT("Shield full"),TEXT("Bouclier plein"));
-        tablet(x+406,b-72,225,36,ink,collect?jade:brass);
-        label(num(bones)+TEXT("   ")+reason,x+518,b-54,19,collect?jade:amber,.5f,205);
+        const FString names=num(bones)+(bones==1?lang(TEXT(" Bone"),TEXT(" Os")):lang(TEXT(" Bones"),TEXT(" Os")));
+        FString cue=names;
+        if(collect)cue+=lang(TEXT(" • Collect"),TEXT(" • Ramasser"));
+        else if(detonate)cue=shiftKey()+lang(TEXT(" • Detonate "),TEXT(" • Détoner "))+names;
+        else if(!r.art(1))cue+=r.pending==9?lang(TEXT(" • Shield blocked"),TEXT(" • Bouclier bloqué")):
+            lang(TEXT(" • Shield full"),TEXT(" • Bouclier plein"));
+        tablet(x,b-72,width,36,ink,collect?jade:brass);
+        label(cue,x+112,b-54,19,collect?jade:amber,.5f,205);
+        if(over(x,b-72,width,36)){
+            const FString detail=collect?FString(lang(TEXT("Walk over a Bone to collect it."),TEXT("Marchez sur un Os pour le ramasser."))):
+                r.art(1)?fr(flight::Skills[8].name)+lang(TEXT(" detonates your Bones."),TEXT(" fait exploser vos Os.")):
+                FString(lang(TEXT("You need room for Shield to collect Bones."),TEXT("Il faut de la place dans le Bouclier pour ramasser des Os.")));
+            inspectArea(x,b-72,width,36,names,BoneSign,detail);
+            tipX=1100;tipY=b-320;
+        }
     }
-    tablet(x+406,b-117,225,40,opacity(ink,.96f),tone);
-    runeIcon(LegionSign,x+432,b-97,1.16f);
-    label(info,x+530,b-97,21,tone,.5f,162);
-    if(over(x+406,b-117,225,40)){
+    tablet(x,b-117,width,40,opacity(ink,.96f),tone);
+    runeIcon(LegionSign,x+26,b-97,1.16f);
+    label(info,x+124,b-97,21,tone,.5f,162);
+    if(over(x,b-117,width,40)){
         FString note=measure(count?rule.blast:rule.empty)+lang(TEXT(" base damage per blast   •   "),TEXT(" dégâts de base par onde   •   "))+measure(rule.radius)+TEXT(" m");
-        if(count)note+=rule.keep?lang(TEXT(". Keep your skeletons."),TEXT(". Vos squelettes survivent.")):
+        if(count)note+=rule.keep?lang(TEXT(". Keep your Skeletons."),TEXT(". Vos Squelettes survivent.")):
             FString(lang(TEXT(". Heal up to "),TEXT(". Soin maximal de ")))+measure(count*rule.hp)+lang(TEXT(" HP."),TEXT(" PV."));
-        inspectArea(x+406,b-117,225,40,fr(flight::Skills[8].name),LegionSign,note);
+        if(count)note+=FString(lang(TEXT(" Next expiry in "),TEXT(" Prochain départ dans ")))+decimal(life)+TEXT(" s.");
+        inspectArea(x,b-117,width,40,fr(flight::Skills[8].name),LegionSign,note);
         tipX=1100;tipY=b-320;
     }
-    if(ready&&count&&life<2&&!recent){
-        label(shiftKey()+lang(TEXT("   •   Detonate"),TEXT("   •   Détonation")),x+517,b-139,20,amber,.5f,214);
+    if(ready&&count&&life<2&&!recent&&!detonate){
+        label(shiftKey()+TEXT("   •   ")+fr(flight::Skills[8].name),x+111,b-139,20,amber,.5f,214);
     }
+    return x+width;
 }
 
 // The compact chart faces the same way as the field camera: +X up, +Y right.
@@ -559,12 +575,12 @@ void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
     label(rarity(grade),x+463,y+24,20,hue,1,147);
     label(FString(gearSlot(slot))+TEXT("    •    ")+gearBonus(slot,flight::roll(piece)),x+72,y+54,21,pearl,0,392);
     box(x+22,y+75,444,1,opacity(hue,.43f));
-    paragraph(pieceEffect(index,grade==4),x+23,y+99,20,445,pearl);
+    cardParagraph(pieceEffect(index,grade==4,r.pilot),x+23,y+93,20,445,65,pearl);
     label(state,cx,y+158,20,resultsPage&&!r.act.won()?ember:amber,.5f,444);
 }
-void actPouch(float b){
+void actPouch(float b,float x){
     const auto& a=r.act;
-    const float x=554,y=b-53;
+    const float y=b-53;
     tablet(x,y,492,63,opacity(ink,.87f),opacity(brass,.88f));
     // Two hexagons are temporary passives. The eight circles are the satchel.
     int hoveredPassive=0;

@@ -224,6 +224,7 @@ struct FLedger
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))Folder/=TEXT("AmberStudy");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
+        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("InputProof")))Folder/=TEXT("InputProof");
         int32 slot=0;
         if(QA&&FParse::Value(FCommandLine::Get(),TEXT("CoopTest="),slot))Folder/=FString::Printf(TEXT("Peer%d"),slot);
         IFileManager::Get().MakeDirectory(*Folder,true);

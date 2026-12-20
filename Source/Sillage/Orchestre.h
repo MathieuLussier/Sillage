@@ -264,7 +264,8 @@ struct FOrchestre
         const bool personal=(kind==flight::Fire&&!other)||
             ((kind==flight::Impact||kind==flight::Critical)&&event.owner<4&&!remote)||
             ((kind==flight::PowerCast||(kind==flight::PowerWave&&event.c.y<0))&&!partner);
-        if(id>=0)Fire(id,1,gain*(other?.46f:partner?.55f:danger?1.18f:1.f),dy/15,personal);
+        const float pitch=kind==flight::Fire?flight::releasePitch(event.attack):1.f;
+        if(id>=0)Fire(id,pitch,gain*(other?.46f:partner?.55f:danger?1.18f:1.f),dy/15,personal);
     }
     // Apply one gain to the complete stereo mix, including ambience and menu sounds.
     static int16 OutputSample(float sample, float gain)

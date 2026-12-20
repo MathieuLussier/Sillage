@@ -1,12 +1,12 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha19.1\Windows',
+    [string]$Root='Livraison\ActI-Alpha21\Windows',
     [ValidateSet('First','Sample','All','Batch','Perf','Combat')][string]$Mode='First',
     [string[]]$Case=@('H8'),
     [ValidateSet('Game','Profile')][string]$View='Game',
     [ValidateSet('Legacy','Current','Both')][string]$Path='Both',
     [ValidateRange(0,2)][int]$Quality=2,
     [switch]$Capture,[switch]$Editor,[switch]$UHD,
-    [switch]$HeroCombat,
+    [switch]$HeroCombat,[switch]$HeroActions,[switch]$Carnage,[switch]$SkinTrace,
     [ValidateRange(60,7200)][int]$BatchTimeoutSeconds=1200
 )
 # Sequential, isolated fixtures. Video capture is opt-in and mutually
@@ -24,7 +24,10 @@ $models=@(0..8 | ForEach-Object {"H$_"})+@('Legion')+@(0..24 | ForEach-Object {"
     @(0,1,4,5,6,10,12 | ForEach-Object {"Spawn$_"})+
     @('Elite6','Elite7','Fallen14','Fallen12','Fallen5','Crow','Toad','Wings','Moth','Rook')
 if($models.Count -ne 79){throw 'MotionScene.h fixture count mismatch'}
-if($HeroCombat){
+if($HeroActions -and ($HeroCombat -or $Mode -notin 'Sample','Batch')){throw 'HeroActions uses a separate Sample or Batch'}
+if($SkinTrace -and ($Mode -ne 'Batch' -or $Path -eq 'Legacy' -or !($HeroCombat -or $HeroActions))){throw 'SkinTrace needs a Current Batch with HeroActions or HeroCombat'}
+if($Carnage -and !($HeroCombat -or $Mode -eq 'Combat')){throw 'Carnage needs live combat'}
+if($HeroCombat -or ($HeroActions -and $Mode -eq 'Batch')){
     if($Mode -ne 'Batch'){throw 'Use -HeroCombat with Batch'}
     $models=$models[0..8]
 }
@@ -46,7 +49,12 @@ if($Editor){
 }else{
     $directory=(Resolve-Path -LiteralPath $Root).Path
     $exe=Join-Path $directory 'Sillage.exe'
-    $folder=Join-Path $env:LOCALAPPDATA 'Sillage\Saved\BancEssai\ActReel'
+    $testRoot=Join-Path $env:LOCALAPPDATA 'Sillage'
+    if($env:SILLAGE_QA_LOCAL -eq '1'){
+        $testRoot=Join-Path $PWD 'Local/QAProfile/Motion'
+        $prefix='-UserDir="'+$testRoot+'" '
+    }
+    $folder=Join-Path $testRoot 'Saved\BancEssai\ActReel'
 }
 if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw "Missing executable $exe"}
 $log=Join-Path $folder 'run.log'
@@ -97,6 +105,13 @@ function Save-MotionBatch([string[]]$Lines,[datetime]$Started,[string]$PassName)
         $trace=Get-Item -LiteralPath "$source.csv"
         if($trace.LastWriteTimeUtc -lt $Started -or !$trace.Length){throw "Stale trace $id"}
         Copy-Item -LiteralPath $trace.FullName -Destination "$out.csv"
+        if($SkinTrace -and $PassName -eq 'Current'){
+            $skin=Get-Item -LiteralPath "$source.skin"
+            if($skin.LastWriteTimeUtc -lt $Started -or !$skin.Length -or !($block -match '^PASS Motion skin rows')){
+                throw "Missing or stale material rows $id"
+            }
+            Copy-Item -LiteralPath $skin.FullName -Destination "$out.skin"
+        }
         foreach($n in 0..11){
             $expected='motionBatch{0:D2}_{1:D2}' -f $id,$n
             $frame=24+361*$id+$moments[$n]
@@ -144,6 +159,9 @@ foreach($name in $targets){
         if($pass -eq 'Legacy'){$flags+=' -LegacyMotion'}
         if($Mode -eq 'Perf'){$flags+=" -MotionPerf -MotionCrowd=$crowd"}
         if($Mode -eq 'Batch'){$flags+=' -MotionAll -NoVSync'}
+        if($HeroActions){$flags+=' -MotionActions';if($Mode -eq 'Batch'){$flags+=' -MotionHeroes'}}
+        if($SkinTrace -and $pass -eq 'Current'){$flags+=' -MotionSkinTrace'}
+        if($Carnage){$flags+=' -MotionCarnage'}
         if($HeroCombat){$flags+=' -MotionHeroes -MotionCombat'}
         if($Mode -eq 'Combat'){$flags+=' -MotionCombat'}
         if($Capture){$flags+=' -MotionCapture'}
@@ -185,5 +203,12 @@ foreach($name in $targets){
     }
     if($Capture -and $Path -eq 'Both' -and $Mode -ne 'Batch'){
         ffmpeg -loglevel error -y -i "$dest\$name-Legacy.mp4" -i "$dest\$name-Current.mp4" -filter_complex '[0:v][1:v]hstack=inputs=2[v]' -map '[v]' -map '1:a' -c:a copy -c:v libx264 -threads 3 -preset fast -crf 16 -pix_fmt yuv420p -movflags +faststart "$dest\$name-AB.mp4"
+    }
+}
+if(!$Editor -and (Test-Path -LiteralPath "$directory/Sillage/Content/Paks/Sillage-Windows.pak")){
+    $version=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+    $kind=if($Carnage){'carnage'}elseif($HeroCombat){'combat'}elseif($HeroActions){'actions'}elseif($Mode -eq 'Perf'){'perf'}elseif($Mode -eq 'Batch'){'full'}else{'sample'}
+    if($version){
+        python -X utf8 -B QA/MotionEvidence.py $directory --record $dest --kind $kind --version $version
     }
 }

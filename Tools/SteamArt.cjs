@@ -1,10 +1,19 @@
 // Original Sillage library art. From the project root in PowerShell:
 // npm install --prefix Local/SteamArt @resvg/resvg-js@2.6.2
 // $env:NODE_PATH="$PWD/Local/SteamArt/node_modules"
-// node Tools/SteamArt.cjs
-// Only generate the local PNGs. Steam's per-account shortcut ID can change.
+// node Tools/SteamArt.cjs --library Local/<review>/Library
+// With --stage Local/<review> only render the in-game panorama into the
+// staging directory. Never update existing Steam shortcuts from a game bake.
 const {Resvg}=require('@resvg/resvg-js'),fs=require('node:fs')
-const out='Livraison/Steam';fs.mkdirSync(out,{recursive:true})
+const pathLib=require('node:path')
+const mode=process.argv[2]
+if(!['--stage','--library'].includes(mode)||!process.argv[3])throw Error('Use --stage or --library with a directory under Local')
+const dest=pathLib.resolve(process.argv[3])
+if(!dest.startsWith(pathLib.resolve('Local')+pathLib.sep))throw Error('Staging outside Local')
+const stage=mode==='--stage'?dest:null
+const out=stage?pathLib.join(stage,'Content/Atelier'):dest
+const watcher=fs.readFileSync(pathLib.join(stage||'.','Art/Heroes/Veille.png')).toString('base64')
+fs.mkdirSync(out,{recursive:true})
 let svg,seed
 const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
 const add=s=>svg+=s
@@ -13,7 +22,7 @@ const dot=(x,y,r,c,o=1)=>add('<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+
 const start=(x,y,s=1)=>add('<g transform="translate('+x+' '+y+') scale('+s+')">'),end=()=>add('</g>')
 const fill=id=>'url(#'+id+')'
 function base(w,h){
-seed=3687;svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><defs>'
+seed=3687;svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><defs>'
 for(const [name,colors] of Object.entries({sky:['#07122c','#16415d','#629399','#ffbe75','#e16c4d','#301f3a'],sun:['#fffacf','#ffd683'],gold:['#ffefa2','#fffcdf','#ffe4a0','#cd8136','#ffd992'],cloth:['#ff7144','#b4212b','#511125','#100f21'],metal:['#fff2b0','#91b1c3','#263854','#10182c'],shade:['#090e20','#070919'],glow:['#fff8ba','#ffa842'],veil:['#0a0e2000','#080c1bee','#070b18']})){
 let rad=name=='glow',tag=rad?'radialGradient':'linearGradient'
 add('<'+tag+' id="'+name+'" '+(rad?'':'x2="0%" y2="100%"')+'>')
@@ -24,7 +33,7 @@ add('</defs>')
 }
 function save(name,z=1){
 const res=new Resvg(svg+'</svg>',{font:{fontFiles:['Content/Type/Cinzel.ttf'],loadSystemFonts:false},fitTo:{mode:'zoom',value:z}})
-fs.writeFileSync(out+'/'+name+'.png',res.render().asPng())
+fs.writeFileSync(out+'/'+name+'.png',res.render().asPng(),{flag:'wx'})
 }
 function flare(x,y,s){
 start(x,y,s);path('M0 -1 L.11 -.11  .66 0 .11 .11 0 1 -.11 .11 -.66 0 -.11 -.11Z','#fff4bf');end()
@@ -77,39 +86,13 @@ end()
 }
 function knight(x,y,s){
 start(x,y,s)
-const dark='#0a1225',lite='#ffda95',mid='#374563'
-path('M-66 0L-61 -22 -45 -32 -41 -89 -24 -156 21 -150 49 -39 62 -9 53 -2 23 -4 10 -60 -5 -92 -22 -39 -22 -6Z',dark)
-path('M-60 -23L-44 -33 -42 -91 -24 -153 -32 -87 -38 -78 -39 -32Z',lite)
-path('M-42 -80L-26 -95 -33 -74 -43 -64Z',mid)
-path('M-53 -224L-34 -250 0 -266 41 -246 59 -218 30 -167 44 -107 -33 -98 -45 -163Z',dark)
-path('M-55 -211L-49 -182 -69 -138 -56 -123 -28 -169 -26 -224Z',dark)
-path('M-54 -208L-49 -186 -65 -164 -70 -137 -57 -164 -41 -175Z',lite)
-path('M-48 -168L-63 -154 -67 -138 -55 -139Z',mid)
-path('M-26 -260L-34 -292 -25 -314 -5 -326 14 -318 25 -299 20 -253Z',dark)
-path('M-29 -280L-37 -296 -29 -317 -5 -326 10 -319 -8 -319 -23 -302 -22 -282Z',lite)
-path('M-19 -306L-4 -319 14 -309 18 -278 -10 -273Z',mid)
-path('M-29 -299L-52 -319 -38 -284 -28 -279 -27 -261 -18 -268Z','#d98b50')
-path('M-19 -297L-44 -306 -32 -291 -39 -288 -10 -286Z',dark)
-path('M-37 -296L-25 -292 -34 -292Z','#fff8ae')
-path('M5 -289L35 -327 27 -293 12 -273Z','#a76034')
-path('M6 -288L35 -327 20 -300Z',lite)
-path('M-24 -248Q-64 -252 -80 -210L-63 -200 -25 -214Z',fill('metal'))
-path('M-79 -212L-61 -239 -34 -248 -55 -233 -69 -212 -44 -212 -63 -205Z',lite)
-path('M-33 -255Q5 -275 35 -250C127 -253 160 -188 285 -220C245 -182 196 -189 161 -192C278 -156 309 -88 440 -119Q385 -84 299 -91L328 -78Q289 -75 243 -83C299 -39 374 -65 410 -49Q319 -50 261 -12L270 -27C216 -22 192 -44 141 -17L150 -31Q88 -4 12 -34L32 -39 -12 -51Q26 -143 -33 -255Z',fill('cloth'))
-path('M-20 -248C102 -281 139 -190 278 -219Q188 -192 123 -218L30 -234Z','#ff8150')
-path('M-2 -226Q64 -207 151 -131T317 -96Q185 -84 92 -167Z','#58122a')
-path('M-6 -219Q16 -99 120 -39L66 -54 44 -81 57 -62 9 -84Z','#360f25')
-path('M-23 -245Q97 -174 147 -164L101 -184 126 -181 59 -228Z','#a7252c')
-path('M-31 -261L36 -257 63 -242 -7 -220 -36 -238Z','#971c2b')
-path('M-35 -254L-7 -243 33 -249 -12 -235 -40 -248Z','#ff7041')
-path('M-61 -136L-204 -4 -177 -13 -53 -124Z',fill('metal'))
-path('M-61 -136L-204 -4 -90 -101Z','#fffad1')
-path('M-102 -146L-70 -127 -51 -87 -52 -110 -80 -142Z','#e8ae54')
-path('M-66 -143L-72 -131 -53 -119 -44 -133Z',dark)
-dot(-73,-120,5,'#74f5e4')
+// Match boots to the ridge. The figure is the same Blender idle take
+// as the armory, from behind. Do not draw a second helmet or sword.
+const span=470
+add('<image x="'+(-.5*span)+'" y="'+(-.89*span)+'" width="'+span+'" height="'+span+'" xlink:href="data:image/png;base64,'+watcher+'"/>')
 end()
 }
-function scene(w,h,px,py,cx,cy,s){
+function scene(w,h,px,py,cx,cy,s,withKnight=true){
 base(w,h)
 add('<rect width="100%" height="100%" fill="url(#sky)"/>')
 dot(px,py-270*s,460*s,fill('glow'),.8)
@@ -141,7 +124,7 @@ tree(x,y,45+rand()*100,col)
 }
 for(let side of [0,w])for(let i=0;i<10;i++)tree(side+(rand()-.5)*210,h*.94,143+rand()*h*.56,'#09182c')
 path('M0 '+h+'L'+(px-490*s)+' '+(py+68*s)+'l180 -41 120 -7 60 -19 52 -16 92 4 152 29 110 38 400 142V'+h+'Z','#080f1d')
-knight(px,py,s)
+if(withKnight)knight(px,py,s)
 for(let i=0;i<160;i++){
 let x=rand()*w,y=h*(.48+.51*rand()),r=1+rand()*2
 dot(x,y,r*3,fill('glow'),.34)
@@ -168,6 +151,13 @@ for(let x of [-253,253])flare(x,34,8)
 end()
 }
 scene(1920,620,1370,548,972,391,1.04)
+if(stage){
+save('Banniere',2)
+// The solo carousel supplies all three figures, including the neighbour
+// standing in front of the sun. Leave their background unoccupied.
+scene(1920,620,1370,548,972,391,1.04,false)
+save('Citadelle')
+}else{
 save('Sillage-Hero',2)
 add('<linearGradient id="back"><stop stop-color="#040c1d" stop-opacity=".72"/><stop offset="1" stop-color="#081828" stop-opacity="0"/></linearGradient><rect width="935" height="620" fill="url(#back)"/>')
 logo(393,460,.91);save('Sillage-Preview')
@@ -179,3 +169,4 @@ save('Sillage-Poster',2)
 scene(920,430,673,393,479,270,.78)
 add('<linearGradient id="shadow"><stop stop-color="#040c1d"/><stop offset="1" stop-color="#081828" stop-opacity="0"/></linearGradient><rect width="550" height="430" fill="url(#shadow)"/>')
 logo(227,279,.58);save('Sillage-Wide',2)
+}

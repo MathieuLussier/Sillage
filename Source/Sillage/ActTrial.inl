@@ -509,6 +509,7 @@ void AccessTour(int tick){
     }
 }
 int bonusTick=-1;
+#include "OfferTrial.inl"
 void ActTour(){
     auto clickCard=[&](double x,double y){
         ui.mouse=TourPoint(x,y);Key(EKeys::LeftMouseButton);
@@ -1095,6 +1096,8 @@ void ActTour(){
         if(part==10)Key(EKeys::Down);
         if(part==11){
             Check(ui.focus==5,TEXT("Power tab reaches its own child"));
+            if(FParse::Param(FCommandLine::Get(),TEXT("HeroTour")))
+                Check(Stage.castRig&&Stage.castRig->pose.model==&Stage.castRig->models[hero],TEXT("Talents show the inspected class"));
             Shot(*FString::Printf(TEXT("tree-%d"),hero));
         }
     }
@@ -1405,5 +1408,223 @@ void ActTour(){
         Check(ui.atelierSheet==1&&ui.receiptCount>0&&ui.receipts[0].action==3&&ui.receipts[0].delta==-150,TEXT("History reflects a single paid seal"));
         Shot(TEXT("atelier-history"));Key(EKeys::Escape);
     }
-    if(extra==328){Check(!ui.atelierSheet&&ui.page==Page::Armory,TEXT("Close receipts without leaving"));ui.collection=d.collection;ui.access={};StopQA();}
+    if(extra==328){
+        Check(!ui.atelierSheet&&ui.page==Page::Armory,TEXT("Close receipts without leaving"));
+        if(!FParse::Param(FCommandLine::Get(),TEXT("HeroTour"))&&!FParse::Param(FCommandLine::Get(),TEXT("OmegaTour"))){
+            ui.collection=d.collection;ui.access={};StopQA();return;
+        }
+        ui.access={};ui.access.reducedMotion=true;ui.stillHero=true;ui.noticeUntil=0;
+        ui.filterTier=-1;ui.shelfPage=0;ui.selectedItem=0;ui.mouse=TourPoint(50,800);
+    }
+    if(extra>=329&&FParse::Param(FCommandLine::Get(),TEXT("OmegaTour"))){OfferTrial(extra-329);return;}
+    if(extra>=329&&extra<374){
+        // Click every actual portrait, with the same panel, inventory and camera.
+        const int n=extra-329,hero=n/5;
+        if(n%5==0){ui.mouse=TourPoint(441+89*hero,53);Key(EKeys::LeftMouseButton);}
+        if(n%5==2)ui.mouse=TourPoint(50,800);
+        if(n%5==4){
+            Check(ui.page==Page::Armory&&ui.outfitHero==hero,TEXT("Armory portrait selects matching body"));
+            const auto* rigBank=Stage.castRig.Get();
+            Check(rigBank&&rigBank->models[hero].batch.Mesh&&rigBank->pose.model==&rigBank->models[hero],
+                  TEXT("Armory used skinned hero"));
+            Shot(*FString::Printf(TEXT("armory-body-%d"),hero));
+        }
+    }
+    if(extra==374){
+        ui.page=Page::Lobby;ui.back=Page::Home;ui.heroMenu=true;ui.roomEdit=0;
+        ui.lobby=sail::Cabin{};ui.lobby.local=true;ui.lobby.mask=15;
+        ui.lobby.nick=TEXT("Tour");ui.lobby.seat=2;
+        for(int j=0;j<4;++j)ui.lobby.party[j].name=FString::Printf(TEXT("P%d"),1+j);
+    }
+    if(extra>=375&&extra<429){
+        // Four-seat projection only. LobbyTrial checks replication with two clients.
+        const int n=extra-375,hero=n/6;
+        if(n%6==0){
+            ui.heroMenu=true;ui.roomHero=hero;
+            for(int j=0;j<4;++j)ui.lobby.party[j].pilot=(hero+j+7)%9;
+        }
+        if(n%6==1&&hero==0)Shot(TEXT("room-portraits"));
+        if(n%6==2){ui.mouse=TourPoint(337+116*hero,420);Key(EKeys::LeftMouseButton);}
+        if(n%6==4)ui.mouse=TourPoint(50,800);
+        if(n%6==5){
+            Check(ui.page==Page::Lobby&&!ui.heroMenu&&ui.lobby.pilot==hero&&ui.lobby.mask==15,
+                  TEXT("Lobby portrait selects matching seat"));
+            Shot(*FString::Printf(TEXT("room-preview-%d"),hero));
+        }
+    }
+    if(extra==429){
+        ui.lobby={};ui.heroMenu=false;ui.page=Page::Guide;ui.pilot=0;
+        ui.collection=d.collection;ui.stillHero=false;ui.access={};
+    }
+    if(extra>=430&&extra<538){
+        const int n=extra-430,group=n/36,hero=(n%36)/4;
+        if(n%4==0){
+            if(!group){if(hero)Key(EKeys::Right);}
+            if(group==1){if(!hero)ui.page=Page::Abilities;else Key(EKeys::Down);}
+            if(group==2){ui.page=Page::Options;ui.pilot=hero;}
+        }
+        if(group==2&&n%4==1)Key(EKeys::N);
+        if(n%4==3){
+            const auto* rigBank=Stage.castRig.Get();
+            Check(rigBank&&rigBank->pose.model==&rigBank->models[hero]&&ui.menuPilot()==hero&&
+                (group==0?ui.guideHero==hero:group==1?ui.focus==hero:ui.category==5),
+                TEXT("Menu body follows inspected class"));
+            Shot(*FString::Printf(TEXT("%s-%d"),group==0?TEXT("guide-class"):group==1?TEXT("technique"):TEXT("coop-options"),hero));
+        }
+    }
+    constexpr int campFrames=125;
+    if(extra==538){
+        ui.page=Page::Company;ui.access={};ui.lobby={};ui.lobby.camp=true;
+        ui.lobby.walkers[0].placed=true;
+        ui.lobby.walkers[0].p={-2.15f,.32f};
+    }
+    if(extra>=538&&extra<538+9*campFrames){
+        const int hero=(extra-538)/campFrames,beat=(extra-538)%campFrames;
+        if(beat==1&&hero)Key(EKeys::Right);
+        if(beat==3)Key(EKeys::E);
+        const auto& actor=Stage.party[0];
+        if(beat==56){
+            Check(ui.inCamp()&&ui.practice&&ui.practice->act.active&&ui.practice->pilot==hero&&
+                ui.practice->dealt>0&&actor.balance.hero==hero&&actor.shots>0&&
+                HeroModelDrawn(0,hero),
+                TEXT("Training uses the selected rig and real Act I hits"));
+            Key(d.Options.key(sail::Power));
+        }
+        if(beat==64){
+            Check(actor.casts==1&&actor.gesture>0&&HeroModelDrawn(0,hero),TEXT("Training cast reached the renderer"));
+            Shot(*FString::Printf(TEXT("dummy-power-%d"),hero));
+        }
+        if(beat==98)Key(EKeys::LeftShift);
+        if(beat==105){
+            Check(actor.shifts==1&&actor.shift>0&&HeroModelDrawn(0,hero),TEXT("Training technique reached the renderer"));
+            Shot(*FString::Printf(TEXT("dummy-skill-%d"),hero));
+        }
+        if(beat==110)Key(EKeys::R);
+        if(beat==113)Check(ui.practice&&!actor.casts&&!actor.shifts&&ui.practice->pilot==hero,TEXT("Training restarts without a stale gesture"));
+        if(beat==118)Key(EKeys::E);
+        if(beat==123)Check(!ui.practice&&ui.inCamp()&&!actor.shots,TEXT("Left training with no pending release"));
+    }
+    // Compare the entire screen within the same render session. Independent
+    // launches may rasterise a label one colour level apart. Freeze only the
+    // optional sway, using the player's reduced-motion setting.
+    const int paired=extra-(538+9*campFrames);
+    if(paired>=0&&paired<54){
+        const int hero=paired/6;
+        const bool equipped=paired%6>=3;
+        if(!paired){
+            ui.lobby={};ui.page=Page::Pilots;ui.access={};ui.access.reducedMotion=true;
+            ui.mouse=TourPoint(40,800);ui.noticeUntil=0;
+        }
+        if(paired%3==0){
+            ui.pilot=hero;
+            auto& rack=ui.collection.rack;
+            rack=flight::Arsenal{};
+            if(equipped)for(int slot=0;slot<flight::Slots;++slot){
+                const int house=1+slot%flight::Houses;
+                rack.receive(flight::gearIndex(slot,house),uint16(house|(3<<6)));
+                rack.worn[slot]=uint8(house);
+            }
+            rack.prepare();
+        }
+        if(paired%3==2){
+            const auto& rack=ui.collection.rack;
+            const auto kit=rack.kit(hero);
+            int pieces=0;
+            for(auto item:kit.pieces)pieces+=bool(item);
+            Check(ui.page==Page::Pilots&&ui.pilot==hero&&rack.consistent()&&pieces==(equipped?6:0),
+                  equipped?TEXT("Portrait with complete outfit"):TEXT("Portrait with empty outfit"));
+            Shot(*FString::Printf(TEXT("paired-%s-%d"),equipped?TEXT("full"):TEXT("empty"),hero));
+        }
+    }
+    // Capture the power guide from the current Act I picker. This test
+    // starts with an empty kit and does not enter the old survival mode.
+    constexpr int perGuide=23;
+    const int guideFrame=paired-54;
+    if(guideFrame==0){
+        d.Profile={};d.Profile.pilots=511;
+        ui.collection={};ui.charm=0;ui.access={};ui.noticeUntil=0;
+        ui.preview.Reset();ui.pilot=0;ui.artPage=0;ui.back=Page::Home;
+    }
+    if(guideFrame>=0&&guideFrame<flight::NPilots*perGuide){
+        const int hero=guideFrame/perGuide,beat=guideFrame%perGuide;
+        const bool pad=hero%2!=0;
+        if(beat==0&&hero)Key(EKeys::Right);
+        if(beat==2){
+            Check(ui.page==Page::Pilots&&ui.pilot==hero,TEXT("Power guide opens from matching hero"));
+            Key(EKeys::P);
+        }
+        if(beat==5){
+            Check(ui.page==Page::Sheet&&ui.back==Page::Pilots&&ui.preview&&ui.preview->pilot==hero&&
+                  ui.preview->act.active&&!ui.preview->talents&&!ui.preview->spec&&!ui.showArts&&
+                  !ui.powerNumbers&&ui.guideLines>0&&ui.guideLines<=4,TEXT("Base Act I powers and weapon"));
+            Log(FString::Printf(TEXT("GUIDE class=%d french=%d rows=%d"),hero,int(d.Options.french),ui.guideLines));
+            Shot(*FString::Printf(TEXT("powers%02d"),hero));
+        }
+        if(beat==6)Key(pad?EKeys::Gamepad_FaceButton_Top:EKeys::D);
+        if(beat==8){
+            Check(ui.preview&&ui.preview->pilot==hero&&ui.powerNumbers&&!ui.showArts,
+                  TEXT("Numbers from same hero"));
+            Shot(*FString::Printf(TEXT("values%02d"),hero));
+        }
+        if(beat==9)Key(pad?EKeys::Gamepad_FaceButton_Left:EKeys::C);
+        if(beat==12||beat==16)Key(pad?EKeys::Gamepad_FaceButton_Bottom:EKeys::N);
+        if(beat==13)Key(EKeys::Three);
+        if(beat==17)Key(EKeys::Two);
+        if(beat==11||beat==15||beat==19){
+            int page=(beat-11)/4;
+            Check(ui.showArts&&ui.artPage==page&&ui.guideRank==(page==0?0:page==1?3:2)&&
+                  ui.preview&&ui.preview->pilot==hero&&ui.guideLines>0&&ui.guideLines<=3,
+                  TEXT("Class arts page and displayed rank"));
+            Shot(*FString::Printf(TEXT("artbook%02d%s"),hero,page==0?TEXT(""):page==1?TEXT("-b"):TEXT("-c")));
+        }
+        if(beat==20)Key(pad?EKeys::Gamepad_FaceButton_Bottom:EKeys::N);
+        if(beat==21){
+            Check(ui.showArts&&!ui.artPage,TEXT("Arts wrap to first page"));
+            Key(pad?EKeys::Gamepad_FaceButton_Right:EKeys::Escape);
+        }
+        if(beat==22)Check(ui.page==Page::Pilots&&ui.pilot==hero,TEXT("Return to inspected hero"));
+    }
+    // The earlier reliquary shot uses a different class, which gets only
+    // the generic stats. Inspect both tiers with the actual Bone owner too.
+    const int relicFrame=guideFrame-flight::NPilots*perGuide;
+    if(relicFrame==0||relicFrame==6){
+        auto& rack=ui.collection.rack;
+        rack=flight::Arsenal{};rack.prepare();
+        const uint16 piece=relicFrame?uint16(4|(19<<6)|0x8000):uint16(4|(11<<6)|(2<<4));
+        Check(!rack.deposit(flight::Reliquary,piece,35)&&rack.consistent(),TEXT("Reliquary deposited in the isolated rack"));
+        ui.pilot=ui.outfitHero=8;ui.back=Page::Pilots;ui.page=Page::Armory;
+        ui.selectedItem=ui.vaultTab=ui.shelfPage=ui.atelierEntry=0;
+        ui.access.text=relicFrame?2:0;ui.mouse=TourPoint(50,800);
+    }
+    if(relicFrame==4||relicFrame==10){
+        const auto item=ui.collection.rack.at(ui.selectedItem);
+        const auto* bank=Stage.castRig.Get();
+        Check(ui.page==Page::Armory&&ui.outfitHero==8&&item.index==flight::Reliquary&&
+              flight::grade(item.piece)==(relicFrame==4?2:4)&&bank&&bank->pose.model==&bank->models[8],
+              TEXT("Reliquary and Necromancer in the same preview"));
+        Shot(relicFrame==4?TEXT("reliquary-owner"):TEXT("reliquary-legend"));
+    }
+    const int identityFrame=relicFrame-12;
+    if(identityFrame>=0&&identityFrame<10*flight::NPilots){
+        const int hero=identityFrame/10,phase=identityFrame%10;
+        if(!phase){
+            flight::start(r,{},603711,hero);flight::beginAct(r);
+            ui.lobby={};ui.pilot=hero;ui.page=Page::Play;ui.access={};
+            ui.resetFigures();ui.pickOpen=false;ui.noticeUntil=0;ui.victoryAt=-10;
+            ui.completionAt=-10;ui.quality=2;ui.mouse=TourPoint(50,800);
+            InFlight=true;hold=3;
+        }
+        if(phase==4){
+            Check(ui.page==Page::Play&&r.pilot==hero&&r.act.active,TEXT("HUD identifies current hero"));
+            Shot(*FString::Printf(TEXT("hud-face-%d"),hero));
+        }
+        if(phase==5){InFlight=false;hold=0;ui.page=Page::Results;}
+        if(phase==9){
+            Check(ui.page==Page::Results&&!ui.showHistory&&r.pilot==hero,TEXT("Score table identifies current hero"));
+            Shot(*FString::Printf(TEXT("score-face-%d"),hero));
+        }
+    }
+    if(identityFrame==10*flight::NPilots){
+        ui.collection=d.collection;ui.page=Page::Home;ui.access={};StopQA();
+    }
 }

@@ -11,18 +11,39 @@ enum class ArtMeasure {
 inline ArtMeasure artMeasure(int hero,int art){
     using enum ArtMeasure;
     static constexpr ArtMeasure units[][ClassCards]={
-        {Damage,Damage,Shield,Bolts,Percent,Shield,Shield,Blades,Duration,Recovery,Damage,Duration},
-        {Damage,Damage,Range,Damage,Percent,Range,Range,Shield,Range,Shards,Shield,Damage},
-        {Percent,Range,Damage,Arrows,Duration,Percent,Range,Duration,Duration,Targets,Recovery,Duration},
-        {Bolts,Damage,Bolts,Duration,Bolts,Duration,Range,Shards,Range,Damage,Shield,Damage},
-        {Percent,Damage,Range,Damage,Duration,HitPoints,Damage,Shield,Range,Rays,Duration,Damage},
-        {Shield,Percent,HitPoints,Damage,Percent,HitPoints,Range,Duration,HitPoints,Axes,Duration,Damage},
-        {Damage,Damage,Shield,Damage,Percent,Range,Range,Shield,Range,Damage,Shards,Duration},
-        {Damage,Duration,HitPoints,Damage,Bleed,Damage,Range,Damage,Shield,Shades,Damage,Duration},
-        {Shield,Damage,Shield,Spirits,Percent,Servants,Range,Shield,Duration,Duration,Servants,Shield}
+        {Damage,Damage,Shield,Bolts,Percent,Shield,Shield,Blades,Damage,Recovery,Damage,Duration},
+        {Damage,Damage,Range,Damage,Percent,Shards,Range,Shield,Range,Shards,Shield,Damage},
+        {Percent,Range,Damage,Arrows,Duration,Damage,Range,Duration,Range,Arrows,Recovery,Duration},
+        {Bolts,Damage,Bolts,Damage,Bolts,Damage,Range,Shards,Range,Damage,Shield,Damage},
+        {Percent,Damage,Range,Damage,Damage,HitPoints,Damage,Shield,Range,Rays,Duration,Damage},
+        {Shield,Percent,HitPoints,Damage,Damage,HitPoints,Range,Damage,Percent,Axes,Duration,Damage},
+        {Damage,Damage,Shield,Damage,Percent,Shards,Range,Shield,Range,Damage,Shards,Duration},
+        {Damage,Duration,HitPoints,Damage,Bleed,Damage,Range,Damage,Shield,Damage,Damage,Duration},
+        {Shield,Damage,Shield,Spirits,Percent,Servants,Range,Shield,Duration,Damage,Servants,Shield},
     };
     static_assert(sizeof(units)/sizeof(units[0])==NPilots);
     return units[hero][art];
+}
+
+// Preview just one rank. Recompute through the same getters as combat.
+// No changes to the hero, the roll stream, the milestone or the inventory.
+inline void projectRank(const Run& hero,int id,Run& projection){
+    projection=hero;
+    if(id<0||id>=CardCount||hero.stack(id)>=cardCap(id))return;
+    const auto gain=advanceCard(projection,id);
+    auto ward=[&](float n){
+        if(n<=0||projection.pending==9)return;
+        projection.shield=std::fmin(projection.shieldCap(),projection.shield+n);
+    };
+    auto restore=[&](float n){
+        const float hp=recovery(projection,n);
+        if(hp<=0)return;
+        ward(overhealShield(projection,hp));
+        projection.hp=std::fmin(projection.maxHp,projection.hp+hp);
+    };
+    ward(gain.shield);
+    restore(gain.hp);
+    if(projection.perks[54])restore(float(projection.rankValue(54)));
 }
 
 struct EquipmentReading {

@@ -5,7 +5,44 @@
 #include <cstring>
 using namespace flight;
 
+static void previewGrants(){
+    static Run hero,projected,actual;
+    int cases=0;
+    for(int k=0;k<NPilots;++k)for(int scenario=0;scenario<4;++scenario){
+        start(hero,{},99392,k);beginAct(hero);
+        hero.reward=true;hero.gift=Normal;hero.shield=scenario==2?0.f:58.f;
+        hero.hp=scenario==1?5.f:hero.maxHp-2;
+        if(scenario==1){hero.route.tier=2;hero.route.flags=1;hero.route.trail[5]=2;}
+        if(scenario==2)hero.pending=9;
+        if(scenario==3){hero.perks[54]=2;if(k==4)hero.artRank(0)=3;}
+        for(int id=0;id<CardCount;++id)for(int next=1;next<=cardCap(id);++next){
+            const int old=hero.stack(id);
+            if(id<NPerks)hero.perks[id]=uint8_t(next-1);
+            else if(classArt(id))hero.artRank(id-NPerks)=uint8_t(next-1);
+            hero.choice[0]=id;
+            const auto rng=hero.rng;
+            const auto events=hero.nFx;
+            projectRank(hero,id,projected);
+            assert(hero.rng==rng&&hero.reward&&hero.stack(id)==next-1&&hero.nFx==events);
+            assert(projected.nFx==events&&projected.rng==rng);
+            actual=hero;choose(actual,0);
+            assert(!actual.reward&&actual.stack(id)==next&&projected.stack(id)==next);
+            assert(projected.maxHp==actual.maxHp&&projected.hp==actual.hp&&projected.shield==actual.shield);
+            assert(projected.shieldCap()==actual.shieldCap()&&critChance(actual,true)==critChance(projected,true));
+            if(next==cardCap(id)){
+                projectRank(actual,id,projected);
+                assert(projected.stack(id)==next&&projected.hp==actual.hp&&projected.shield==actual.shield);
+            }
+            if(id<NPerks)hero.perks[id]=uint8_t(old);
+            else if(classArt(id))hero.artRank(id-NPerks)=uint8_t(old);
+            ++cases;
+        }
+    }
+    assert(cases==4*1962);
+    std::printf("PASS %d previews vs actual grants with wounded, healing limits, oath and Overheal, no events or RNG changes\n",cases);
+}
 int main(){
+    previewGrants();
     static Run preview;
     int projected=0,observed=0;
     for(int hero=0;hero<NPilots;++hero){

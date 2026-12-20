@@ -1,3 +1,10 @@
+// Fixed-step combat must make the same range and timing decisions in
+// the Win64 package and in the standalone tests, even with /fp:fast.
+// Limit this to Flight. The renderer keeps its own optimization policy.
+#if defined(_MSC_VER)
+#pragma float_control(precise, on, push)
+#endif
+
 #include "Flight.h"
 
 #include <algorithm>
@@ -11,37 +18,37 @@ namespace flight {
 static_assert(std::is_trivially_copyable_v<Run> && std::is_trivially_copyable_v<Profile>);
 
 const Text Pilots[]={
-    {"Chevalier","Lame enchantée. Fauche en arc, dévie les tirs et accélère après chaque esquive."},
-    {"Brisefer","Sa hache repousse et fragilise. Frapper trois ennemis d’un coup rend 3 de bouclier."},
-    {"Rôdeuse","Arc long. Ses flèches transpercent la horde. Viser à la main favorise les critiques."},
-    {"Arcaniste","Bâton runique. Deux orbes guidés et une esquive vive, mais peu de vie."},
-    {"Paladin","Marteau ardent. Embrase ses cibles et irradie les ennemis proches."},
-    {"Berserker écarlate","Deux haches. Vos attaques accélèrent à mesure que vos PV diminuent."},
-    {"Oracle du givre","Trident de glace. Les éclats ralentissent les ennemis. L’éclat central traverse une cible."},
-    {"Faucheuse du voile","Une faux et un grimoire. Les frappes de faux marquent leurs cibles et les fragilisent."},
-    {"Nécromancien","Un sceptre d’os. Ses projectiles poursuivent les ennemis. Levez une armée puis sacrifiez-la avec Maj."}
+    {"Chevalier","Parer un tir donne 3 de Bouclier une fois par seconde. Chaque 3e frappe porte 1,2 m plus loin et ajoute 14 dégâts à l’épée et au tir central. L’Esquive réarme l’épée et donne Hâte 1 s. Vos coups en mêlée pendant l’Esquive sont des Coups critiques."},
+    {"Brisefer","La hache interrompt les charges et arme un tir lourd. Gagnez 2 de Bouclier au premier impact du tir et 3 si la hache touche 3 cibles à la fois."},
+    {"Rôdeuse","Les flèches traversent 4 ennemis et accélèrent de 25 % au premier impact. Les impacts suivants donnent 3 de Bouclier toutes les 1,35 s. Visée manuelle, +37 points de Coup critique."},
+    {"Arcaniste","2 orbes guidés convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s."},
+    {"Paladin","Le marteau applique Brûlure 3 s. Une fois par frappe, la plus proche des cibles touchées déjà en feu explose pour 12 dégâts sur 1,65 m."},
+    {"Berserker écarlate","Après une taille large, le revers porte plus loin et inflige 14 dégâts de plus. Gagnez jusqu’à 85 % de vitesse d’attaque en perdant des PV."},
+    {"Oracle du givre","Tirez 3 éclats qui appliquent Givre 1,25 s. L’éclat central touche jusqu’à 2 cibles."},
+    {"Faucheuse du voile","La faux applique Marque 2,4 s en mêlée. Un coup de mêlée sur cible marquée rend 4 PV toutes les 1,65 s. La lame peut frapper au retour."},
+    {"Nécromancien","Au premier impact, si la cible survit, les Squelettes la visent 2 s et attaquent 0,12 s plus tôt. Leurs coups sur elle donnent 4 de Bouclier toutes les 1,5 s. Si elle meurt, le trait central rebondit à 9 m."},
 };
 const PowerDef Powers[]={
-    {"Danse d’acier","Tournez en avançant. Votre lame frappe quatre fois autour de vous et renvoie les tirs.",6,84,4.65f},
-    {"Fendeterre","Visez une direction. Une faille de pierre brise les charges et culmine en une explosion.",7,54,2.85f},
-    {"Ronceciel","Visez le sol. Cinq volées de flèches clouent vos proies sur place et les rendent vulnérables.",8,120,5.3f},
-    {"Pas astral","Traversez les ennemis vers le curseur. Déchirez votre trajectoire et gelez les deux extrémités.",5,27,3.35f},
-    {"Aube sacrée","Dressez un refuge de lumière. Restez dans son halo pour guérir pendant que vos ennemis brûlent.",12,300,5.75f},
-    {"Festin rouge","Déchaînez six frappes autour de vous en marchant. Chaque nouvelle victime vous rend 2 PV, jusqu’à huit victimes.",8,120,4.1f},
-    {"Nuit polaire","Visez le sol pour lever un blizzard. Quatre bourrasques glacent les cibles et dissipent les tirs.",9,180,5.1f},
-    {"Moisson d’âmes","Attirez les monstres vers le point visé. Après trois pulsations, la faille implose.",10,108,5.7f},
-    {"Légion funèbre","Trois squelettes combattent 12 s. Ils frappent toutes les 0,75 s. Les dégâts affichés sont ceux d’un coup.",14,30,1.85f}
+    {"Danse d’acier","Frappez 4 fois en mouvement. Renvoyez les tirs 1,4 s. Gagnez Invulnérabilité pendant les 0,42 premières secondes.",6,84,4.65f},
+    {"Fendeterre","Déclenchez 6 éruptions en ligne. Chacune dissipe les tirs et interrompt les charges. Le rayon de la dernière augmente de 52 %.",7,54,2.85f},
+    {"Ronceciel","Tirez 5 salves sur la zone visée. Chacune dissipe les tirs, interrompt les charges et applique Marque 1,45 s.",8,120,5.3f},
+    {"Pas astral","Téléportez-vous sur 11 m au plus. Chaque onde frappe le trajet et les extrémités. Gagnez Invulnérabilité 0,54 s et 3 de Bouclier par cible distincte, maximum 6 de Bouclier.",5,27,3.35f},
+    {"Aube sacrée","Créez un halo pendant 5 s. Chaque pulsation applique Brûlure 3 s. À l’intérieur, récupérez 3 PV et gagnez 3 de Bouclier par pulsation.",12,300,5.75f},
+    {"Festin rouge","Frappez 6 fois en mouvement. Récupérez 2 PV par ennemi distinct touché, jusqu’à 8 ennemis.",8,120,4.1f},
+    {"Nuit polaire","Frappez 4 fois la zone visée. Chaque vague détruit les tirs et applique Givre 2,6 s.",9,180,5.1f},
+    {"Moisson d’âmes","Attirez les ennemis mineurs dans une faille. Après 3 pulsations, elle implose pour 4 fois les dégâts. Chaque pulsation dissipe les tirs.",10,108,5.7f},
+    {"Légion funèbre","Levez 3 Squelettes pour 12 s. Frappe toutes les 0,75 s. Les 3 premières cibles distinctes donnent chacune 2 de Bouclier à 6 m, ou 4 si désignées.",14,30,1.85f},
 };
-const Skill Skills[] = {
-    {"Rempart","Gagnez 18 de bouclier et dissipez les tirs dans un rayon de 3 m pendant 3 s.",10,3},
-    {"Aimant de fer","Attirez les monstres à moins de 8 m. Infligez 60 dégâts et marquez-les 3 s.",8,0},
-    {"Éventail","Tirez 9 flèches de 32 dégâts vers le curseur.",6,0},
-    {"Foudre vive","La foudre frappe jusqu’à 7 fois pour 52 dégâts par impact.",7,0},
-    {"Grâce","Rendez 20 PV à tous les alliés vivants dans un rayon de 8 m, vous compris.",14,0},
-    {"Soif de sang","Pendant 4 s, attaquez 65 % plus vite et récupérez 3 PV par élimination.",12,4},
-    {"Fracture","Sur 10 m, infligez 45 dégâts, ou 135 aux cibles glacées. Chaque cible glacée vous donne 4 de bouclier (12 max).",8,0},
-    {"Sentence","À 7 m, 66 dégâts ou 297 sur cible marquée. +3 de bouclier par marque, 12 max.",9,0},
-    {"Ossuaire","Sacrifiez chaque squelette pour 155 dégâts sur 4 m et 5 PV. Sans légion, une onde de 80 dégâts vous entoure.",9,0}
+const Skill Skills[]={
+    {"Rempart","Gagnez 18 de Bouclier. Détruisez les tirs ennemis à 3 m pendant 3 s.",10,3},
+    {"Aimant de fer","Infligez 60 dégâts sur 8 m. Attirez les ennemis mineurs vers vous.",8,0},
+    {"Éventail","Tirez 9 flèches en éventail pour 32 dégâts de base chacune.",6,0},
+    {"Foudre vive","La Foudre frappe jusqu’à 7 fois pour 52 dégâts par impact.",7,0},
+    {"Grâce","Vous et les alliés vivants à 8 m récupérez 20 PV. Les Squelettes actifs infligent 60 % de dégâts en plus pendant 8 s.",14,0},
+    {"Soif de sang","Pendant 4 s, gagnez Hâte et récupérez 3 PV par élimination. Un revers qui touche un chef sans le tuer rend aussi 3 PV une seule fois.",12,4},
+    {"Fracture","Infligez 45 dégâts sur 10 m, ou 135 aux cibles sous Givre. Gagnez 4 de Bouclier par cible givrée touchée, maximum 12.",8,0},
+    {"Sentence","Infligez 66 dégâts sur 7 m, ou 297 avec Marque. Gagnez 5 de Bouclier par cible marquée, maximum 20.",9,0},
+    {"Ossuaire","Sacrifiez chaque Squelette pour infliger 155 dégâts à 4 m de lui et récupérer 5 PV. Sans Squelette, infligez 80 dégâts autour de vous.",9,0},
 };
 const char* const Unlock[]={"Disponible","Éliminer 40 ennemis en une bataille","Toucher 3 ennemis avec un seul pouvoir","Visiter 4 autels en une bataille","Abattre un gardien majeur","Disponible","Disponible","Disponible","Disponible"};
 const char* const Regions[]={"Forêt du serment","Donjon de l’automne","Cryptes d’améthyste","Col du givre","Forges du crépuscule"};
@@ -69,97 +76,92 @@ const Text Events[]={
 };
 // 0..14 projectiles, 15..24 movement, 25..34 powers, 35..44 reactions, 45..54 survival, 55..59 major.
 const Text CommonTools[]={
-    {"Réserve profonde","Gagnez 10 de bouclier. Plafond porté de 60 à 70 pour cette partie."},
-    {"Bref répit","Quand vous ou vos serviteurs tuez un ennemi, votre clic droit récupère 0,5 s de recharge. Une fois par seconde maximum."}
+    {"Réserve profonde","Portez le maximum de Bouclier de 60 à 70 pour cette partie. Gagnez 10 de Bouclier maintenant."},
+    {"Bref répit","Vos éliminations réduisent la recharge de {power} de 0,5 s. Recharge 1 s."},
 };
 const Text Perks[]={
-    {"Trident","Chaque salve tire deux projectiles obliques à 65 % de puissance."},
-    {"Arrière-garde","Tirez aussi vers l’arrière."},
-    {"Perce-maille","Les tirs traversent deux cibles supplémentaires."},
-    {"Ricochet","Les tirs repartent vers une cible proche après impact."},
-    {"Lucioles","Les tirs suivent l’ennemi proche. Les orbes de l’arcaniste virent plus vite."},
-    {"Sang de dragon","Les impacts embrasent leurs cibles. Les flammes du paladin durent six secondes."},
-    {"Givre","Les tirs ralentissent les ennemis."},
-    {"Orage","Les critiques propagent la foudre vers deux voisins."},
-    {"Œil vif","Double les chances de coup critique en tir automatique."},
-    {"Croc","Les critiques repoussent les ennemis et les rendent vulnérables."},
-    {"Longue portée","Les tirs sont plus rapides et portent plus loin."},
-    {"Première frappe","Votre premier coup d’arme contre chaque ennemi inflige 25 % de dégâts supplémentaires."},
-    {"Soleil couchant","Les tirs achèvent les ennemis ordinaires sous 25 % de vie."},
-    {"Pointe lourde","Les projectiles grossissent et frappent 20 % plus fort."},
-    {"Onde de choc","Une fois sur cinq, un impact déclenche une onde de choc."},
-
-    {"Impulsion","L’esquive libère six flèches dans toutes les directions."},
-    {"Pavois de cuivre","Infligez des dégâts de collision pendant l’esquive."},
-    {"Braises","Embrasez les ennemis au départ de chaque esquive."},
-    {"Dégel","L’esquive gèle les ennemis à l’arrivée."},
-    {"Réflexe","Esquivez à travers les projectiles pour les retourner."},
-    {"Pas du loup","Récupérez votre esquive 30 % plus vite."},
-    {"Longue foulée","L’esquive porte plus loin et accorde une protection prolongée."},
-    {"Garde haute","L’esquive régénère deux points de bouclier."},
-    {"Élan","Tirez en rafale après chaque esquive."},
-    {"Second souffle","Chaque esquive réduit de 0,7 s la recharge du pouvoir."},
-
-    {"Ampleur","Augmentez le rayon des effets de votre pouvoir de 25 %."},
-    {"Offrande","Votre pouvoir rend 2 PV par ennemi distinct touché, jusqu’à 10 PV."},
-    {"Impatience","Réduisez la recharge du pouvoir de 22 %."},
-    {"Vœu de célérité","Toucher trois ennemis avec un pouvoir réarme votre esquive."},
-    {"Exorcisme","Les tirs interceptés par votre pouvoir explosent et blessent les ennemis."},
-    {"Ciel brisé","Lancer un pouvoir déclenche une chaîne de trois éclairs."},
-    {"Morsure de l’hiver","Votre pouvoir gèle ses victimes et les rend vulnérables."},
-    {"Garde mystique","Lancer un pouvoir donne 12 points de bouclier."},
-    {"Sentence","Votre pouvoir frappe deux fois plus fort les ennemis sous la moitié de leur vie."},
-    {"Sablier","Lancer un pouvoir ralentit les ennemis pendant une seconde."},
-
-    {"Flammèche","Les ennemis en feu explosent en mourant."},
-    {"Frimas","Les ennemis gelés libèrent cinq flèches en mourant."},
-    {"Acier trempé","Vos tirs et coups de mêlée infligent le triple de dégâts aux cibles en feu et givrées."},
-    {"Conducteur","Vos éclairs appliquent Brûlure pendant 3 s et Marque."},
-    {"Pyromancie","La Brûlure fait plus de dégâts aux cibles marquées."},
-    {"Malédiction","Une élimination sur huit libère trois projectiles guidés."},
-    {"Effervescence","Dix éliminations sans subir de dégâts réarment l’esquive."},
-    {"Onde de retour","Quand vous êtes touché, repoussez les ennemis proches par une onde."},
-    {"Vengeance","Après avoir subi des dégâts, accélérez le tir pendant trois secondes."},
-    {"Dents de verre","Tuer une élite rend 5 PV et 3 de bouclier. Délai de quatre secondes."},
-
-    {"Couronne","Chaque seconde, une aura blesse et embrase les ennemis proches."},
-    {"Résilience","Sous 35 % de vos PV, vous récupérez de la vie chaque seconde."},
-    {"Vigueur","Gagnez 35 points de vie maximum et soignez vos blessures."},
-    {"Vase sacré","Chaque autel libère une onde et recharge le bouclier."},
-    {"Aimant","Absorbez les autels à distance et récupérez 15 PV au lieu de 9."},
-    {"Bannière","Un bouclier se recharge entre les vagues."},
-    {"Marche forcée","Près de la bordure, courez et attaquez plus vite."},
-    {"Sang-froid","À l’arrêt, gagnez 55 % de cadence de tir."},
-    {"Dernier mot","Sous 30 % de vie, chaque tir est critique."},
-    {"Éclaircie","Vos choix de sort restaurent 15 points de vie."},
-
-    {"Esprits jumeaux","Deux esprits traquent vos ennemis à chaque salve."},
-    {"Éternité","Chaque quatrième pouvoir est prêt à nouveau dès la fin de son effet."},
-    {"Jugement","Chaque esquive lance une chaîne de quatre éclairs."},
-    {"Œuf du soleil","Revenez une fois à la vie en purgeant les tirs ennemis."},
-    {"Météore","Chaque seconde, une onde explosive cible l’ennemi le plus imposant."}
+    {"Tir divisé","Chaque attaque ajoute {n} tirs sous différents angles à 65 % des dégâts de base."},
+    {"Arrière-garde","Chaque attaque tire aussi {n} projectiles derrière vous."},
+    {"Perce-maille","Les projectiles traversent {n} ennemis de plus."},
+    {"Ricochet","Les projectiles traversent {n} ennemis de plus. Après chaque traversée, ils dévient vers une autre cible à 16 m."},
+    {"Lucioles","Les projectiles suivent l’ennemi visible le plus proche à 18 m. Chaque rang accélère les virages."},
+    {"Sang de dragon","Les coups d’arme appliquent Brûlure {burn} s. Votre Brûlure inflige {n} % de ses dégâts de base."},
+    {"Acier froid","Les coups d’arme appliquent Givre pendant {n} s."},
+    {"Orage","Sur Coup critique, la Foudre frappe jusqu’à {n} fois pour 21 dégâts par impact, en commençant par un autre ennemi."},
+    {"Œil vif","En visée automatique, multipliez votre chance de Coup critique par {n}."},
+    {"Croc","Un Coup critique interrompt les ennemis mineurs et les repousse à {n} m/s."},
+    {"Longue portée","Augmentez la vitesse et la durée de vol des projectiles de {n} % chacune."},
+    {"Première frappe","Votre premier coup d’arme contre chaque ennemi inflige {n} % de dégâts en plus."},
+    {"Soleil couchant","Vos tirs d’arme achèvent les ennemis ordinaires qui restent sous {n} % de PV. Élites et chefs sont immunisés."},
+    {"Pointe lourde","Élargissez vos projectiles et augmentez leurs dégâts de {n} %."},
+    {"Onde de choc","Chaque coup d’arme a {n} % de chances d’infliger 13 dégâts à 2,4 m de la cible."},
+    {"Impulsion","L’Esquive tire {n} flèches en cercle pour 24 dégâts chacune."},
+    {"Pavois de cuivre","Au départ de l’Esquive, infligez {n} dégâts une fois à chaque ennemi sur le trajet."},
+    {"Braises","L’Esquive applique Brûlure 4 s à {n} m du départ."},
+    {"Vague de froid","À la fin de l’Esquive, infligez 12 dégâts et appliquez Givre 2 s sur {n} m."},
+    {"Réflexe","L’Esquive renvoie les tirs traversés à vitesse double et multiplie leurs dégâts par {n}."},
+    {"Pas du loup","Réduisez la recharge de l’Esquive de {n} %."},
+    {"Grande foulée","Esquivez sur 8,4 m au plus et gagnez Invulnérabilité pendant {n} s."},
+    {"Garde haute","Gagnez {n} de Bouclier au départ de l’Esquive."},
+    {"Élan","Gagnez Hâte pendant {n} s au départ de l’Esquive."},
+    {"Second souffle","L’Esquive réduit la recharge de {power} de {n} s."},
+    {"Portée","Augmentez le rayon de {power} de {n} %."},
+    {"Offrande","{power} rend {n} PV par ennemi distinct touché, jusqu’à 5 ennemis par utilisation."},
+    {"Impatience","Réduisez la recharge de {power} de {n} %."},
+    {"Vœu de célérité","Touchez {n} ennemis distincts en un seul lancement de {power} pour annuler la recharge de l’Esquive."},
+    {"Exorcisme","Chaque tir ennemi intercepté par {power} inflige {n} dégâts à 2,3 m de l’interception."},
+    {"Ciel brisé","Au début de {power}, la Foudre frappe jusqu’à {n} fois pour 42 dégâts par impact."},
+    {"Morsure d’hiver","Chaque impact de {power} applique Givre pendant {n} s."},
+    {"Garde mystique","Gagnez {n} de Bouclier au lancement de {power}."},
+    {"Coup de grâce","Contre les ennemis sous 50 % de PV, multipliez les dégâts de {power} par {n}."},
+    {"Sablier","Au début de {power}, ralentissez les ennemis et leurs tirs de 90 % pendant {n} s."},
+    {"Petit bois","Tuez un ennemi en feu pour infliger {n} dégâts à 2,3 m de lui."},
+    {"Givre éclaté","Tuez un ennemi givré pour lancer {n} flèches depuis sa position, 12 dégâts chacune."},
+    {"Acier trempé","Multipliez les dégâts de l’arme par {n} contre les cibles sous Brûlure et Givre."},
+    {"Conducteur","Chaque impact de Foudre applique Brûlure pendant {n} s."},
+    {"Pyromancie","Multipliez les dégâts de votre Brûlure par {n} contre les cibles sous Marque."},
+    {"Malédiction","Toutes les 8 éliminations, lancez {n} projectiles guidés depuis la victime pour 26 dégâts chacun."},
+    {"Ferveur","Toutes les {n} éliminations sans subir de coup, annulez la recharge de l’Esquive. La série est partagée en coopération."},
+    {"Représailles","Quand vous subissez un coup, infligez {n} dégâts sur 6 m et repoussez les ennemis mineurs."},
+    {"Vengeance","Quand vous subissez un coup, gagnez Hâte pendant {n} s."},
+    {"Crocs de verre","Tuez une élite pour récupérer {n} PV et gagner 3 de Bouclier. Recharge 4 s."},
+    {"Couronne","Chaque seconde, infligez {aura} dégâts et appliquez Brûlure {burn} s sur {radius} m."},
+    {"Résilience","Sous 35 % de PV, récupérez {n} PV par seconde."},
+    {"Vigueur","Augmentez vos PV maximum de {gain} et récupérez autant de PV que ce nouveau maximum."},
+    {"Vase sacré","Activez un autel pour gagner {n} de Bouclier et infliger 85 dégâts à 8 m de lui."},
+    {"Aimant","Activez les autels de {n} m plus loin. Chacun rend 15 PV au lieu de 9."},
+    {"Bannière","Gagnez {n} de Bouclier à la fin de chaque rencontre principale."},
+    {"Marche forcée","À moins de 3,5 m d’une berge ou d’un bâtiment, gagnez 22 % de vitesse de déplacement et {n} % de vitesse d’attaque."},
+    {"Sang-froid","Sous 1 m/s, gagnez {n} % de vitesse d’attaque."},
+    {"Dernier mot","À {n} % de PV ou moins, vos attaques d’arme sont toujours des Coups critiques."},
+    {"Éclaircie","Récupérez {n} PV par carte commune, art de classe ou serment choisi. Cette carte compte aussi."},
+    {"Esprits jumelés","Chaque attaque lance aussi {n} projectiles guidés de 9 dégâts chacun."},
+    {"Éternité","Toutes les {n} utilisations de {power}, ignorez sa recharge. Attendez la fin du lancement en cours."},
+    {"Pas d’orage","À chaque Esquive, la Foudre frappe jusqu’à {n} fois pour 50 dégâts par impact."},
+    {"Œuf du soleil","Revenez avec 80 % de PV et 3 s d’Invulnérabilité. Dissipez les tirs ennemis et infligez 150 dégâts sur 10 m."},
+    {"Météore","Chaque seconde, infligez {n} dégâts à 3 m de l’ennemi qui a le plus de PV maximum."},
 };
 const Text Meta[]={
-    {"Cuirasse","Démarrez avec 10 points de vie supplémentaires."},
-    {"Talisman","Démarrez avec 12 points de bouclier."},
-    {"Grèves","Augmentez la vitesse de course de 7 %."},
-    {"Boussole","Raccourcissez la recharge de l’esquive de 8 %."},
-    {"Acier","Gagnez un point de dégâts par tir."},
-    {"Glyphe","Vos pouvoirs infligent 20 % de dégâts en plus."},
-    {"Cachet","Les autels rapportent deux éclats supplémentaires."},
-    {"Grimoire","Le premier choix de sort arrive plus tôt."},
-    {"Lisière","Gagnez une seconde de protection au début des vagues."},
-    {"Fer de lance","Démarrez chaque vague avec trois secondes de tir rapide."},
-    {"Baume","Récupérez cinq points de vie en fin de vague."},
-    {"Écaille","Prolongez la protection après un coup."},
+    {"Cuirasse","Commencez chaque partie avec 10 PV de plus et un maximum augmenté de 10 PV."},
+    {"Talisman","Commencez chaque partie avec 12 de Bouclier."},
+    {"Grèves","Gagnez 7 % de votre vitesse de déplacement de base."},
+    {"Boussole","Réduisez la recharge de l’Esquive de 8 %."},
+    {"Acier","Ajoutez 1 dégât de base par tir et 2 par coup de mêlée."},
+    {"Glyphe","Augmentez de 20 % les dégâts de base de votre pouvoir."},
+    {"Cachet","Chaque autel donne 2 éclats supplémentaires au groupe."},
+    {"Grimoire","Le premier niveau gagné dans l’acte demande un sixième d’XP en moins au groupe."},
+    {"Lisière","Gagnez 1 s d’Invulnérabilité au début d’un combat de relais ou de crypte à proximité."},
+    {"Fer de lance","Gagnez Hâte 3 s au début d’un combat de relais ou de crypte à proximité."},
+    {"Baume","Récupérez 5 PV supplémentaires à l’activation d’un relais."},
+    {"Écaille","Après un coup reçu, gagnez 0,95 s d’Invulnérabilité au lieu de 0,76 s."},
     {"Sablier d’or","Réduisez la recharge de votre pouvoir de 10 %."},
-    {"Fanal","Chaque vague comporte un autel supplémentaire."},
-    {"Encrier","Les élites rapportent davantage d’expérience."},
-    {"Dague d’or","Augmentez la chance de critique de cinq points."},
-    {"Flèche","Accélérez vos projectiles de 15 %."},
-    {"Aurore","Chaque gardien majeur vaincu remplit la jauge de vie."},
-    {"Reliquaire","Lancer un pouvoir dissipe aussi les tirs à moins de 4 m de vous."},
-    {"Couronne impériale","Obtenez un sort rare au premier niveau gagné."}
+    {"Fanal","Un deuxième autel est garanti à chaque relais et dans la crypte."},
+    {"Encrier","Chaque élite rapporte 3 XP supplémentaires au groupe."},
+    {"Dague d’or","Ajoutez 5 points à votre chance de Coup critique."},
+    {"Flèche","Gagnez 15 % de la vitesse de base de vos projectiles."},
+    {"Aurore","À la mort d’un gardien majeur, récupérez autant de PV que votre maximum."},
+    {"Reliquaire","Au lancement, votre pouvoir intercepte aussi les tirs ennemis à moins de 4 m de vous."},
+    {"Couronne impériale","Le premier niveau gagné utilise le tirage amélioré."},
 };
 const Text Goals[]={
     {"Premier essai","Terminez une bataille."},
@@ -179,8 +181,8 @@ const Text Goals[]={
     {"Contretemps","Dissipez ou renvoyez 25 projectiles en une bataille."},
     {"Garde de nuit","Survivez dix minutes."},
     {"Chronique","Éliminez mille ennemis au total."},
-    {"Recueil","Découvrez 20 sorts."},
-    {"Bibliothèque","Découvrez 50 sorts."},
+    {"Recueil","Découvrez 20 cartes communes différentes."},
+    {"Bibliothèque","Découvrez 50 cartes communes différentes."},
     {"Constellation","Équipez les vingt améliorations permanentes puis terminez une bataille."},
     {"Fresque","Rencontrez quinze types d’ennemis."},
     {"Persévérance","Terminez dix batailles."},
@@ -197,15 +199,15 @@ const Text Goals[]={
 namespace {
 constexpr Text Winds[]={
     {"Calme","Aucun serment actif."},
-    {"Serment du cerf","Courez 32 % plus vite. L’esquive se recharge 20 % moins vite."},
-    {"Serment de la chasse","Huit flèches surgissent à chaque pouvoir. Vos tirs portent 30 % moins loin."},
-    {"Serment du scribe","Les pouvoirs triplent leurs dégâts. Les projectiles perdent 25 % de puissance."},
-    {"Serment du roc","Subissez 40 % de dégâts en moins. Votre vitesse de course baisse de 20 %."},
-    {"Serment de l’usurier","Doublez les récompenses des éliminations. Subissez 30 % de dégâts en plus."},
-    {"Serment du veilleur","Un champ détourne les tirs proches chaque seconde. Recharge d’esquive allongée."},
-    {"Serment de la forge","Chaque esquive lance quatre mines alliées. Votre pouvoir perd 30 % de puissance."},
-    {"Serment du duel","Tirez deux fois plus vite à moins de six mètres, moitié moins vite au-delà."},
-    {"Serment du gouffre","Une onde aspire et blesse les ennemis proches. Vous perdez votre bouclier."}
+    {"Serment du cerf","Gagnez 32 % de vitesse de déplacement. La recharge de l’Esquive dure 20 % plus longtemps."},
+    {"Serment de la chasse","Votre pouvoir lance 8 flèches guidées de 72 dégâts chacune. Vos tirs durent 30 % moins longtemps."},
+    {"Serment du scribe","Triplez les dégâts de base de votre pouvoir. Vos tirs infligent 25 % de dégâts en moins."},
+    {"Serment du roc","Subissez 40 % de dégâts en moins. Perdez 20 % de vitesse de déplacement."},
+    {"Serment de l’usurier","Doublez l’XP et les éclats des éliminations. Subissez 30 % de dégâts en plus."},
+    {"Serment du veilleur","Chaque seconde, renvoyez les tirs ennemis à 4 m à vitesse double et dégâts triples. La recharge de l’Esquive dure 28 % plus longtemps."},
+    {"Serment de la forge","L’Esquive pose 4 mines pour 4 s. Chacune inflige 46 dégâts au contact et 55 sur 3 m. Perdez 30 % des dégâts de base du pouvoir."},
+    {"Serment du duel","Doublez votre vitesse d’attaque si un ennemi est à moins de 6 m. Sinon, divisez-la par deux."},
+    {"Serment du gouffre","Perdez tout Bouclier et ne pouvez plus en gagner. Chaque seconde, infligez 72 dégâts sur 9 m et attirez les ennemis mineurs."},
 };
 constexpr int WindCount=9;
 
@@ -233,6 +235,12 @@ float segment(V p,V a,V b){
     return len2(p-a-d*f);
 }
 float decay(float& n,float t=Dt){return n=higher(0.f,n-t);}
+// Float countdowns of up to 20 s can leave 0.000133 s at 60 Hz.
+// Bound that drift on combat effects without rounding partial steps,
+// altering encounter schedules or changing the v2012 timer layout.
+static float tickEffect(float& seconds){
+    return seconds=seconds<=Dt+.00015f?0.f:seconds-Dt;
+}
 uint32_t draw(Run& r){
     uint32_t x=r.rng;
     x^=x<<13; x^=x>>17; x^=x<<5;
@@ -291,6 +299,7 @@ void emit(Run& r,int kind,V a,float value=0,V b={},V c={},int recipient=-1,int o
        (kind>=SteamBurst&&kind<=SoulFire)||kind==ShardGain)fx.owner=seat;
     if(kind==Heal||kind==Supplement)fx.recipient=recipient>=0?recipient:seat;
     fx.family=family;
+    if(kind==Fire)fx.attack=weaponBeat(r);
     queueFx(r.fx,r.nFx,fx);
 }
 void zone(Run& r,int kind,V a,float radius,float delay,int source=-1,V b={}){
@@ -311,14 +320,15 @@ void protect(Run& r,float n){
 }
 void heal(Run& r,float n){
     if(r.hp<=0)return;
-    if(r.route.tier>=2)n*=.65f;
-    if(r.route.flags&&r.route.trail[5]==2)n*=.5f;
-    if(r.pilot==4&&r.art(0)&&r.pending!=9&&r.hp+n>r.maxHp)
-        protect(r,(r.hp+n-r.maxHp)*(.01f*r.art(0)));
+    n=recovery(r,n);
+    if(const float excess=overhealShield(r,n);excess>0)protect(r,excess);
     if(r.hp>=r.maxHp)return;
     if(group)group->scores[group->current].heals+=lower(n,r.maxHp-r.hp);
     r.healing+=lower(n,r.maxHp-r.hp);
-    emit(r,Heal,r.p,lower(n,r.maxHp-r.hp));
+    int recipient=group?group->current:0;
+    if(group && &r!=&group->world)
+        for(int i=0;i<4;++i)if(&r==&group->heroes[i]){recipient=i;break;}
+    emit(group?group->world:r,Heal,r.p,lower(n,r.maxHp-r.hp),{},{},recipient);
     r.hp=lower(r.maxHp,r.hp+n);
 }
 void secret(Run& r,uint32_t bit){
@@ -355,36 +365,35 @@ void combo(Run& r,int kind,V point){
 }
 #include "RelicHooks.inl"
 #include "Runes.inl"
-void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction=false,int family=PhysicalHit){
+void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction=false,int family=PhysicalHit,bool melee=false,bool derived=false){
     if(e.hp<=0||(r.act.active&&e.type==20&&e.age<Entrance)||buried(r,e))return;
-    if(n>0)n*=runeHit(r,e,direct,crit,reaction,family);
+    // A weapon swing is a direct hit for the forge, but a sword never
+    // becomes a projectile for a shield bearer or a late escort.
+    const bool weapon=(direct||melee)&&!reaction&&!derived;
+    if(n>0)n*=runeHit(r,e,weapon,crit,reaction,family);
     // Test the facing before a hero consumes frost or fire for a combo.
     // Shattering a frozen guard should not restore its armour mid-hit.
     const bool guarded=e.type==5&&e.chill<=0&&e.burn<=0;
     const bool warded=e.ward&&n>=5;
     bool resisted=warded;
     if(warded){e.ward=0;n*=.55f;emit(r,Spark,e.p,1.6f);}
-    if(n>=5&&!reaction)relicHit(r,e,n,crit,direct);
-    if(e.mark>0)n*=1.5f;
+    if(e.mark>0)n*=MarkMultiplier;
     if(r.route.flags){
         if(r.route.trail[5]==2)n*=1.16f;
         if(r.route.sigils&1)n*=1.12f;
         if((r.route.sigils&16)&&e.type>=15)n*=1.4f;
     }
     if(r.charm==2&&(e.elite>=0||e.type>=15))n*=1.3f;
-    if(n>=5&&!reaction&&!(e.burn>0&&e.chill>0)&&!(e.mark>0&&(e.chill>0||e.burn>0))){
-        // During the Act, let a pair complete before an older class bonus
-        // can spend its only ingredient. The bonus still applies to lone hits.
-        const bool weaving=r.act.active&&((r.pilot==6&&e.burn>0)||
-            (e.chill>0&&(r.perks[5]||r.weapon==Emberbrand||(r.pilot==5&&r.talent(6))))||
-            (e.burn>0&&(r.perks[6]||r.pilot==7||(r.pilot==0&&r.talent(6)&&r.dashTime>0))));
-        if(!weaving&&(r.pilot==1||r.pilot==5)&&e.chill>0){
+    if(!r.act.active&&n>=5&&!reaction&&!(e.burn>0&&e.chill>0)&&!(e.mark>0&&(e.chill>0||e.burn>0))){
+        // Kept only for old arena challenges. Act I pairs never spend
+        // a teammate's element or grant a second hidden Mark multiplier.
+        if((r.pilot==1||r.pilot==5)&&e.chill>0){
             e.chill=0;n+=72;e.mark=higher(e.mark,2.f);combo(r,1,e.p);
         }else if((r.pilot==2||r.pilot==3)&&e.mark>0){
             n*=1.35f;combo(r,2,e.p);
-        }else if(!weaving&&(r.pilot==0||r.pilot==7)&&e.burn>0){
+        }else if((r.pilot==0||r.pilot==7)&&e.burn>0){
             e.burn=0;n+=64;protect(r,3);combo(r,3,e.p);
-        }else if(!weaving&&r.pilot==6&&e.burn>0){
+        }else if(r.pilot==6&&e.burn>0){
             e.burn=0;n+=85;e.chill=higher(e.chill,3.f);combo(r,5,e.p);
         }
     }
@@ -395,7 +404,7 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
     if(e.elite==3&&direct&&!wideFen(r.act))n*=.42f;
     // A pulse breaks the swarm's formation. A direct shot still has value
     // but cannot scatter it indefinitely with a stream of burn ticks.
-    if(e.breed==3&&!direct&&n>=5&&!reaction&&e.mark<.35f){
+    if(e.breed==3&&!weapon&&n>=5&&!reaction&&e.mark<.35f){
         e.mark=1.18f;e.warn=0;e.clock=1.35f;
         e.vel=normal(e.p-r.p)*8.f;
     }
@@ -449,7 +458,11 @@ void hit(Run& r,Enemy& e,float n,bool crit=false,bool direct=false,bool reaction
         Fx fx{n>=2?(crit?Critical:Impact):Supplement,e.p,
               {float(seat),e.uid<=16777216?float(e.uid):0.f},normal(e.p-r.p),real};
         fx.owner=seat;fx.family=family;fx.guarded=resisted;
+        if(direct&&weapon&&completesOrbPair(r,e))fx.attack=OrbPairContact;
         queueFx(r.fx,r.nFx,fx);
+        // Commit credit and damage before on-hit effects. A reaction is
+        // allowed to finish the victim without the parent reclaiming it.
+        if(weapon)relicHit(r,e,n,crit,true);
     }
 }
 // Contact means intersection with the target's footprint, including tangency.
@@ -459,6 +472,7 @@ bool touchesDisc(V center,float radius,V point,float body){
 #include "Fusions.inl"
 void pulse(Run& r,V p,float radius,float dmg,bool chill=false,bool knock=false,int effect=Pulse,float tag=0){
     emit(r,effect,p,radius,{},{tag,dmg});
+    AreaFusion area{p};
     for(int i=0;i<r.nEnemies;++i){
         Enemy& e=r.enemies[i];
         if(e.hp<=0||!touchesDisc(p,radius,e.p,e.r))continue;
@@ -469,33 +483,21 @@ void pulse(Run& r,V p,float radius,float dmg,bool chill=false,bool knock=false,i
         if(effect==BoneBurst)r.powerDamage+=lower(prior,prior-e.hp);
         if(effect==EmberPulse&&r.perks[45]&&e.hp>0)ignite(r,e,burnTime(r));
         if(knock&&e.type<15)e.vel=normal(e.p-p)*16.f;
-        fuse(r,e);
+        area.consider(r,e);
     }
+    area.resolve(r);
 }
 void lightning(Run& r,V p,int times,float dmg,int skip=-1){
     int previous=-1;
     for(int i=0;i<times;++i){
         Enemy* e=nearest(r,p,skip,15,previous);
-        if(r.pilot==0&&r.art(3)&&i>0){
-            float best=225;
-            for(int j=0;j<r.nEnemies;++j){
-                auto& target=r.enemies[j];
-                const float d=len2(target.p-p);
-                if(target.hp>0&&target.mark>0&&target.uid!=skip&&target.uid!=previous&&d<best){
-                    e=&target;best=d;
-                }
-            }
-        }
         if(!e)break;
         emit(r,Chain,p,dmg,e->p,{float(i),float(times)});
-        // A burning foe must keep its fire until Thunder Oath can pair it.
-        const bool oath=r.pilot==0&&r.art(3);
-        if(oath&&e->burn>0)e->mark=higher(e->mark,2.f);
-        hit(r,*e,dmg,true,false,false,ArcHit);
-        if(r.perks[38]){ignite(r,*e,3);e->mark=higher(e->mark,float(r.rankValue(38)));}
-        if(oath)e->mark=higher(e->mark,2.f);
-        if(r.pilot==3&&r.art(3)){e->chill=higher(e->chill,float(r.art(3)));e->mark=higher(e->mark,2.f);}
-        fuse(r,*e);
+        hit(r,*e,dmg,false,false,false,ArcHit);
+        if(r.perks[38]&&e->hp>0){ignite(r,*e,float(r.rankValue(38)));fuse(r,*e);}
+        if(r.pilot==3&&r.art(3)&&
+           (i+1==times||!nearest(r,e->p,e->uid,15,skip)))
+            pulse(r,e->p,2.5f,float(r.art(3)));
         p=e->p;
         previous=skip;skip=e->uid;
     }
@@ -527,7 +529,7 @@ void hurt(Run& r,float n,int source,int attack=0,V incoming={}){
     r.hp-=n-absorbed;
     r.shield-=absorbed;
     if(r.perks[42])pulse(r,r.p,6,float(r.rankValue(42)),false,true);
-    if(r.perks[43])r.frenzy=float(r.rankValue(43));
+    if(r.perks[43])r.frenzy=higher(r.frenzy,float(r.rankValue(43)));
     Fx injury{Hurt,r.p,{loss,absorbed},normal(incoming,{}),n};
     injury.recipient=group?group->current:0;
     injury.attack=attack;injury.foe=source>=0&&source<NTypes?source+1:0;
@@ -538,40 +540,39 @@ void hurt(Run& r,float n,int source,int attack=0,V incoming={}){
             ++r.rules.spent;
             r.hp=r.maxHp*.8f;
             r.invuln=3;
-            r.nShots=0;
-            pulse(r,r.p,10,150,true,true);
+            for(int j=r.nShots-1;j>=0;--j)if(r.shots[j].hostile)r.shots[j]=r.shots[--r.nShots];
+            pulse(r,r.p,10,150,false,true);
             emit(r,Heal,r.p,r.hp);
         }else{
             r.hp=0;r.dead=true;r.reward=false;r.gift=Normal;
         }
     }
 }
-static float missileSpeed(const Run& r){
-    return 1.f+r.rankValue(10)*.01f+r.meta[16]*.15f;
-}
 void shoot(Run& r,V p,V v,float dmg,float life,int src=-1,int style=0,bool manual=false){
     if(r.nShots>=MaxShots)return;
     Shot& s=r.shots[r.nShots++];
     s={};
     if(group){s.owner=uint8_t(group->current);s.track=(++group->shotSerial)&16383;}
-    if(src<0&&r.pilot>=5&&r.talent(3))dmg*=1.15f;
     s.p=p;s.vel=v;s.source=src;s.dmg=dmg;s.life=life;s.hostile=src>=0;s.style=style;
     if(s.hostile){s.r=style==2?.31f:.18f;return;}
     auto u=r.perks;
-    s.crit=random01(r)<critChance(r,manual);
-    s.dmg=(dmg+r.meta[4])*(s.crit&&r.weapon==Fang?1.35f:1.f)*(s.crit?2.1f:1.f)*(1+.01f*r.rankValue(13));
+    // Forge mines never inherit a weapon talent, even without a secondary flag.
+    const bool primary=weaponShot(s);
+    s.crit=primary&&random01(r)<critChance(r,manual);
+    s.dmg=shotDamage(r,dmg,primary,s.crit);
     s.vel=v*missileSpeed(r);
     s.life*=1+.01f*r.rankValue(10);
     if(r.pending==2)s.life*=.7f;
-    if(r.pending==3)s.dmg*=.75f;
-    if(s.style==3){s.life=4;s.r=.47f;s.pierce=0;return;}
+    if((s.style&ShotForm)==MineShot){s.life=4;s.r=.47f;s.pierce=0;return;}
     s.r=(u[13]?.28f:.14f)+(r.pilot==2?.1f:0);
-    s.pierce=(r.pilot==2?(r.talent(3)?6:4):0)+r.rankValue(2)+r.rankValue(3);
-    if(r.pilot==8&&r.talent(3))++s.pierce;
-    if(s.style==4){s.r+=.18f;++s.pierce;}
+    s.pierce=projectilePierce(r);
+    if(r.pilot==8&&r.talent(3)&&weaponShot(s))++s.pierce;
+    if(r.pilot==3&&r.path==2&&weaponShot(s))++s.pierce;
+    if(r.pilot==6&&r.path==2&&weaponShot(s)&&!(s.style&CoreShot))++s.pierce;
+    if((s.style&ShotForm)==BladeShot){s.r+=.18f;++s.pierce;}
 }
 void spread(Run& r,V p,int countShots,float speed,float dmg,int src=-1,float offset=0,int style=0){
-    for(int i=0;i<countShots;++i)shoot(r,p,angle(offset+Tau*i/countShots)*speed,dmg,src>=0?6.f:1.2f,src,style);
+    for(int i=0;i<countShots;++i)shoot(r,p,angle(offset+Tau*i/countShots)*speed,dmg,src>=0?6.f:1.2f,src,src>=0?style:style|Secondary);
 }
 #include "PathCombat.inl"
 #include "Disciplines.inl"
@@ -585,108 +586,7 @@ float opening(Run& r,Enemy& e){
     e.opened|=mask;
     return 1+.01f*r.rankValue(11);
 }
-void swing(Run& r,V aim,V arc,bool manual){
-    const bool charged=r.pilot==0&&r.art(3)&&r.line.ember>0;
-
-    int cleaved=0;
-    const float edge=std::cos(arc.y);
-    auto touches=[&](V p,float radius){
-        V d=p-r.p;
-        return len2(d)<=sq(radius+arc.x)&&(len2(d)<=radius*radius||dot(aim,normal(d))>=edge);
-    };
-    if(r.pilot==0){
-        for(int i=r.nShots-1;i>=0;--i){
-            Shot& s=r.shots[i];
-            if(!s.hostile||!touches(s.p,s.r))continue;
-            emit(r,Spark,s.p);
-            if(r.talent(4))protect(r,1);
-            count(r.parries);parryArts(r);
-            s=r.shots[--r.nShots];
-        }
-    }
-    const auto u=r.perks;
-    for(int i=0;i<r.nEnemies;++i){
-        Enemy& e=r.enemies[i];
-        if(e.hp<=0||!touches(e.p,e.r))continue;
-        if(!cleaved&&charged){
-            const bool full=r.line.ember>5;
-            r.line.ember=0;r.line.streak=0;
-            lightning(r,e.p,r.art(3),full?45.f:26.f);
-        }
-        ++cleaved;
-        if(e.hp<=0)continue;
-        bool crit=(r.pilot==0&&r.dashTime>0)||(u[53]&&r.hp<=.01f*r.rankValue(53)*r.maxHp)||
-            random01(r)<critChance(r,manual);
-        if(crit)count(r.criticals);
-        float force=r.pilot==1?47.f:r.pilot==4?(r.act.active?63.f:42.f):31.f;
-        if(r.pilot>=5&&r.talent(3))force*=1.15f;
-        if(r.talent(3))force*=r.pilot==0?1.25f:r.pilot==4?1.3f:1.f;
-        if(crit&&r.weapon==Fang)force*=1.35f;
-        if(e.chill>0&&e.burn>0&&u[37])force*=r.rankValue(37);
-        if(r.pilot==5){
-            if(r.art(0)&&r.hp<.5f*r.maxHp&&!r.line.guard){protect(r,float(r.art(0)));r.line.guard=1;}
-            if(r.art(1)){
-                auto& l=r.line;
-                l.streak=l.ember&&l.target==e.uid?lower(3,l.streak+1):0;
-                l.target=e.uid;l.ember=2;
-                force*=1+.01f*r.art(1)*l.streak;
-            }
-        }
-        const int k=r.pilot;
-        const bool tempered=k==1&&wideFen(r.act)&&(e.chill>0||e.mark>0);
-        const bool marked=e.mark>0,champion=e.elite>=0||e.type>=15;
-        if(k==1&&r.talent(0)&&marked)force*=1.15f;
-        if(k==1&&r.talent(9)&&champion)force*=1.35f;
-        if(k==4&&r.talent(6)&&e.burn>0)force*=1.30f;
-        if(k==5&&r.talent(0)&&r.hp<r.maxHp*.5f)force*=1.15f;
-        if(k==5&&r.talent(9)&&e.chill>0)force*=1.25f;
-        if(wildFen(r.act)&&!group&&marked&&r.signature.lock<=0){
-            // A second scythe pass reaps a mark. It remains available to
-            // Sentence, including when several targets share the same swing.
-            if(k==7){heal(r,4);r.signature.lock=1.65f;}
-        }
-        if(k==7&&r.talent(6)&&champion)force*=1.25f;
-        signatureHit(r,e,force);
-        if(force>=5&&e.hp>0)relicHit(r,e,force,crit,true);
-        hit(r,e,(force+2*r.meta[4])*(crit?2.f:1.f)*opening(r,e),crit);
-        if(k==0&&r.talent(6)&&r.dashTime>0)e.mark=higher(e.mark,2.f);
-        if(crit&&((k==0&&r.talent(9))||(k==5&&r.talent(6))))ignite(r,e,4);
-        if(k==1&&r.talent(6))e.chill=higher(e.chill,1.4f);
-        if(k==4&&r.talent(9)&&crit)ignite(r,e,7);
-        if(k==7&&r.talent(9)&&marked)e.chill=higher(e.chill,2.f);
-        if(r.pilot==1&&r.art(0)&&!r.line.guard){
-            if(tempered&&r.pending!=9){protect(r,3);emit(r,Spark,r.p,1.4f);}
-            pulse(r,e.p+normal(e.p-r.p)*1.5f,3,float(r.art(0)),false,true);r.line.guard=.6f;
-        }
-        if(r.pilot==7&&r.art(0)&&!r.line.guard){
-            if(auto* next=nearest(r,e.p,e.uid,8)){
-                emit(r,Chain,e.p,float(r.art(0)),next->p);
-                hit(r,*next,float(r.art(0)));r.line.guard=.35f;
-            }
-        }
-        if(r.pilot==4||u[5])ignite(r,e,r.pilot==4&&u[5]?6.f:3.f);
-        if(r.weapon==Emberbrand)ignite(r,e,higher(e.burn,4.f));
-        if(u[6])e.chill=higher(e.chill,.1f*r.rankValue(6));
-        if(r.pilot==1||r.pilot==7||(crit&&u[9]))e.mark=higher(e.mark,crit&&u[9]?.1f*r.rankValue(9):2.4f);
-        if(k==7&&r.talent(3))e.mark=higher(e.mark,3.5f);
-        if(e.type<15){
-            e.vel=normal(e.p-r.p)*(r.pilot==1?14.f:6.f);
-            if(r.pilot==1)e.rush=0;
-        }
-        fuse(r,e);
-        if(crit&&u[7])lightning(r,e.p,r.rankValue(7),21,e.uid);
-    }
-    if(cleaved&&r.pilot==0&&r.art(3)){
-        if(!charged&&!r.line.ember&&r.shield>0&&++r.line.streak>=3){
-            r.line.streak=0;r.line.ember=1;
-        }
-    }
-    if(r.pilot==1&&r.talent(1)&&cleaved>=2)protect(r,1);
-    if(r.pilot==1 && cleaved>=3 && r.shield<r.shieldCap() && r.pending!=9){
-        protect(r,r.talent(4)?7.f:3.f);
-        emit(r,Spark,r.p);
-    }
-}
+#include "WeaponCombat.inl"
 // Velocity is a combination of AI steering and a short knockback impulse.
 // Predict only at release. The projectile still flies and collides normally.
 static float movementRate(const Run& r){return (1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);}
@@ -768,59 +668,61 @@ void fire(Run& r,Input input){
     Enemy* e=nearest(r,r.p,-1,r.act.active?19.f:100.f);
     bool manual=input.manual&&len2(input.aim)>.0001f;
     if(!e&&!manual)return;
-    static constexpr V arcs[]={{2.45f,1.23f},{2.1f,1.62f},{},{},{2.3f,1.3f},{2.5f,1.47f},{},{3.2f,1.65f},{}};
-    static constexpr float strength[]={23,10,43,12,24,14,19,22,22};
-    static constexpr float speed[]={31,27,48,24,26,28,38,23,24};
-    static constexpr float life[]={.77f,.47f,1.f,1.42f,.67f,.53f,.88f,.91f,1.35f};
-    static constexpr int amount[]={1,5,1,2,1,2,3,1,1};
-    int k=r.pilot;
+    const int k=r.pilot;
+    const auto w=attackProfile(r);
     const bool hammer=k==4&&r.act.active;
     V aim=manual?normal(input.aim):normal(e->p-r.p);
     r.dir=aim;
     if(r.fire>0)return;
-    const V lead=manual?aim:intercept(r,*e,speed[k]*missileSpeed(r),life[k]);
-    if(!manual&&!hammer&&(!arcs[k].x||len2(e->p-r.p)>sq(arcs[k].x+e->r)))r.dir=aim=lead;
-    auto u=r.perks;
-    float rate=attackRate(r);
-    V arcSize=hammer?V{3.2f,1.48f}:arcs[k];
-    if(k==1&&r.talent(3))arcSize.x+=.7f;
-    if(k==0&&r.talent(0))arcSize.x+=.35f;
-    if((k==4||k==7)&&r.talent(0))arcSize.x+=.4f;
-    if(k==5&&r.talent(3))arcSize.x+=.3f;
-    // Hold the hammer until contact. Purchased volleys and special
-    // weapons remain real ranged attacks, including their on-hit effects.
-    if(hammer&&!manual&&len2(e->p-r.p)>sq(arcSize.x+e->r)&&
+    const V lead=manual?aim:intercept(r,*e,w.speed*missileSpeed(r),w.life);
+    if(!manual&&!hammer&&(!w.arc.x||len2(e->p-r.p)>sq(w.arc.x+e->r)))r.dir=aim=lead;
+    const auto u=r.perks;
+    const float interval=attackInterval(r,r.signature.strikes);
+    if(hammer&&!manual&&len2(e->p-r.p)>sq(w.arc.x+e->r)&&
        !u[0]&&!u[1]&&!u[55]&&r.weapon!=Stormbow)return;
-    emit(r,Fire,r.p,static_cast<float>(k),aim,arcSize);
-    if(arcSize.x>0)swing(r,aim,arcSize,manual);
+    const int phase=r.signature.strikes;
+    emit(r,Fire,r.p,static_cast<float>(k),aim,w.arc);
+    if(w.arc.x>0)swing(r,aim,w.arc,manual);
     if(r.weapon==Stormbow)lightning(r,r.p,2,14);
-    int n=(hammer?0:amount[k])+r.rankValue(0)+(k==3&&r.talent(3)?1:0);
-    for(int j=0;j<n;++j){
+    const int n=w.count+r.rankValue(0);
+    for(int j=0;j<n&&r.nShots<MaxShots;++j){
+        const bool core=j==n/2;
         float arc=(j-(n-1)*.5f)*(k==1?.18f:k==3?.55f:.23f);
-        // An even fan used to put the target in the gap between the inner shots.
-        if(!manual&&n%2==0&&j==n/2)arc=0;
+        if(!manual&&n%2==0&&core)arc=0;
         if(k==4&&!hammer)arc+=random01(r)*.2f-.1f;
-        float strengthScale=u[0]&&(j<u[0]||j>=n-u[0])?.65f:1.f;
-        if(wildFen(r.act)&&k==2&&j==n/2)strengthScale*=1.23f;
-        if(wildFen(r.act)&&!group&&j==n/2){
-            // Solo ranged heroes cannot split a crowd with a partner.
-            if(k==2)strengthScale*=1.16f;
-            if(k==3||k==6)strengthScale*=1.15f;
+        const float scale=volleyScale(r,j,n,!group||group->count==1,phase);
+        int flags=core?CoreShot:0;
+        if(core&&k==0)flags|=BladeShot;
+        if(core&&k==1&&phase==1)flags|=Tempered;
+        V from=r.p;
+        V bearing=rot(lead,arc);
+        if(k==3&&j>=u[0]&&j<n-u[0]){
+            // Cross the two paths in front of the caster. Do not launch
+            // behind the cover that stopped a preceding blink.
+            const float lateral=(j-(n-1)*.5f)*1.05f;
+            from=walkRoom(r,r.p,r.p+side(lead)*lateral,.12f);
+            bearing=normal(r.p+lead*4.f-from,lead);
         }
-        const int before=r.nShots;
-        shoot(r,r.p,rot(lead,arc)*speed[k],strength[k]*strengthScale,life[k],-1,k==0&&j==n/2?4:0,manual);
-        if(wildFen(r.act)&&!group&&j==n/2&&r.nShots>before&&(k==3||k==8||k==7)){
-            ++r.shots[before].pierce;
-        }
-        if(k==6&&j==n/2&&r.nShots>before){
-            auto& ice=r.shots[before];ice.pierce+=r.talent(3)?2:1;ice.r+=.06f;
+        shoot(r,from,bearing*w.speed,w.frontShot(j,n)*scale,w.life,-1,flags,manual);
+        auto& launched=r.shots[r.nShots-1];
+        if(core){
+            if(k==1&&phase==1){launched.r+=.18f;launched.pierce+=2;}
+            if(wildFen(r.act)&&(k==3||k==8||k==7))++launched.pierce;
+            if(k==6){launched.pierce+=shardPierce(r);launched.r+=.06f;}
         }
     }
-    for(int j=0;j<r.rankValue(1);++j)shoot(r,r.p,rot(aim,.32f*(j-(r.rankValue(1)-1)*.5f))*(-speed[k]),strength[k],life[k],-1,0,manual);
-    if(u[55]){
-        for(int j=0;j<r.rankValue(55);++j)shoot(r,r.p,rot(side(aim),Tau*j/r.rankValue(55))*25,9,1.2f,-1,1);
+    if(k==0&&r.signature.surge>0)
+        shoot(r,r.p,lead*w.speed,w.shot,.77f,-1,Secondary|BladeShot);
+    if(k==3&&r.art(5)){
+        const float flank=(r.signature.strikes&1)?-1.8f:1.8f;
+        r.signature.strikes=(r.signature.strikes+1)%2;
+        const V from=walkRoom(r,r.p,r.p+side(lead)*flank,.14f);
+        shoot(r,from,normal(r.p+lead*4-from,lead)*w.speed,float(r.art(5)),w.life,-1,Seeking,manual);
     }
-    r.fire+=1.f/rate;
+    for(int j=0;j<r.rankValue(1);++j)
+        shoot(r,r.p,rot(aim,.32f*(j-(r.rankValue(1)-1)*.5f))*(-w.speed),w.shot,w.life,-1,0,manual);
+    if(u[55])spread(r,r.p,r.rankValue(55),25,9,-1,Tau*.25f,Seeking);
+    r.fire+=interval;
 }
 int heroBit(){return group?1<<group->current:1;}
 float groupHealth(int n,bool act,int type){
@@ -844,19 +746,15 @@ void targetHero(Run& r,V pos,V end,bool line){
     }
     group->select(index);
 }
+#include "Volley.inl"
 void projectiles(Run& r,float dt){
     auto u=r.perks;
     for(int i=r.nShots-1;i>=0;--i){
         Shot& s=r.shots[i];
         if(group&&!s.hostile&&s.owner!=group->current)group->select(s.owner);
         float delta=s.hostile?dt:Dt;
-        if(!s.hostile&&s.style!=3&&(s.style==1||u[4]||r.pilot==3||r.pilot==8)){
-            if(Enemy* e=nearest(r,s.p,s.last,18)){
-                float speed=std::sqrt(len2(s.vel));
-                V d=normal(e->p-s.p);
-                s.vel=normal(normal(s.vel)+d*(delta*(u[4]?r.rankValue(4)+(r.pilot==3?14:0):16)))*speed;
-            }
-        }
+        if(!s.hostile)guideShot(r,s);
+        if(s.life<=0){s=r.shots[--r.nShots];continue;}
         V prev=s.p;
         s.p=s.p+s.vel*delta;
         s.life-=delta;
@@ -884,60 +782,30 @@ void projectiles(Run& r,float dt){
             if(s.life>0 && segment(r.p,prev,s.p)<sq(.37f+s.r)){
                 if(r.dashTime>0&&u[19]){
                     if(group)s.owner=uint8_t(group->current);
-                    s.hostile=false;s.vel=s.vel*-2.f;s.dmg*=r.rankValue(19);s.style=1;s.life=1.4f;
+                    s.hostile=false;s.vel=s.vel*-2.f;s.dmg*=r.rankValue(19);s.style=Seeking|Secondary;s.life=1.4f;
                     count(r.parries);
                     if(windingFen(r.act))parryArts(r);
                 }else{
                     s.life=0;
                     hurt(r,s.dmg,s.source,1,s.vel*-1.f);
-                    if(r.nShots==0)return; // resurrection clears all projectiles
+                    if(i>=r.nShots||!r.shots[i].hostile)return; // revival compacted the hostile shots
                 }
             }
         }else{
             for(int j=0;j<r.nEnemies;++j){
                 Enemy& e=r.enemies[j];
-                if(e.uid==s.last||e.hp<=0||segment(e.p,prev,s.p)>sq(s.r+e.r))continue;
-                float n=s.dmg;
-                n*=opening(r,e);
-                if(u[37]&&e.burn>0&&e.chill>0)n*=r.rankValue(37);
-                if(s.crit)count(r.criticals);
-                if(r.pilot==2&&r.art(0)&&len2(e.p-r.p)>49)n*=1+.01f*r.art(0);
-                const int k=r.pilot;
-                const bool frozen=e.chill>0;
-                if(k==2&&r.talent(0)&&len2(e.p-r.p)>36)n*=1.15f;
-                if(wildFen(r.act)&&!group&&k==2&&s.last>=0&&r.signature.lock<=0){
-                    protect(r,3);r.signature.lock=1.35f;
-                }
-                if(k==2&&r.talent(6)&&s.last>=0)n*=1.3f;
-                if(e.mark>0&&((k==3&&r.talent(9))||(k==8&&r.talent(6))))n*=1.3f;
-                if(k==6&&r.talent(9)&&frozen)n*=1.25f;
-                signatureHit(r,e,n);
-                hit(r,e,n,s.crit,true,false,(k==6||u[6])&&s.style!=3?FrostHit:PhysicalHit);
-                if(s.crit){
-                    if(k==2&&r.talent(9))e.mark=higher(e.mark,3.f);
-                    if(k==3&&r.talent(0))e.mark=higher(e.mark,1.5f);
-                    if((k==6&&frozen&&r.talent(6))||(k==8&&r.talent(0)))e.mark=higher(e.mark,2.f);
-                }
-                if(k==3&&r.talent(6))e.chill=higher(e.chill,1.5f);
-                if((r.pilot==6||u[6])&&s.style!=3)
-                    emit(r,FrostBreak,e.p,s.r,normal(s.vel));
-                if(u[12]&&e.type<15&&e.hp<e.maxHp*(.01f*r.rankValue(12)))e.hp=0;
-                if(r.pilot==6)e.chill=higher(e.chill,r.talent(0)?2.f:1.25f);
-                if(u[5]||r.pilot==4)ignite(r,e,r.pilot==4&&u[5]?6.f:3.f);
-                if(r.weapon==Emberbrand)ignite(r,e,higher(e.burn,4.f));
-                if(u[6])e.chill=higher(e.chill,.1f*r.rankValue(6));
-                if(s.crit&&u[7])lightning(r,e.p,r.rankValue(7),21,e.uid);
-                if(s.crit&&u[9]){
-                    if(e.type<15)e.vel=normal(s.vel)*9.f;
-                    e.mark=higher(e.mark,.1f*r.rankValue(9));
-                }
-                fuse(r,e);
-                if(u[14]&&toss(r,100)<r.rankValue(14))pulse(r,e.p,2.4f,13);
-                if(s.style==3)pulse(r,e.p,3,55);
+                if(e.uid==s.last||!targetable(r,e)||segment(e.p,prev,s.p)>sq(s.r+e.r))continue;
+                impactShot(r,s,e);
                 s.last=e.uid;
-                if(s.pierce--<=0)s.life=0;
-                else if(u[3]){
-                    if(Enemy* next=nearest(r,e.p,e.uid,16))s.vel=normal(next->p-e.p)*std::sqrt(len2(s.vel));
+                if(s.pierce==0){
+                    if(r.pilot==7&&weaponShot(s)&&(s.style&CoreShot)&&!(s.style&Returning)){
+                        s.life=lower(.53f,s.life);
+                    }else s.life=0;
+                }else{
+                    --s.pierce;
+                    if(u[3]&&!(s.style&Returning)){
+                        if(Enemy* next=nearest(r,e.p,e.uid,16))s.vel=normal(next->p-e.p)*std::sqrt(len2(s.vel));
+                    }
                 }
                 break;
             }
@@ -954,10 +822,10 @@ void pilot(Run& r,Input input){
     // guardian is immune and the local action bar is off camera.
     if(guardianShot(r)>=0)input.cast=input.skill=input.dash=false;
     auto u=r.perks;
-    decay(r.invuln);decay(r.flash);decay(r.frenzy);
-    decay(r.modLock);decay(r.dashCD);decay(r.slow);decay(r.pulse);decay(r.ward);decay(r.grace);
+    tickEffect(r.invuln);decay(r.flash);tickEffect(r.frenzy);
+    tickEffect(r.modLock);tickEffect(r.dashCD);tickEffect(r.slow);tickEffect(r.pulse);tickEffect(r.ward);tickEffect(r.grace);
     V move=clip(input.move,1.f);
-    decay(r.blessed);
+    tickEffect(r.blessed);
     if(r.resonance.lock)--r.resonance.lock;
     advanceArts(r);
     if(decay(r.attune)==0&&!r.vault.room&&!guardianFloor(r)&&!r.act.active&&nearSite(r)){
@@ -966,19 +834,15 @@ void pilot(Run& r,Input input){
         if(r.biome==1)protect(r,8);
         if(r.biome==2)decay(r.power.cooldown,2);
         if(r.biome==3)pulse(r,r.p,6,48,true);
-        if(r.biome==4)r.frenzy=3;
+        if(r.biome==4)r.frenzy=higher(r.frenzy,3.f);
         emit(r,Pulse,r.p,3);
     }
-    decay(r.power.cooldown);
-    if(!r.tick&&r.resonance.has(SlowPulse)&&r.hp<r.maxHp)heal(r,r.maxHp*.008f);
+    tickEffect(r.power.cooldown);
+    if(!r.tick&&r.resonance.has(SlowPulse))heal(r,r.maxHp*.008f);
     if(input.cast)beginPower(r,input);
     technique(r,input);
     advancePower(r);
-    r.dashMax=(r.pilot==3?1.12f:1.55f)*(1-.01f*r.rankValue(20))*(r.meta[3]?.92f:1.f)*(r.event==3?.5f:1.f);
-    if(r.route.sigils&32)r.dashMax*=.68f;
-    if(r.armour==Wings)r.dashMax*=.8f;
-    if(r.pending==1)r.dashMax*=1.20f;
-    if(r.pending==6)r.dashMax*=1.28f;
+    r.dashMax=dodgeDelay(r);
     if(input.dash&&r.dashCD==0&&r.dashTime==0){
         r.dashCD=r.dashMax;
         if(r.charm==1)heal(r,3);
@@ -987,7 +851,6 @@ void pilot(Run& r,Input input){
             if(r.pilot==7)markRing(r,r.p,5,4);
         }
         if(r.pilot==6&&r.spec==1)pulse(r,r.p,5,24,true);
-        if(legendary(r.gear,3))r.dashCD*=.75f;
         if(setCount(r.gear,2)>=4)protect(r,5);
         if(legendary(r.gear,2))protect(r,3);
         r.dashDir=normal(move,normal(input.aim,r.dir));
@@ -1002,43 +865,61 @@ void pilot(Run& r,Input input){
         if(r.pilot==5&&r.talent(4))heal(r,r.skill.active>0?4.f:2.f);
         if(r.pilot==2&&r.talent(4))protect(r,3);
         if(u[15])spread(r,r.p,r.rankValue(15),28,24);
+        if(u[16]){
+            // Resolve one swept capsule at take-off, not once per frame
+            // inside the radius of a large opponent.
+            V end=r.p;
+            for(float left=r.dashTime;left>0;left-=Dt)
+                end=walkRoom(r,end,end+r.dashDir*(42*lower(Dt,left)),.4f);
+            for(int i=0;i<r.nEnemies;++i){
+                auto& e=r.enemies[i];
+                if(segment(e.p,r.p,end)<=sq(e.r+.8f)&&!crossesWall(r.act,r.p,e.p,.05f))
+                    hit(r,e,float(r.rankValue(16)));
+            }
+        }
         if(r.pending==7)for(int i=0;i<4;++i){
             V p=walkRoom(r,r.p,r.p+r.dashDir*(1.65f*i),.4f);
-            shoot(r,p,{},46,4,-1,3);
+            shoot(r,p,{},46,4,-1,MineShot);
         }
         if(u[17]){
+            AreaFusion area{r.p};
             for(int i=0;i<r.nEnemies;++i){
                 auto& foe=r.enemies[i];
                 if(foe.hp>0&&len2(foe.p-r.p)<sq(float(r.rankValue(17)))){
-                    ignite(r,foe,4);fuse(r,foe);
+                    ignite(r,foe,4);area.consider(r,foe);
                 }
             }
+            area.resolve(r);
             emit(r,Pulse,r.p,float(r.rankValue(17)));
         }
         if(u[22])protect(r,float(r.rankValue(22)));
         if(u[23]||r.pilot==0)r.frenzy=higher(r.frenzy,u[23]?.1f*r.rankValue(23):1.f);
+        // Back in Stride extends Haste once, after the Knight, Momentum,
+        // the school and Crimson Wake. An existing longer effect is safe.
+        if(r.resonance.has(SecondWind)&&r.frenzy<5)r.frenzy=lower(5.f,r.frenzy+1);
         if(r.pilot==0)r.fire=0;
         if(u[57])lightning(r,r.p,r.rankValue(57),50);
         emit(r,Dash,r.p,0,walkRoom(r,r.p,r.p+r.dashDir*(42*r.dashTime),.4f));
     }
     if(r.dashTime>0){
         r.p=walkRoom(r,r.p,r.p+r.dashDir*(42*lower(Dt,r.dashTime)),.4f);
-        if(u[16]){
-            for(int i=0;i<r.nEnemies;++i){
-                Enemy& e=r.enemies[i];
-                if(len2(e.p-r.p)<sq(e.r+.8f))hit(r,e,float(r.rankValue(16)));
-            }
-        }
-        if(decay(r.dashTime)==0){
+        if(tickEffect(r.dashTime)==0){
             if(u[18])pulse(r,r.p,float(r.rankValue(18)),12,true);
             if(r.pilot==4&&wideFen(r.act)&&r.line.ember>0){
                 r.line.ember=0;
                 emit(r,PowerWave,r.p,5);
                 wardCircle(r,0,4);
             }
-            if(r.pilot==5&&r.art(7)){
-                blaze(r,r.p,4,float(r.art(7)));
-                markRing(r,r.p,4,2);
+            if(r.pilot==1&&r.art(6))pulse(r,r.p,float(r.art(6)),24,false,true);
+            if(r.pilot==4&&r.art(6))imprint(r,4,float(r.art(6)));
+            if(r.pilot==5&&r.art(7))pulse(r,r.p,4,r.art(7)*(1.f+(1.f-r.hp/r.maxHp)));
+            if(r.pilot==8&&r.art(7)){
+                int j=0;
+                for(auto& pet:r.skill.minions)if(pet.life>0){
+                    pet.p=walkRoom(r,r.p,r.p+angle(Tau*j++/5)*1.4f,.3f);
+                    pet.wait=0;
+                    emit(r,Spark,pet.p,.65f);
+                }
             }
         }
     }else{
@@ -1059,7 +940,7 @@ void pilot(Run& r,Input input){
                 if(!s.hostile||len2(s.p-r.p)>16)continue;
                 count(r.parries);
                 if(group)s.owner=uint8_t(group->current);
-                s.hostile=false;s.vel=s.vel*-2;s.dmg*=3;s.style=1;s.life=1.4f;
+                s.hostile=false;s.vel=s.vel*-2;s.dmg*=3;s.style=Seeking|Secondary;s.life=1.4f;
             }
         }
         if(r.pending==9){
@@ -1072,9 +953,12 @@ void pilot(Run& r,Input input){
         if(auraRadius(r)>0)pulse(r,r.p,auraRadius(r),u[45]?(r.pilot==4?55.f:27.f)*.01f*r.rankValue(45):27.f,false,false,EmberPulse,float(u[45]));
         if(u[46]&&r.hp<.35f*r.maxHp)heal(r,float(r.rankValue(46)));
         if(u[59]&&r.nEnemies){
-            Enemy* biggest=&r.enemies[0];
-            for(int i=1;i<r.nEnemies;++i)if(r.enemies[i].maxHp>biggest->maxHp)biggest=&r.enemies[i];
-            pulse(r,biggest->p,3,float(r.rankValue(59)));
+            Enemy* biggest=nullptr;
+            for(int i=0;i<r.nEnemies;++i){
+                auto& e=r.enemies[i];
+                if(e.hp>0&&!buried(r,e)&&(!biggest||e.maxHp>biggest->maxHp))biggest=&e;
+            }
+            if(biggest)pulse(r,biggest->p,3,float(r.rankValue(59)));
         }
     }
 }
@@ -1119,7 +1003,19 @@ void spawn(Run& r,int type,V p,int elite=-1){
     r.seen|=1u<<type;
 }
 #include "MarchCombat.inl"
+// Release personal target windows after the kill has been resolved. Never
+// clear another class's use of the same fields (notably the Crystal mask).
+static void leaveTarget(Run& h,int uid){
+    if(h.pilot==7){consumeWounds(h,uid);return;}
+    if(h.line.target!=uid)return;
+    if(h.pilot==3){h.line.target=0;h.line.guard=0;}
+    if(h.pilot==5||h.pilot==8){h.line.target=0;h.line.ember=0;h.line.streak=0;}
+}
 static void removeFallen(Run& r,int i){
+    const int uid=r.enemies[i].uid;
+    leaveTarget(r,uid);
+    if(group)for(int seat=0;seat<4;++seat)
+        if(seat!=group->current)leaveTarget(group->heroes[seat],uid);
     const int last=--r.nEnemies;
     if(r.act.active)r.act.origins[i]=r.act.origins[last];
     r.enemies[i]=r.enemies[last];
@@ -1165,7 +1061,9 @@ void defeat(Run& r){
         if(group)group->select(group->attacker[i]);
         int type=e.type;
         V p=e.p;
-        if(!e.secondary)relicKill(r,e);
+        // An echo kill advances the owner's counters like any other kill.
+        // Suppress only the Bone from this body, including assists below.
+        relicKill(r,e);
         if(r.stack(QuickReprieve)&&!r.line.tempo&&r.power.cooldown>0){
             decay(r.power.cooldown,.5f);r.line.tempo=1;
         }
@@ -1192,12 +1090,12 @@ void defeat(Run& r){
         }
         if(r.pilot==2&&r.art(3)&&e.mark>0&&!r.line.guard){
             spread(r,p,r.art(3),28,24);r.line.guard=.5f;
-            chillRing(r,p,3);
+            markRing(r,p,3,2);
         }
         if(r.pilot==7){
             // Resolve before the new mark. A relay halves the original wound
             // load, so an unassisted chain dies out after at most two hops.
-            const int carried=wideFen(r.act)&&r.art(4)&&e.mark>0?woundCount(r,e.uid)/2:0;
+            const int carried=wideFen(r.act)&&r.art(4)&&e.mark>0?consumeWounds(r,e.uid)/2:0;
             if(carried||r.art(1)){
                 if(auto* next=nearest(r,p,e.uid,10)){
                     if(carried)addWounds(r,next->uid,carried);
@@ -1206,7 +1104,19 @@ void defeat(Run& r){
                 }
             }
         }
-        if(r.pilot==5&&r.skill.active>0)heal(r,3);
+        if(r.pilot==5&&r.skill.active>0){
+            heal(r,techniqueStats(r).heal);
+            if(r.art(10)&&r.signature.surge>0){
+                const float bonus=lower(.5f,r.signature.surge);
+                r.signature.surge-=bonus;
+                r.skill.active=lower(4.f+r.art(10),r.skill.active+bonus);
+                r.frenzy=higher(r.frenzy,r.skill.active);
+            }
+            if(r.art(11)&&!r.signature.lock){
+                r.signature.lock=.5f;
+                pulse(r,p,4,float(r.art(11)),false,true);
+            }
+        }
         if(r.pilot==7&&r.spec==1)heal(r,1);
         if(r.pilot==6&&r.spec==2)decay(r.skill.cooldown,.3f);
         if(setCount(r.gear,1)>=4)decay(r.power.cooldown,.15f);
@@ -1280,7 +1190,7 @@ void defeat(Run& r){
         if(e.elite==7)for(int j=0;j<4;++j)spawn(r,1,p+randomPos(r,1.2f));
         if(u[35]&&e.burn>0)pulse(r,p,2.3f,float(r.rankValue(35)),false,false,Detonate);
         if(u[36]&&e.chill>0)spread(r,p,r.rankValue(36),26,12);
-        if(u[40]&&r.kills%8==0)spread(r,p,r.rankValue(40),22,26,-1,0,1);
+        if(u[40]&&(group?group->scores[group->current].kills:r.kills)%8==0)spread(r,p,r.rankValue(40),22,26,-1,0,1);
         if(u[41]&&r.streak%r.rankValue(41)==0)r.dashCD=0;
         if(r.event==11)spread(r,p,4,19,13);
         if(r.act.active){
@@ -1427,6 +1337,20 @@ void ruler(Run& r,Enemy& e){
 
 #include "Ritual.inl"
 #include "FenHunt.inl"
+// Resolve Burn under this tick's Mark, before expiring either. A corpse
+// keeps its lethal conditions until defeat() resolves the owner's triggers.
+static void tickAilments(Run& r,Enemy& e,int index){
+    if(e.burn>0){
+        const int victim=group?group->current:0;
+        if(group)group->select(group->igniter[index]);
+        hit(r,e,Dt*burnRate(r,e.mark>0),false,false,true,FlameHit);
+        if(group)group->select(victim);
+        if(e.hp<=0)return;
+        tickEffect(e.burn);
+    }
+    advanceFusions(e);
+    tickEffect(e.mark);tickEffect(e.chill);
+}
 void foes(Run& r,float dt){
     float difficultySpeed=movementRate(r);
     const bool hunting=wideFen(r.act);
@@ -1460,17 +1384,10 @@ void foes(Run& r,float dt){
             if(r.ritual.phase==1||decay(r.ritual.stun)>0){e.vel={};decay(e.flash);continue;}
         }
         decay(e.flash);
-        if(e.burn>0){
-            const int victim=group?group->current:0;
-            if(group)group->select(group->igniter[i]);
-            hit(r,e,Dt*burnRate(r,e.mark>0),false,false,false,FlameHit);
-            if(group)group->select(victim);
-            decay(e.burn);
-        }
-        if(e.reactionTime)--e.reactionTime;
-        decay(e.mark);decay(e.chill);
+        const bool cold=e.chill>0;
+        tickAilments(r,e,i);
         if(e.hp<=0)continue;
-        float delta=dt*(e.chill>0?(e.type<15?.34f:.68f):1.f);
+        float delta=dt*(cold?(e.type<15?.34f:.68f):1.f);
         // A withdrawn encounter cannot target the other bank. Return to the
         // clearing without erasing wounds or granting a second entrance.
         if(r.act.active&&r.act.origins[i]){
@@ -2050,7 +1967,7 @@ void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
             // weapon determines the hero's identity. No reroll on reconnect.
             constexpr int motif[NPilots][2]={
                 {Thornward,RedWake},{RedWake,Thornward},{RedWake,Thornward},
-                {BlackIce,Thornward},{Firefly,Thornward},{RedWake,Firefly},
+                {RedWake,Thornward},{Firefly,Thornward},{RedWake,Thornward},
                 {BlackIce,RedWake},{RedWake,Thornward},{LastRites,TwinSouls}};
             // Two disjoint packs. Shuffle only from immutable personal context,
             // so finishing an encounter or deferring a choice cannot reroll it.
@@ -2076,7 +1993,7 @@ void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
             if(r.resonance.has(i))continue;
             // A summoner can start either way. Other heroes need a source of
             // summons before a multiplier competes with a class-neutral pick.
-            if(i==TwinSouls&&r.pilot!=8&&!r.resonance.has(LastRites)&&design(r.gear.pieces[0])!=3)continue;
+            if((i==TwinSouls||i==LastRites)&&r.pilot!=8)continue;
             bag[n++]=i;
         }
         for(int& card:r.choice){int k=toss(r,n);card=bag[k];bag[k]=bag[--n];}
@@ -2142,36 +2059,43 @@ void draft(Run& r){
 // Evaluate only at deal time. A player may store this hand, lose their
 // ally or leave the area and still return to exactly the same choices.
 #include "HybridDraft.inl"
-static bool readyForHand(const Run& h,const Run& scene,int id,int own,int allies){
-    if(id>=NPerks+4&&!wildFen(h.act))return false;
-    if(h.stack(id)>=cardCap(id)||(id==29&&h.pilot==8))return false;
-    if(id==DeepReserve)return h.pending!=9;
-    if(id==QuickReprieve)return true;
+static CardGate handGate(const Run& h,const Run& scene,int id,int own,int allies){
+    if(id>=NPerks+4&&!wildFen(h.act))return CardGate::Closed;
+    if(h.stack(id)>=cardCap(id))return CardGate::Closed;
+    if(id==29&&h.pilot==8)return CardGate::Class;
+    if(id==DeepReserve)return h.pending!=9?CardGate::Open:CardGate::Closed;
+    if(id==QuickReprieve)return CardGate::Open;
     if(wildFen(h.act)&&h.pending==9){
-        // Keep mixed effects such as Iron Step's knockback, Cinders' chill
-        // on pets and Mobile Bastion's mark. Only pure guard effects go.
-        if(id==22||id==32||id==50)return false;
+        // Mixed effects survive the no-Shield oath. A generation art
+        // whose entire payoff requires Shield is ineligible.
+        if(id==22||id==32||id==50)return CardGate::Closed;
         if(classArt(id)){
-            constexpr int shieldOnly[NPilots]={4,7,-1,10,0,0,2,8,0};
-            const int a=id-NPerks;
-            if(a==shieldOnly[h.pilot]||(h.pilot==1&&a==10)||(h.pilot==8&&a==11))return false;
+            constexpr unsigned guardOnly[NPilots]={
+                (1<<2)|(1<<4)|(1<<5),(1<<7)|(1<<10),0,1<<10,1,1,1<<2,1<<8,1|(1<<2)|(1<<11)};
+            if(guardOnly[h.pilot]&(1u<<(id-NPerks)))return CardGate::Closed;
         }
     }
-    if(!h.act.active||id>=NPerks)return true;
-    if(wideFen(h.act)&&!travellerCard(h,id))return false;
-    if(!hasCardSource(h,id,own,allies))return false;
-    if(h.pending==9&&(id==22||id==32||id==50))return false;
-    if(id==50&&(scene.act.done&14)==14)return false;
-    if((id==48||id==49)&&(scene.act.started&142)==142){
-        for(int i=0;i<scene.nZones;++i)if(scene.zones[i].kind==Shrine&&scene.zones[i].time>0)return true;
-        return false;
+    if(!h.act.active||id>=NPerks)return CardGate::Open;
+    if(wideFen(h.act)){
+        const auto gate=travellerGate(h,id,own);
+        if(gate!=CardGate::Open)return gate;
     }
-    // The innate Chill of a trained trident already exceeds rank I.
-    if(id==6&&h.pilot==6&&h.talent(0)&&!h.perks[6])return false;
+    if(!hasCardSource(h,id,own,allies))return CardGate::MissingEffect;
+    if(h.pending==9&&(id==22||id==32||id==50))return CardGate::Closed;
+    if(id==50&&(scene.act.done&14)==14)return CardGate::Closed;
+    if((id==48||id==49)&&(scene.act.started&142)==142){
+        for(int i=0;i<scene.nZones;++i)if(scene.zones[i].kind==Shrine&&scene.zones[i].time>0)return CardGate::Open;
+        return CardGate::Closed;
+    }
+    // Do not sell a shorter Chill or a duplicate interval.
+    if(id==6&&h.pilot==6&&rankValue(6,h.stack(6)+1)*.1f<=tridentChill(h))return CardGate::ShortChill;
     // Offer recovery to wounded adventurers or to builds which deliberately
     // exploit overhealing. These cards grant healing rather than require it.
-    if((id==26||id==44||id==46||id==54)&&h.hp>=h.maxHp&&!(h.pilot==4&&h.art(0)))return false;
-    return true;
+    if((id==26||id==44||id==46||id==54)&&h.hp>=h.maxHp&&!(h.pilot==4&&h.art(0)))return CardGate::FullHealth;
+    return CardGate::Open;
+}
+static bool readyForHand(const Run& h,const Run& scene,int id,int own,int allies){
+    return handGate(h,scene,id,own,allies)==CardGate::Open;
 }
 // Keep one of the three offers, replace the other two once per expedition.
 // Redraws use the regular source checks, never grant an extra rank, and
@@ -2301,6 +2225,12 @@ ArrowPath arrowPath(const Act& a,const Enemy& e,int ray){
 
 #include "Catacombs.inl"
 #include "Expedition.inl"
+// The Chronicles present the current starting kit in isolation, not a
+// promise about the next roll or a recommendation to build a combination.
+CardGate startingGate(const Run& hero,int id){
+    if(id<0||id>=NPerks)return CardGate::Closed;
+    return handGate(hero,hero,id,elements(hero),0);
+}
 bool canRedraw(const Run& r,int allies,const Run* scene){
     return alternatives(r,allies,scene,nullptr)>=2;
 }
@@ -2339,6 +2269,9 @@ bool redraw(Run& r,int keep,int allies,const Run* scene){
     r.act.beat[0]|=Redrawn;
     return true;
 }
+// The final rank of an Oath must read the live map even when the
+// offer is stored on a hero whose own Act only tracks personal choices.
+static void chooseIn(Run& r,int slot,const Run& scene);
 #include "Team.inl"
 
 int waveSize(const Run& r){
@@ -2369,7 +2302,7 @@ V powerTarget(const Run& r,V cursor){
     V d=cursor-r.p;
     if(r.pilot==1)return r.p+normal(d,r.dir)*14.55f;
     if(r.pilot==2||r.pilot==6||r.pilot==7)return constrainRoom(r,cursor,.3f);
-    if(r.pilot==3)return walkRoom(r,r.p,r.p+clip(d,r.talent(5)?15.f:11.f),.4f);
+    if(r.pilot==3)return walkRoom(r,r.p,r.p+clip(d,blinkRange(r)),.4f);
     return r.p;
 }
 
@@ -2388,22 +2321,63 @@ void start(Run& r,const Profile& profile,uint32_t seed,int pilotIndex){
 }
 // The dummy receives actual attacks. No wave, loot, kills or profile events.
 void spar(Run& r,V origin,V dummy,Input input){
+    // The camp and the talent book give a relative target. Keep the
+    // stationary fighter in the open starting circle of the reference
+    // act. Absolute camp coordinates can be underwater on that map.
+    if(r.act.active){dummy=r.p+(dummy-origin);origin=r.p;}
     r.nFx=0;r.nEnemies=1;r.p=origin;r.attune=60;r.invuln=60;
     if(++r.tick==60){r.tick=0;count(r.seconds);}
     auto& e=r.enemies[0];
     e.uid=1;e.p=dummy;e.vel={};e.hp=e.maxHp=100000;e.r=.7f;
-    if(e.reactionTime)--e.reactionTime;
-    decay(e.flash);decay(e.mark);decay(e.chill);
-    if(e.burn>0){hit(r,e,Dt*burnRate(r,e.mark>0),false,false,false,FlameHit);decay(e.burn);}
     input.hasTarget=true;input.target=dummy;
     pilot(r,input);
+    decay(e.flash);tickAilments(r,e,0);
     projectiles(r,Dt);areas(r,Dt);
     r.p=origin;
 }
+// The ordinary training dummy neither dies nor strikes back. For Dawn and
+// Dusk, replay one catalyst on a disposable field instead. Apply the actual
+// three nodes in order, with no event damage, equipment or campaign rewards.
+SchoolSample sampleSchool(Run& r,int hero,int last,int book){
+    if(group||hero<0||hero>=NPilots||!finalTrait(last)||last>=TraitCount||book<1||book>2)return {};
+    const int lane=last%3,event=catalyst(lane,book);
+    const int tree=schoolBits(lane,book)|(1<<lane)|(1<<prerequisite(last))|(1<<last);
+    startTrained(r,{0,uint32_t(tree),4},301,hero);
+    beginAct(r);
+    r.hp=r.maxHp*.4f;r.shield=4;
+    r.power.cooldown=r.skill.cooldown=6;r.dashCD=2;
+    r.nEnemies=0;
+    // Keep all hops in the open starting circle. The more distant target
+    // was behind a wall when the test translated the entire formation.
+    const V at=r.p;
+    if(event<2)r.p.x-=2;
+    for(float range:{.75f,2.5f,4.5f}){
+        auto& e=r.enemies[r.nEnemies++];
+        e={};e.uid=++r.serial;e.age=10;e.hp=e.maxHp=10000;
+        e.p=at+V{range,0};e.r=.38f;
+    }
+    if(hero==2||hero==7)r.enemies[0].mark=1;
+    if(hero==4)r.enemies[0].burn=1;
+    applySchool(r,event,at);
+    SchoolSample s{};
+    auto timeSaved=[](float seconds){return int(seconds*100+.5f);};
+    s.damage=int(r.dealt+.5f);s.heal=int(r.healing+.5f);s.shield=int(r.shield-4+.5f);
+    s.power=timeSaved(6-r.power.cooldown);s.skill=timeSaved(6-r.skill.cooldown);
+    s.dodge=timeSaved(2-r.dashCD);s.haste=timeSaved(r.frenzy);
+    for(int i=0;i<r.nEnemies;++i){
+        const auto& e=r.enemies[i];
+        s.marked+=e.mark>1;s.chilled+=e.chill>0;s.burning+=e.burn>1;
+        s.pulled+=e.vel.x<0;s.pushed+=e.vel.x>0;
+    }
+    for(const auto& pet:r.skill.minions)s.raised+=pet.life>0;
+    return s;
+}
+
 Practice study(Run& r,int hero,int last,int book){
     if(hero<0||hero>=NPilots||!finalTrait(last)||last>=TraitCount||group)return {};
     const int root=last%3,tree=schoolBits(root,book)|(1<<root)|(1<<prerequisite(last))|(1<<last);
     startTrained(r,{0,uint32_t(tree),4},301,hero);
+    beginAct(r);
     r.hp=r.maxHp*.4f;
     Practice result{};
     for(int frame=0;frame<360;++frame){
@@ -2434,7 +2408,8 @@ void step(Run& r,Input input){
     gatherShards(r);
     draft(r);
 }
-void choose(Run& r,int slot){
+void choose(Run& r,int slot){chooseIn(r,slot,r);}
+static void chooseIn(Run& r,int slot,const Run& scene){
     if(!r.reward||slot<0||slot>=3||r.dead)return;
     if(r.gift!=Normal){
         const int id=r.choice[slot];
@@ -2446,7 +2421,7 @@ void choose(Run& r,int slot){
             if(slot==2)heal(r,28);
             else if(vouchers(r.route)>0)r.route.sigils|=uint8_t(1<<((r.wave/3-1)*2+slot));
             else if(slot==0)protect(r,35);
-            else {r.power.cooldown=0;r.skill.cooldown=0;r.frenzy=8;}
+            else {r.power.cooldown=0;r.skill.cooldown=0;r.frenzy=higher(r.frenzy,8.f);}
         }else if(r.gift==Calling){
             if(r.spec||id<0||id>(wideFen(r.act)?3:1)||(!wideFen(r.act)&&slot==2))return;
             r.spec=id+1;
@@ -2458,25 +2433,24 @@ void choose(Run& r,int slot){
         return;
     }
     auto grant=[&](int power){
-        if(r.stack(power)>=cardCap(power))return;
-        if(power>=ArtEnd){
-            r.rules.reserved[1]|=uint8_t(1u<<(power-ArtEnd));
-            if(power==DeepReserve)protect(r,10);
-            return;
-        }
-        if(power>=NPerks){++r.artRank(power-NPerks);return;}
-        ++r.perks[power];
-        if(power==47){r.maxHp+=r.rankValue(47)-rankValue(47,r.perks[47]-1);heal(r,r.maxHp);}
+        const auto gain=advanceCard(r,power);
+        if(gain.shield>0)protect(r,gain.shield);
+        if(gain.hp>0)heal(r,gain.hp);
     };
     if(overdrive(r)){
         r.pending=r.choice[slot]+1;
         r.heat=0;
         if(r.pending==9)r.shield=0;
         if(r.premium){heal(r,18);earn(r,10);}
-        int remaining=0;
-        for(int i=0;i<ArtEnd;++i)remaining+=r.stack(i)<MaxRank&&!(r.pilot==8&&i==29);
-        // The last two unowned abilities arrive as gifts alongside subsequent wind changes.
-        if(remaining<=2)for(int i=0;i<ArtEnd;++i)if(r.stack(i)<MaxRank&&!(r.pilot==8&&i==29)){grant(i);break;}
+        // Only the cards of this ruleset count. Legacy runs have four
+        // class arts, so unreachable slots must not block the final gifts.
+        const int own=elements(r);
+        int remaining=0,first=-1;
+        for(int i=0;i<ArtEnd;++i)if(readyForHand(r,scene,i,own,0)){
+            if(first<0)first=i;
+            if(++remaining>2)break;
+        }
+        if(first>=0&&remaining<=2)grant(first);
     }else{
         const int id=r.choice[slot];
         if(id<0||id>=CardCount||r.stack(id)>=cardCap(id))return;
@@ -2493,6 +2467,21 @@ void choose(Run& r,int slot){
     if(r.act.active)r.act.beat[0]&=~(3<<20);
     r.reward=false;r.premium=false;
     r.invuln=higher(r.invuln,.52f);
+}
+// Resolve the same choice on private scratch storage. The caller cannot
+// roll a new hand, send inputs, emit to another seat or mutate the run.
+OathReceipt previewOath(const Run& hero,int slot,Run& scratch){
+    if(group||&hero==&scratch||slot<0||slot>=3||!hero.reward||hero.gift!=Normal||
+       hero.dead||!overdrive(hero))return {};
+    scratch=hero;
+    choose(scratch,slot);
+    OathReceipt result;
+    for(int i=0;i<ArtEnd;++i)if(scratch.stack(i)!=hero.stack(i)){
+        result.card=i;result.rank=scratch.stack(i);break;
+    }
+    result.coins=scratch.coins-hero.coins;
+    result.hp=scratch.hp-hero.hp;result.shield=scratch.shield-hero.shield;
+    return result;
 }
 bool overdrive(const Run& r){
     return r.heat>0;
@@ -2625,7 +2614,8 @@ bool valid(const Run& r){
         if(e.type<0||e.type>=NTypes||e.breed>10||e.ward>240||((e.breed||e.ward)&&!wideFen(r.act))||e.elite< -1||e.elite>=8||!finite(e.p)||!finite(e.dir)||!finite(e.vel)||
            (e.breed>8&&(e.type<16||e.type>18))||(e.breed&&e.breed<=8&&(e.type>=5||e.type==3||e.elite>=0))||
            !(e.maxHp>0&&e.maxHp<1.e6f&&e.hp<=e.maxHp&&e.hp>=-1.e6f&&e.r>0&&e.r<5&&e.age>=0&&e.age<7201)
-           ||e.spare||e.phase<0||e.phase>1||e.powerHit>1||e.reactionTime>48||e.reactionType>3||(e.reactionTime&&!e.reactionType)||e.action<0||e.action>MaxCounter)return false;
+           ||e.spare||e.phase<0||e.phase>1||e.powerHit>1||e.reactionTime>48||e.nextReaction>48||e.lastReaction>48||e.reactionType>3||
+           ((e.reactionTime||e.nextReaction||e.lastReaction)&&!e.reactionType)||e.action<0||e.action>MaxCounter)return false;
         for(float f:{e.flash,e.chill,e.burn,e.warn,e.clock,e.rush,e.mark})if(!(f>=0&&f<1000))return false;
     }
     for(int i=0;i<r.nShots;++i){
@@ -2716,3 +2706,6 @@ Input autopilot(const Run& r,int seat){
 }
 } // namespace flight
 
+#if defined(_MSC_VER)
+#pragma float_control(pop)
+#endif

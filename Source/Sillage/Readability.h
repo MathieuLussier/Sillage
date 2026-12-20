@@ -46,14 +46,28 @@ struct Readability {
     // The point is the horizontal offset of a minion from the local hero.
     // Project the view ray through the hero's feet up to skull height. A
     // larger exit threshold prevents a rapidly toggling silhouette.
-    static bool coversPlayer(float dx,float dy,float eyeX,float eyeY,float eyeZ,bool cut){
-        if(eyeZ<=2.f||dx*dx+dy*dy>16.f)return false;
+    static float sightDistance2(float dx,float dy,float eyeX,float eyeY,float eyeZ){
+        if(eyeZ<=2.f||dx*dx+dy*dy>16.f)return 16.f;
         const float len2=eyeX*eyeX+eyeY*eyeY;
         const float projection=len2>.0001f?(dx*eyeX+dy*eyeY)/len2:0.f;
         const float max=2.f/eyeZ;
         const float t=projection<0?0:projection>max?max:projection;
         dx-=t*eyeX;dy-=t*eyeY;
-        return dx*dx+dy*dy<(cut?.85f*.85f:.59f*.59f);
+        return dx*dx+dy*dy;
+    }
+    static bool coversPlayer(float dx,float dy,float eyeX,float eyeY,float eyeZ,bool cut){
+        return sightDistance2(dx,dy,eyeX,eyeY,eyeZ)<(cut?.85f*.85f:.59f*.59f);
+    }
+    // Only the flying rocks of the Ironbreaker. Keep a small chip on
+    // the floor in front of the player, then ease to full height away
+    // from the hands. The ground fracture still spans the damage disc.
+    static float rubbleScale(float dx,float dy,float eyeX,float eyeY,float eyeZ){
+        const float distance=sightDistance2(dx,dy,eyeX,eyeY,eyeZ);
+        constexpr float inner=.63f*.63f,outer=1.35f*1.35f;
+        if(distance<=inner)return .14f;
+        if(distance>=outer)return 1.f;
+        const float t=(distance-inner)/(outer-inner);
+        return .14f+.86f*t*t*(3-2*t);
     }
     float allyGain()const{return allyFX==0?.08f:allyFX==1?.38f:allyFX==2?.68f:1.f;}
     float decorGain()const{return scenery==0?.2f:scenery==1?.7f:1.f;}

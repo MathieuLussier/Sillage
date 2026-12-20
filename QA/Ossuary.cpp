@@ -68,12 +68,11 @@ int main(){
         start(r,profile,77,k);
         assert(conductor(r)==(k==3));
         r.perks[30]=1;assert(conductor(r));r.perks[38]=1;
-        assert((elements(r)&5)==5);
+        assert((elements(r)&GivesBurn)&&bool(elements(r)&GivesMark)==(k==2||k==7));
         targets(r,4);
         for(int j=0;j<4;++j)r.enemies[j].p={float(j*3+2),0};
-        // Exercise an isolated Chain during fusion recovery. With no
-        // lock this test also hits two enemies with a SoulFire pulse.
-        r.resonance.fusion=3;r.resonance.lock=1;
+        // Conduction supplies Burn only. Even the Ranger and Veil
+        // Reaper must apply Mark separately to trigger a Fusion.
         lightning(r,{0,0},3,42);
         int hop=0;
         for(int j=0;j<r.nFx;++j)if(r.fx[j].kind==Chain){
@@ -83,7 +82,7 @@ int main(){
         }
         for(int j=0;j<4;++j){
             auto& e=r.enemies[j];assert(e.hp==(j<3?4958:5000));
-            assert(e.burn==(j<3?3:0)&&e.mark==(j<3?4:0));
+            assert(e.burn==(j<3?4:0)&&!e.mark&&!e.chill);
         }
         assert(hop==3);
         start(r,profile,77,k);
@@ -116,7 +115,7 @@ int main(){
     start(r,profile,11,8);prepare(r,1,0);targets(r,1);
     r.perks[26]=r.perks[31]=1;r.skill.minions[0].wait=0;
     technique(r,{});
-    assert(r.hp==r.maxHp-48&&events(PetStrike)==1&&r.enemies[0].chill==3&&r.enemies[0].mark==4);
+    assert(r.hp==r.maxHp-48&&events(PetStrike)==1&&r.enemies[0].chill==4&&!r.enemies[0].mark&&!r.enemies[0].burn);
     for(int i=1;i<45;++i)technique(r,{});
     assert(events(PetStrike)==1);
     technique(r,{});

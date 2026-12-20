@@ -6,7 +6,7 @@ void mark(int seat,flight::V p,double now){
     state.marker=p;state.pingOwner=seat;state.pingTime=3.5f;
 }
 void command(const Endpoint& source,const Header& h,Command c,double now){
-    if(c.charm<0||c.charm>flight::TrophyCount||!c.id.IsValid()||!validName(c.name)||c.pilot<0||c.pilot>=flight::NPilots||!flight::valid(c.gear)||!c.imprint.sound(c.gear)||!flight::validTraining(c.kit)||!point(c.marker)||c.latency<0||c.latency>10000||!point(c.move)||!point(c.target))return;
+    if(!c.practice.valid()||c.charm<0||c.charm>flight::TrophyCount||!c.id.IsValid()||!validName(c.name)||c.pilot<0||c.pilot>=flight::NPilots||!flight::valid(c.gear)||!c.imprint.sound(c.gear)||!flight::validTraining(c.kit)||!point(c.marker)||c.latency<0||c.latency>10000||!point(c.move)||!point(c.target))return;
     const int64 utc=FDateTime::UtcNow().ToUnixTimestamp();
     if(c.utc<utc-120||c.utc>utc+120){send(source,Clock);return;}
     int freeSeat=-1,seat=-1;
@@ -175,7 +175,16 @@ void populate(){
         FMemory::Memcpy(h.name,c.name,sizeof(c.name));h.pilot=c.pilot;h.ready=c.flags&1;
         if(!playing){
             const auto& v=peers[i].visitor;
-            h.pose.p=v.p;h.pose.dir=v.dir;h.pose.velocity=v.v;h.pose.gear=c.gear;h.pose.pilot=c.pilot;h.pose.shots=v.swings;
+            const auto& practice=c.practice;
+            h.pose={};
+            h.pose.p=v.p;h.pose.dir=v.dir;h.pose.velocity=v.v;h.pose.gear=c.gear;h.pose.pilot=c.pilot;
+            h.pose.shots=practice.swings;h.pose.casts=practice.casts;h.pose.skill.uses=practice.techniques;
+            h.pose.ticks=FMath::Min(int(practice.ticks),flight::Powers[c.pilot].ticks);
+            h.pose.reload=practice.reload;h.pose.nextBeat=practice.nextBeat;h.pose.feast=practice.feast;
+            if(practice.swings||practice.casts||practice.techniques){
+                h.pose.focus=haven::sites[haven::Dummy];h.pose.radius=flight::Powers[c.pilot].radius;
+                h.pose.dir={h.pose.focus.x-v.p.x,h.pose.focus.y-v.p.y};
+            }
         }
         if(restore){
             const auto& saved=restore->team.heroes[i];
@@ -210,11 +219,16 @@ void publish(){
                 FMemory::Memzero(static_cast<void*>(items+count),sizeof(items)-sizeof(items[0])*count);
             };
             wipe(r.enemies,r.nEnemies);wipe(r.shots,r.nShots);wipe(r.zones,r.nZones);wipe(r.fx,r.nFx);
+        }else if(restore){
+            // This field is otherwise unused in a waiting room. Only the
+            // returning owner receives their saved inscription rolls.
+            state.run.imprint=restore->team.heroes[i].imprint;
         }
         int32 length=MaxBytes;
         if(FCompression::CompressMemory(NAME_Zlib,packed,length,&state,sizeof(state),COMPRESS_BiasSpeed))
             send(peers[i].endpoint,Frame,packed,length);
     }
+    if(restore)state.run.imprint=restore->team.heroes[0].imprint;
     previousFx=queued;
     FMemory::Memcpy(recent,effects,queued*sizeof(effects[0]));
     queued=0;
@@ -233,7 +247,6 @@ void simulate(double now,float dt,flight::Input input){
         for(int i=0;i<4;++i)if(mask&(1<<i)){
             auto& peer=peers[i];
             peer.visitor.move(i,i&&now-peer.last>.25?flight::V{}:peer.cmd.move,dt);
-            peer.visitor.swings=peer.cmd.skill;
         }
         return;
     }

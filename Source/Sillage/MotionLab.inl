@@ -167,6 +167,11 @@ void FinishMotionStudy(){
     const FString file=motionBatch?FString::Printf(TEXT("motionBatch%02d.csv"),motionCase):FString(TEXT("motion.csv"));
     Check(FFileHelper::SaveStringToFile(events,*(Book.Folder/file),
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM),TEXT("Motion chronology"));
+    if(study.skinHero>=0){
+        const auto captured=FString::Printf(TEXT("motionBatch%02d.skin"),motionCase);
+        Check(study.skin.Num()>0&&FFileHelper::SaveArrayToFile(study.skin,*(Book.Folder/captured)),
+              TEXT("Motion skin rows"));
+    }
     Log(FString::Printf(TEXT("MOTION trace=%d overflow=%d invalid=%d fires=%d hits=%d kills=%d voices=%d"),
         study.events.Num(),study.overflow,study.invalid,motionFires,motionHits,motionKills,motionCues));
     if(motionStudy){
@@ -204,6 +209,9 @@ void MotionCamera(FMinimalViewInfo& v)const{
     const bool opposite=motionCase==motion::Legion||motionCase==motion::Echo;
     v.Location=FVector(point.x+(opposite?4.5:large?-7.5:-4.5),point.y,large?3.65:1.55)*100;
     v.Rotation=FRotator(-6,opposite?180:0,0);v.FOV=large?86.f:77.f;
+    // Exclude nearby mushrooms from the diagnostic side view. The player
+    // camera and the combat at this same site retain all foreground props.
+    if(motionProbe.combatProfile)v.PerspectiveNearClipPlane=145.f;
 }
 void MotionCompany(int k){
     auto& c=ui.lobby;c.playing=true;c.mask=15;c.seat=0;
@@ -232,6 +240,8 @@ void MotionBoundary(){
     Music.Voices.Reset();Music.Clatter=Music.Alert=0;
     for(auto& t:Music.Cool)t=0;
     motionProbe={};motionActions.Reset();
+    if(motionHeroes&&FParse::Param(FCommandLine::Get(),TEXT("MotionSkinTrace"))&&
+       !FParse::Param(FCommandLine::Get(),TEXT("LegacyMotion")))motionProbe.skinHero=motionCase;
     motionFires=motionHits=motionKills=motionCues=0;
     Log(FString::Printf(TEXT("MOTION case=%d seed=603711 quality=%d crowd=0 legacy=%d profile=mixed combat=%d capture=12"),
         motionCase,motionQuality,int(FParse::Param(FCommandLine::Get(),TEXT("LegacyMotion"))),
@@ -392,6 +402,8 @@ void MotionFrame(){
     if(k==0){
         const bool combat=!motionPerf&&motionCase<9&&FParse::Param(FCommandLine::Get(),TEXT("MotionCombat"));
         motionScene.Begin(r,motionCase,combat,motionCrowd);
+        motionProbe.combatProfile=combat&&motionProfile;
+        if(combat&&r.pilot==5&&FParse::Param(FCommandLine::Get(),TEXT("MotionCarnage")))r.path=1;
         motionStackedHits=motionContacts=motionWrongHits=0;
         motionMuted.Reset();
         if(motionCase==m::Lamp){
@@ -445,6 +457,20 @@ void MotionFrame(){
     }
     if(motionTrace)BeginMotionTrace(flight::Dt);
     motionProbe.section=motionScene.Tick(r,k);
+    if(motionCase<9&&!motionScene.combat&&!motionPerf&&FParse::Param(FCommandLine::Get(),TEXT("MotionActions"))){
+        // Separate posed fixture for the authored fall, rise and guard.
+        // No damage or cast claim. The Combat fixture uses actual step().
+        if(k>=129&&k<138)r.flash=(138-k)*flight::Dt;
+        if(k==143)r.hp=0;
+        if(k==176)r.hp=r.maxHp;
+        if(k==181){r.nFx=0;--r.casts;}
+        if(k==200){++r.casts;r.fx[r.nFx++]={flight::PowerCast,r.p,{}, {float(r.pilot+1),0},2};}
+        if(r.pilot==5){
+            r.power.ticks=k>=200&&k<320?uint16(319-k):0;
+        }
+        // Ramp the same layer used for a shield raised in combat.
+        Stage.solo.balance.studyGuard=k<23?FMath::Max(0.f,1-FMath::Abs(k-12)/11.f):0.f;
+    }
     if(motionContactTrial)ContactTrialInput(k);
     // Put one ambient actor on clear ground in this isolated scene. The
     // production living-bank code still drives its jump, flight and fade.
@@ -523,6 +549,12 @@ void MotionFrame(){
         }
     }
     if(motionPerf&&k>=60)SampleMotionStats(begin);
-    for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan,cue.personal);
+    for(const auto& cue:Stage.sounds){
+        // Observe an enemy warning even if the mixer has no spare voice.
+        // The trace stores the request, concurrent voices and cooldown.
+        if(motionScene.combat&&cue.id>=FOrchestre::FoeWarn&&cue.id<FOrchestre::FoeFall)
+            sillage::probe::Event(TEXT("warningRequest"),Music.Voices.Num(),cue.id,Music.Cool[118]);
+        Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan,cue.personal);
+    }
     Music.Step(r,d.Options,InFlight,false,flight::Dt,false);
 }

@@ -24,16 +24,16 @@ static void compare(int k,int a,int rank){
     switch(4*k+a){
     case 0:riposte(r);riposte(r);assert(r.dealt==2*n);break;
     case 1:case 17:case 27:r.dashDir={1,0};dashArts(r);assert(traces()==3);advance(38);assert(!traces()&&r.dealt>=n);break;
-    case 2:beginPower(r,in);assert(e.mark>0&&r.shield==n*2);break;
+    case 2:beginPower(r,in);assert(!e.mark&&r.shield==n*2);break;
     case 3:case 12:case 14:
         if(k==0){
             shiftArts(r,in);assert(!r.dealt&&!r.line.ember);
-            parryArts(r);swing(r,{1,0},{2,1},false);assert(!r.line.ember&&e.mark>0);
+            parryArts(r);swing(r,{1,0},{2,1},false);assert(!r.line.ember&&!e.mark);
         }else if(a==0)beginPower(r,in);else dashArts(r);
         assert(r.dealt>0);break;
     case 4:swing(r,{1,0},{2,1},false);assert(r.line.guard>0&&r.enemies[1].hp<10000);break;
     case 5:r.shield=17;beginPower(r,in);assert(r.shield==5&&r.line.ember==12);break;
-    case 6:dashArts(r);assert(e.mark>0&&e.vel.x<0);break;
+    case 6:dashArts(r);assert(!e.mark&&e.vel.x<0);break;
     case 7:shiftArts(r,in);advance(50);assert(r.dealt==2*n);break;
     case 8:{
         e.p={8,0};shoot(r,e.p,{0,0},100,2);
@@ -41,12 +41,12 @@ static void compare(int k,int a,int rank){
         assert(std::abs(r.dealt-(100+n))<.01f);break;
     }
     case 9:beginPower(r,in);assert(r.enemies[1].vel.x<0);break;
-    case 10:dashArts(r);advance(38);assert(e.chill>0&&r.dealt>=n);break;
+    case 10:dashArts(r);advance(38);assert(!e.chill&&e.vel.x<0&&r.dealt>=n);break;
     case 11:e.mark=2;e.hp=0;defeat(r);assert(r.nShots==int(n));break;
     case 13:beginPower(r,in);assert(traces()==1);advance(50);assert(r.dealt==n*2);break;
-    case 15:lightning(r,r.p,1,1);assert(e.chill>=n&&e.mark>0&&r.resonance.fusion==2);break;
+    case 15:lightning(r,r.p,1,1);assert(!e.chill&&!e.mark&&!r.resonance.fusion&&r.dealt==1+2*n);break;
     case 16:heal(r,10);assert(std::abs(r.shield-.1f*n)<.01f);break;
-    case 18:shiftArts(r,in);assert(e.mark==4&&e.burn==4);break;
+    case 18:shiftArts(r,in);assert(!e.mark&&e.burn==4);break;
     case 19:beginPower(r,in);r.p={12,0};e.p=r.p;advancePower(r);assert(r.dealt>=n);break;
     case 20:r.hp=12;swing(r,{1,0},{2,1},false);assert(r.shield==n);break;
     case 21:for(int j=0;j<5;++j)swing(r,{1,0},{2,1},false);assert(r.line.streak==3);advance(122);assert(r.line.streak==0);break;
@@ -54,14 +54,14 @@ static void compare(int k,int a,int rank){
     case 23:r.hp=5;dashArts(r);assert(r.dealt==4*n);break;
     case 24:beginPower(r,in);advance(62);assert(r.dealt>=n&&e.chill);break;
     case 25:shiftArts(r,in);assert(r.dealt==2*n&&e.chill);break;
-    case 26:e.chill=1;shiftArts(r,in);assert(r.shield==n);break;
+    case 26:e.chill=1;technique(r,in);assert(r.shield==n+techniqueStats(r).shield);break;
     case 28:swing(r,{1,0},{2,1},false);assert(r.enemies[1].hp==10000-n);break;
     case 29:e.hp=0;defeat(r);assert(r.nEnemies==1&&r.enemies[0].mark==n);break;
     case 30:r.hp=10;e.mark=2;shiftArts(r,in);assert(r.hp==10+n);break;
     case 31:dashArts(r);advance(38);assert(e.mark&&r.dealt>=n);break;
     case 32:traceAt(r,origin,8);advance(1);assert(r.shield==n&&!traces());break;
     case 33:traceAt(r,origin,8);shiftArts(r,in);assert(!traces()&&r.dealt==2*n);break;
-    case 34:beginPower(r,in);assert(r.shield==n*3&&e.mark);break;
+    case 34:beginPower(r,in);assert(r.shield==n*3&&!e.mark);break;
     case 35:shiftArts(r,in);assert(r.nShots==int(n));break;
     default:assert(false);
     }
@@ -78,10 +78,9 @@ int main(){
     std::cout<<"PASS 36 class cards at 3 ranks, triggers, retirement from both pools\n";
     setup(6,0);r.line.ranks[3]=1;traceAt(r,{0,0},1);traceAt(r,{0,0},.6f,true);
     advance(38);
-    // Hail marks its one chilled victim. Star Prison deals 26 to both,
-    // with a 50% bonus on the marked one. The prism follows during lockout.
-    assert(r.resonance.fusion==2&&r.dealt==34+39+26);
-    advance(24);assert(r.dealt==34+39+26+57);
+    // Both crystal types Chill. Neither creates a second element.
+    assert(!r.resonance.fusion&&r.dealt==34&&r.enemies[0].chill>0);
+    advance(24);assert(r.dealt==34+38);
     setup(8,0);r.line.ranks[1]=1;
     traceAt(r,{2,0},8);traceAt(r,r.p,8);advance(2);
     assert(traces()==1&&r.shield==4);shiftArts(r,{});assert(!traces()&&r.dealt==136);

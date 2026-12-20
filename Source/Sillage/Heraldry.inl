@@ -149,22 +149,25 @@ void FWindStage::Mantle(const sail::Avatar& hero,Motion& pose,float dt,float eff
         }
         if(id==3&&detail)Show(Arc,pos+up*1.32,.94,ink(0xd6adff,.91f*gain),black,FRotator(29,125*now,6));
     }
-    if(id==4){
-        const auto halo=local(-.21,0,2.26+rise+.15*cast);
-        Show(Edge,halo,.47+.19*cast,gold*gain,black,FRotator(29,pose.yaw,0));
-        if(detail)Show(Glimmer,halo,1.76,gold*.28f*effects);
+    if(id==4&&detail&&cast>.04f){
+        // The nine rays and their ring are part of body4, rigidly weighted to head.
+        FVector3f centre(-.161f,0,1.954f);
+        if(castRig.IsValid()&&castRig->pose.model==&castRig->models[4])
+            centre=castRig->pose.joint(TEXT("head")).TransformPosition(centre);
+        Show(Glimmer,local(centre.X,centre.Y,centre.Z),1.65,gold*(.32f*cast*effects));
     }
     if(id==8){
-        // A will-o'-the-wisp with a skull inhabits the free shoulder.
-        const auto ghost=local(-.23,-.69-.17*cast,1.53+rise+.25*cast);
-        if(!castRig.IsValid()||!castRig->Draw(FMovingCast::Wisp,0xa00000000ull+actingSeat,ghost,178+19*FMath::Sin(now*2),.66f,ink(0xbfffd2,gain),ink(0x42ffad,.23f),{}))
-            Show(WardenMask,ghost,.66,ink(0xbfffd2,gain),ink(0x42ffad,.23f),spin(178+19*FMath::Sin(now*2)));
-        if(detail)Show(Glimmer,ghost,1.73,ink(0x77ffe1,.47f*effects));
-        Show(SoulRibbon,ghost,FVector(.82,.68,.42),ink(0x85ffec),ink(0x5dffba,.15f),FRotator(74+rise*90,pose.yaw,0));
+        // Leave daylight between the follower and the skull held in the left palm.
+        const auto ghost=local(-.54,-1.02-.17*cast,1.68+rise+.19*cast);
+        const float glance=178+19*FMath::Sin(now*2);
+        if(!castRig.IsValid()||!castRig->Draw(FMovingCast::Wisp,0xa00000000ull+actingSeat,ghost,glance,.52f,ink(0xbfffd2,gain),ink(0x42ffad,.23f),{}))
+            Show(WardenMask,ghost,.52,ink(0xbfffd2,gain),ink(0x42ffad,.23f),spin(glance));
+        if(detail)Show(Glimmer,ghost,1.18,ink(0x77ffe1,.35f*effects));
+        Show(SoulRibbon,ghost,FVector(.65,.54,.33),ink(0x85ffec),ink(0x5dffba,.15f),FRotator(74+rise*90,pose.yaw,0));
     }
     if(id==0||id==1||id==5){
         if(weight>.016f&&id!=1){
-            const int side=id==5&&pose.shots%2?-1:1;
+            const int side=id==5&&!flight::returningBeat(trail.weaponMotion.beat)?-1:1;
             auto tone=id==0?ink(0x81eaff,1.6f):ink(0xffaf52,1.6f);
             Show(Arc,pos+up*(.78+.28*weight),1.37+.33*weight,tone*gain*weight,black,
                 FRotator(-9,pose.yaw+side*(79-136*weight),side*22));

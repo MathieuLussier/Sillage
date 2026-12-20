@@ -757,7 +757,10 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             if(!awake||finished){
                 Show(Ring,center+up*.045,1.34,hue*.75f);
                 Show(Arc,center+up*.055,1.59,hue*.82f,black,spin(22*time));
-                Show(Gem,center+up*(1.11+.12*FMath::Sin(phase)),FVector(3.2,3.2,5.74),hue,black,spin(24*time));
+                // MotionScene starts on this completed site. Its floating
+                // marker hides the wrists in the side study at eye level.
+                if(!(i==1&&finished&&sillage::probe::active&&sillage::probe::active->combatProfile))
+                    Show(Gem,center+up*(1.11+.12*FMath::Sin(phase)),FVector(3.2,3.2,5.74),hue,black,spin(24*time));
                 if(opened&&!finished)for(int side:{-1,1})
                     Show(Slash,center+up*.64,1.05,hue,black,FRotator(90,0,time*27+side*90));
             }

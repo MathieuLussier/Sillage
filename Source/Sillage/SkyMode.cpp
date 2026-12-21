@@ -147,7 +147,10 @@ struct FSky
         PendingSave=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPendingSave"));
         Marathon=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyMarathon"));
         proof.active=QA&&FParse::Param(FCommandLine::Get(),TEXT("InputProof"));
-        bool ok=Book.Open(QA);
+        ui.lobby.study=QA?0:1;
+        if(QA&&FParse::Value(FCommandLine::Get(),TEXT("Crossing="),ui.lobby.study))
+            ui.lobby.study=FMath::Clamp(ui.lobby.study,0,3);
+        bool ok=Book.Open(QA,true);
         ui.builds=Book.Builds;
         FString preset;
         if(FFileHelper::LoadFileToString(preset,*(Book.Folder/TEXT("Graphics.txt")))&&
@@ -376,7 +379,7 @@ struct FSky
                 r.rules.challenge=ui.challenge;
                 d.soloGranted=0;ui.lobby.newItem=-1;
                 r.gear=d.collection.rack.kit(d.Pilot);r.imprint=d.collection.rack.imprint(d.Pilot);r.charm=d.charm;
-                if(!QA||ui.campaign)flight::beginAct(r);
+                if(!QA||ui.campaign)flight::beginAct(r,0,ui.lobby.study);
                 d.Active=1;
                 Save();
             }
@@ -550,8 +553,10 @@ struct FSky
             if(actReel){
                 const int step=frame-25;
                 in={};
-                if(Stage.closeup){StudyFeet(step);acc=0;return;}
-                if(views){
+                if(FParse::Param(FCommandLine::Get(),TEXT("CrossingTour"))){
+                    if(step%180<110)in.move={1,0};
+                }else if(Stage.closeup){StudyFeet(step);acc=0;return;}
+                else if(views){
                     if(step<85)in.move={0,.62f};
                     else if(step>=120&&step<188)in.move={0,1};
                     else if(step>=240&&step<327)in.move={.6f,0};

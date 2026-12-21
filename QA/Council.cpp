@@ -69,8 +69,10 @@ static void deadline(int n){
     auto& w=t.world;auto point=w.p+V{9,0};t.heroes[n-1].p=point;
     w.act.started=w.act.done=w.act.loot=128;w.act.cache[7]=point;w.act.progress[7]=1;
     group=&t;collectMarch(w);group=nullptr;
-    t.dealPersonal(n-1);assert(t.heroes[n-1].reward&&!clock.hold(t,mask,8));
-    assert(t.pick(n-1,2,0,true));
+    t.dealPersonal(n-1);assert(t.heroes[n-1].reward&&clock.hold(t,mask,8));
+    assert(waitingSeats(t,mask)==(1<<(n-1))&&clock.end==53);
+    assert(clock.submit(t,n-1,2,0,true,8.5)&&t.heroes[n-1].reward);
+    assert(clock.hold(t,mask,9)&&!t.heroes[n-1].reward&&!clock.end);
     w.level=2;for(int i=0;i<n;++i)t.dealPersonal(i);
     assert(clock.hold(t,mask,10)&&clock.end==55&&waitingSeats(t,mask)==mask);
     auto token=handNumber(t.heroes[0].act);
@@ -125,14 +127,16 @@ static void bonusAndLevel(){
     ChoiceClock clock;auto& w=t.world;auto point=w.p+V{9,0};t.heroes[1].p=point;
     w.act.started=w.act.done=w.act.loot=128;w.act.cache[7]=point;w.act.progress[7]=1;
     group=&t;collectMarch(w);group=nullptr;
-    t.dealPersonal(1);assert(t.heroes[1].reward&&!clock.hold(t,3,8));
+    t.dealPersonal(1);assert(t.heroes[1].reward&&clock.hold(t,3,8)&&waitingSeats(t,3)==2);
     w.level=2;t.dealPersonal(0);t.dealPersonal(1);
     assert(clock.hold(t,3,9)&&waitingSeats(t,3)==3);
     assert(clock.submit(t,0,handNumber(t.heroes[0].act),1,true,10));
-    assert(clock.hold(t,3,11)&&clock.end==54);
-    assert(clock.hold(t,3,54)&&t.automatic==2&&!t.heroes[1].reward&&t.heroes[1].act.offered==2);
-    assert(!clock.hold(t,3,55));
-    puts("PASS simultaneous discovery + level, timeout pays both once");
+    assert(clock.hold(t,3,11)&&clock.end==53);
+    assert(clock.hold(t,3,53)&&t.automatic==2&&t.heroes[1].reward&&t.heroes[1].act.offered==2);
+    assert(clock.hold(t,3,54)&&clock.end==99&&waitingSeats(t,3)==2);
+    assert(clock.hold(t,3,99)&&!t.heroes[1].reward&&t.automatic==2);
+    assert(!clock.hold(t,3,100));
+    puts("PASS simultaneous discovery + level, separate deadlines and one receipt each");
 }
 static void hammer(){
     auto& t=team;int heroes[]={4,8,5,7};
@@ -162,14 +166,14 @@ static void pins(){
             t.dealPersonal(i);
         }
         ChoiceClock clock;
-        assert(clock.hold(t,15,1)==!bonus);
+        assert(clock.hold(t,15,1));
         const double end=clock.end;
         const int other=(seat+1)%4;
         auto& h=t.heroes[seat];
         const auto token=handNumber(h.act);
         const auto rng=h.rng;
         const auto card=h.choice[slot];
-        assert(clock.submit(t,other,token,0,!bonus,2));
+        assert(clock.submit(t,other,token,0,true,2));
         assert(clock.submit(t,seat,token,slot,mode==1,3));
         const int ready=clock.ready&~(1<<seat);
         assert(t.votes[seat]==slot&&((clock.ready>>seat)&1)==(mode==1));
@@ -180,7 +184,7 @@ static void pins(){
         assert(h.choice[slot]==card&&!h.stack(card));
         assert(!clock.submit(t,seat,token,slot,true,6)&&!clock.submit(t,seat,token+1,slot+3,true,7));
         assert(clock.submit(t,seat,token+1,slot,true,8));
-        if(!bonus){
+        {
             assert(!h.stack(card)&&clock.hold(t,15,9)&&clock.end==end);
             for(int i=0;i<4;++i)if(i!=seat&&i!=other)assert(clock.submit(t,i,token,2,true,10));
             assert(clock.hold(t,15,11)&&!clock.ready&&!t.automatic&&!clock.end);

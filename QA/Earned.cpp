@@ -74,15 +74,15 @@ static void monsterHealth(){
             const float before=frontHealth(site,type,elite,seatsInFight)*FenLife*keeperLife(a,type)*
                 (boss?bossScale[seatsInFight]:1.f);
             const float now=frontCapacity(a,site,type,elite,seatsInFight);
-            assert(std::abs(now/before-(boss?1.f:1.15f))<.0001f);
+            assert(std::abs(now/before-(type==20?.95f:boss?1.f:1.15f))<.0001f);
         }
     }
     for(int type:{0,11,15,20}){
         assert(enlist(solo,0,type,solo.p+V{2,0}));
         auto& e=solo.enemies[solo.nEnemies-1];
-        assert(std::abs(e.maxHp/(enemyLife(type,solo.wave)*FenLife)-(type>=15?1.f:1.15f))<.0001f);
+        assert(std::abs(e.maxHp/(enemyLife(type,solo.wave)*FenLife)-(type==20?.95f:type>=15?1.f:1.15f))<.0001f);
     }
-    std::puts("PASS +15% ordinary and elite life, unchanged wardens, twins and bosses at equal level, patrols and 1-4 seats");
+    std::puts("PASS +15% ordinary and elite life, -5% Lich King, unchanged wardens and twins at equal level, patrols and 1-4 seats");
 }
 static float damage(int level,int type=2){
     start(solo,{},662,0);beginAct(solo);
@@ -111,8 +111,8 @@ static float zoneDamage(int kind,int type,bool monster){
 }
 static void monsterDamage(){
     static_assert(ordinaryMonster(0,11)&&!ordinaryMonster(2,11));
-    const float boss=damage(1,20);
-    assert(boss>0&&damage(1,15)==boss);
+    const float boss=damage(1,15);
+    assert(boss>0&&std::abs(damage(1,20)/boss-1.10f)<.0001f);
     assert(std::abs(damage(1,2)/boss-1.10f)<.0001f);
     const float warden=witchContact(2,-1);
     for(int elite:{-1,1})assert(std::abs(witchContact(0,elite)/warden-1.10f)<.0001f);
@@ -126,7 +126,7 @@ static void monsterDamage(){
     wardenHex(solo,witch);++witch.action;wardenHex(solo,witch);
     assert(solo.nZones==6);
     for(int i=0;i<solo.nZones;++i)assert(!solo.zones[i].byMonster);
-    std::puts("PASS +10% monster attacks, unchanged bosses, warden and traps");
+    std::puts("PASS +10% monster attacks, +10% king, unchanged warden and traps");
 }
 int main(){
     monsterHealth();

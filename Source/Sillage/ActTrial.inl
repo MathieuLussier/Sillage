@@ -23,7 +23,38 @@ void StudyFeet(int tick){
     }
     foe.age+=flight::Dt;ally.life-=flight::Dt;
 }
+// -SkyTest -ActReel -CrossingTour. Same starting point, hero, seed, clock,
+// camera and controls for the historic reference and the three layouts.
+void CrossingTour(){
+    if(frame==10){ui.lobby.study=1;Shot(TEXT("selector"));}
+    if(frame==13)Key(EKeys::Two);
+    if(frame==16){Check(ui.lobby.study==2,TEXT("Home map B"));Key(EKeys::Three);}
+    if(frame==19)Check(ui.lobby.study==3,TEXT("Home map C"));
+    const int index=frame-25;
+    if(index<0)return;
+    if(index>=4*180){StopQA();return;}
+    const int sample=index/180,tick=index%180;
+    if(!tick){
+        flight::start(r,{},2,7);flight::beginAct(r,0,sample);
+        r.act.patrol=60;ui.actChart=false;
+        InFlight=true;ui.page=Page::Play;ui.quality=2;d.Options.shake=0;
+        Stage.Focus=FVector2D(r.p.x,r.p.y);
+        Check(flight::crossing(r.act)==sample,TEXT("Terrain selected"));
+    }
+    if(tick==110){
+        const flight::V point{-139,12};
+        r.p=flight::constrainRoom(r,point,.4f);r.velocity={};
+        Stage.Focus=FVector2D(r.p.x,r.p.y);
+    }
+    if(tick==153)ui.actChart=true;
+    if(tick==169)ui.actChart=false;
+    if(tick==89||tick==144||tick==161||tick==174)
+        Shot(*FString::Printf(TEXT("map%d-%03d"),sample,tick));
+    if(tick<108&&tick%2==0&&FParse::Param(FCommandLine::Get(),TEXT("CrossingVideo")))
+        Shot(*FString::Printf(TEXT("walk%d-%03d"),sample,tick/2));
+}
 void ActReel(){
+    if(FParse::Param(FCommandLine::Get(),TEXT("CrossingTour"))){CrossingTour();return;}
     if(frame==25){
         views=FParse::Param(FCommandLine::Get(),TEXT("VistaStudy"));
         flight::start(r,{},603711,Stage.closeup?8:views?6:5);

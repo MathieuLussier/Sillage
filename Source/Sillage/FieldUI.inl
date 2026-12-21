@@ -74,7 +74,7 @@ void threatCue(XY pos){
         XY delta(r.p.x-e.p.x,r.p.y-e.p.y);
         double distance=1.e9;
         for(int ray=0;ray<(rays?rays:1);++ray){
-            const auto lane=rays?flight::arrowPath(r.act,e,ray):flight::ArrowPath{{},e.dir,e.rush*(e.type>=15?25.f:21.f)};
+            const auto lane=rays?flight::arrowPath(r.act,e,ray):flight::ArrowPath{{},e.dir,e.rush*flight::rushSpeed(e.type,r.act.active)};
             const XY axis(lane.axis.x,lane.axis.y);
             const double along=XY::DotProduct(delta,axis);
             const float radius=(rays?.18f:e.r)+.34f;
@@ -232,7 +232,35 @@ void marchChart(float x,float y,int goal,bool large=false){
             line({x+j*w/5,y+6},{x+j*w/5,y+h-6},opacity(steel,.16f));
             line({x+6,y+j*h/5},{x+w-6,y+j*h/5},opacity(steel,.16f));
         }
-        for(int pass=0;pass<2;++pass)for(int k=0;k<chart.spanCount;++k){
+        if(flight::crossing(a)){
+            // Fog covers the whole territory. Reveal only surveyed cells,
+            // then sample the actual shoreline within each one.
+            const float resolution=large?1.4784f:2.25f;
+            for(int word=0;word<70;++word){
+                uint32 seen=r.survey.bits[word];
+                while(seen){
+                    const int cell=32*word+FMath::CountTrailingZeros(seen);
+                    seen&=seen-1;
+                    const float px=(cell/56)*8-208,py=(cell%56)*8-224;
+                    if(local&&(FMath::Abs(px+4-r.p.x)>49||FMath::Abs(py+4-r.p.y)>66))continue;
+                    for(int i=0;i<4;++i)for(int j=0;j<4;++j){
+                        const flight::V samplePoint{px+1+2*i,py+1+2*j};
+                        const auto pos=place(samplePoint);
+                        if(!inside(pos,resolution+1))continue;
+                        const float bank=flight::crossingDepth(a,samplePoint);
+                        const Color tint=hex(bank<0?0x24536c:bank<1.55f?0x9f9563:bank<5?0x627852:0x425b45);
+                        box(pos.X-resolution,pos.Y-resolution,2*resolution+.15f,2*resolution+.15f,tint);
+                    }
+                }
+            }
+            for(const auto& item:flight::groveObjects(a)){
+                const auto pos=place(item.box.p);
+                if(!inside(pos,5)||!r.survey.knows(item.box.p))continue;
+                const bool house=item.kind==flight::GroveKind::Lodge;
+                if(house)box(pos.X-4,pos.Y-4,8,8,hex(0xdab77c));
+                else diamond(pos.X,pos.Y,large?1.8f:2.6f,hex(0x1e382e));
+            }
+        }else for(int pass=0;pass<2;++pass)for(int k=0;k<chart.spanCount;++k){
             auto& e=chart.spans[k];
             if(!flight::windingFen(a)&&((k>=27&&k<32)||(k>=21&&k<24&&chart.paths[7].a==6))&&!flight::drownedVault(a)&&!((a.taken|a.started)&64))continue;
             const auto start=chart.node[e.a];
@@ -447,7 +475,7 @@ void actNavigation(float t,float y,float b){
     const float percent=FMath::Clamp(a.progress[site],0.f,1.f);
     tablet(x,y-10,398,129,opacity(ink,.89f),opacity(tone,.85f));
     fade(x+10,y-5,329,36,opacity(tone,.12f),opacity(tone,0));
-    label(flight::dungeon(a,site)?lang(TEXT("DUNGEON"),TEXT("DONJON")):optional?lang(TEXT("DETOUR"),TEXT("DÉTOUR")):modeName(true),x+19,y+13,19,tone);
+    label(flight::crossing(a)?studyTitle(flight::crossing(a)):flight::dungeon(a,site)?lang(TEXT("DUNGEON"),TEXT("DONJON")):optional?lang(TEXT("DETOUR"),TEXT("DÉTOUR")):modeName(true),x+19,y+13,19,tone,0,114);
     label(FString(lang(TEXT("Run  "),TEXT("Durée  ")))+clockLabel(r.seconds),t-9,y+13,19,fog,1,133);
     for(int j=1;j<=3;++j){
         const float px=x+125+j*24;
@@ -529,7 +557,7 @@ void actNavigation(float t,float y,float b){
     // Use a ground-plane vector for distant targets that may be behind the camera.
     if(atFork){
         for(int bankId:{1,2}){
-            const auto target=flight::marchWaypoint(a,r.p,bankId);
+            const auto target=flight::crossing(a)?flight::land(a).sites[bankId].p:flight::marchWaypoint(a,r.p,bankId);
             const auto dir=XY(target.y-r.p.y,r.p.x-target.x).GetSafeNormal();
             const XY edge(-dir.Y,dir.X);
             const auto tip=XY(800,450)+dir*(215+3*FMath::Sin(u.time*3));
@@ -542,7 +570,7 @@ void actNavigation(float t,float y,float b){
             label(landmark(bankId),caption.X,caption.Y,19,color,.5f,141);
         }
     }else if(dist>(relic?8.f:hall<2?5.3f:started?flight::marchReach(a,site):flight::fenRadius(a,site))){
-        const auto destination=relic||hall<2?focus:flight::marchWaypoint(a,r.p,site);
+        const auto destination=relic||hall<2||flight::crossing(a)?focus:flight::marchWaypoint(a,r.p,site);
         const XY vector(destination.y-r.p.y,r.p.x-destination.x);
         const auto dir=vector.GetSafeNormal();
         const XY perp(-dir.Y,dir.X);
@@ -556,7 +584,7 @@ void actNavigation(float t,float y,float b){
     if(!optional&&s.hints&&r.seconds<8&&!a.started&&u.noticeUntil<=u.time&&u.callTime<=0){
         tablet(557,b-206,486,65,opacity(ink,.88f),brass);
         label(actTitle(),800,b-186,22,amber,.5f,456);
-        label(fork?lang(TEXT("Choose a bank or split up"),TEXT("Choisissez une rive ou séparez-vous")):lang(TEXT("Follow the lanterns to the Watch"),TEXT("Suivez les lanternes jusqu’au Guet")),
+        label(flight::crossing(a)?lang(TEXT("M   •   Reveal the map as you explore"),TEXT("M   •   La carte se dévoile en explorant")):fork?lang(TEXT("Choose a bank or split up"),TEXT("Choisissez une rive ou séparez-vous")):lang(TEXT("Follow the lanterns to the Watch"),TEXT("Suivez les lanternes jusqu’au Guet")),
             800,b-159,20,pearl,.5f,456);
     }
 }

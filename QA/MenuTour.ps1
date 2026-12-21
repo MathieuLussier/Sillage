@@ -1,6 +1,6 @@
 # Windowed offscreen menu review. No user profile, clipboard read or advertisement.
 param(
-    [string]$Root='Livraison\ActI-Alpha22\Windows',
+    [string]$Root='Livraison\ActI-Alpha24\Windows',
     [switch]$Editor,
     [ValidateSet('fr','en')][string]$Lang='fr',
     [ValidateSet('Review','HD','Wide','UHD')][string]$Size='Review'

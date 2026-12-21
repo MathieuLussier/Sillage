@@ -1,5 +1,5 @@
-param([string]$Root='Livraison\ActI-Alpha22\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
-      [guid]$CheckpointStudy=[guid]::Empty,[switch]$Editor)
+param([string]$Root='Livraison\ActI-Alpha24\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
+      [guid]$CheckpointStudy=[guid]::Empty,[switch]$Editor,[ValidateRange(0,3)][int]$Crossing=0)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Optional checkout-local test root. Never share Room.txt between simultaneous QA builds.
@@ -21,7 +21,7 @@ $env:SILLAGE_QA_BENCH=Join-Path $testRoot 'Saved/BancEssai'
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
 $bench="$testRoot\Saved\BancEssai"
 if($Editor){
-    if($Mode -ne 'FenTrial' -or $env:SILLAGE_QA_LOCAL -ne '1' -or $GuestRoot){throw 'Editor requiert FenTrial et un profil local isolé'}
+    if($Mode -notin 'FenTrial','Lobby' -or $env:SILLAGE_QA_LOCAL -ne '1' -or $GuestRoot){throw 'Editor requiert FenTrial ou Lobby et un profil local isolé'}
     $expected=(Get-Content Config/DefaultGame.ini | Where-Object {$_ -match '^ProjectVersion='}) -replace '^ProjectVersion=',''
     if(!$expected -or (Get-Item -LiteralPath "$homeDir\Sillage.exe").VersionInfo.ProductVersion -ne $expected){throw 'Version du lanceur'}
 }
@@ -56,6 +56,11 @@ function Start-PartyPeer([int]$Id){
     $flags="-SkyTest -CoopTest=$Id -PartySize=$size -windowed -ForceRes $resolution -nosound -nosplash -unattended -corelimit=2"
     if($Id -eq 1 -and $Render -and $MotionTrace){
         $flags=$flags.Replace($resolution,'-ResX=1280 -ResY=720')
+    }
+    if($Crossing){
+        if($Mode -notin '2','3','4'){throw 'Crossing expects a party size'}
+        $flags+=" -ExpectCrossing=$Crossing"
+        if($Id -eq 1){$flags+=" -Crossing=$Crossing"}
     }
     if($Mode -eq 'FenTrial'){$flags+=' -FenTrial'}
     if($Mode -eq 'Guardian'){$flags+=' -MarchGuardian'}
@@ -165,6 +170,10 @@ foreach($id in ($processes.Keys|Sort-Object)){
     "Peer $id"
     $rows
     if($proc.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ')){$failed=$true}
+    if($Crossing -and $id -le $size -and !($rows -match "^TERRAIN $Crossing props=[1-9]")){
+        $failed=$true
+        "FAIL wrong or missing prototype for peer $id"
+    }
     if($StampedCheckpoint){
         if(!($rows -ceq 'PASS Original stamps in first live view')){$failed=$true}
         if($Mode -eq 'Restore'){
@@ -213,9 +222,9 @@ foreach($id in ($processes.Keys|Sort-Object)){
         }
         $pick=Get-Item -LiteralPath "$bench\Peer$id\bonus-pick.png" -ErrorAction SilentlyContinue
         if(!$pick -or $pick.LastWriteTimeUtc -lt $start -or
-           !($rows -match '^PASS Personal bonus full hand') -or !($rows -match '^PASS Personal event skill confirmed once')){
+           !($rows -match '^PASS Personal bonus full hand pauses the party') -or !($rows -match '^PASS Personal event skill confirmed once')){
             $failed=$true
-            "FAIL missing live personal offer or receipt for peer $id"
+            "FAIL missing paused personal offer or receipt for peer $id"
         }
     }
     if($MotionTrace -and $id -le $size){

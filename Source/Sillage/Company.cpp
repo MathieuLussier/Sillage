@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20220;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20240;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -285,7 +285,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.22";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.24";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -366,9 +366,10 @@ struct FWire
         writeFailed=!data->write(checkpoint);
         retired=state.finished&&!writeFailed;
     }
+    int study=0;
     void launch(){
         if(restore){
-            team=restore->team;
+            team=restore->team;study=flight::crossing(team.world.act);
             council={};state.session=restore->session;
             if(team.world.reward||team.world.route.choosing)deadline=FPlatformTime::Seconds()+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);
             for(int i=0;i<4;++i)peers[i].cmd.pilot=team.heroes[i].pilot;
@@ -435,7 +436,7 @@ struct FWire
             if(state.mode==1&&!(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
                (FParse::Param(FCommandLine::Get(),TEXT("StoryRun"))||FParse::Param(FCommandLine::Get(),TEXT("FateTrial"))||FParse::Param(FCommandLine::Get(),TEXT("VaultTrial"))))){
                 state.tier=state.challenge=0;
-                team.enterAct();
+                team.enterAct(study);
                 if(fenTest){
                     const auto centre=flight::encounterPoint(team.world.act,0);
                     team.world.act.started|=6;team.world.act.done|=6;

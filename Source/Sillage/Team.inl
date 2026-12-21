@@ -107,10 +107,10 @@ void Team::deal(bool firstLevel){
         votes[i]=-1;
     }
 }
-void Team::enterAct(){
-    beginAct(world);
+void Team::enterAct(int study){
+    beginAct(world,0,study);
     for(int i=0;i<4;++i){
-        beginAct(heroes[i],i);
+        beginAct(heroes[i],i,study);
         votes[i]=-1;
     }
     turn=1;

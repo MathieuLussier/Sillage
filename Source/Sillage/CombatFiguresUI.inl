@@ -225,7 +225,7 @@ void combatFigures(const Projection& project){
             if(const int bows=flight::drawnBows(r.act,e)){
                 for(int j=0;j<bows;++j)space.protect(start,xy(project(flight::arrowPath(r.act,e,j).end)),9.f);
             }else if(e.rush>0){
-                const float length=e.rush*(e.type>=15?25.f:21.f);
+                const float length=e.rush*flight::rushSpeed(e.type,r.act.active);
                 space.protect(start,xy(project({e.p.x+length*e.dir.x,e.p.y+length*e.dir.y})),reach);
             }
         }

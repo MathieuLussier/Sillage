@@ -73,6 +73,7 @@ void FCompanyNet::Start(sail::Cabin& c){
     auto& w=*wire;
     if(w.restore&&w.mask!=w.restore->roster)return;
     for(int i=0;i<4;++i)if((w.mask&(1<<i))&&!(w.peers[i].cmd.flags&1))return;
+    w.study=c.study;
     w.launch();
 }
 void FCompanyNet::Difficulty(sail::Cabin& c,int value){

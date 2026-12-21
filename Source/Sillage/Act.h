@@ -28,9 +28,13 @@ inline constexpr bool ordinaryMonster(int site,int type){
     return type>=0&&type<15&&!watchLeader(site,type);
 }
 inline constexpr float monsterLifeScale(int site,int type){
-    return ordinaryMonster(site,type)?1.15f:1.f;
+    return type==20?.95f:ordinaryMonster(site,type)?1.15f:1.f;
 }
-inline constexpr float MonsterDamageScale=1.10f;
+inline constexpr float MonsterDamageScale=1.10f, KingDamageScale=1.10f;
+inline constexpr float EnemyMovement=1.10f;
+inline constexpr float rushSpeed(int type,bool act){
+    return (type>=15?25.f:21.f)*(act?EnemyMovement:1.f);
+}
 inline constexpr float ActXPScale=.9f;
 inline constexpr float EncounterXP=12.f*ActXPScale;
 struct Act {
@@ -57,7 +61,14 @@ struct Act {
 // index the same immutable site and road tables using the host's plan.
 // Act I pressure is intrinsic, leaving the later Curse rules independent.
 inline constexpr float FenLife=1.32f,FenDamage=1.25f;
-inline bool braidedFen(const Act& a){return a.terrain==0x6fed&&a.plan!=0;}
+// A/B/C share the same expedition layout. The host's terrain tag travels
+// with the existing act snapshot and checkpoint. No process-wide map choice.
+inline constexpr uint16_t CrossingBase=0x6fed;
+inline constexpr int CrossingPlan=101;
+inline int crossing(const Act& a){
+    return a.plan==CrossingPlan&&a.terrain>CrossingBase&&a.terrain<=CrossingBase+3?a.terrain-CrossingBase:0;
+}
+inline bool braidedFen(const Act& a){return (a.terrain==0x6fed||crossing(a))&&a.plan!=0;}
 inline bool windingFen(const Act& a){return braidedFen(a)||(a.terrain==0x6fec&&a.plan!=0);}
 inline bool twinsDen(const Act& a){return braidedFen(a)&&a.plan%4==0;}
 inline constexpr float DenHold=1.1f;
@@ -381,7 +392,12 @@ bool onTrail(const Act& act,V point,float margin=0);
 V marchWaypoint(const Act& act,V from,int site);
 V cryptTrap(const Act& a,int lane);
 struct Run;
-void beginAct(Run& r,int seat=0);
+void beginAct(Run& r,int seat=0,int study=0);
+enum class GroveKind : uint8_t { Cedar, Willow, Dead, Lodge, Headstone, Rampart };
+struct GroveObject { FenFooting box; GroveKind kind; float size,yaw; int next; };
+std::span<const GroveObject> groveObjects(const Act& a);
+float crossingDepth(const Act& a,V p);
+V crossingGuide(const Act& a,V from,V goal);
 uint16_t expeditionPiece(const Run& r,int site,int& index);
 int actSource(int site);
 

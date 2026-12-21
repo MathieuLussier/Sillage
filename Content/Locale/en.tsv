@@ -547,7 +547,6 @@ Nuit polaire	Polar Night
 Banquise	Ice shelf
 Grêle	Hail
 Miroir de gel	Ice mirror
-Faucheuse du voile	Veil Reaper
 Moisson d’âmes	Soul Harvest
 Abîme	Abyss
 Entraves	Fetters
@@ -788,7 +787,6 @@ Esquive pose un piège. Après 0,6 s, il rejoint la cible marquée la plus proch
 Chasse sauvage	Wild Hunt
 Tuez une cible marquée pour appliquer Marque 2 s sur 3 m autour d’elle et y lancer {n} flèches de 24 dégâts. Recharge 0,5 s.	Kill a marked foe to apply Mark for 2 s within 3 m of it and fire {n} arrows from it for 24 damage each. Cooldown 0.5 s.
 Affût	Stalk
-Après chaque coup d’arme, appliquez Marque à la cible pendant {n} s.	After each weapon hit, apply Mark to the target for {n} s.
 Flèches barbelées	Barbed Arrows
 La première cible déjà marquée touchée par chaque flèche d’arme libère 2 pointes de {n} dégâts.	The first marked foe each weapon arrow hits releases 2 barbs for {n} damage each.
 Décrochage	Breakaway
@@ -880,12 +878,9 @@ L’Esquive attire les ennemis mineurs à {n} m et leur applique Marque 3 s.	Dod
 Au début de Moisson d’âmes, gagnez {n} de Bouclier par ennemi à 7 m du centre, jusqu’à 5 ennemis.	When Soul Harvest starts, gain {n} Shield per enemy within 7 m of its centre, up to 5 enemies.
 Voile tendu	Drawn Veil
 Avant l’impact de Sentence, infligez {n} dégâts sur 7 m. Consommez Saignement pour ajouter {n} dégâts par cumul.	Before Judgment hits, deal {n} damage within 7 m. Consume Bleed to add {n} damage per Stack.
-Pendant {n} s après Sentence, chaque coup de faux applique Marque 4 s et rend 1 PV.	For {n} s after Judgment, scythe hits apply Mark for 4 s and restore 1 HP.
 Gagnez {n} de Bouclier par Squelette levé.	Gain {n} Shield for each Skeleton raised.
 Ossuaire lance {n} esprits guidés de 35 dégâts. Sans Squelette au départ, réduisez aussi la recharge de l’Esquive de 2 s.	Ossuary fires {n} homing spirits for 35 damage each. With no Skeletons at the start, also reduce your Dodge Cooldown by 2 s.
-Tous les 3 traits de sceptre réussis, levez {n} Squelettes sur la cible pour 4 s. Chaque trait compte une fois.	Every third sceptre bolt that hits raises {n} Skeletons at the target for 4 s. Each bolt counts once.
 Ralliement des morts	Muster
-L’Esquive confère {n} de Bouclier. À l’arrivée, rassemblez vos Squelettes autour de vous et réarmez leurs attaques.	Dodge grants {n} Shield. On landing, gather your Skeletons around you and ready their attacks.
 Légion funèbre prolonge la durée de vie restante de chaque Squelette de {n} s, jusqu’à 18 s.	Grave Legion extends the remaining lifetime of each Skeleton by {n} s, up to 18 s.
 Séisme funèbre	Grave Tremor
 Au début de Légion funèbre, chaque Squelette inflige {n} dégâts sur 3 m et réarme son attaque.	When Grave Legion starts, each Skeleton deals {n} damage within 3 m and readies its attack.
@@ -894,17 +889,13 @@ Chaque attaque tire aussi {n} projectiles derrière vous.	Each attack also fires
 Les projectiles traversent {n} ennemis de plus.	Shots pierce {n} additional enemies.
 Les projectiles traversent {n} ennemis de plus. Après chaque traversée, ils dévient vers une autre cible à 16 m.	Shots pierce {n} more enemies. After each pierce, redirect towards another foe within 16 m.
 Les projectiles suivent l’ennemi visible le plus proche à 18 m. Chaque rang accélère les virages.	Shots steer towards the nearest visible enemy within 18 m. Higher ranks turn faster.
-Les coups d’arme appliquent Brûlure {burn} s. Votre Brûlure inflige {n} % de ses dégâts de base.	Weapon hits apply Burn for {burn} s. Your Burn deals {n}% of its base damage.
 Acier froid	Cold Steel
-Les coups d’arme appliquent Givre pendant {n} s.	Weapon hits apply Chill for {n} s.
 Sur Coup critique, la Foudre frappe jusqu’à {n} fois pour 21 dégâts par impact, en commençant par un autre ennemi.	On a Critical Strike, chain Lightning up to {n} times for 21 damage per hit, starting with another foe.
 En visée automatique, multipliez votre chance de Coup critique par {n}.	With auto-aim, multiply your Critical Strike Chance by {n}.
 Un Coup critique interrompt les ennemis mineurs et les repousse à {n} m/s.	A Critical Strike interrupts lesser enemies and pushes them back at {n} m/s.
 Augmentez la vitesse et la durée de vol des projectiles de {n} % chacune.	Increase both projectile speed and lifetime by {n}%.
-Votre premier coup d’arme contre chaque ennemi inflige {n} % de dégâts en plus.	Your first weapon hit on each enemy deals {n}% more damage.
 Vos tirs d’arme achèvent les ennemis ordinaires qui restent sous {n} % de PV. Élites et chefs sont immunisés.	Weapon shots execute ordinary enemies left below {n}% HP. Elites and bosses are immune.
 Élargissez vos projectiles et augmentez leurs dégâts de {n} %.	Widen your shots and increase their damage by {n}%.
-Chaque coup d’arme a {n} % de chances d’infliger 13 dégâts à 2,4 m de la cible.	Each weapon hit has a {n}% chance to deal 13 damage within 2.4 m of the target.
 L’Esquive tire {n} flèches en cercle pour 24 dégâts chacune.	Dodge fires {n} arrows in a ring for 24 damage each.
 Au départ de l’Esquive, infligez {n} dégâts une fois à chaque ennemi sur le trajet.	At the start of a Dodge, deal {n} damage once to each enemy in your path.
 L’Esquive applique Brûlure 4 s à {n} m du départ.	Dodge applies Burn for 4 s within {n} m of your starting point.
@@ -997,7 +988,6 @@ Au début de Moisson d’âmes, récupérez 8 PV et appliquez Marque 5 s à 6 m 
 Les Squelettes levés par Légion funèbre durent 16 s au lieu de 12 s.	Skeletons raised by Grave Legion last 16 s instead of 12 s.
 Vos Squelettes infligent 50 % de dégâts en plus avec leurs attaques.	Your Skeletons deal 50% more damage with their attacks.
 Chaque attaque de Squelette qui touche vous rend 1 PV.	Each Skeleton attack that hits restores 1 HP to you.
-Au début de Légion funèbre, attirez vers vous les ennemis mineurs à 8 m et réarmez Ossuaire.	When Grave Legion starts, pull lesser enemies within 8 m towards you and reset Ossuary.
 Commencez chaque partie avec 10 PV de plus et un maximum augmenté de 10 PV.	Start each run with 10 more maximum HP and 10 more HP.
 Commencez chaque partie avec 12 de Bouclier.	Start each run with 12 Shield.
 Gagnez 7 % de votre vitesse de déplacement de base.	Gain 7% of your base Movement Speed.
@@ -1063,7 +1053,6 @@ Orbes jumeaux	Paired Orbs
 Gagnez 1 de Bouclier quand 2 orbes consécutifs touchent le même ennemi en 0,5 s.	Gain 1 Shield when 2 consecutive orbs hit the same enemy within 0.5 s.
 Au départ, Pas astral inflige 32 dégâts sur 4 m et repousse les ennemis mineurs.	On departure, Astral Step deals 32 damage within 4 m and pushes lesser enemies back.
 Augmentez de 3 le nombre maximal d’impacts de Foudre vive.	Add 3 hits to the maximum chain length of Living Storm.
-Si 2 orbes consécutifs touchent la même cible en 0,5 s, le second inflige 30 % de dégâts en plus.	The second of 2 consecutive orb hits on the same enemy within 0.5 s deals 30% more damage.
 Pas astral réarme l’Esquive au départ.	Astral Step resets Dodge when you depart.
 À destination de Pas astral, la Foudre frappe jusqu’à 4 fois pour 50 dégâts par impact.	Astral Step chains Lightning at the destination up to 4 times for 50 damage per hit.
 Première lueur	First Light
@@ -1117,10 +1106,8 @@ Encre funéraire	Grave Ink
 Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de Légion funèbre de 0,3 s.	Add 5 points of Critical Strike Chance. Each Critical Strike reduces the Cooldown of Grave Legion by 0.3 s.
 Gagnez 12 PV maximum. L’Esquive donne 1 de Bouclier par Squelette actif.	Raise maximum HP by 12. Dodge grants 1 Shield per active Skeleton.
 Ordre funèbre	Grave Command
-Les traits du sceptre gagnent 15 % de dégâts de base et traversent un ennemi de plus.	Sceptre bolts deal 15% more base damage and pierce one additional enemy.
 L’Esquive avance la prochaine attaque de chaque Squelette de 0,4 s.	Dodge advances each Skeleton’s next attack by 0.4 s.
 Les Squelettes infligent 20 % de dégâts en plus et attaquent toutes les 0,65 s au lieu de 0,75 s.	Skeleton attacks deal 20% more damage and repeat every 0.65 s instead of 0.75 s.
-Les traits du sceptre infligent 30 % de dégâts en plus à la cible de votre ordre en cours.	Sceptre bolts deal 30% more damage to the enemy currently targeted by your order.
 Ossuaire donne 4 de Bouclier par Squelette actif avant tout sacrifice.	Ossuary grants 4 Shield per active Skeleton before any sacrifice.
 Après Ossuaire, levez 1 Squelette pour 4 s.	After Ossuary resolves, raise 1 Skeleton for 4 s.
 Volonté du maître	Master’s Will
@@ -1159,7 +1146,6 @@ Convertissez {n} % de votre Sursoin en Bouclier.	Convert {n}% of your Overheal i
 L’éclat central arrêté par une cible, Nuit polaire et les tirs que le pouvoir bloque laissent un Cristal. Après 1 s, il inflige {n} dégâts et Givre 2 s sur 3 m.	The centre shard leaves a Crystal where it stops on a foe. So do Polar Night and shots it blocks. Each bursts after 1 s for {n} damage and 2 s of Chill within 3 m.
 Tir divisé	Split Shot
 Vos éliminations réduisent la recharge de {power} de 0,5 s. Recharge 1 s.	Your kills reduce the Cooldown of {power} by 0.5 s. Cooldown 1 s.
-2 orbes guidés convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s.	2 homing orbs converge 4 m ahead. Two consecutive hits on one foe within 0.5 s form a pair. Dodge has a base Cooldown of 1.12 s.
 Rempart donne 32 de Bouclier. Récupérez 2 PV par tir renvoyé par Danse d’acier et à la parade (une fois par seconde).	Rampart grants 32 Shield. Recover 2 HP per shot reflected by Steel Dance and on parry (once per second).
 Aimant de fer donne 18 de Bouclier et applique Givre 3 s à l’impact. Le tir lourd donne 5 de Bouclier au lieu de 2.	Iron Grip grants 18 Shield and applies Chill for 3 s on hit. Heavy shots grant 5 Shield instead of 2.
 Le tir lourd attire le premier ennemi touché, sauf les boss. Aimant de fer réarme l’Esquive et donne 9 de Bouclier.	Heavy shots pull the first enemy hit towards you unless it is a boss. Iron Grip resets Dodge and grants 9 Shield.
@@ -1205,7 +1191,6 @@ Perdez tout Bouclier et ne pouvez plus en gagner. Chaque seconde, infligez 72 d�
 Les Coups critiques de votre arme infligent 35 % de dégâts en plus.	Your weapon’s Critical Strikes deal 35% more damage.
 L’Esquive lance 3 étoiles guidées de 32 dégâts chacune.	Dodge fires 3 homing stars for 32 damage each.
 Chaque élimination réduit la recharge de votre pouvoir de 0,08 s.	Each kill reduces your Power Cooldown by 0.08 s.
-Vos coups d’arme appliquent Brûlure pendant 4 s.	Weapon hits apply Burn for 4 s.
 À chaque attaque, la Foudre frappe jusqu’à 2 fois pour 14 dégâts par impact.	Each attack chains Lightning up to twice for 14 damage per hit.
 Subissez 18 % de dégâts en moins.	Take 18% less damage.
 Quand vous encaissez un coup, infligez 25 dégâts et appliquez Givre 2 s sur 6 m.	When hit, deal 25 damage and apply Chill for 2 s within 6 m.
@@ -1218,7 +1203,6 @@ L’Esquive applique d’abord Marque 2 s sur 6 m. Après 0,6 s, infligez {n} d�
 L’Esquive inflige {n} dégâts sur 5 m. Dégâts triplés contre les cibles marquées, bonus de Marque inclus.	Dodge deals {n} damage within 5 m. Marked enemies take triple damage, including Mark.
 Au prochain coup de mêlée, la Foudre frappe jusqu’à {n} fois. Chaque éclair inflige 45 dégâts après une parade ou 26 après 3 frappes réussies sous Bouclier.	Your next melee hit chains Lightning up to {n} times. Each hit deals 45 damage after a parry or 26 after 3 swings that hit while you have Shield.
 À l’Esquive, la Foudre frappe jusqu’à {n} fois pour 29 dégâts. Une fois dans les 4 s après Pas astral, ajoutez 2 éclairs au départ s’il est visible à 4 m ou plus.	Dodge chains Lightning up to {n} times for 29 damage per hit. Once within 4 s of Astral Step, add 2 hits from its start if visible and at least 4 m away.
-Placez 2 impacts d’orbe consécutifs sur la même cible en 0,5 s. La Foudre frappe jusqu’à {n} fois pour 18 dégâts par impact en commençant sur une autre cible.	Land 2 consecutive orb hits on the same enemy within 0.5 s. Chain Lightning up to {n} times for 18 damage per hit, starting with another foe.
 Tirez 8 lames à l’Esquive et 1 toutes les 3 frappes. Chacune inflige 42 dégâts. Avec Rempart, la Foudre frappe jusqu’à 5 fois pour 55 dégâts par impact.	Fire 8 blades on Dodge and 1 every third swing. Each deals 42 damage. Rampart chains Lightning up to 5 times for 55 damage per hit.
 Pas astral inflige {n} dégâts de plus à 3 m de chaque extrémité. Les deux explosions peuvent toucher la même cible.	Astral Step deals {n} extra damage within 3 m of each end. Both bursts can hit the same target.
 Moisson d’âmes inflige {n} dégâts aux cibles marquées à 7 m de son centre et y attire les ennemis mineurs marqués.	Soul Harvest deals {n} damage to marked enemies within 7 m of its centre and pulls lesser enemies with Mark towards it.
@@ -1226,7 +1210,6 @@ L’Esquive renvoie les tirs traversés à vitesse double et multiplie leurs dé
 Touchez {n} ennemis distincts en un seul lancement de {power} pour annuler la recharge de l’Esquive.	Hit {n} distinct enemies with one use of {power} to reset your Dodge Cooldown.
 Toutes les {n} éliminations sans subir de coup, annulez la recharge de l’Esquive. La série est partagée en coopération.	Every {n} kills without taking a hit reset your Dodge Cooldown. The streak is shared in co-op.
 Refrappez la même cible en mêlée sous 2 s pour un cumul (+{n} %, max. 3). Dès 2 cumuls, une Esquive en retrait à 7 m ou moins les dépense. Chacun inflige 25 dégâts à 4 m de la cible.	Hit the same foe again in melee within 2 s to gain a Stack (+{n}%, max 3). Dodge away within 7 m to spend 2+ Stacks for 25 damage each within 4 m of that foe.
-La faux ajoute un cumul de Saignement ({n} dégâts/s). Tuez une cible marquée pour transmettre la moitié de vos cumuls, arrondie vers le bas, à son plus proche voisin à 10 m.	Each scythe hit adds a Bleed Stack ({n} damage/s). Kill a marked foe to pass half your Stacks, rounded down, to the enemy closest to it within 10 m.
 Vos flèches d’arme infligent {n} % de dégâts en plus si vous êtes à plus de 7 m de la cible à l’impact.	Weapon arrows deal {n}% more damage if you are over 7 m from the target on impact.
 Parer un tir donne 3 de Bouclier une fois par seconde. Chaque 3e frappe porte 1,2 m plus loin et ajoute 14 dégâts à l’épée et au tir central. L’Esquive réarme l’épée et donne Hâte 1 s. Vos coups en mêlée pendant l’Esquive sont des Coups critiques.	Parry a shot to gain 3 Shield once per second. Every third swing reaches 1.2 m farther and adds 14 damage to both sword and centre shot. Dodge readies your sword and grants Haste for 1 s. Melee hits during Dodge are Critical Strikes.
 Réduisez la recharge de Ronceciel de 8 %. Chaque salve qui retouche une cible du même lancement réduit la recharge d’Éventail de 0,3 s.	Reduce the Cooldown of Briarfall by 8%. Each volley that hits a foe again in this cast reduces the Cooldown of Fan of Arrows by 0.3 s.
@@ -1240,5 +1223,22 @@ Récupérez {n} PV par carte commune, art de classe ou serment choisi. Cette car
 Doublez l’XP et les éclats des éliminations. Subissez 30 % de dégâts en plus.	Double XP and shards from kills. Take 30% more damage.
 Chaque attaque ajoute {n} tirs sous différents angles à 65 % des dégâts de base.	Each attack fires {n} extra shots in a spread at 65% base damage.
 Un Os par ennemi tué ou Squelette levé ou perdu. Si le Bouclier est incomplet, ramassez un Os pour gagner {n} de Bouclier.	Killing an enemy, raising a Skeleton or losing one leaves a Bone. If your Shield is below its maximum, collect a Bone to gain {n} Shield.
-Quand vous esquivez, attirez les ennemis mineurs à {n} m vers votre point de départ.	When you Dodge, pull lesser enemies within {n} m to your starting point.
 Votre attaque automatique inflige {n} % de dégâts en plus par Squelette actif.	Your auto-attacks deal {n}% more damage per active Skeleton.
+Votre attaque automatique tire 2 orbes guidés qui convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s.	Your auto-attack fires 2 homing orbs that converge 4 m ahead. Two consecutive hits on one foe within 0.5 s form a pair. Dodge has a base Cooldown of 1.12 s.
+Faucheuse du Néant	Void Reaper
+Après chaque impact d’attaque automatique, appliquez Marque à la cible pendant {n} s.	After each auto-attack hit, apply Mark to the target for {n} s.
+Touchez la même cible avec 2 orbes d’attaque automatique de suite en 0,5 s. La Foudre frappe jusqu’à {n} fois pour 18 dégâts par impact en commençant sur une autre cible.	Hit one enemy with 2 consecutive auto-attack orbs within 0.5 s. Chain Lightning up to {n} times for 18 damage per hit, starting with another foe.
+Chaque impact d’attaque automatique ajoute un cumul de Saignement ({n} dégâts/s). Tuez une cible marquée pour transmettre la moitié de vos cumuls, arrondie vers le bas, à son plus proche voisin à 10 m.	Each auto-attack hit adds a Bleed Stack ({n} damage/s). Kill a marked foe to pass half your Stacks, rounded down, to the enemy closest to it within 10 m.
+Pendant {n} s après Sentence, chaque impact d’attaque automatique applique Marque 4 s et rend 1 PV.	For {n} s after Judgment, auto-attack hits apply Mark for 4 s and restore 1 HP.
+Tous les 3 tirs d’attaque automatique réussis, levez {n} Squelettes sur la cible pour 4 s. Chaque trait compte une fois.	Every third auto-attack bolt that hits raises {n} Skeletons at the target for 4 s. Each bolt counts once.
+À l’Esquive, chaque ennemi mineur à {n} m de vos Squelettes est attiré vers le plus proche.	When you Dodge, each lesser enemy within {n} m of your Skeletons is pulled to the nearest one.
+Gagnez {n} de Bouclier au début de l’Esquive. À la fin, vos Squelettes se regroupent autour de vous et peuvent attaquer aussitôt.	Gain {n} Shield when you Dodge. When the Dodge ends, your Skeletons regroup around you and can attack immediately.
+Les impacts d’attaque automatique appliquent Brûlure {burn} s. Votre Brûlure inflige {n} % de ses dégâts de base.	Auto-attack hits apply Burn for {burn} s. Your Burn deals {n}% of its base damage.
+Les impacts d’attaque automatique appliquent Givre pendant {n} s.	Auto-attack hits apply Chill for {n} s.
+Votre premier impact d’attaque automatique contre chaque ennemi inflige {n} % de dégâts en plus.	Your first auto-attack hit on each enemy deals {n}% more damage.
+Chaque impact d’attaque automatique a {n} % de chances d’infliger 13 dégâts à 2,4 m de la cible.	Each auto-attack hit has a {n}% chance to deal 13 damage within 2.4 m of the target.
+Vos impacts d’attaque automatique appliquent Brûlure pendant 4 s.	Auto-attack hits apply Burn for 4 s.
+Au début de Légion funèbre, les ennemis mineurs à 8 m de vos Squelettes sont attirés vers le plus proche. Réarmez Ossuaire.	When Grave Legion starts, each lesser enemy within 8 m of your Skeletons is pulled to the nearest one. Reset Ossuary.
+Si 2 orbes d’attaque automatique consécutifs touchent la même cible en 0,5 s, le second inflige 30 % de dégâts en plus.	Hit one enemy with 2 consecutive auto-attack orbs within 0.5 s. The second deals 30% more damage.
+Les tirs d’attaque automatique gagnent 15 % de dégâts de base et traversent un ennemi de plus.	Auto-attack bolts deal 15% more base damage and pierce one additional enemy.
+Les tirs d’attaque automatique infligent 30 % de dégâts en plus à la cible de votre ordre en cours.	Auto-attack bolts deal 30% more damage to the enemy currently targeted by your order.

@@ -107,8 +107,13 @@ void fieldTools(){
         label(lang(TEXT("You"),TEXT("Vous")),562,693,20,pearl,0,100);
         diamond(544,693,6,pearl);
         label(lang(TEXT("Party"),TEXT("Groupe")),699,693,20,hex(0x85d4ff),0,112);diamond(681,693,6,hex(0x85d4ff));
+        if(flight::crossing(r.act)){
+            label(lang(TEXT("Land"),TEXT("Terre")),846,693,20,fog,0,108);box(818,684,18,18,hex(0x536952));
+            label(lang(TEXT("Water"),TEXT("Eau")),996,693,20,fog,0,120);box(968,684,18,18,hex(0x286580));
+        }else{
         label(lang(TEXT("Route"),TEXT("Route")),846,693,20,amber,0,114);diamond(828,693,6,amber);
         label(lang(TEXT("Detours"),TEXT("Détours")),996,693,20,jade,0,129);diamond(978,693,6,jade);
+        }
         if(over(482,32,684,698))u.pickHover=true;
         return;
     }

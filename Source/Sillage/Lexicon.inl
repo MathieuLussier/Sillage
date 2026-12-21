@@ -66,6 +66,7 @@ int identify(const TArray<FString>& words,WordRunes& codes,int hero)const{
     titleInText(runeName(ExtraSign),ExtraSign);
     titleInText(lang(TEXT("Secondary shots"),TEXT("Tirs secondaires")),ExtraSign);
     titleInText(runeName(WeaponSign),WeaponSign);
+    titleInText(lang(TEXT("auto-attack"),TEXT("attaque automatique")),WeaponSign);
     titleInText(runeName(FocusSign),FocusSign);
     titleInText(fr(flight::Powers[hero].name),Spell);
     titleInText(fr(flight::Skills[hero].name),TechniqueSign);

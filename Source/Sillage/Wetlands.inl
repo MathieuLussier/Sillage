@@ -3,6 +3,7 @@ void FWindStage::Wetlands(const flight::Run& r){
     using namespace flight;
     const auto& map=land(r.act);
     const bool wide=wideFen(r.act);
+    const int study=crossing(r.act);
     auto up=FVector::UpVector;
     FRandomStream wind(r.seed^0x61dd2873u);
     auto draw=[&](float a,float b){return wind.FRandRange(a,b);};
@@ -55,9 +56,10 @@ void FWindStage::Wetlands(const flight::Run& r){
     for(int i=0;i<rows;++i)for(int j=0;j<cols;++j){
         const float x=i*step+x0+draw(-.28f,.28f),y=j*step+y0+draw(-.28f,.28f);
         auto field=sampleMarsh(map,x,y);
+        if(study)field.shore=crossingDepth(r.act,{x,y});
         const float swash=noise(.21f*x,.21f*y), cloud=noise(.096f*x,.096f*y);
         const float fold=noise(.49f*x,.38f*y);
-        const float depth=field.shore+.65f*swash+.38f*fold;
+        const float depth=study?field.shore:field.shore+.65f*swash+.38f*fold;
         const float soft=FMath::SmoothStep(-.47f,.51f,depth);
         float height=FMath::Lerp(-.63f,-.124f,soft);
         height+=.035f*fold+.016f*swash;
@@ -73,7 +75,7 @@ void FWindStage::Wetlands(const flight::Run& r){
         const bool cellar=(field.site==6||field.site==7)&&FMath::Abs(y)>FMath::Abs(map.sites[field.site].p.y)-33;
         C earth=ink(soil[field.site]);
         earth=FMath::Lerp(earth,cellar?ink(0x584f60):ink(0x1c4741),FMath::Clamp(.45f+cloud,0.f,1.f));
-        const float path=1-FMath::SmoothStep(.4f,4.4f,tread);
+        const float path=study?0.f:1-FMath::SmoothStep(.4f,4.4f,tread);
         earth=FMath::Lerp(earth,ink(cellar?0x706275:field.site==5?0x915343:0x887152),path*(.74f+.22f*fold));
         if(depth<1.43f)earth=FMath::Lerp(earth,ink(0x678044),.46f);
         if(wide){
@@ -92,6 +94,14 @@ void FWindStage::Wetlands(const flight::Run& r){
             earth=FMath::Lerp(tint(&Bank::low),tint(&Bank::high),FMath::SmoothStep(-.34f,.47f,cloud+.24f*fold));
             earth=FMath::Lerp(earth,tint(&Bank::sedge),.58f*(1-FMath::SmoothStep(.61f,2.6f,depth+swash)));
             earth=FMath::Lerp(earth,tint(&Bank::trail),path*(.83f+.18f*fold));
+            if(study){
+                const C meadow=study==1?ink(0x527b39):study==2?ink(0x647c50):ink(0x9c7944);
+                earth=FMath::Lerp(earth,meadow,.26f+.18f*cloud);
+                water=FMath::Lerp(water,ink(0x156985),.61f+.15f*wave);
+                if(study==2&&depth>=0)earth=FMath::Lerp(earth,ink(0x579b8d),
+                    (1-FMath::SmoothStep(.1f,4.5f,depth))*.68f);
+                if(depth>=0&&depth<1.12f)earth+=ink(0x745d31)*.56f;
+            }
             // Strips of sunlight in the reeds. Keep the centre calm enough
             // to read the moving feet, projectiles and red telegraphs.
             const float stripe=noise(.108f*x+.038f*y,.17f*y-.09f*x);
@@ -134,7 +144,7 @@ void FWindStage::Wetlands(const flight::Run& r){
             }
     };
     TArray<FVector> largeProps;
-    if(wide){
+    if(wide&&!study){
         #include "FenBanks.inl"
     }
 
@@ -172,12 +182,24 @@ void FWindStage::Wetlands(const flight::Run& r){
     // Keep the projected crown outside the playable surface. A low root
     // gets the near bank, tall trees lean away from the hero on the far bank.
     const C pool=ink(0x122535),lichen=ink(0x8ea465),wood=ink(0x71514a);
+    if(study)for(const auto& item:groveObjects(r.act)){
+        const auto root=pt(item.box.p)-up*.16;
+        const float size=item.size;
+        if(item.kind==GroveKind::Lodge)shadeBank(root,4.9f,4.5f,.71f);
+        else if(item.kind==GroveKind::Headstone||item.kind==GroveKind::Rampart)shadeBank(root,1.9f,2.1f,.56f);
+        else{
+            flareRoot(root,item.yaw,size,item.kind==GroveKind::Cedar,item.kind==GroveKind::Dead);
+            shadeBank(root+FVector(1.8,.48,0)*size,3.6f*size,2.14f*size,.43f);
+            for(int j=0;j<3;++j)Show(MarshRush,root+radial(j*2.38+item.yaw,.95f*size),size*.71,silk,black,spin(j*71));
+            if(item.yaw<66)Show(MarshCap,root+FVector(.37,.81,.03),.71,silk);
+        }
+    }
     const float spacing=quality?2.55f:3.46f;
     wind.Initialize(r.seed^0x3d2a8);
     for(float x=wide?x0+9:-195;x<(wide?x1-9:85);x+=spacing)for(float y=wide?y0+9:-137;y<(wide?y1-9:137);y+=spacing){
         const auto p=FVector(x+draw(-1,1),y+draw(-1,1),-.60);
         const auto sample=sampleMarsh(map,float(p.X),float(p.Y));
-        const float d=sample.shore;
+        const float d=study?crossingDepth(r.act,{float(p.X),float(p.Y)}):sample.shore;
         if(d< -23.f||inVault(float(p.X),float(p.Y),2.4f)||
            (d<0&&inVault(float(p.X),float(p.Y),13.f)))continue;
         if(sample.site==4&&d>2.6f)continue;
@@ -188,7 +210,7 @@ void FWindStage::Wetlands(const flight::Run& r){
         const auto foot=p+up*.49;
         const bool orchard=sample.site==5;
         if((p-pt(map.solids[0].p)).SizeSquared()<32.|| (p-pt(map.solids[1].p)).SizeSquared()<11.)continue;
-        if(d< -2.5f&&still(p+FVector(3.2*scale,0,0),3.1f*scale)&&chance(.62f)){
+        if((!study||d< -14.f)&&d< -2.5f&&still(p+FVector(3.2*scale,0,0),3.1f*scale)&&chance(.62f)){
             const bool tall=chance(.63f);
             const C hue=orchard?ink(0xe3ab8e):chance(.36f)?ink(0xb4e6ff):ink(0x9ac2cd);
             if(wide){
@@ -250,7 +272,7 @@ void FWindStage::Wetlands(const flight::Run& r){
             if(quality&&chance(.3f))Show(Needle,p+up*.077,FVector(.095,.68,1),ink(wide?0x808542:0x4b9993),black,spin(3));
         }else if(d<1.22f){
             const auto stone=foot-up*.33;
-            if(!wide||biome==Abbey||biome==Heart)
+            if(!study&&(!wide||biome==Abbey||biome==Heart))
                 Show(Grave,stone,FVector(.85,.67,.53)*scale,ink(0x79817c),ink(0x0d1523),rot);
             if(wide)bankLife.Add({foot-up*.2,scale*1.19f,yaw,Reed});
             else Show(chance(.48f)?MarshRush:FenStalk,foot-up*.2,scale*1.19,silk,black,rot);
@@ -260,7 +282,7 @@ void FWindStage::Wetlands(const flight::Run& r){
                 Show(MarshRush,stone+up*.16,scale*.94,ink(0xc4d6a9),black,rot);
                 if(quality)Show(Lily,p+up*.07,scale*.79,silk,black,rot);
             }
-        }else if(sample.road>2.62f){
+        }else if(study||sample.road>2.62f){
             const bool fringe=d<4.6f;
             if(fringe||chance(.38f)){
                 constexpr int fern[]={0xb5bd62,0xa4c872,0xd2844c,0xed8e48,0x9ca873,0xb489ae};
@@ -288,7 +310,7 @@ void FWindStage::Wetlands(const flight::Run& r){
     }
     // The gold route uses firelight instead of pavement. Side paths grow
     // blue mushroom clusters. No static chevrons or painted perimeter discs.
-    for(int i=0;i<map.spanCount;++i){
+    if(!study)for(int i=0;i<map.spanCount;++i){
         if(i>=30&&i<34)continue;
         const auto& edge=map.spans[i];
         FVector a=pt(map.node[edge.a]),b=pt(map.node[edge.b]);
@@ -327,10 +349,10 @@ void FWindStage::Wetlands(const flight::Run& r){
     else Show(Disc,hut-up*.011,FVector(4.4,4.3,1),pool);
     // The lodge and its light switch to a floor section in Frame when
     // the local camera is looking through the roof. Its shadow stays here.
-    for(int k=0;k<9;++k)Show(Ray,haven+FVector(-.81*k,.2*k,-.052+.002*k),FVector(.76,3.5,1),wood*(.77f+.18f*(k%3)),black,spin(-14));
+    if(!study)for(int k=0;k<9;++k)Show(Ray,haven+FVector(-.81*k,.2*k,-.052+.002*k),FVector(.76,3.5,1),wood*(.77f+.18f*(k%3)),black,spin(-14));
     for(int side:{-1,1}){
         Show(Brazier,haven+FVector(2,3.4*side,-.14),.78,silk);
-        Show(MarshRoot,haven+FVector(4,10.8*side,-.13),1.35,silk,black,spin(side*62));
+        if(!study)Show(MarshRoot,haven+FVector(4,10.8*side,-.13),1.35,silk,black,spin(side*62));
     }
     // One ruined monument per clearing; keep the combat centre open.
     for(int site=1;site<=3;++site){

@@ -47,6 +47,11 @@ static bool inFooting(const Act& a,V p,float margin){
     const auto& map=land(a);
     for(int j=0;j<map.solidCount;++j)
         if(insideBox(map.solids[j],p,margin))return true;
+    if(crossing(a)){
+        bool hit=false;
+        crossingLand(crossing(a)).visitArea(p,p,margin,[&](const FenFooting& box){hit|=insideBox(box,p,margin);});
+        return hit;
+    }
     return false;
 }
 // Spawns and corrections have no incoming trajectory. Project to the
@@ -54,9 +59,8 @@ static bool inFooting(const Act& a,V p,float margin){
 static V outsideBuildings(const Act& a,V p,float margin){
     if(!wildFen(a))return p;
     const auto& map=land(a);
-    for(int j=0;j<map.solidCount;++j){
-        const auto& b=map.solids[j];
-        if(!insideBox(b,p,margin))continue;
+    auto project=[&](const FenFooting& b){
+        if(!insideBox(b,p,margin))return p;
         float cost=1.e8f;
         V best=p;
         for(V axis:{b.axis,side(b.axis)}){
@@ -76,7 +80,10 @@ static V outsideBuildings(const Act& a,V p,float margin){
             const V q=b.p-b.axis*(b.half.x+margin+.25f*step);
             if(onTrail(a,q,margin))return q;
         }
-    }
+        return p;
+    };
+    for(int j=0;j<map.solidCount;++j)if(insideBox(map.solids[j],p,margin))return project(map.solids[j]);
+    if(crossing(a))crossingLand(crossing(a)).visitArea(p,p,margin,[&](const FenFooting& b){p=project(b);});
     return p;
 }
 struct FenHit {bool blocked=false;float when=1;V normal{};};
@@ -87,11 +94,10 @@ static FenHit buildingHit(const Act& a,V from,V to,float margin){
     if(!wildFen(a))return best;
     const auto& map=land(a);
     const auto velocity=to-from;
-    for(int i=0;i<map.solidCount;++i){
-        const auto& b=map.solids[i];
+    auto sweep=[&](const FenFooting& b){
         const float radius=b.half.x+b.half.y+margin*2;
         if(b.p.x<lower(from.x,to.x)-radius||b.p.x>higher(from.x,to.x)+radius||
-           b.p.y<lower(from.y,to.y)-radius||b.p.y>higher(from.y,to.y)+radius)continue;
+           b.p.y<lower(from.y,to.y)-radius||b.p.y>higher(from.y,to.y)+radius)return;
         const auto rel=from-b.p;
         float enter=0,leave=best.when;
         V face{};
@@ -106,6 +112,8 @@ static FenHit buildingHit(const Act& a,V from,V to,float margin){
             return enter<leave;
         };
         if(slab(b.axis,b.half.x)&&slab(side(b.axis),b.half.y))best={true,enter,face};
-    }
+    };
+    for(int i=0;i<map.solidCount;++i)sweep(map.solids[i]);
+    if(crossing(a))crossingLand(crossing(a)).visitArea(from,to,margin,sweep);
     return best;
 }

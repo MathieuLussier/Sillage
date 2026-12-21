@@ -16,8 +16,8 @@ void guideControls(const flight::Run& hero){
     const int k=hero.pilot;
     const auto actions=explain(hero,flight::powerStats(hero));
     guideControl(0,movement(),lang(TEXT("Move and auto-attack"),TEXT("Déplacement et attaque automatique")),
-        lang(TEXT("Your hero attacks automatically. The nearest visible target determines the direction."),
-            TEXT("Votre héros attaque automatiquement en direction de la cible visible la plus proche.")));
+        lang(TEXT("Your hero aims at the nearest visible enemy and attacks when it comes within range."),
+            TEXT("Votre héros vise l’ennemi visible le plus proche et attaque dès qu’il est à portée.")));
     guideControl(1,bind(Aim),lang(TEXT("Manual aim"),TEXT("Visée manuelle")),
         lang(TEXT("Hold to attack toward the cursor. Release to resume automatic targeting."),TEXT("Maintenez pour attaquer vers le curseur. Relâchez pour revenir à la visée automatique.")));
     guideControl(2,bind(Dash),lang(TEXT("Dodge"),TEXT("Esquive")),
@@ -48,8 +48,8 @@ void guideEntry(int index,const FString& name,const FString& help,int symbol,Col
 }
 void guideArena(){
     guideEntry(0,lang(TEXT("Open the road"),TEXT("Ouvrir la voie")),
-        lang(TEXT("Follow the lanterns through the marsh. Repel the assaults, defeat the wardens and kill the captains to open the gate."),
-             TEXT("Suivez les lanternes dans le marais. Repoussez les assauts, battez les sentinelles puis les capitaines pour ouvrir la herse.")),0,amber);
+        lang(TEXT("Explore the marsh in either direction. Repel the assaults, defeat the wardens and kill the captains to open the gate."),
+             TEXT("Explorez librement les marais. Repoussez les assauts, battez les sentinelles puis les capitaines pour ouvrir la herse.")),0,amber);
     guideEntry(1,lang(TEXT("Break the siege"),TEXT("Briser le siège")),
         lang(TEXT("Fight anywhere on the island. The counter tracks incoming packs. Clear the last defenders to advance. The crypt alone needs a hero inside the seal."),
              TEXT("Combattez sur toute l’île. Le compteur suit les assauts. Battez les derniers défenseurs pour avancer. Seule la crypte exige de rester dans le sceau.")),8,jade);
@@ -135,8 +135,8 @@ void guideParty(){
         lang(TEXT("New online parties are public. Press V before hosting or in the lobby to switch to private. Choose Join for the list or paste a code."),
              TEXT("Les nouveaux salons sont publics. V passe en privé avant la création ou au salon. Rejoindre ouvre la liste ou permet de coller un code.")),2,amber);
     guideEntry(1,lang(TEXT("Shared XP, individual upgrades"),TEXT("XP partagée, améliorations personnelles")),
-        lang(TEXT("At level up combat pauses for up to 45s. Click or use 1–3 to select or clear, then Enter. An unconfirmed choice is automatic at zero. Exploration rewards stay optional."),
-             TEXT("Au niveau suivant, pause de 45 s maximum. Clic ou 1–3 pour choisir ou retirer, Entrée confirme. Choix automatique à zéro. Les bonus d’exploration restent libres.")),4,jade);
+        lang(TEXT("Levels and co-op bonuses pause combat for up to 45 s. Click or use 1–3 to select or clear. Enter confirms. Combat resumes when all picks are in or time runs out."),
+             TEXT("Niveaux et bonus en coop mettent le combat en pause 45 s au plus. Clic ou 1–3 pour choisir ou retirer, Entrée confirme. Reprise au dernier choix ou à zéro.")),4,jade);
     guideEntry(2,lang(TEXT("E    /    Revive an ally"),TEXT("E    /    Ranimer un allié")),
         lang(TEXT("Within 30 s, stand beside your ally and hold E for 2 s without dodging. They return with 40% HP. Lighting a beacon also revives fallen allies."),
              TEXT("Vous avez 30 s pour aider. Près de l’allié, maintenez E pendant 2 s sans esquiver. Il revient avec 40 % de ses PV. Allumer un relais le relève aussi.")),7,amber);

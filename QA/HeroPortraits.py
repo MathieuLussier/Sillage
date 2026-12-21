@@ -230,7 +230,7 @@ def main():
         for group,res in playthroughs(args.replays):
             stats.setdefault(group,[]).append(res)
     for path in args.menus or ():
-        # MenuTour starts as Veil Reaper, then fills the remaining three seats.
+        # MenuTour starts as Void Reaper, then fills the remaining three seats.
         group='MenuTour '+path.name
         group_tests=[compare(path/'solo.png',7,519,73,562,562,move=True)]
         group_tests.extend(compact(path/f'{name}.png',7,1174,17,73)

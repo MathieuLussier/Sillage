@@ -54,7 +54,7 @@ FString affixRule20(int code)const{
         return FString(lang(TEXT("Also applies to Bone pickups. Total damage bonus cap +"),TEXT("Aussi pour la collecte d’Os. Plafond du bonus de dégâts +")))+num(flight::AffixBonusCap)+TEXT("%");
     if(effect<5)return FString(lang(TEXT("Matching damage bonuses stack up to +"),TEXT("Bonus de dégâts applicables cumulés jusqu’à +")))+
         num(flight::AffixBonusCap)+TEXT("%");
-    return FString(lang(TEXT("Weapon hit   •   Shared Cooldown "),TEXT("Coup d’arme   •   Recharge partagée ")))+
+    return FString(lang(TEXT("Auto-attack hit   •   Shared Cooldown "),TEXT("Impact d’attaque automatique   •   Recharge partagée ")))+
         measure(flight::AffixLock)+TEXT(" s   •   ")+lang(TEXT("Cap "),TEXT("Plafond "))+measure(flight::affixCap(effect))+
         (effect==5?FString(TEXT(" "))+runeName(Guard):effect==6?FString(lang(TEXT(" HP"),TEXT(" PV"))):FString(TEXT(" s")));
 }
@@ -81,13 +81,13 @@ FString affixGate20(int code)const{
 FString affixResult20(int code)const{
     const TCHAR* effects[]={
         lang(TEXT("Applies to weapon swings and weapon shots."),TEXT("Renforce les frappes et tirs d’arme.")),
-        lang(TEXT("Applies to all damage except weapon hits."),TEXT("Renforce les dégâts hors coups d’arme.")),
+        lang(TEXT("Applies to all damage except auto-attack hits."),TEXT("Renforce les dégâts hors impacts d’attaque automatique.")),
         lang(TEXT("Increases damage on a Critical Strike."),TEXT("Renforce les dégâts des coups critiques.")),
         lang(TEXT("Increases damage from Skeletons and Bones."),TEXT("Renforce les dégâts des Squelettes et des Os.")),
         lang(TEXT("Increases Burn, Bleed and Fusion damage."),TEXT("Renforce Brûlure, Saignement et Fusions.")),
-        lang(TEXT("Gain Shield on a weapon hit."),TEXT("Gagnez du Bouclier sur un coup d’arme.")),
-        lang(TEXT("Recover HP on a weapon hit."),TEXT("Récupérez des PV sur un coup d’arme.")),
-        lang(TEXT("Weapon hits cut the remaining Cooldown."),TEXT("Un coup d’arme réduit la recharge restante."))};
+        lang(TEXT("Gain Shield on a auto-attack hit."),TEXT("Gagnez du Bouclier sur un impact d’attaque automatique.")),
+        lang(TEXT("Recover HP on a auto-attack hit."),TEXT("Récupérez des PV sur un impact d’attaque automatique.")),
+        lang(TEXT("Auto-attack hits cut the remaining Cooldown."),TEXT("Un impact d’attaque automatique réduit la recharge restante."))};
     return FString(effects[FMath::Min(code%10,7)]);
 }
 

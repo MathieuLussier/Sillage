@@ -39,7 +39,7 @@ void beginPower(Run& r,const Input& input){
     case 5:r.frenzy=higher(r.frenzy,3.f);decay(r.skill.cooldown,3);break;
     case 6:chillRing(r,target,7);decay(r.skill.cooldown,2);break;
     case 7:markRing(r,target,6,5,false,true);heal(r,8);break;
-    case 8:markRing(r,r.p,8,0,true,true);r.skill.cooldown=0;break;
+    case 8:r.skill.cooldown=0;break;
     }
     if(r.pilot==8){
         const int countPets=legion(r).size;
@@ -51,6 +51,7 @@ void beginPower(Run& r,const Input& input){
             emit(r,PowerWave,pet.p,1.5f);
             if(r.art(0)||r.art(1))traceAt(r,pet.p,8);
         }
+        if(r.path==4)gatherAtSkeletons(r,8);
     }else if(r.pilot==3){
         r.p=target;
         r.dashTime=0;

@@ -461,6 +461,7 @@ static void boneField(){
     observe('P',8,1,6,"bone_pull",[]{
         if(left())traceAt(r,r.p+V{1.7f,0},8);
         auto& e=targetAt(-3.9f);
+        r.skill.minions[0]={r.p,r.dir,4,2};
         dashArts(r);
         EXPECT((e.vel.x>0)==right());
         advanceTargets(7);
@@ -472,7 +473,7 @@ static void boneField(){
         auto& pet=r.skill.minions[4];
         pet={r.p+V{-5,0},r.dir,4,2};
         dashArts(r);
-        EXPECT((e.vel.x>0)==left()&&r.shield==r.art(7));
+        EXPECT((e.vel.x<0)==left()&&r.shield==r.art(7));
         r.p.x+=5.6f;
         land();
         EXPECT((len2(pet.p-r.p)<4)==right()&&(pet.wait==0)==right());

@@ -225,7 +225,7 @@ FString cardCue(int id)const{
     const auto powerKey=bind(Power)+TEXT("   •   ")+fr(Powers[r.pilot].name);
     const auto dodgeKey=bind(Dash)+TEXT("   •   ")+SKY_TEXT("Esquive");
     const auto skillKey=shiftKey()+TEXT("   •   ")+fr(Skills[r.pilot].name);
-    const auto weaponHit=lang(TEXT("On a weapon hit"),TEXT("Quand votre arme touche"));
+    const auto weaponHit=lang(TEXT("On auto-attack hit"),TEXT("Impact d’attaque automatique"));
     if(classArt(id)){
         const int a=id-NPerks;
         if(r.pilot==5&&!a)return lang(TEXT("Land a melee hit"),TEXT("Touchez en mêlée"));
@@ -238,8 +238,8 @@ FString cardCue(int id)const{
         if(r.pilot==8&&a==2)return lang(TEXT("When you raise Skeletons"),TEXT("Quand vous levez des Squelettes"));
         if(r.pilot==0&&!a)return FString(lang(TEXT("Parry or "),TEXT("Parade ou ")))+fr(Skills[0].name);
         if(r.pilot==0&&a==3)return lang(TEXT("Parry or strike with Shield"),TEXT("Parez ou frappez sous Bouclier"));
-        if(r.pilot==8&&a==4)return lang(TEXT("Sceptre hit"),TEXT("Impact du sceptre"));
-        if(r.pilot==8&&a==5)return lang(TEXT("Every third bolt hit"),TEXT("Au 3e trait qui touche"));
+        if(r.pilot==8&&a==4)return weaponHit;
+        if(r.pilot==8&&a==5)return lang(TEXT("Every third auto-attack bolt hit"),TEXT("Au 3e tir d’attaque automatique réussi"));
         if(r.pilot==0&&a==5)return lang(TEXT("Third swing"),TEXT("Troisième frappe"));
         if(r.pilot==1&&a==5)return lang(TEXT("Heavy shot"),TEXT("Tir lourd"));
         if(r.pilot==5&&(a==4||a==5))return lang(TEXT("Second swing"),TEXT("Seconde frappe"));
@@ -256,7 +256,7 @@ FString cardCue(int id)const{
     if((id>=15&&id<25)||id==57)return dodgeKey;
     if((id>=25&&id<=34)||id==56)return powerKey;
     switch(id){
-    case 2:case 3:case 4:case 10:case 12:case 13:return lang(TEXT("Weapon shots"),TEXT("Tirs de l’arme"));
+    case 2:case 3:case 4:case 10:case 12:case 13:return lang(TEXT("Auto-attack shots"),TEXT("Tirs d’attaque automatique"));
     case 7:case 9:return lang(TEXT("Critical Strike"),TEXT("Coup critique"));
     case 8:return lang(TEXT("Auto-aim"),TEXT("Visée automatique"));
     case 11:return lang(TEXT("First hit on each target"),TEXT("Premier coup sur chaque cible"));
@@ -318,7 +318,7 @@ void pendingPick(){
     if(r.act.active&&seconds>0&&u.page==Page::Play){
         const auto accent=seconds<=8?ember:jade;
         const auto message=flight::timedHand(r)?lang(TEXT("Level up   •   Combat paused"),TEXT("Niveau gagné   •   Combat en pause")):
-            lang(TEXT("Waiting for allies"),TEXT("En attente des alliés"));
+            lang(TEXT("Allies choosing   •   Combat paused"),TEXT("Choix des alliés   •   Combat en pause"));
         FString progress;
         if(u.lobby.playing){
             int total=0,ready=0;
@@ -364,8 +364,7 @@ void councilDraft(){
         lang(TEXT("Specialization"),TEXT("Spécialisation")):lang(TEXT("Power evolution"),TEXT("Évolution du pouvoir"));
     const auto source=origin==flight::Discovery::Hunt?lang(TEXT("Mini-boss"),TEXT("Mini-boss")):
         origin==flight::Discovery::Vault?lang(TEXT("Dungeon"),TEXT("Donjon")):lang(TEXT("Side quest"),TEXT("Quête annexe"));
-    const auto headline=early?FString(source)+(council?lang(TEXT("   •   Bonus first"),TEXT("   •   Bonus en premier")):
-        lang(TEXT("   •   Bonus skill"),TEXT("   •   Compétence bonus"))):
+    const auto headline=early?FString(source)+lang(TEXT("   •   Bonus skill"),TEXT("   •   Compétence bonus")):
         SKY_TEXT("NIVEAU  ")+num(r.act.offered);
     label(headline,800,28,23,gilding,.5f,430);
     title(oath?FString(SKY_TEXT("Prêtez serment")):early?lang(TEXT("Choose your bonus"),TEXT("Choisissez votre bonus")):
@@ -621,8 +620,6 @@ void confirmBar(int count,bool enabled=true,bool padConfirm=false){
                 lang(TEXT("Effects available for your team’s combos."),TEXT("Effets disponibles pour les enchaînements du groupe.")));
         }
         const auto* msg=c.stale?lang(TEXT("Reconnecting"),TEXT("Reconnexion")):
-            r.act.active&&flight::discovery(r.act)!=flight::Discovery::None?
-                lang(TEXT("Choose this bonus first, then your level upgrade"),TEXT("Choisis ce bonus puis ton amélioration de niveau")):
             done?lang(TEXT("Confirmed   •   Waiting for allies"),TEXT("Confirmé   •   En attente des alliés")):
             pad?(valid?lang(TEXT("B   Clear     •     Selection applies in"),TEXT("B   Retirer     •     Choix retenu dans")):
                         lang(TEXT("A   Select     •     Automatic pick in"),TEXT("A   Sélectionner     •     Choix automatique dans"))):

@@ -153,7 +153,7 @@ static void fenHunt(Run& r,Enemy& e,V d,float d2,float delta,float speed){
         return;
     }
     if(e.rush>0){
-        e.p=e.p+e.dir*(lower(e.rush,delta)*21.f);
+        e.p=e.p+e.dir*(lower(e.rush,delta)*rushSpeed(e.type,r.act.active));
         decay(e.rush,delta);
         return;
     }
@@ -178,7 +178,7 @@ static void fenHunt(Run& r,Enemy& e,V d,float d2,float delta,float speed){
                     const V end=e.p+e.dir*reach;
                     if(onTrail(r.act,end,.4f)&&!crossesWall(r.act,e.p,end,.4f))e.clock=reach;
                 }
-                if(e.breed==2||e.breed==7||e.breed==8)e.rush=e.clock/21.f;
+                if(e.breed==2||e.breed==7||e.breed==8)e.rush=e.clock/rushSpeed(e.type,r.act.active);
                 return;
             }
         }

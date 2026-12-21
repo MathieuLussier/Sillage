@@ -99,7 +99,7 @@ void signatureDash(Run& r){
     case 6:if(a)markRing(r,p,float(a),0,true);if(b){protect(r,float(b));chillRing(r,p,4);}break;
     case 7:if(a)markRing(r,p,float(a),3,true);if(b)imprint(r,5,float(b));break;
     case 8:
-        if(a)markRing(r,p,float(a),0,true);
+        if(a)gatherAtSkeletons(r,float(a));
         if(b)protect(r,float(b));
         break;
     }

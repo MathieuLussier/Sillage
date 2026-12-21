@@ -51,7 +51,9 @@ void familiar(float x,float y,float unit,int topic,bool still=false){
 }
 const TCHAR* whisper(int k)const{
     switch(k){
-    case FirstSteps::Banks:return lang(TEXT("Follow either lantern trail. Both banks count. The map is yours to explore."),TEXT("Suivez les lanternes. Les deux rives comptent. À vous de choisir la première."));
+    case FirstSteps::Banks:
+        if(flight::crossing(r.act))return lang(TEXT("Explore freely. Visit the Watch and the Crossroads in either order."),TEXT("Explorez librement. Rejoignez le Guet et le Carrefour dans l’ordre de votre choix."));
+        return lang(TEXT("Follow either lantern trail. Both banks count. The map is yours to explore."),TEXT("Suivez les lanternes. Les deux rives comptent. À vous de choisir la première."));
     case FirstSteps::Vote:return lang(TEXT("Your next level gives you a choice. Check what triggers each card before confirming."),TEXT("Au prochain niveau, repérez ce qui déclenche chaque carte avant de confirmer."));
     case FirstSteps::Loot:return lang(TEXT("That find is yours if you finish this act. Equip it between runs in the Armory."),TEXT("Terminez cet acte pour garder le butin. Équipez-le entre deux parties à l’armurerie."));
     case FirstSteps::Link:return lang(TEXT("Two effects just combined. Your original powers still work. Try it again!"),TEXT("Deux effets ont fusionné. Vos pouvoirs restent intacts. On recommence ?"));

@@ -154,7 +154,7 @@ static void guideShot(Run& r,Shot& s){
     const bool primary=weaponShot(s);
     if(primary&&r.pilot==7&&(s.style&CoreShot)){
         // A scythe turns once and can hit the same foe on its way back.
-        if(s.life<=.53f&&!(s.style&Returning)){
+        if(s.life<=ScytheReturnLife&&!(s.style&Returning)){
             s.style|=Returning;s.last=-1;s.pierce=higher(1,s.pierce);
         }
         if(s.style&Returning){

@@ -84,7 +84,7 @@ static float action(const Run& build,int index,bool boss,bool control){
     case 39:dash();delay();return r.dealt;
     case 40:cast();delay();return r.dealt;
     case 41:e.chill=1;release();return shots(ColdShot);
-    // Veil Reaper
+    // Void Reaper
     case 42:e.hp=0;defeat(r);return r.nEnemies?r.enemies[0].mark+r.enemies[1].mark+r.enemies[2].mark:0.f;
     case 43:e.mark=2;shiftArts(r,{});return r.hp;
     case 44:dash();delay();return r.dealt;

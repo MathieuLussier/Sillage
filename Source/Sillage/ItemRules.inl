@@ -42,12 +42,12 @@ const TCHAR* itemTitle(int id)const{
 }
 const TCHAR* itemRule(int id)const{
     switch(id){
-    case 0:return lang(TEXT("Every 4th weapon hit applies Burn for 3 s within {n} m of the target."),TEXT("Chaque 4e coup d’arme applique Brûlure 3 s à {n} m de la cible."));
-    case 1:return lang(TEXT("Every 4th weapon hit applies Chill for 2 s within {n} m of the target."),TEXT("Chaque 4e coup d’arme applique Givre 2 s à {n} m de la cible."));
-    case 2:return lang(TEXT("After 7 weapon hits, recover {hp} HP and deal {area} damage within 3 m of the target. Cooldown 2 s."),TEXT("Après 7 coups d’arme, récupérez {hp} PV et infligez {area} dégâts à 3 m de la cible. Recharge 2 s."));
+    case 0:return lang(TEXT("Every 4th auto-attack hit applies Burn for 3 s within {n} m of the target."),TEXT("Chaque 4e impact d’attaque automatique applique Brûlure 3 s à {n} m de la cible."));
+    case 1:return lang(TEXT("Every 4th auto-attack hit applies Chill for 2 s within {n} m of the target."),TEXT("Chaque 4e impact d’attaque automatique applique Givre 2 s à {n} m de la cible."));
+    case 2:return lang(TEXT("After 7 auto-attack hits, recover {hp} HP and deal {area} damage within 3 m of the target. Cooldown 2 s."),TEXT("Après 7 impacts d’attaque automatique, récupérez {hp} PV et infligez {area} dégâts à 3 m de la cible. Recharge 2 s."));
     case 3:return lang(TEXT("Weapon Critical Strikes chain Lightning to up to {n} other enemies for 23 damage each. Cooldown 1.5 s."),TEXT("Sur Coup critique d’arme, la Foudre frappe jusqu’à {n} autres cibles pour 23 dégâts chacune. Recharge 1,5 s."));
     case 4:return lang(TEXT("Gain {n} Shield on a weapon Critical Strike. Cooldown 2 s."),TEXT("Sur Coup critique d’arme, gagnez {n} de Bouclier. Recharge 2 s."));
-    case 5:return lang(TEXT("Weapon hits from over 7 m away apply Mark for {n} s."),TEXT("À plus de 7 m, vos coups d’arme appliquent Marque pour {n} s."));
+    case 5:return lang(TEXT("Auto-attack hits from over 7 m away apply Mark for {n} s."),TEXT("À plus de 7 m, vos impacts d’attaque automatique appliquent Marque pour {n} s."));
     case 6:return lang(TEXT("When hit, apply Burn for 4 s within {n} m of you."),TEXT("Quand vous subissez un coup, appliquez Brûlure 4 s à {n} m de vous."));
     case 7:return lang(TEXT("Gain {n} Shield every 4th kill."),TEXT("Toutes les 4 éliminations, gagnez {n} de Bouclier."));
     case 8:return lang(TEXT("When hit, apply Mark for 3 s within {n} m of you."),TEXT("Quand vous subissez un coup, appliquez Marque 3 s à {n} m de vous."));
@@ -61,24 +61,24 @@ const TCHAR* itemRule(int id)const{
     case 16:return lang(TEXT("Gain {n} Shield when you use {technique}."),TEXT("À l’activation de {technique}, gagnez {n} de Bouclier."));
     case 17:return lang(TEXT("{technique} chains Lightning up to {n} times for 26 damage per hit."),TEXT("Avec {technique}, la Foudre frappe jusqu’à {n} fois pour 26 dégâts par impact."));
     case 18:return lang(TEXT("Bone pickups deal {blast} damage within 2 m. These kills leave no Bones. {technique} grants {ward} Shield per Bone detonated, up to {cap}."),TEXT("Ramasser un Os inflige {blast} dégâts sur 2 m. Les victimes ne laissent aucun Os. {technique} donne {ward} de Bouclier par Os détoné, maximum {cap}."));
-    case 19:return lang(TEXT("Every 4th weapon hit applies Mark for 3 s within 3 m. Gain 5 Shield if the target has Chill."),TEXT("Chaque 4e coup d’arme applique Marque 3 s sur 3 m. Gagnez 5 de Bouclier si la cible est sous Givre."));
+    case 19:return lang(TEXT("Every 4th auto-attack hit applies Mark for 3 s within 3 m. Gain 5 Shield if the target has Chill."),TEXT("Chaque 4e impact d’attaque automatique applique Marque 3 s sur 3 m. Gagnez 5 de Bouclier si la cible est sous Givre."));
     case 20:return lang(TEXT("Weapon Critical Strikes reduce the Cooldown of {power} by 0.35 s, or 1 s against Mark. Cooldown 2 s."),TEXT("Un Coup critique d’arme réduit la recharge de {power} de 0,35 s, ou de 1 s sur cible marquée. Recharge 2 s."));
     case 21:return lang(TEXT("When Shield absorbs damage, reduce your Dodge Cooldown by 0.65 s."),TEXT("Si le Bouclier absorbe des dégâts, réduisez la recharge de l’Esquive de 0,65 s."));
     case 22:return lang(TEXT("Dodge while {power} is on Cooldown to gain 5 Shield."),TEXT("Pendant la recharge de {power}, l’Esquive donne 5 de Bouclier."));
     case 23:return lang(TEXT("During Dodge Cooldown, {power} pulls lesser enemies within 6 m and applies Mark to them for 3 s."),TEXT("Pendant la recharge de l’Esquive, {power} attire les ennemis mineurs à 6 m et leur applique Marque 3 s."));
-    case 24:return lang(TEXT("Every 4th weapon hit applies Burn for 3 s. Against Mark, also reduce the Cooldown of {technique} by 0.8 s."),TEXT("Chaque 4e coup d’arme applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s."));
+    case 24:return lang(TEXT("Every 4th auto-attack hit applies Burn for 3 s. Against Mark, also reduce the Cooldown of {technique} by 0.8 s."),TEXT("Chaque 4e impact d’attaque automatique applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s."));
     case 25:return lang(TEXT("Weapon Critical Strikes apply Burn for 3 s within 2 m of the target, or 5 m with Shield. Cooldown 2 s."),TEXT("Un Coup critique d’arme applique Brûlure 3 s à 2 m de la cible, ou 5 m sous Bouclier. Recharge 2 s."));
     case 26:return lang(TEXT("When hit without Shield, gain Haste for 0.8 s."),TEXT("Quand vous subissez un coup sans Bouclier, gagnez Hâte 0,8 s."));
     case 27:return lang(TEXT("Dodge grants 4 Shield. With Shield, apply Burn for 3 s within 5 m instead."),TEXT("L’Esquive donne 4 de Bouclier. Déjà sous Bouclier, appliquez plutôt Brûlure 3 s sur 5 m."));
     case 28:return lang(TEXT("Below 50% HP, {power} restores 10 HP. Otherwise, apply Burn for 4 s within 5 m of you."),TEXT("Sous 50 % de PV, {power} rend 10 PV. Sinon, appliquez Brûlure 4 s à 5 m de vous."));
     case 29:return lang(TEXT("{technique} applies Burn for 3 s within 4 m. With Haste, also reduce the Cooldown of {power} by 2 s."),TEXT("{technique} applique Brûlure 3 s sur 4 m. Sous Hâte, réduisez aussi la recharge de {power} de 2 s."));
-    case 30:return lang(TEXT("Every 4th weapon hit applies Chill for 2 s within 3 m. Against Burn, reduce your Dodge Cooldown by 1 s."),TEXT("Chaque 4e coup d’arme applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s."));
+    case 30:return lang(TEXT("Every 4th auto-attack hit applies Chill for 2 s within 3 m. Against Burn, reduce your Dodge Cooldown by 1 s."),TEXT("Chaque 4e impact d’attaque automatique applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s."));
     case 31:return lang(TEXT("Weapon Critical Strikes apply Chill for 2 s within 2 m. Gain 4 Shield against Burn. Cooldown 2 s."),TEXT("Un Coup critique d’arme applique Givre 2 s sur 2 m. Sur cible en feu, gagnez 4 de Bouclier. Recharge 2 s."));
     case 32:return lang(TEXT("When Shield absorbs damage, apply Chill for 2 s within 4 m of you."),TEXT("Si le Bouclier absorbe des dégâts, appliquez Givre 2 s à 4 m de vous."));
     case 33:return lang(TEXT("Dodge reduces the Cooldown of {technique} by 1.2 s."),TEXT("L’Esquive réduit la recharge de {technique} de 1,2 s."));
     case 34:return lang(TEXT("{power} applies Chill for 2 s within 5 m of you. With Shield, also reduce the Cooldown of {technique} by 2 s."),TEXT("{power} applique Givre 2 s à 5 m de vous. Sous Bouclier, réduisez aussi la recharge de {technique} de 2 s."));
     case 35:return lang(TEXT("{technique} grants 7 Shield. With Shield, apply Mark for 3 s within 7 m instead."),TEXT("{technique} donne 7 de Bouclier. Déjà sous Bouclier, appliquez plutôt Marque 3 s sur 7 m."));
-    case 36:return lang(TEXT("After 7 weapon hits, raise {n} Skeletons for 4 s at the target. Cooldown 2 s."),TEXT("Après 7 coups d’arme, levez {n} Squelettes pour 4 s sur la cible. Recharge 2 s."));
+    case 36:return lang(TEXT("After 7 auto-attack hits, raise {n} Skeletons for 4 s at the target. Cooldown 2 s."),TEXT("Après 7 impacts d’attaque automatique, levez {n} Squelettes pour 4 s sur la cible. Recharge 2 s."));
     case 37:return lang(TEXT("Bleed also grants {n} HP of Lifesteal once per tick."),TEXT("Saignement donne aussi {n} PV de Vol de vie une fois par pulsation."));
     case 38:return lang(TEXT("Only the Necromancer can use the Bone effect. The other bonuses still apply."),TEXT("Seul le Nécromancien peut utiliser l’effet des Os. Les autres bonus restent actifs."));
     case 39:return lang(TEXT("Your hammer cannot reach beyond 7 m. The other bonuses still apply."),TEXT("Votre marteau ne porte pas au-delà de 7 m. Les autres bonus restent actifs."));

@@ -22,6 +22,36 @@ void markRing(Run& r,V p,float radius,float duration,bool pull=false,bool footpr
     }
     area.resolve(r);
 }
+static bool targetable(const Run& r,const Enemy& e);
+// Resolve each minor enemy once, even where several skeletons overlap.
+// Only the acting seat's living minions may attract it. No caster fallback.
+static void gatherAtSkeletons(Run& r,float radius){
+    bool active=false;
+    for(const auto& pet:r.skill.minions)if(pet.life>0){
+        emit(r,PowerWave,pet.p,radius);active=true;
+    }
+    if(!active)return;
+    for(int i=0;i<r.nEnemies;++i){
+        auto& e=r.enemies[i];
+        if(!ordinaryMonster(r.act.origins[i],e.type)||!targetable(r,e))continue;
+        V toward{};
+        float best=sq(radius);
+        bool found=false;
+        for(const auto& pet:r.skill.minions)if(pet.life>0){
+            const V delta=pet.p-e.p;
+            const float distance=len2(delta);
+            if(distance>best||(found&&distance==best))continue;
+            if(r.act.active&&crossesWall(r.act,e.p,pet.p,.35f))continue;
+            best=distance;toward=delta;found=true;
+        }
+        if(found){
+            e.rush=e.warn=0;
+            // The impulse decays by 10% per tick. Stop short of overshooting
+            // the skeleton, including when both are already at the same point.
+            e.vel=clip(toward*(.1f/Dt),40.f);
+        }
+    }
+}
 void blaze(Run& r,V p,float radius,float duration){
     emit(r,EmberPulse,p,radius,{},{1,0});
     AreaFusion area{p};

@@ -1,6 +1,20 @@
-// The walkable surface is the union of the site disks and the road capsules.
+#include "Crossing.inl"
+// The legacy walkable surface is the union of the site disks and the road capsules.
 // Projection uses the nearest bank, avoiding jumps to another branch.
 static V closestTrail(const Act& act,V point,float margin,bool& inside){
+    if(crossing(act)){
+        if(crossingDepth(act,point)>=margin){inside=true;return point;}
+        // Recover near the same shore when an actor appears just inside water.
+        V q=point;
+        for(int i=0;i<10;++i){
+            const float depth=crossingDepth(act,q);
+            if(depth>=margin)return q;
+            const V slope{crossingDepth(act,q+V{.3f,0})-crossingDepth(act,q-V{.3f,0}),
+                          crossingDepth(act,q+V{0,.3f})-crossingDepth(act,q-V{0,.3f})};
+            if(len2(slope)<.0001f)break;
+            q=q+normal(slope)*lower(4.f,margin-depth+.04f);
+        }
+    }
     V best=point;
     float bestGap=1.e20f;
     auto testBank=[&](V centre,float radius){
@@ -49,7 +63,8 @@ static V closestTrail(const Act& act,V point,float margin,bool& inside){
 #include "Buildings.inl"
 bool onTrail(const Act& act,V point,float margin){
     bool inside=false;
-    closestTrail(act,point,margin,inside);
+    if(crossing(act))inside=crossingDepth(act,point)>=margin;
+    else closestTrail(act,point,margin,inside);
     return inside&&(margin<0||!inFooting(act,point,margin));
 }
 // Intersect with the full thickness of the curtain wall, not just the
@@ -68,10 +83,12 @@ static bool crossesCurtain(const Act& act,V from,V to,float margin){
 bool crossesWall(const Act& act,V from,V to,float margin){
     return crossesCurtain(act,from,to,margin)||buildingHit(act,from,to,margin).blocked;
 }
+#include "CrossingPaths.inl"
 // Guide the next leg along a traversable road. In particular, from the ford
 // the direct bearing to the next relay points across water. Never reveal the
 // hidden path to someone travelling along the main road.
 V marchWaypoint(const Act& act,V from,int site){
+    if(crossing(act))return crossingGuide(act,from,land(act).sites[site].p);
     constexpr int Ford=SiteCount, Gate=Ford+3, N=Gate+1;
     auto pos=[&](int i){return i<SiteCount?land(act).sites[i].p:i==Gate?Portcullis:Backwater[i-Ford];};
     auto clear=[&](V target){
@@ -138,7 +155,34 @@ V marchWaypoint(const Act& act,V from,int site){
 }
 static V walkBanks(const Run& r,V from,V point,float margin){
     bool inside=false;
-    V to=closestTrail(r.act,point,margin,inside);
+    V to=point;
+    if(crossing(r.act)){
+        // Sweep even when both ends of an evasive step are dry. At the
+        // first wet sample slide the unused distance along the bank.
+        const auto& g=crossingLand(crossing(r.act));
+        const V d=point-from;
+        if(g.depth(from)<margin-.001f)return closestTrail(r.act,point,margin,inside);
+        const int steps=1+int(std::sqrt(len2(d))/.32f);
+        V ok=from;
+        for(int j=1;j<=steps;++j){
+            const V q=j==steps?point:from+d*(float(j)/steps);
+            if(g.depth(q)>=margin){ok=q;continue;}
+            V bad=q;
+            for(int k=0;k<9;++k){
+                const V mid=(ok+bad)*.5f;
+                if(g.depth(mid)>=margin)ok=mid;else bad=mid;
+            }
+            const V axis=side(normal({g.depth(ok+V{.24f,0})-g.depth(ok-V{.24f,0}),
+                                      g.depth(ok+V{0,.24f})-g.depth(ok-V{0,.24f})}));
+            // Cap the tangent at contact to avoid cutting a second corner.
+            to=ok;
+            for(float f:{1.f,.5f,.25f}){
+                V end=ok+axis*std::clamp(dot(axis,point-ok)*f,-.29f,.29f);
+                if(g.depth(end)>=margin){to=end;break;}
+            }
+            break;
+        }
+    }else to=closestTrail(r.act,point,margin,inside);
     const float depth=WallDepth+margin,gap=GateHalfWidth-margin;
     if(!gateOpen(r.act)&&to.x>Portcullis.x-depth&&(wildFen(r.act)||to.y>-17.5f)){
         // Also recover early-alpha saves made beyond the locked gate.
@@ -262,9 +306,12 @@ uint16_t expeditionPiece(const Run& r,int site,int& index){
     if(den&&grade(item)<3)return packGear(design(item),roll(item)+4*(3-grade(item)));
     return item;
 }
-void beginAct(Run& r,int seat){
+void beginAct(Run& r,int seat,int study){
     r.survey=Survey{};r.shards={};r.loot={};
     r.act={};r.act.active=true;r.act.terrain=0x6fed;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
+    if(study>=1&&study<=3){
+        r.act.terrain=uint16_t(CrossingBase+study);r.act.plan=CrossingPlan;
+    }
     r.act.quality[0]=2; // 0 and 1 retain their original loot tables on resume.
     r.act.patrol=1.8f;
     r.route={};r.route.active=1;

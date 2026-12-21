@@ -221,9 +221,10 @@ struct FLedger
     }
     int32 BadCopies=0;
     FString Path(int n) const { return Folder/(n ? TEXT("A.sav"):TEXT("B.sav")); }
-    bool Open(bool QA)
+    bool Open(bool QA,bool isolatedStudy=false)
     {
         Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet6"));
+        if(!QA&&isolatedStudy)Folder=FPaths::ProjectSavedDir()/TEXT("Prototypes24")/TEXT("Carnet6");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))Folder/=TEXT("AmberStudy");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
@@ -249,7 +250,7 @@ struct FLedger
             }
             ++BadCopies;
         }
-        if(!QA&&!Data.Serial&&!BadCopies){
+        if(!QA&&!isolatedStudy&&!Data.Serial&&!BadCopies){
             FString prior=FPaths::ProjectSavedDir()/TEXT("Carnet2");
             bool recent=false;
             for(const TCHAR* root:{TEXT("Carnet5"),TEXT("Carnet4"),TEXT("Carnet3")}){
@@ -271,7 +272,7 @@ struct FLedger
                     IFileManager::Get().Copy(*(Folder/name),*(prior/name),false);
         }
         // Only import settings from a sound 1.11 record, never load a 1.x run.
-        if(!QA&&!Data.Serial){
+        if(!QA&&!isolatedStudy&&!Data.Serial){
             const FString prior=FPaths::ProjectSavedDir()/TEXT("Carnet");
             uint64 newest=0;
             for(const TCHAR* name:{TEXT("A.sav"),TEXT("B.sav")}){

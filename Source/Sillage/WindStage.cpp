@@ -37,7 +37,7 @@ constexpr Bearing bearings[]={
     {2.2f,  5,  9,.042f,20,.081f, 14,4.9f},  // Paladin
     {3.5f, -8, -9,.068f,33,.130f,-53,4.7f},  // Berserker
     {1.8f,  7, -4,.029f,12,.185f, 43,5.8f},  // Frost Oracle
-    {2.9f, -9,  5,.057f,29,.148f,-64,5.2f},  // Veil Reaper
+    {2.9f, -9,  5,.057f,29,.148f,-64,5.2f},  // Void Reaper
     {2.0f, -4, 10,.032f,18,.163f, 55,5.5f}  // Necromancer
 };
 static_assert(UE_ARRAY_COUNT(bearings)==flight::NPilots);
@@ -346,6 +346,9 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         if(flight::wildFen(r.act)){
             // The camera is local. Keep the footprint from placeBuildings
             // and cut away only the obstructing walls, never the collision.
+            if(flight::crossing(r.act)){
+                #include "CrossingDecor.inl"
+            }
             const auto& box=flight::land(r.act).solids[0];
             const FVector centre=pt(box.p),front=pt(box.axis),up=FVector::UpVector;
             const FVector across=FVector::CrossProduct(up,front);
@@ -1356,7 +1359,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             // to the arena boundary, not just at the monster's feet.
             const auto tintWarn=e.warn<.2f?ink(0xffc589,2.65f):red;
             Show(Ring,pt(e.p,-.075f),e.r*(1.23f+.1f*FMath::Sin(e.warn*24)),tintWarn);
-            const float reach=e.rush*(e.type>=15?25.f:21.f);
+            const float reach=e.rush*flight::rushSpeed(e.type,r.act.active);
             for(float dist=e.r*1.36f+.25f;dist<=reach;dist+=1.57f)
             {
                 V tip{e.p.x+e.dir.x*dist,e.p.y+e.dir.y*dist};

@@ -6,6 +6,7 @@
 #endif
 
 #include "Flight.h"
+#include "FenShore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,11 +22,11 @@ const Text Pilots[]={
     {"Chevalier","Parer un tir donne 3 de Bouclier une fois par seconde. Chaque 3e frappe porte 1,2 m plus loin et ajoute 14 dégâts à l’épée et au tir central. L’Esquive réarme l’épée et donne Hâte 1 s. Vos coups en mêlée pendant l’Esquive sont des Coups critiques."},
     {"Brisefer","La hache interrompt les charges et arme un tir lourd. Gagnez 2 de Bouclier au premier impact du tir et 3 si la hache touche 3 cibles à la fois."},
     {"Rôdeuse","Les flèches traversent 4 ennemis et accélèrent de 25 % au premier impact. Les impacts suivants donnent 3 de Bouclier toutes les 1,35 s. Visée manuelle, +37 points de Coup critique."},
-    {"Arcaniste","2 orbes guidés convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s."},
+    {"Arcaniste","Votre attaque automatique tire 2 orbes guidés qui convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s."},
     {"Paladin","Le marteau applique Brûlure 3 s. Une fois par frappe, la plus proche des cibles touchées déjà en feu explose pour 12 dégâts sur 1,65 m."},
     {"Berserker écarlate","Après une taille large, le revers porte plus loin et inflige 14 dégâts de plus. Gagnez jusqu’à 85 % de vitesse d’attaque en perdant des PV."},
     {"Oracle du givre","Tirez 3 éclats qui appliquent Givre 1,25 s. L’éclat central touche jusqu’à 2 cibles."},
-    {"Faucheuse du voile","La faux applique Marque 2,4 s en mêlée. Un coup de mêlée sur cible marquée rend 4 PV toutes les 1,65 s. La lame peut frapper au retour."},
+    {"Faucheuse du Néant","La faux applique Marque 2,4 s en mêlée. Un coup de mêlée sur cible marquée rend 4 PV toutes les 1,65 s. La lame peut frapper au retour."},
     {"Nécromancien","Au premier impact, si la cible survit, les Squelettes la visent 2 s et attaquent 0,12 s plus tôt. Leurs coups sur elle donnent 4 de Bouclier toutes les 1,5 s. Si elle meurt, le trait central rebondit à 9 m."},
 };
 const PowerDef Powers[]={
@@ -85,16 +86,16 @@ const Text Perks[]={
     {"Perce-maille","Les projectiles traversent {n} ennemis de plus."},
     {"Ricochet","Les projectiles traversent {n} ennemis de plus. Après chaque traversée, ils dévient vers une autre cible à 16 m."},
     {"Lucioles","Les projectiles suivent l’ennemi visible le plus proche à 18 m. Chaque rang accélère les virages."},
-    {"Sang de dragon","Les coups d’arme appliquent Brûlure {burn} s. Votre Brûlure inflige {n} % de ses dégâts de base."},
-    {"Acier froid","Les coups d’arme appliquent Givre pendant {n} s."},
+    {"Sang de dragon","Les impacts d’attaque automatique appliquent Brûlure {burn} s. Votre Brûlure inflige {n} % de ses dégâts de base."},
+    {"Acier froid","Les impacts d’attaque automatique appliquent Givre pendant {n} s."},
     {"Orage","Sur Coup critique, la Foudre frappe jusqu’à {n} fois pour 21 dégâts par impact, en commençant par un autre ennemi."},
     {"Œil vif","En visée automatique, multipliez votre chance de Coup critique par {n}."},
     {"Croc","Un Coup critique interrompt les ennemis mineurs et les repousse à {n} m/s."},
     {"Longue portée","Augmentez la vitesse et la durée de vol des projectiles de {n} % chacune."},
-    {"Première frappe","Votre premier coup d’arme contre chaque ennemi inflige {n} % de dégâts en plus."},
+    {"Première frappe","Votre premier impact d’attaque automatique contre chaque ennemi inflige {n} % de dégâts en plus."},
     {"Soleil couchant","Vos tirs d’arme achèvent les ennemis ordinaires qui restent sous {n} % de PV. Élites et chefs sont immunisés."},
     {"Pointe lourde","Élargissez vos projectiles et augmentez leurs dégâts de {n} %."},
-    {"Onde de choc","Chaque coup d’arme a {n} % de chances d’infliger 13 dégâts à 2,4 m de la cible."},
+    {"Onde de choc","Chaque impact d’attaque automatique a {n} % de chances d’infliger 13 dégâts à 2,4 m de la cible."},
     {"Impulsion","L’Esquive tire {n} flèches en cercle pour 24 dégâts chacune."},
     {"Pavois de cuivre","Au départ de l’Esquive, infligez {n} dégâts une fois à chaque ennemi sur le trajet."},
     {"Braises","L’Esquive applique Brûlure 4 s à {n} m du départ."},
@@ -507,7 +508,10 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
 }
 void hurt(Run& r,float n,int source,int attack=0,V incoming={},bool byMonster=false){
     if(r.invuln>0||r.dead||guardianShot(r)>=0)return;
-    if(r.act.active&&byMonster&&source>=0)n*=MonsterDamageScale;
+    if(r.act.active&&source>=0){
+        if(source==20)n*=KingDamageScale;
+        else if(byMonster)n*=MonsterDamageScale;
+    }
     n*=1+higher(0.f,difficulty(r)-1.8f)*.135f;
     const float stress=pressure(r);
     n*=1+stress*.34f;
@@ -597,7 +601,7 @@ float opening(Run& r,Enemy& e){
 #include "WeaponCombat.inl"
 // Velocity is a combination of AI steering and a short knockback impulse.
 // Predict only at release. The projectile still flies and collides normally.
-static float movementRate(const Run& r){return (1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);}
+static float movementRate(const Run& r){return (r.act.active?EnemyMovement:1.f)*(1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);}
 static V enemyDrift(const Enemy& e,V d,float d2,V heading,bool fen){
     int type=e.type;
     V flank=side(d)*((e.uid%2)?1.f:-1.f);
@@ -665,17 +669,21 @@ static V intercept(const Run& r,const Enemy& e,float speed,float life){
     for(int j=0;j<3;++j){
         const float t=lower(horizon,std::sqrt(len2(delta))/speed);
         const float move=higher(0.f,t*rate-e.warn);
-        if(e.rush>0)delta=relative+e.dir*(lower(e.rush,move)*(e.type>=15?25.f:21.f));
+        if(e.rush>0)delta=relative+e.dir*(lower(e.rush,move)*rushSpeed(e.type,r.act.active));
         else if((e.type>=20&&e.phase&&!e.action)||(prey->pilot==2&&prey->power.ticks&&(e.powerHit&(1<<seat))&&e.type<15))return normal(relative);
         else delta=relative+drift*move+e.vel*(rate*Dt*10.f*(1-std::pow(.90f,t/Dt)));
     }
     return normal(delta,normal(relative));
 }
+constexpr float ScytheReturnLife=.53f;
 float autoReach(const Run& r,const AttackProfile& w){
     // Only forward attacks count. Rear shots alone cannot reach the target.
     float reach=w.arc.x;
     if(w.count+r.rankValue(0)>0){
-        const float life=heroShotLife(r,w.life);
+        float life=heroShotLife(r,w.life);
+        // guideShot turns the central blade BEFORE the next movement tick.
+        // Side shots are angled and cannot guarantee a hit on the aim line.
+        if(r.pilot==7)life=Dt*std::ceil(higher(0.f,life-ScytheReturnLife)/Dt);
         const float radius=heroShotRadius(r)+(r.pilot==0?.18f:0.f)+
             (r.pilot==1&&r.signature.strikes==1?.18f:r.pilot==6?.06f:0.f);
         reach=higher(reach,w.speed*missileSpeed(r)*life+radius);
@@ -820,7 +828,7 @@ void projectiles(Run& r,float dt){
                 s.last=e.uid;
                 if(s.pierce==0){
                     if(r.pilot==7&&weaponShot(s)&&(s.style&CoreShot)&&!(s.style&Returning)){
-                        s.life=lower(.53f,s.life);
+                        s.life=lower(ScytheReturnLife,s.life);
                     }else s.life=0;
                 }else{
                     --s.pierce;
@@ -1430,7 +1438,7 @@ void foes(Run& r,float dt){
             const auto home=frontArena(r.act,front);
             const bool gallery=galleryFight(r.act,front);
             if(!nearMarch(r,home.p,home.radius+(gallery?6.f:15.f))){
-                e.p=walkRoom(r,before,before+clip(home.p-before,delta*3.f),.35f);
+                e.p=walkRoom(r,before,before+clip(home.p-before,delta*3.f*EnemyMovement),.35f);
                 e.dir=normal(home.p-e.p,e.dir);e.vel={};e.warn=e.rush=0;
                 e.clock=higher(e.clock,.55f);continue;
             }
@@ -1438,7 +1446,7 @@ void foes(Run& r,float dt){
                 // Follow the bend before resuming attacks. Never shoot from
                 // the opposite chamber or chase a player beyond the approach.
                 const V target=dot(r.p-home.p,before-home.p)<0&&len2(before-home.p)>sq(4.f)?home.p:r.p;
-                const V next=home.p+clip(before+clip(target-before,delta*3.3f)-home.p,home.radius-1);
+                const V next=home.p+clip(before+clip(target-before,delta*3.3f*EnemyMovement)-home.p,home.radius-1);
                 e.p=walkRoom(r,before,next,.35f);e.dir=normal(target-before,e.dir);
                 e.vel={};e.warn=e.rush=0;e.clock=higher(e.clock,.52f);continue;
             }
@@ -1461,10 +1469,10 @@ void foes(Run& r,float dt){
                 }
                 const bool direct=onTrail(r.act,e.p+(r.p-e.p)*.5f,.45f)&&
                     !crossesWall(r.act,e.p,r.p,.4f);
-                const V guide=direct?r.p:marchWaypoint(r.act,e.p,site);
+                const V guide=crossing(r.act)?crossingGuide(r.act,e.p,r.p):direct?r.p:marchWaypoint(r.act,e.p,site);
                 e.dir=normal(guide-e.p,normal(r.p-e.p));e.vel={};
             }
-            e.p=walkRoom(r,before,before+e.dir*(delta*3.1f),.35f);
+            e.p=walkRoom(r,before,before+e.dir*(delta*3.1f*EnemyMovement),.35f);
             e.warn=e.rush=0;e.clock=higher(e.clock,.5f);
             continue;
         }
@@ -1546,7 +1554,7 @@ void foes(Run& r,float dt){
             if(!decay(e.warn,delta))looseRank(r,e,rays);
         }else if(e.warn>0)decay(e.warn,delta);
         else if(e.rush>0){
-            e.p=e.p+e.dir*(delta*(type>=15?25.f:21.f));
+            e.p=e.p+e.dir*(lower(e.rush,delta)*rushSpeed(type,r.act.active));
             decay(e.rush,delta);
         }else{
             e.dir=d;
@@ -1560,6 +1568,10 @@ void foes(Run& r,float dt){
             if(r.act.active&&type==0&&d2<sq(2.4f)){
                 e.clock=lower(e.clock,.5f);
                 drift=d*(e.clock<.22f?4.2f:1.65f);
+            }
+            if(crossing(r.act)&&!r.act.origins[i]&&d2>sq(1.5f)&&dot(drift,d)>0){
+                const V target=crossingGuide(r.act,e.p,r.p);
+                if(len2(target-r.p)>.01f)drift=normal(target-e.p,d)*std::sqrt(len2(drift));
             }
             if(!(r.act.active&&type==11&&r.act.origins[i]==2))
                 e.p=e.p+(drift*difficultySpeed+e.vel)*delta;

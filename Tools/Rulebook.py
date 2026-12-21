@@ -22,7 +22,7 @@ Arcanist|Arcaniste|Astral Step|Pas astral|Living Storm|Foudre vive
 Paladin|Paladin|Sacred Dawn|Aube sacrée|Grace|Grâce
 Blood Berserker|Berserker écarlate|Blood Feast|Festin rouge|Bloodlust|Soif de sang
 Frost Oracle|Oracle du givre|Polar Night|Nuit polaire|Shatter|Fracture
-Veil Reaper|Faucheuse du voile|Soul Harvest|Moisson d’âmes|Judgment|Sentence
+Void Reaper|Faucheuse du Néant|Soul Harvest|Moisson d’âmes|Judgment|Sentence
 Necromancer|Nécromancien|Grave Legion|Légion funèbre|Ossuary|Ossuaire
 """)
 
@@ -38,7 +38,7 @@ Deal {damage} damage within {reach} m. Pull lesser enemies towards you.|Infligez
 Arrows pierce {pierce} enemies and accelerate by 25% on the first hit. Hits after the first grant 3 Shield every 1.35 s. Manual aim adds 37 points of Critical Strike Chance.|Les flèches traversent {pierce} ennemis et accélèrent de 25 % au premier impact. Les impacts suivants donnent 3 de Bouclier toutes les 1,35 s. Visée manuelle, +37 points de Coup critique.|pierce=4
 Fire {beats} volleys at the target area. Each clears shots, interrupts charges and applies Mark for {mark} s.|Tirez {beats} salves sur la zone visée. Chacune dissipe les tirs, interrompt les charges et applique Marque {mark} s.|beats=5 mark=1.45
 Fire a fan of {count} arrows for {damage} base damage each.|Tirez {count} flèches en éventail pour {damage} dégâts de base chacune.|count=9 damage=32
-{orbs} homing orbs converge 4 m ahead. Two consecutive hits on one foe within 0.5 s form a pair. Dodge has a base Cooldown of 1.12 s.|{orbs} orbes guidés convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s.|orbs=2
+Your auto-attack fires {orbs} homing orbs that converge 4 m ahead. Two consecutive hits on one foe within 0.5 s form a pair. Dodge has a base Cooldown of 1.12 s.|Votre attaque automatique tire {orbs} orbes guidés qui convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s.|orbs=2
 Blink up to {blink} m. Each wave hits the path and both ends once. Gain {immune} s of Invulnerability and 3 Shield per distinct foe, up to 6 Shield.|Téléportez-vous sur {blink} m au plus. Chaque onde frappe le trajet et les extrémités. Gagnez Invulnérabilité {immune} s et 3 de Bouclier par cible distincte, maximum 6 de Bouclier.|blink=11 immune=0.54
 Chain Lightning up to {count} times for {damage} damage per hit.|La Foudre frappe jusqu’à {count} fois pour {damage} dégâts par impact.|count=7 damage=52
 Hammer hits apply Burn for {burn} s. Once per swing, the nearest foe hit that already had Burn bursts for {burst} damage within {splash} m.|Le marteau applique Brûlure {burn} s. Une fois par frappe, la plus proche des cibles touchées déjà en feu explose pour {burst} dégâts sur {splash} m.|burn=3 burst=12 splash=1.65
@@ -131,7 +131,7 @@ Lookout|Vigie|28,48,78|Percent|WA|6,7,4|Weapon arrows deal {n}% more damage if y
 Roundup|Rabattage|7,9,12|Range|PC|2,9|Before its first volley, @P pulls lesser enemies within {n} m to the centre.|Avant la première salve, @P attire les ennemis mineurs à {n} m vers le centre.
 Spring Snare|Lacet|44,86,135|Damage|DC|4,1,11|Dodge sets a trap. After 0.6 s it moves to the nearest marked foe within 6 m if possible, pulls and deals {n} damage within 4 m.|Esquive pose un piège. Après 0,6 s, il rejoint la cible marquée la plus proche à 6 m si possible, attire et inflige {n} dégâts sur 4 m.
 Wild Hunt|Chasse sauvage|5,8,12|Arrows|KA|11,4|Kill a marked foe to apply Mark for 2 s within 3 m of it and fire {n} arrows from it for 24 damage each. Cooldown 0.5 s.|Tuez une cible marquée pour appliquer Marque 2 s sur 3 m autour d’elle et y lancer {n} flèches de 24 dégâts. Recharge 0,5 s.
-Stalk|Affût|1,2,4|Duration|WC|5,2,3|After each weapon hit, apply Mark to the target for {n} s.|Après chaque coup d’arme, appliquez Marque à la cible pendant {n} s.
+Stalk|Affût|1,2,4|Duration|WC|5,2,3|After each auto-attack hit, apply Mark to the target for {n} s.|Après chaque impact d’attaque automatique, appliquez Marque à la cible pendant {n} s.
 Barbed Arrows|Flèches barbelées|15,26,40|Damage|WA|4,11|The first marked foe each weapon arrow hits releases 2 barbs for {n} damage each.|La première cible déjà marquée touchée par chaque flèche d’arme libère 2 pointes de {n} dégâts.
 Breakaway|Décrochage|3,5,7|Range|DM|0,7|Dodge to deal 8 damage and push foes back within {n} m.|Esquive inflige 8 dégâts et repousse les ennemis sur {n} m.
 Briar Rain|Pluie de ronces|1,2,3|Duration|DA|10,6,0|For {n} s after Dodge, your weapon arrows deal 35% more damage.|Pendant {n} s après une Esquive, vos flèches d’arme infligent 35 % de dégâts en plus.
@@ -144,7 +144,7 @@ Astral Relay|Relais astral|3,5,8|Bolts|PA|3,8|On arrival, @P chains Lightning up
 Astral Echo|Écho astral|72,130,215|Damage|PA|7,9,11|After 0.8 s, @P deals {n} damage within 5 m of your departure point.|Après 0,8 s, @P inflige {n} dégâts à 5 m du départ.
 Slipstream|Traînée astrale|3,5,8|Bolts|DA|7,3,6|Dodge chains Lightning up to {n} times for 29 damage per hit. Once within 4 s of @P, add 2 hits from its start if visible and at least 4 m away.|À l’Esquive, la Foudre frappe jusqu’à {n} fois pour 29 dégâts. Une fois dans les 4 s après @P, ajoutez 2 éclairs au départ s’il est visible à 4 m ou plus.
 Grounding|Mise à la terre|22,36,54|Damage|WA|4,0,2|The last hit of each Lightning chain deals {n} extra damage within 2.5 m.|Le dernier impact de chaque chaîne de Foudre inflige {n} dégâts de plus sur 2,5 m.
-Arc Overload|Surcharge|2,3,5|Bolts|WA|3,5|Land 2 consecutive orb hits on the same enemy within 0.5 s. Chain Lightning up to {n} times for 18 damage per hit, starting with another foe.|Placez 2 impacts d’orbe consécutifs sur la même cible en 0,5 s. La Foudre frappe jusqu’à {n} fois pour 18 dégâts par impact en commençant sur une autre cible.
+Arc Overload|Surcharge|2,3,5|Bolts|WA|3,5|Hit one enemy with 2 consecutive auto-attack orbs within 0.5 s. Chain Lightning up to {n} times for 18 damage per hit, starting with another foe.|Touchez la même cible avec 2 orbes d’attaque automatique de suite en 0,5 s. La Foudre frappe jusqu’à {n} fois pour 18 dégâts par impact en commençant sur une autre cible.
 Binary Star|Étoile double|10,16,24|Damage|WA|4,6|Each attack fires an extra homing orb for {n} damage, alternating between your left and right.|Chaque attaque tire un orbe guidé de plus pour {n} dégâts, en alternant à gauche et à droite.
 Gravity Well|Puits de gravité|3,5,7|Range|DC|2,7|Dodge pulls lesser enemies within {n} m towards your starting point.|Esquive attire les ennemis mineurs à {n} m vers le point de départ.
 Broken Mirror|Miroir brisé|5,8,12|Shards|DA|1,2,6|Dodge fires {n} seeking shards for 22 damage each. Within 4 s of @P, they fly from its departure point instead.|Esquive tire {n} éclats guidés de 22 dégâts. Pendant les 4 s après @P, ils partent du point quitté.
@@ -191,28 +191,28 @@ Eye of Winter|Œil de l’hiver|5,7,10|Range|PC|9,0|@P pulls lesser enemies with
 Deep Freeze|Gel profond|58,94,144|Damage|PA|8,0|After 0.7 s, @P deals {n} damage within 5 m of its centre. Double against enemies with Chill.|Après 0,7 s, @P inflige {n} dégâts à 5 m du centre. Doublez-les contre les ennemis sous Givre.
 Northern Splinters|Éclats du nord|8,14,20|Shards|SA|1,4|@T fires {n} shards in a fan. Each deals 30 damage and applies Chill for 2 s.|@T tire {n} éclats en éventail. Chacun inflige 30 dégâts et applique Givre 2 s.
 Living Snow|Neige vivante|2,4,6|Duration|SC|4,5|For {n} s after @T, trident hits apply Chill for 2 s within 3 m of the target.|Pendant {n} s après @T, le trident applique Givre 2 s à 3 m de chaque cible touchée.
-# Veil Reaper
+# Void Reaper
 Soul Thread|Fil d’âme|30,54,90|Damage|WA|1,4|Melee hits also deal {n} damage to the nearest other enemy within 8 m. Cooldown 0.35 s.|En mêlée, infligez aussi {n} dégâts à l’autre ennemi le plus proche à 8 m. Recharge 0,35 s.
 Ferryman|Passeur|3,5,8|Duration|KC|4,0,9|On kill, apply Mark for {n} s to the closest enemy within 10 m of the victim.|À chaque élimination, appliquez Marque {n} s à l’ennemi le plus proche à 10 m de la victime.
 Pale Harvest|Moisson pâle|3,5,8|HitPoints|SS|6,11|@T restores {n} HP per marked enemy in range, up to 5 enemies.|@T rend {n} PV par ennemi marqué à portée, jusqu’à 5 ennemis.
 Veil Gate|Porte du voile|55,95,155|Damage|DA|7,6|Dodge first applies Mark for 2 s within 6 m. After 0.6 s, deal {n} damage within 4 m of the same spot.|L’Esquive applique d’abord Marque 2 s sur 6 m. Après 0,6 s, infligez {n} dégâts à 4 m du même point.
-Open Wound|Plaie ouverte|4,7,11|Bleed|WA|5,10,1|Each scythe hit adds a Bleed Stack ({n} damage/s). Kill a marked foe to pass half your Stacks, rounded down, to the enemy closest to it within 10 m.|La faux ajoute un cumul de Saignement ({n} dégâts/s). Tuez une cible marquée pour transmettre la moitié de vos cumuls, arrondie vers le bas, à son plus proche voisin à 10 m.
+Open Wound|Plaie ouverte|4,7,11|Bleed|WA|5,10,1|Each auto-attack hit adds a Bleed Stack ({n} damage/s). Kill a marked foe to pass half your Stacks, rounded down, to the enemy closest to it within 10 m.|Chaque impact d’attaque automatique ajoute un cumul de Saignement ({n} dégâts/s). Tuez une cible marquée pour transmettre la moitié de vos cumuls, arrondie vers le bas, à son plus proche voisin à 10 m.
 Razor Thread|Fil du rasoir|8,14,21|Damage|WA|4,1|The returning blade deals {n} extra damage per Bleed Stack, counting at least one.|Au retour, la lame inflige {n} dégâts de plus par cumul de Saignement, au moins un.
 Execution Step|Pas d’exécution|4,6,8|Range|DC|9,2,3|Dodge pulls lesser enemies within {n} m and applies Mark to them for 3 s.|L’Esquive attire les ennemis mineurs à {n} m et leur applique Marque 3 s.
 Black Ink|Encre noire|23,39,59|Damage|DA|3,6|Dodge deals {n} damage within 5 m. Marked enemies take triple damage, including Mark.|L’Esquive inflige {n} dégâts sur 5 m. Dégâts triplés contre les cibles marquées, bonus de Marque inclus.
 Shroud|Linceul|2,4,6|Shield|PD|9,6|When @P starts, gain {n} Shield per enemy within 7 m of its centre, up to 5 enemies.|Au début de @P, gagnez {n} de Bouclier par ennemi à 7 m du centre, jusqu’à 5 ennemis.
 Drawn Veil|Voile tendu|38,66,105|Damage|PA|6,1,8|@P deals {n} damage to marked enemies within 7 m of its centre and pulls lesser enemies with Mark towards it.|@P inflige {n} dégâts aux cibles marquées à 7 m de son centre et y attire les ennemis mineurs marqués.
 Last Breath|Dernier souffle|18,30,46|Damage|SA|4,2|Before @T hits, deal {n} damage within 7 m. Consume Bleed to add {n} damage per Stack.|Avant l’impact de @T, infligez {n} dégâts sur 7 m. Consommez Saignement pour ajouter {n} dégâts par cumul.
-Spectral Scythe|Faux spectrale|2,4,6|Duration|SS|9,2|For {n} s after @T, scythe hits apply Mark for 4 s and restore 1 HP.|Pendant {n} s après @T, chaque coup de faux applique Marque 4 s et rend 1 PV.
+Spectral Scythe|Faux spectrale|2,4,6|Duration|SS|9,2|For {n} s after @T, auto-attack hits apply Mark for 4 s and restore 1 HP.|Pendant {n} s après @T, chaque impact d’attaque automatique applique Marque 4 s et rend 1 PV.
 # Necromancer
 Boneyard Keeper|Gardien du charnier|4,7,11|Shield|MD|2,1,5|Killing an enemy, raising a Skeleton or losing one leaves a Bone. If your Shield is below its maximum, collect a Bone to gain {n} Shield.|Un Os par ennemi tué ou Squelette levé ou perdu. Si le Bouclier est incomplet, ramassez un Os pour gagner {n} de Bouclier.
 Grave Watch|Guet funèbre|68,118,185|Damage|SA|6,0,3,5|Kills, summons and fallen Skeletons leave Bones. @T detonates each for {n} damage within 4 m. With no Skeletons, reduce the Cooldown of @P by 1 s per Bone, up to 2 s.|Un Os par ennemi tué et par Squelette levé ou perdu. @T les fait exploser pour {n} dégâts chacun à 4 m. Sans Squelette, recharge de @P réduite de 1 s par Os (max. 2 s).
 Dead Banner|Bannière des morts|4,7,11|Shield|MD|5,10,0|Gain {n} Shield for each Skeleton raised.|Gagnez {n} de Bouclier par Squelette levé.
 Death Debt|Dette des morts|8,13,20|Spirits|SA|1,10|@T fires {n} homing spirits for 35 damage each. With no Skeletons at the start, also reduce your Dodge Cooldown by 2 s.|@T lance {n} esprits guidés de 35 dégâts. Sans Squelette au départ, réduisez aussi la recharge de l’Esquive de 2 s.
 Gravedigger Pact|Pacte du fossoyeur|5,9,13|Percent|WA|5,8,10|Your auto-attacks deal {n}% more damage per active Skeleton.|Votre attaque automatique inflige {n} % de dégâts en plus par Squelette actif.
-Grave Seed|Graine funeste|1,2,3|Servants|WA|4,2,1|Every third sceptre bolt that hits raises {n} Skeletons at the target for 4 s. Each bolt counts once.|Tous les 3 traits de sceptre réussis, levez {n} Squelettes sur la cible pour 4 s. Chaque trait compte une fois.
-Grave Pull|Emprise funèbre|4,6,8|Range|DC|1,7|When you Dodge, pull lesser enemies within {n} m to your starting point.|Quand vous esquivez, attirez les ennemis mineurs à {n} m vers votre point de départ.
-Muster|Ralliement des morts|3,5,8|Shield|DD|9,6|Dodge grants {n} Shield. On landing, gather your Skeletons around you and ready their attacks.|L’Esquive confère {n} de Bouclier. À l’arrivée, rassemblez vos Squelettes autour de vous et réarmez leurs attaques.
+Grave Seed|Graine funeste|1,2,3|Servants|WA|4,2,1|Every third auto-attack bolt that hits raises {n} Skeletons at the target for 4 s. Each bolt counts once.|Tous les 3 tirs d’attaque automatique réussis, levez {n} Squelettes sur la cible pour 4 s. Chaque trait compte une fois.
+Grave Pull|Emprise funèbre|4,6,8|Range|DC|1,7|When you Dodge, each lesser enemy within {n} m of your Skeletons is pulled to the nearest one.|À l’Esquive, chaque ennemi mineur à {n} m de vos Squelettes est attiré vers le plus proche.
+Muster|Ralliement des morts|3,5,8|Shield|DD|9,6|Gain {n} Shield when you Dodge. When the Dodge ends, your Skeletons regroup around you and can attack immediately.|Gagnez {n} de Bouclier au début de l’Esquive. À la fin, vos Squelettes se regroupent autour de vous et peuvent attaquer aussitôt.
 Death Watch|Veillée|2,4,6|Duration|PU|4,9|@P extends the remaining lifetime of each Skeleton by {n} s, up to 18 s.|@P prolonge la durée de vie restante de chaque Squelette de {n} s, jusqu’à 18 s.
 Grave Tremor|Séisme funèbre|22,38,62|Damage|PA|7,8|When @P starts, each Skeleton deals {n} damage within 3 m and readies its attack.|Au début de @P, chaque Squelette inflige {n} dégâts sur 3 m et réarme son attaque.
 Wandering Souls|Âmes errantes|1,2,3|Servants|SU|11,2,0|After a sacrifice, @T raises {n} Skeletons for 4 s after 0.7 s. If you keep the army, reduce the Cooldown of @P by {n} s instead.|Après un sacrifice, @T relève {n} Squelettes au bout de 0,7 s pour 4 s. Si vous gardez l’armée, réduisez plutôt la recharge de @P de {n} s.
@@ -225,16 +225,16 @@ Rear Guard|Arrière-garde|Each attack also fires {n} shots behind you.|Chaque at
 Mail Piercer|Perce-maille|Shots pierce {n} additional enemies.|Les projectiles traversent {n} ennemis de plus.
 Ricochet|Ricochet|Shots pierce {n} more enemies. After each pierce, redirect towards another foe within 16 m.|Les projectiles traversent {n} ennemis de plus. Après chaque traversée, ils dévient vers une autre cible à 16 m.
 Fireflies|Lucioles|Shots steer towards the nearest visible enemy within 18 m. Higher ranks turn faster.|Les projectiles suivent l’ennemi visible le plus proche à 18 m. Chaque rang accélère les virages.
-Dragon Blood|Sang de dragon|Weapon hits apply Burn for {burn} s. Your Burn deals {n}% of its base damage.|Les coups d’arme appliquent Brûlure {burn} s. Votre Brûlure inflige {n} % de ses dégâts de base.
-Cold Steel|Acier froid|Weapon hits apply Chill for {n} s.|Les coups d’arme appliquent Givre pendant {n} s.
+Dragon Blood|Sang de dragon|Auto-attack hits apply Burn for {burn} s. Your Burn deals {n}% of its base damage.|Les impacts d’attaque automatique appliquent Brûlure {burn} s. Votre Brûlure inflige {n} % de ses dégâts de base.
+Cold Steel|Acier froid|Auto-attack hits apply Chill for {n} s.|Les impacts d’attaque automatique appliquent Givre pendant {n} s.
 Thunderstorm|Orage|On a Critical Strike, chain Lightning up to {n} times for 21 damage per hit, starting with another foe.|Sur Coup critique, la Foudre frappe jusqu’à {n} fois pour 21 dégâts par impact, en commençant par un autre ennemi.
 Keen Eye|Œil vif|With auto-aim, multiply your Critical Strike Chance by {n}.|En visée automatique, multipliez votre chance de Coup critique par {n}.
 Fang|Croc|A Critical Strike interrupts lesser enemies and pushes them back at {n} m/s.|Un Coup critique interrompt les ennemis mineurs et les repousse à {n} m/s.
 Longshot|Longue portée|Increase both projectile speed and lifetime by {n}%.|Augmentez la vitesse et la durée de vol des projectiles de {n} % chacune.
-First Strike|Première frappe|Your first weapon hit on each enemy deals {n}% more damage.|Votre premier coup d’arme contre chaque ennemi inflige {n} % de dégâts en plus.
+First Strike|Première frappe|Your first auto-attack hit on each enemy deals {n}% more damage.|Votre premier impact d’attaque automatique contre chaque ennemi inflige {n} % de dégâts en plus.
 Setting Sun|Soleil couchant|Weapon shots execute ordinary enemies left below {n}% HP. Elites and bosses are immune.|Vos tirs d’arme achèvent les ennemis ordinaires qui restent sous {n} % de PV. Élites et chefs sont immunisés.
 Heavy Tip|Pointe lourde|Widen your shots and increase their damage by {n}%.|Élargissez vos projectiles et augmentez leurs dégâts de {n} %.
-Shockwave|Onde de choc|Each weapon hit has a {n}% chance to deal 13 damage within 2.4 m of the target.|Chaque coup d’arme a {n} % de chances d’infliger 13 dégâts à 2,4 m de la cible.
+Shockwave|Onde de choc|Each auto-attack hit has a {n}% chance to deal 13 damage within 2.4 m of the target.|Chaque impact d’attaque automatique a {n} % de chances d’infliger 13 dégâts à 2,4 m de la cible.
 Impulse|Impulsion|Dodge fires {n} arrows in a ring for 24 damage each.|L’Esquive tire {n} flèches en cercle pour 24 dégâts chacune.
 Copper Pavise|Pavois de cuivre|At the start of a Dodge, deal {n} damage once to each enemy in your path.|Au départ de l’Esquive, infligez {n} dégâts une fois à chaque ennemi sur le trajet.
 Embers|Braises|Dodge applies Burn for 4 s within {n} m of your starting point.|L’Esquive applique Brûlure 4 s à {n} m du départ.
@@ -314,7 +314,7 @@ Frost|Chill|Givre|Slows enemies by 66% and bosses by 32%. Only the longest durat
 Brand|Mark|Marque|A violet outline marks the target. It takes 50% more damage from everyone. Marking it again can extend the duration.|Un contour mauve signale la cible. Elle subit 50 % de dégâts en plus de tous les joueurs. Renouveler la Marque peut prolonger sa durée.
 StormBolt|Lightning|Foudre|Each hit seeks the nearest enemy within 15 m, excluding the last two targets.|Chaque éclair cherche la cible la plus proche à 15 m en excluant les deux dernières cibles.
 Guard|Shield|Bouclier|Absorbs damage before HP. Maximum {cap}.|Absorbe les dégâts avant les PV. Maximum de {cap}.
-Precision|Critical Strike|Coup critique|Weapon hits deal ×2 in melee and ×2.1 with shots. Auto-aim {auto}%. Manual aim {manual}%.|Dégâts d’arme ×2 en mêlée et ×2,1 au tir. Visée automatique {auto} %. Visée manuelle {manual} %.
+Precision|Critical Strike|Coup critique|Auto-attack hits deal ×2 in melee and ×2.1 with shots. Auto-aim {auto}%. Manual aim {manual}%.|Dégâts d’arme ×2 en mêlée et ×2,1 au tir. Visée automatique {auto} %. Visée manuelle {manual} %.
 Roll|Dodge|Esquive|{key} moves you through bodies and grants {time} s of Invulnerability.|{key} permet de traverser les ennemis et donne Invulnérabilité pendant {time} s.
 Recovery|Cooldown|Recharge|Time until an ability is ready again. Reductions in seconds remove time from the current Cooldown.|Délai avant de réutiliser une capacité. Les réductions en secondes raccourcissent la recharge en cours.
 LegionSign|Skeleton|Squelette|A Necromancer can command 5 Skeletons. Extra summons fill empty slots. {power8} renews the main formation.|Un Nécromancien dirige jusqu’à 5 Squelettes. Les invocations occupent les places libres. {power8} renouvelle la formation principale.
@@ -328,7 +328,7 @@ ShrineSign|Shrine|Autel|The golden crystal grants 4 base shards and restores {hp
 BleedSign|Bleed|Saignement|Deals damage every 0.5 s. Each new Stack renews yours for 3 s. Up to 5 Stacks per foe on 16 foes per hero.|Dégâts toutes les 0,5 s. Chaque cumul renouvelle les vôtres pour 3 s. Par héros, 5 cumuls par cible et 16 cibles au maximum.
 OverhealSign|Overheal|Sursoin|The part of a heal that exceeds maximum HP. At full HP, the entire heal counts.|Part du soin qui dépasse les PV maximum. Si vos PV sont au maximum, le soin entier compte.
 StackSign|Stack|Cumul|One application of a repeatable effect. Its limit applies to that effect only.|Une application d’un effet cumulable. Chaque effet possède sa propre limite.
-WeaponSign|Auto-attack|Attaque automatique|A weapon attack repeats while a target is in range. Melee and weapon shots can trigger on-hit effects.|L’arme attaque dès qu’une cible est à portée. Mêlée et tirs d’arme peuvent déclencher les effets à l’impact.
+WeaponSign|Auto-attack|Attaque automatique|Your basic attack repeats in range. It can hit in melee or with shots, including Arcanist orbs and Necromancer bolts.|L’attaque de base se répète à portée, en mêlée ou par tir. Les orbes de l’Arcaniste et les traits du Nécromancien en font partie.
 InvulnerabilitySign|Invulnerability|Invulnérabilité|Prevents damage. An avoided hit cannot trigger effects that require taking a hit.|Empêche les dégâts. Un coup évité ne déclenche aucun effet nécessitant de subir un coup.
 BoneSign|Bone|Os|Personal resource. Up to 4 Bones last 8 s each. Picking up or detonating a Bone spends it.|Ressource personnelle. Jusqu’à 4 Os de 8 s chacun. Ramasser ou faire exploser un Os le dépense.
 CrystalSign|Crystal|Cristal|Up to 4 at once. {technique6} breaks nearby Crystals before it hits. Each bursts once.|Maximum de 4. {technique6} brise les Cristaux proches avant de frapper. Chacun éclate une seule fois.
@@ -357,7 +357,7 @@ INFLECTIONS = {
     "ShrineSign": "shrines autels",
     "OverhealSign": "overhealing",
     "StackSign": "stacks stacking cumuls cumuler",
-    "WeaponSign": "auto-attacks weapon weapons arme armes",
+    "WeaponSign": "auto-attack auto-attacks weapon weapons arme armes",
     "InvulnerabilitySign": "invulnerable invulnérable",
     "BoneSign": "bones",
     "CrystalSign": "crystals cristaux",
@@ -395,7 +395,7 @@ def word_matcher():
 
 PASSIVES = lines("""
 Wispfire|Feu follet|Critical Strikes apply Burn for 3 s. Killing a burning enemy applies Burn for 3 s within 3 m of it.|Les Coups critiques appliquent Brûlure 3 s. Tuer une cible en feu applique Brûlure 3 s à 3 m de celle-ci.
-Black Ice|Glace noire|When @P starts, apply Chill for 2 s within 5 m of you. Weapon hits apply Mark for 2 s to targets already affected by Chill.|Au début de @P, appliquez Givre 2 s à 5 m de vous. Les coups d’arme appliquent Marque 2 s aux cibles déjà sous Givre.
+Black Ice|Glace noire|When @P starts, apply Chill for 2 s within 5 m of you. Auto-attack hits apply Mark for 2 s to targets already affected by Chill.|Au début de @P, appliquez Givre 2 s à 5 m de vous. Les impacts d’attaque automatique appliquent Marque 2 s aux cibles déjà sous Givre.
 Thorn Hedge|Haie d’épines|Dodge grants 4 Shield. When Shield absorbs damage, deal 32 damage within 4 m and push lesser enemies back.|L’Esquive donne 4 de Bouclier. Quand le Bouclier absorbe des dégâts, infligez 32 dégâts sur 4 m et repoussez les ennemis mineurs.
 Twin Souls|Âmes jumelles|After @T resolves, raise 1 Skeleton for 4 s. Double all Skeletons raised, up to 5 active.|Après @T, levez 1 Squelette pour 4 s. Doublez le nombre de Squelettes levés, jusqu’à 5 actifs.
 Last Rites|Derniers rites|Every 6th kill raises a Skeleton for 4 s. On expiry or sacrifice, each Skeleton deals 36 damage within 3 m.|Chaque 6e élimination lève un Squelette pour 4 s. À l’expiration ou au sacrifice, chacun inflige 36 dégâts sur 3 m.
@@ -498,7 +498,7 @@ Shroud of Souls|Linceul des âmes|When @P starts, recover 8 HP and apply Mark fo
 Deathless Watch|Garde éternelle|Skeletons raised by @P last 16 s instead of 12 s.|Les Squelettes levés par @P durent 16 s au lieu de 12 s.
 Razor Bones|Os tranchants|Your Skeletons deal 50% more damage with their attacks.|Vos Squelettes infligent 50 % de dégâts en plus avec leurs attaques.
 Blood Tithe|Dîme de sang|Each Skeleton attack that hits restores 1 HP to you.|Chaque attaque de Squelette qui touche vous rend 1 PV.
-Funeral march|Défilé funèbre|When @P starts, pull lesser enemies within 8 m towards you and reset @T.|Au début de @P, attirez vers vous les ennemis mineurs à 8 m et réarmez @T.
+Funeral march|Défilé funèbre|When @P starts, each lesser enemy within 8 m of your Skeletons is pulled to the nearest one. Reset @T.|Au début de @P, les ennemis mineurs à 8 m de vos Squelettes sont attirés vers le plus proche. Réarmez @T.
 """)
 TALENTS = lines("""
 Swordplay|Garde du fil|Add 5 points of Critical Strike Chance. Your sword reaches 0.35 m farther.|Gagnez 5 points de chance de Coup critique. L’épée porte 0,35 m plus loin.
@@ -549,7 +549,7 @@ Zenith|Zénith|Increase the range of @P from 11 m to 15 m.|Portez la distance de
 Paired Orbs|Orbes jumeaux|Gain 1 Shield when 2 consecutive orbs hit the same enemy within 0.5 s.|Gagnez 1 de Bouclier quand 2 orbes consécutifs touchent le même ennemi en 0,5 s.
 Pale Trail|Sillage pâle|On departure, @P deals 32 damage within 4 m and pushes lesser enemies back.|Au départ, @P inflige 32 dégâts sur 4 m et repousse les ennemis mineurs.
 Wild Arc|Arc instable|Add 3 hits to the maximum chain length of @T.|Augmentez de 3 le nombre maximal d’impacts de @T.
-Deep Aether|Éther profond|The second of 2 consecutive orb hits on the same enemy within 0.5 s deals 30% more damage.|Si 2 orbes consécutifs touchent la même cible en 0,5 s, le second inflige 30 % de dégâts en plus.
+Deep Aether|Éther profond|Hit one enemy with 2 consecutive auto-attack orbs within 0.5 s. The second deals 30% more damage.|Si 2 orbes d’attaque automatique consécutifs touchent la même cible en 0,5 s, le second inflige 30 % de dégâts en plus.
 Astral Retreat|Retraite astrale|@P resets Dodge when you depart.|@P réarme l’Esquive au départ.
 Resonance|Résonance|@P chains Lightning at the destination up to 4 times for 50 damage per hit.|À destination de @P, la Foudre frappe jusqu’à 4 fois pour 50 dégâts par impact.
 
@@ -608,10 +608,10 @@ Final Verdict|Jugement dernier|@T renews Mark for 5 s on marked enemies.|@T reno
 Grave Ink|Encre funéraire|Add 5 points of Critical Strike Chance. Each Critical Strike reduces the Cooldown of @P by 0.3 s.|Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de @P de 0,3 s.
 Bone Ward|Garde d’os|Raise maximum HP by 12. Dodge grants 1 Shield per active Skeleton.|Gagnez 12 PV maximum. L’Esquive donne 1 de Bouclier par Squelette actif.
 Grave Command|Ordre funèbre|Reduce the Cooldown of @P by 8%. Each new Skeleton it raises reduces the Cooldown of @T by 0.4 s. Excludes renewals.|Réduisez la recharge de @P de 8 %. Chaque nouveau Squelette levé par @P réduit la recharge de @T de 0,4 s. Les renouvellements sont exclus.
-Ancient Rod|Sceptre ancien|Sceptre bolts deal 15% more base damage and pierce one additional enemy.|Les traits du sceptre gagnent 15 % de dégâts de base et traversent un ennemi de plus.
+Ancient Rod|Sceptre ancien|Auto-attack bolts deal 15% more base damage and pierce one additional enemy.|Les tirs d’attaque automatique gagnent 15 % de dégâts de base et traversent un ennemi de plus.
 Night March|Marche noire|Dodge advances each Skeleton’s next attack by 0.4 s.|L’Esquive avance la prochaine attaque de chaque Squelette de 0,4 s.
 Pale Host|Ost blême|Skeleton attacks deal 20% more damage and repeat every 0.65 s instead of 0.75 s.|Les Squelettes infligent 20 % de dégâts en plus et attaquent toutes les 0,65 s au lieu de 0,75 s.
-Epitaph|Épitaphe|Sceptre bolts deal 30% more damage to the enemy currently targeted by your order.|Les traits du sceptre infligent 30 % de dégâts en plus à la cible de votre ordre en cours.
+Epitaph|Épitaphe|Auto-attack bolts deal 30% more damage to the enemy currently targeted by your order.|Les tirs d’attaque automatique infligent 30 % de dégâts en plus à la cible de votre ordre en cours.
 Flesh Pact|Pacte de chair|@T grants 4 Shield per active Skeleton before any sacrifice.|@T donne 4 de Bouclier par Squelette actif avant tout sacrifice.
 Mass Grave|Fosse commune|After @T resolves, raise 1 Skeleton for 4 s.|Après @T, levez 1 Squelette pour 4 s.
 Master’s Will|Volonté du maître|When a Skeleton hits the target of your order, reduce the Cooldown of @T by 0.15 s.|Quand un Squelette frappe la cible de votre ordre, réduisez la recharge de @T de 0,15 s.
@@ -650,12 +650,12 @@ Heartwood|Cœur de sève|Dodge restores 3 HP.|L’Esquive rend 3 PV.
 ''')
 
 GEAR = lines("""
-Cinderwake|Sillage de braise|Every 4th weapon hit applies Burn for 3 s within {n} m of the target.|Chaque 4e coup d’arme applique Brûlure 3 s à {n} m de la cible.
-Rimebreaker|Brise-givre|Every 4th weapon hit applies Chill for 2 s within {n} m of the target.|Chaque 4e coup d’arme applique Givre 2 s à {n} m de la cible.
-Gravecall|Appel des tombes|After 7 weapon hits, recover {hp} HP and deal {area} damage within 3 m of the target. Cooldown 2 s.|Après 7 coups d’arme, récupérez {hp} PV et infligez {area} dégâts à 3 m de la cible. Recharge 2 s.
+Cinderwake|Sillage de braise|Every 4th auto-attack hit applies Burn for 3 s within {n} m of the target.|Chaque 4e impact d’attaque automatique applique Brûlure 3 s à {n} m de la cible.
+Rimebreaker|Brise-givre|Every 4th auto-attack hit applies Chill for 2 s within {n} m of the target.|Chaque 4e impact d’attaque automatique applique Givre 2 s à {n} m de la cible.
+Gravecall|Appel des tombes|After 7 auto-attack hits, recover {hp} HP and deal {area} damage within 3 m of the target. Cooldown 2 s.|Après 7 impacts d’attaque automatique, récupérez {hp} PV et infligez {area} dégâts à 3 m de la cible. Recharge 2 s.
 Stormcrest|Cimier d’orage|Weapon Critical Strikes chain Lightning to up to {n} other enemies for 23 damage each. Cooldown 1.5 s.|Sur Coup critique d’arme, la Foudre frappe jusqu’à {n} autres cibles pour 23 dégâts chacune. Recharge 1,5 s.
 Iron Vigil|Veille de fer|Gain {n} Shield on a weapon Critical Strike. Cooldown 2 s.|Sur Coup critique d’arme, gagnez {n} de Bouclier. Recharge 2 s.
-The Far Eye|L’Œil lointain|Weapon hits from over 7 m away apply Mark for {n} s.|À plus de 7 m, vos coups d’arme appliquent Marque pour {n} s.
+The Far Eye|L’Œil lointain|Auto-attack hits from over 7 m away apply Mark for {n} s.|À plus de 7 m, vos impacts d’attaque automatique appliquent Marque pour {n} s.
 Ashen Heart|Cœur de cendre|When hit, apply Burn for 4 s within {n} m of you.|Quand vous subissez un coup, appliquez Brûlure 4 s à {n} m de vous.
 The Fourth Wall|Le quatrième mur|Gain {n} Shield every 4th kill.|Toutes les 4 éliminations, gagnez {n} de Bouclier.
 Shroud of Ink|Suaire d’encre|When hit, apply Mark for 3 s within {n} m of you.|Quand vous subissez un coup, appliquez Marque 3 s à {n} m de vous.
@@ -669,18 +669,18 @@ Sun Brand|Fer solaire|{power} applies Mark for 4 s to burning enemies within {n}
 Saint’s Knot|Nœud du saint|Gain {n} Shield when you use {technique}.|À l’activation de {technique}, gagnez {n} de Bouclier.
 Bell of Storms|Cloche des tempêtes|{technique} chains Lightning up to {n} times for 26 damage per hit.|Avec {technique}, la Foudre frappe jusqu’à {n} fois pour 26 dégâts par impact.
 Hollow Reliquary|Reliquaire creux|Bone pickups deal {blast} damage within 2 m. These kills leave no Bones. {technique} grants {ward} Shield per Bone detonated, up to {cap}.|Ramasser un Os inflige {blast} dégâts sur 2 m. Les victimes ne laissent aucun Os. {technique} donne {ward} de Bouclier par Os détoné, maximum {cap}.
-Lantern hook|Crochet des veilleurs|Every 4th weapon hit applies Mark for 3 s within 3 m. Gain 5 Shield if the target has Chill.|Chaque 4e coup d’arme applique Marque 3 s sur 3 m. Gagnez 5 de Bouclier si la cible est sous Givre.
+Lantern hook|Crochet des veilleurs|Every 4th auto-attack hit applies Mark for 3 s within 3 m. Gain 5 Shield if the target has Chill.|Chaque 4e impact d’attaque automatique applique Marque 3 s sur 3 m. Gagnez 5 de Bouclier si la cible est sous Givre.
 Debt collector|Collecteur|Weapon Critical Strikes reduce the Cooldown of {power} by 0.35 s, or 1 s against Mark. Cooldown 2 s.|Un Coup critique d’arme réduit la recharge de {power} de 0,35 s, ou de 1 s sur cible marquée. Recharge 2 s.
 Mirror mail|Mailles miroir|When Shield absorbs damage, reduce your Dodge Cooldown by 0.65 s.|Si le Bouclier absorbe des dégâts, réduisez la recharge de l’Esquive de 0,65 s.
 Night patrol|Ronde de nuit|Dodge while {power} is on Cooldown to gain 5 Shield.|Pendant la recharge de {power}, l’Esquive donne 5 de Bouclier.
 Drawbridge|Pont-levis|During Dodge Cooldown, {power} pulls lesser enemies within 6 m and applies Mark to them for 3 s.|Pendant la recharge de l’Esquive, {power} attire les ennemis mineurs à 6 m et leur applique Marque 3 s.
-Coal tooth|Croc de houille|Every 4th weapon hit applies Burn for 3 s. Against Mark, also reduce the Cooldown of {technique} by 0.8 s.|Chaque 4e coup d’arme applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s.
+Coal tooth|Croc de houille|Every 4th auto-attack hit applies Burn for 3 s. Against Mark, also reduce the Cooldown of {technique} by 0.8 s.|Chaque 4e impact d’attaque automatique applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s.
 Furnace crown|Couronne du four|Weapon Critical Strikes apply Burn for 3 s within 2 m of the target, or 5 m with Shield. Cooldown 2 s.|Un Coup critique d’arme applique Brûlure 3 s à 2 m de la cible, ou 5 m sous Bouclier. Recharge 2 s.
 Heartwood Plate|Plastron de cœur|When hit without Shield, gain Haste for 0.8 s.|Quand vous subissez un coup sans Bouclier, gagnez Hâte 0,8 s.
 Flint heels|Talons de silex|Dodge grants 4 Shield. With Shield, apply Burn for 3 s within 5 m instead.|L’Esquive donne 4 de Bouclier. Déjà sous Bouclier, appliquez plutôt Brûlure 3 s sur 5 m.
 Solstice|Solstice|Below 50% HP, {power} restores 10 HP. Otherwise, apply Burn for 4 s within 5 m of you.|Sous 50 % de PV, {power} rend 10 PV. Sinon, appliquez Brûlure 4 s à 5 m de vous.
 Firebird|Oiseau de feu|{technique} applies Burn for 3 s within 4 m. With Haste, also reduce the Cooldown of {power} by 2 s.|{technique} applique Brûlure 3 s sur 4 m. Sous Hâte, réduisez aussi la recharge de {power} de 2 s.
-Sleet|Grésil|Every 4th weapon hit applies Chill for 2 s within 3 m. Against Burn, reduce your Dodge Cooldown by 1 s.|Chaque 4e coup d’arme applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s.
+Sleet|Grésil|Every 4th auto-attack hit applies Chill for 2 s within 3 m. Against Burn, reduce your Dodge Cooldown by 1 s.|Chaque 4e impact d’attaque automatique applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s.
 Cold forge|Forge froide|Weapon Critical Strikes apply Chill for 2 s within 2 m. Gain 4 Shield against Burn. Cooldown 2 s.|Un Coup critique d’arme applique Givre 2 s sur 2 m. Sur cible en feu, gagnez 4 de Bouclier. Recharge 2 s.
 Breakwater|Brise-lames|When Shield absorbs damage, apply Chill for 2 s within 4 m of you.|Si le Bouclier absorbe des dégâts, appliquez Givre 2 s à 4 m de vous.
 Ice crossing|Passe des glaces|Dodge reduces the Cooldown of {technique} by 1.2 s.|L’Esquive réduit la recharge de {technique} de 1,2 s.
@@ -688,7 +688,7 @@ Hailstone|Grêlon|{power} applies Chill for 2 s within 5 m of you. With Shield, 
 Silent watch|Guet silencieux|{technique} grants 7 Shield. With Shield, apply Mark for 3 s within 7 m instead.|{technique} donne 7 de Bouclier. Déjà sous Bouclier, appliquez plutôt Marque 3 s sur 7 m.
 """)
 GEAR_EXTRA = lines("""
-After 7 weapon hits, raise {n} Skeletons for 4 s at the target. Cooldown 2 s.|Après 7 coups d’arme, levez {n} Squelettes pour 4 s sur la cible. Recharge 2 s.
+After 7 auto-attack hits, raise {n} Skeletons for 4 s at the target. Cooldown 2 s.|Après 7 impacts d’attaque automatique, levez {n} Squelettes pour 4 s sur la cible. Recharge 2 s.
 Bleed also grants {n} HP of Lifesteal once per tick.|Saignement donne aussi {n} PV de Vol de vie une fois par pulsation.
 Only the Necromancer can use the Bone effect. The other bonuses still apply.|Seul le Nécromancien peut utiliser l’effet des Os. Les autres bonus restent actifs.
 Your hammer cannot reach beyond 7 m. The other bonuses still apply.|Votre marteau ne porte pas au-delà de 7 m. Les autres bonus restent actifs.
@@ -769,7 +769,7 @@ Empty|Aucun objet|Defeat a captain to earn your first choice.|Vainquez un capita
 Moonfang|Croc de lune|Your weapon’s Critical Strikes deal 35% more damage.|Les Coups critiques de votre arme infligent 35 % de dégâts en plus.
 Comet|Comète|Dodge fires 3 homing stars for 32 damage each.|L’Esquive lance 3 étoiles guidées de 32 dégâts chacune.
 King’s Hourglass|Sablier du roi|Each kill reduces your Power Cooldown by 0.08 s.|Chaque élimination réduit la recharge de votre pouvoir de 0,08 s.
-Sacred Ember|Tison sacré|Weapon hits apply Burn for 4 s.|Vos coups d’arme appliquent Brûlure pendant 4 s.
+Sacred Ember|Tison sacré|Auto-attack hits apply Burn for 4 s.|Vos impacts d’attaque automatique appliquent Brûlure pendant 4 s.
 Stormbow|Arc de l’orage|Each attack chains Lightning up to twice for 14 damage per hit.|À chaque attaque, la Foudre frappe jusqu’à 2 fois pour 14 dégâts par impact.
 Watchman’s Shield|Pavois du veilleur|Take 18% less damage.|Subissez 18 % de dégâts en moins.
 Rime Mail|Cotte de givre|When hit, deal 25 damage and apply Chill for 2 s within 6 m.|Quand vous encaissez un coup, infligez 25 dégâts et appliquez Givre 2 s sur 6 m.

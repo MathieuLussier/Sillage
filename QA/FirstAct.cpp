@@ -7,10 +7,10 @@ using namespace flight;
 static Team test;
 static Run view;
 #include "Detour.inl"
-static bool play(int count,int pilot,unsigned seed){
+static bool play(int count,int pilot,unsigned seed,int study=0){
     int ids[]={pilot,8,6,4};
     test.begin(seed,ids);
-    test.enterAct();
+    test.enterAct(study);
     const int mask=(1<<count)-1;
     int down[4]{},began=0;
     float entering[4]{};
@@ -172,6 +172,26 @@ static int routes(){
 }
 int main(int argc,char** argv){
     setvbuf(stdout,nullptr,_IONBF,0);
+    if(argc==2&&!std::strcmp(argv[1],"crossings")){
+        bool allReachable=true;
+        for(int map=1;map<=3;++map){
+            int clears=0;
+            for(unsigned seed:{2u,24920u}){
+                std::printf("Terrain %c, seed=%u, solo then pairs with Necromancer\n",'A'+map-1,seed);
+                int soloWins=0;
+                for(int pilot=0;pilot<NPilots;++pilot)soloWins+=play(1,pilot,seed,map);
+                std::printf("Terrain %c, seed=%u, single clears %d/%d\n",'A'+map-1,seed,soloWins,NPilots);
+                int wins=0;
+                for(int pilot=0;pilot<NPilots;++pilot)if(pilot!=8)wins+=play(2,pilot,seed,map);
+                std::printf("Terrain %c, seed=%u, pair clears %d/%d\n",'A'+map-1,seed,wins,NPilots-1);
+                clears+=wins;
+            }
+            // The map must allow a clear. Individual losses are real outcomes.
+            allReachable&=clears>0;
+        }
+        assert(allReachable);
+        return 0;
+    }
     if(argc==2&&!std::strcmp(argv[1],"routes"))return routes();
     // Additional diagnostic. Keep the original three-party gate below.
     if(argc==2&&!std::strcmp(argv[1],"groups")){

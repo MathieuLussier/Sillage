@@ -44,7 +44,7 @@ static constexpr int ArtMarks[][12]={
     {OverhealSign, Flame, Flame, Flame, WeaponSign, Life, GlyphBlast, Guard, GlyphPull, GlyphVolley, Recovery, GlyphBlast}, // Paladin
     {Guard, StackSign, Life, GlyphBlast, GlyphRear, Life, GlyphPull, Roll, Life, GlyphVolley, GlyphHourglass, GlyphPush}, // Blood Berserker
     {CrystalSign, Frost, Guard, CrystalSign, Frost, GlyphFan, GlyphPull, Guard, GlyphPull, GlyphBlast, GlyphFan, Frost}, // Frost Oracle
-    {GlyphBounce, Brand, Life, Brand, BleedSign, BleedSign, GlyphPull, Brand, Guard, GlyphPull, BleedSign, WeaponSign}, // Veil Reaper
+    {GlyphBounce, Brand, Life, Brand, BleedSign, BleedSign, GlyphPull, Brand, Guard, GlyphPull, BleedSign, WeaponSign}, // Void Reaper
     {BoneSign, BoneSign, Guard, GlyphHoming, WeaponSign, LegionSign, GlyphPull, Guard, GlyphHourglass, GlyphBlast, LegionSign, Guard}, // Necromancer
 };
 static_assert(UE_ARRAY_COUNT(ArtMarks)==flight::NPilots);
@@ -56,7 +56,7 @@ static constexpr int OriginMarks[][12]={
     {GlyphRange, Guard, Recovery, WeaponSign, Guard, GlyphRadius, WeaponSign, Guard, Flame, Flame, Life, GlyphBlast}, // Paladin
     {WeaponSign, Guard, HasteSign, GlyphRange, Life, Recovery, Precision, Guard, GlyphFinish, GlyphFinish, Life, GlyphPush}, // Blood Berserker
     {Frost, Frost, Recovery, GlyphPierce, Guard, Frost, Frost, Roll, Frost, WeaponSign, Guard, GlyphBlast}, // Frost Oracle
-    {GlyphRange, Brand, Recovery, WeaponSign, Guard, Brand, WeaponSign, Guard, GlyphBlast, Recovery, HasteSign, Brand}, // Veil Reaper
+    {GlyphRange, Brand, Recovery, WeaponSign, Guard, Brand, WeaponSign, Guard, GlyphBlast, Recovery, HasteSign, Brand}, // Void Reaper
     {Precision, Guard, Recovery, GlyphPierce, LegionSign, LegionSign, WeaponSign, Guard, LegionSign, Recovery, Life, GlyphBlast}, // Necromancer
 };
 static_assert(UE_ARRAY_COUNT(OriginMarks)==flight::NPilots);
@@ -68,7 +68,7 @@ static constexpr int CallingMarks[][4]={
     {Life, GlyphBlast, Flame, Recovery}, // Paladin
     {Life, GlyphPush, HasteSign, GlyphPull}, // Blood Berserker
     {Frost, GlyphFinish, Guard, GlyphBlast}, // Frost Oracle
-    {Life, GlyphFinish, Brand, InvulnerabilitySign}, // Veil Reaper
+    {Life, GlyphFinish, Brand, InvulnerabilitySign}, // Void Reaper
     {LegionSign, Life, GlyphBounce, Guard}, // Necromancer
 };
 static_assert(UE_ARRAY_COUNT(CallingMarks)==flight::NPilots);
@@ -80,7 +80,7 @@ static constexpr int PathMarks[][4]={
     {GlyphRadius, Life, GlyphFinish, Flame}, // Paladin
     {GlyphSweep, Life, GlyphFinish, HasteSign}, // Blood Berserker
     {GlyphRadius, GlyphPierce, Guard, Frost}, // Frost Oracle
-    {GlyphFinish, GlyphPull, Life, Brand}, // Veil Reaper
+    {GlyphFinish, GlyphPull, Life, Brand}, // Void Reaper
     {GlyphHourglass, LegionSign, Life, GlyphPull}, // Necromancer
 };
 static_assert(UE_ARRAY_COUNT(PathMarks)==flight::NPilots);

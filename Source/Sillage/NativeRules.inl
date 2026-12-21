@@ -51,7 +51,7 @@ FString nativeRule(const flight::Run& a,int field,const flight::PowerStats& v,co
         rule.ReplaceInline(TEXT("{damage}"),*measure(tech.damage));
         break;
     case 9:
-        rule=lang(TEXT("{orbs} homing orbs converge 4 m ahead. Two consecutive hits on one foe within 0.5 s form a pair. Dodge has a base Cooldown of 1.12 s."),TEXT("{orbs} orbes guidés convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s."));
+        rule=lang(TEXT("Your auto-attack fires {orbs} homing orbs that converge 4 m ahead. Two consecutive hits on one foe within 0.5 s form a pair. Dodge has a base Cooldown of 1.12 s."),TEXT("Votre attaque automatique tire {orbs} orbes guidés qui convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s."));
         rule.ReplaceInline(TEXT("{orbs}"),*measure(flight::attackProfile(a).count));
         break;
     case 10:

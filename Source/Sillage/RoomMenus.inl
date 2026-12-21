@@ -122,7 +122,7 @@ void companyMenu(){
     const bool pending=online&&c.pending;
     const int count=online?FMath::CountBits(uint32(c.mask)):1;
     const int selectedHero=c.resume?c.savedPilot:c.pilot;
-    menuFrame(lang(TEXT("Your lobby"),TEXT("Votre salon")),lang(TEXT("CO-OP    /    ACT I"),TEXT("COOPÉRATION    /    ACTE I")));
+    menuFrame(lang(TEXT("Your lobby"),TEXT("Votre salon")),host&&!c.resume&&c.study?studyTitle(c.study):lang(TEXT("CO-OP    /    ACT I"),TEXT("COOPÉRATION    /    ACTE I")));
     if(roomDialog())return;
     auto restart=[&](int mode){
         u.roomRestart=mode;u.roomEdit=2;u.sound=2;

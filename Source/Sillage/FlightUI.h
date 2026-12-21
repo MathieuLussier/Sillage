@@ -82,6 +82,7 @@ struct Avatar{
 void LogTrial(const flight::Run& run,const FString& checkpoint);
 struct Cabin
 {
+    int study=0; // selected at home, consumed only on a fresh host launch
     FString nick,code,lastJoined;
     bool camp=false,table=false;
     int destination=-1;

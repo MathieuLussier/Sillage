@@ -62,7 +62,7 @@ static constexpr Id tree[NPilots][6][7]={
         {Backdraft, Tide, Grasp, ShieldPulse, FleetFoot, Snowdrift, Toll},
         {Toll, Snowdrift, Grasp, FleetFoot, Plating, Tide, ShieldPulse},
     },
-    { // Veil Reaper · bring the marked together, or pursue them
+    { // Void Reaper · bring the marked together, or pursue them
         {Grasp, Hunt, Scourge, LastStand, FleetFoot, Pursuit, Hunger},
         {FleetFoot, Hunt, Scourge, Grasp, Hunger, Pursuit, Backdraft},
         {Grasp, FleetFoot, Pursuit, LastStand, Hunt, Hunger, Scourge},

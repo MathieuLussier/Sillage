@@ -14,6 +14,7 @@ bool fenLearned=false;
 bool effectsTrial=false,burstShot=false,iceShot=false,priorShield=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
+int entryHero=-1;
 FString LobbyFile()const{return FPaths::ProjectSavedDir()/(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("SimLag"))?TEXT("BancEssai/DelayRoom.txt"):TEXT("BancEssai/Room.txt"));}
 int directoryPhase=0,firstChoice=-1,firstSlot=-1,savedPick=-1;
 double retrySearch=0,voteStarted=0;
@@ -133,8 +134,12 @@ void TestEnd(){
             saved.sessions[0].coins==confirmed.coins,TEXT("final progression and watermark on disk"));
         if(partySize==4)Check(Net.view.act.active?Net.view.act.progress[1]>0:Net.view.wave>=2,TEXT("client progress"));
         if(partySize==2){
-            Check(returned&&Net.view.pilot==1,TEXT("rejoined with same hero"));
-            Check(matchesKit(flight::training(d.Profile,1),true)&&matchesKit(flight::training(Net.view)),TEXT("rejoin ignores profile edits"));
+            Log(FString::Printf(TEXT("REJOIN hero=%d expected=%d terrain=%d"),Net.view.pilot,entryHero,flight::crossing(Net.view.act)));
+            Check(returned&&entryHero>=0&&Net.view.pilot==entryHero,TEXT("rejoined with same hero"));
+            Check(entryHero>=0&&matchesKit(flight::training(d.Profile,entryHero),true)&&matchesKit(flight::training(Net.view)),TEXT("rejoin ignores profile edits"));
+            int resumedStudy=0;
+            if(FParse::Value(FCommandLine::Get(),TEXT("ExpectCrossing="),resumedStudy))
+                Check(flight::crossing(Net.view.act)==resumedStudy,TEXT("Rejoin retains host terrain"));
             Check(savedPick>=0&&Net.view.stack(savedPick)!=0,TEXT("upgrade retained after reconnect"));
         }
     }
@@ -327,6 +332,9 @@ void PartyTest(){
         if(fenTrial){c.campaign=true;c.pilot=peerTest==1?0:5;}
         guardianTrial=FParse::Param(FCommandLine::Get(),TEXT("MarchGuardian"));
         if(guardianTrial){c.campaign=true;c.pilot=peerTest==1?6:5;}
+        int partyStudyForTest=0;
+        if(FParse::Value(FCommandLine::Get(),TEXT("ExpectCrossing="),partyStudyForTest))c.pilot=peerTest==1?7:8;
+        entryHero=c.pilot;
         if(!epicProbe)setTrialKit(restoreProbe&&
             !(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("LegacyCheckpoint"))));
         lobbyProbe=FParse::Param(FCommandLine::Get(),TEXT("LobbyPrep"));
@@ -470,6 +478,13 @@ void PartyTest(){
     }
     if(!combatAt){
         combatAt=now;
+        int expectedStudy=0;
+        if(FParse::Value(FCommandLine::Get(),TEXT("ExpectCrossing="),expectedStudy)){
+            Check(Net.view.pilot==(peerTest==1?7:8),TEXT("Reaper host and Necromancer guest"));
+            Check(flight::crossing(Net.view.act)==expectedStudy,TEXT("Host terrain received"));
+            Log(FString::Printf(TEXT("TERRAIN %d props=%d"),flight::crossing(Net.view.act),
+                int(flight::groveObjects(Net.view.act).size())));
+        }
         if(draftProbe)Check(Net.view.rules.challenge==1&&c.challenge==1,TEXT("Veteran received in combat"));
         const auto activeKit=flight::training(Net.view);
         if(stampProbe)Check(sameStamp(Net.view.gear,Net.view.imprint)&&(!restoreProbe||stampVisit==8),
@@ -537,8 +552,8 @@ void PartyTest(){
                     // Drive both rendered seats through the same controls as a human.
                     if(ui.time-ui.offerAt<.25f)return;
                     if(fenPickStep==0){
-                        Check(ui.pickOpen&&ui.pickHover&&ui.page==Page::Play&&!c.secondsLeft,
-                            TEXT("Personal bonus full hand without stopping the party"));
+                        Check(ui.page==Page::Draft&&c.secondsLeft>0&&(c.participants&(1<<c.seat)),
+                            TEXT("Personal bonus full hand pauses the party"));
                         ui.mouse=TourPoint(330.+470.*choice,529.);Key(EKeys::LeftMouseButton);++fenPickStep;
                     }else if(fenPickStep==1&&c.chosen==choice){
                         Shot(TEXT("bonus-pick"));Key(EKeys::R);++fenPickStep;

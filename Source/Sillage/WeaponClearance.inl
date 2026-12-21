@@ -139,7 +139,7 @@ void FMovingCast::ClearHands(const FModel& model,int index,const FInput& input){
             {1,0,0},.31f,1.94f,.05f);
         break;
     }
-    case 7:{ // Veil Reaper. Both palms remain on the same shaft.
+    case 7:{ // Void Reaper. Both palms remain on the same shaft.
         const float reach=room(right.held,{{.469f,.355f,.222f},{.469f,.355f,.43f},
                                          {.469f,.355f,.625f},{.469f,.355f,.831f}},{
             {right.boot,.254f,{.117f,.236f,.115f}},{right.shin,.255f,{.08f,.232f,.287f}},

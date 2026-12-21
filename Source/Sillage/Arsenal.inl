@@ -3,7 +3,7 @@ const Text& passiveInfo(int id,bool english){
     static constexpr Text fr[]={
         {"",""},
         {"Feu follet","Les Coups critiques appliquent Brûlure 3 s. Tuer une cible en feu applique Brûlure 3 s à 3 m de celle-ci."},
-        {"Glace noire","Au début de {power}, appliquez Givre 2 s à 5 m de vous. Les coups d’arme appliquent Marque 2 s aux cibles déjà sous Givre."},
+        {"Glace noire","Au début de {power}, appliquez Givre 2 s à 5 m de vous. Les impacts d’attaque automatique appliquent Marque 2 s aux cibles déjà sous Givre."},
         {"Haie d’épines","L’Esquive donne 4 de Bouclier. Quand le Bouclier absorbe des dégâts, infligez 32 dégâts sur 4 m et repoussez les ennemis mineurs."},
         {"Âmes jumelles","Après {technique}, levez 1 Squelette pour 4 s. Doublez le nombre de Squelettes levés, jusqu’à 5 actifs."},
         {"Derniers rites","Chaque 6e élimination lève un Squelette pour 4 s. À l’expiration ou au sacrifice, chacun inflige 36 dégâts sur 3 m."},
@@ -18,7 +18,7 @@ const Text& passiveInfo(int id,bool english){
     static constexpr Text en[]={
         {"",""},
         {"Wispfire","Critical Strikes apply Burn for 3 s. Killing a burning enemy applies Burn for 3 s within 3 m of it."},
-        {"Black Ice","When {power} starts, apply Chill for 2 s within 5 m of you. Weapon hits apply Mark for 2 s to targets already affected by Chill."},
+        {"Black Ice","When {power} starts, apply Chill for 2 s within 5 m of you. Auto-attack hits apply Mark for 2 s to targets already affected by Chill."},
         {"Thorn Hedge","Dodge grants 4 Shield. When Shield absorbs damage, deal 32 damage within 4 m and push lesser enemies back."},
         {"Twin Souls","After {technique} resolves, raise 1 Skeleton for 4 s. Double all Skeletons raised, up to 5 active."},
         {"Last Rites","Every 6th kill raises a Skeleton for 4 s. On expiry or sacrifice, each Skeleton deals 36 damage within 3 m."},

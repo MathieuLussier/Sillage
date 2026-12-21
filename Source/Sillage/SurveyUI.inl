@@ -165,17 +165,17 @@ void fieldTools(){
         label(text,left+size*.5f,top+18,21,allow?pearl:fog,.5f,size-10);
         if(allow&&hit(left,top,size,38)){c.tuneAction=action;++c.tuneSerial;u.sound=1;}
     };
-    button(1,x+258,y+15,180,trial.enabled?lang(TEXT("End test"),TEXT("Arrêter le test")):lang(TEXT("Enable"),TEXT("Activer")),owner);
+    button(1,x+258,y+15,180,trial.enabled?lang(TEXT("End test"),TEXT("Arrêter le test")):lang(TEXT("Adjust"),TEXT("Modifier")),owner);
     const TCHAR* names[]={lang(TEXT("Enemy HP"),TEXT("PV ennemis")),lang(TEXT("Boss HP"),TEXT("PV des boss")),
         lang(TEXT("Incoming damage"),TEXT("Dégâts reçus")),lang(TEXT("Assault frequency"),TEXT("Fréquence des assauts")),lang(TEXT("Patrol size"),TEXT("Taille des patrouilles"))};
     for(int j=0;j<5;++j){
         float top=y+82+j*53;
         label(names[j],x+23,top+18,21,pearl,0,226);
         button(3+j*2,x+256,top,44,TEXT("−"),trial.enabled!=0);
-        label(num(trial.factor[j])+TEXT("%"),x+347,top+18,22,trial.factor[j]==100?pearl:jade,.5f,91);
+        label(num(trial.factor[j])+TEXT("%"),x+347,top+18,22,trial.factor[j]==flight::defaultFactor(r.act,j)?pearl:jade,.5f,91);
         button(4+j*2,x+394,top,44,TEXT("+"),trial.enabled!=0);
     }
     button(2,x+22,y+359,184,lang(TEXT("Reset all"),TEXT("Réinitialiser")),trial.enabled!=0);
-    label(trial.enabled?lang(TEXT("Shared   •   Live"),TEXT("Partagé   •   En direct")):lang(TEXT("Host activation"),TEXT("Activation par l’hôte")),x+437,y+378,20,jade,1,220);
+    label(trial.enabled?lang(TEXT("Shared   •   Live"),TEXT("Partagé   •   En direct")):lang(TEXT("Current values"),TEXT("Valeurs actives")),x+437,y+378,20,jade,1,220);
     label(lang(TEXT("Applies to everyone. Changes logged by host."),TEXT("Pour tout le groupe. Journal chez l’hôte.")),x+23,y+420,18,fog,0,416);
 }

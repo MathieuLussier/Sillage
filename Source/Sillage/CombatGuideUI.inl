@@ -163,8 +163,8 @@ void guide(){
     backdrop();
     top(lang(TEXT("Combat Guide"),TEXT("Art du combat")),false);
     if(u.tips.review>=0){replayAdvice();return;}
-    if(link(590,128,282,lang(TEXT("F2   Decibelle"),TEXT("F2   Décibelle")))||u.key==EKeys::F2){
-        u.tips.review=0;u.chirp=true;return;
+    if(link(590,128,282,lang(TEXT("F2   Combat tips"),TEXT("F2   Conseils")))||u.key==EKeys::F2){
+        u.tips.review=0;return;
     }
     if(!live){
         int change=dx;

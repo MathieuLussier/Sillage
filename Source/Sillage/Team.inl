@@ -108,6 +108,7 @@ void Team::deal(bool firstLevel){
     }
 }
 void Team::enterAct(int study){
+    if(study==RandomCrossing)study=rolledCrossing(world.seed);
     beginAct(world,0,study);
     for(int i=0;i<4;++i){
         beginAct(heroes[i],i,study);

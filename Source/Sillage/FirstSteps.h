@@ -7,10 +7,10 @@ namespace sail {
 // This state never participates in simulation, replication or run saves.
 // A threat interrupts the first reading and defers the tip without marking it read.
 struct FirstSteps {
-    enum Topic { Banks, Vote, Link, Loot, Down, Glossary, Count };
+    enum Topic { Banks, Vote, Link, Loot, Down, Glossary, Hunt, Dungeon, Count };
     int current=-1,review=-1;
     float since=0,next=0,quietSince=-1;
-    bool voiced=false,over=false;
+    bool over=false;
     static bool quiet(const flight::Run& run){
         if(run.dead||run.reward||run.flash>0||run.hp<=0||run.nZones>0||run.eventTime>0)return false;
         for(int i=0;i<run.nEnemies;++i){
@@ -24,6 +24,17 @@ struct FirstSteps {
     void hide(){current=-1;quietSince=-1;over=false;}
     void startRun(){hide();next=0;}
     int wanted(const flight::Run& run,std::uint32_t seen)const{
+        if(flight::expedition(run.act)){
+            // Warn on approach, before the brazier or hunt is triggered.
+            const auto near=[&](flight::V p){
+                const float x=p.x-run.p.x,y=p.y-run.p.y;
+                return x*x+y*y<22.f*22.f;
+            };
+            if(!(seen&(1u<<Hunt)))for(int site:{5,8})
+                if(!(run.act.started&(1<<site))&&near(flight::land(run.act).sites[site].p))return Hunt;
+            if(!(seen&(1u<<Dungeon)))for(int site:{6,7})
+                if(!flight::hallStep(run.act,site)&&near(flight::chamber(run.act,site,0)))return Dungeon;
+        }
         if(run.act.taken&&!(seen&(1u<<Loot)))return Loot;
         if(run.resonance.fusion&&!(seen&(1u<<Link)))return Link;
         if(run.level>1&&!(seen&(1u<<Vote)))return Vote;
@@ -32,7 +43,6 @@ struct FirstSteps {
         return -1;
     }
     bool step(float now,bool safe,int topic,std::uint32_t& seen,bool dismiss){
-        voiced=false;
         if(!safe){hide();return false;}
         if(quietSince<0)quietSince=now;
         if(current>=0){
@@ -43,22 +53,9 @@ struct FirstSteps {
             return false;
         }
         if(topic>=0&&topic<Count&&now>=next&&now-quietSince>=1.1f){
-            current=topic;since=now;voiced=true;
+            current=topic;since=now;
         }
         return false;
-    }
-};
-// Independent of polyphony and effect cooldowns. The guide has its own volume.
-struct BellVoice {
-    static constexpr int Length=8500;
-    int cursor=Length;
-    float level=0;
-    void start(int volume){cursor=volume>0?0:Length;level=.01f*volume;}
-    void mix(const std::int16_t* stereo,int frames,float gain,float& left,float& right){
-        if(cursor>=Length||cursor>=frames)return;
-        left+=stereo[2*cursor]*level*gain;
-        right+=stereo[2*cursor+1]*level*gain;
-        ++cursor;
     }
 };
 }

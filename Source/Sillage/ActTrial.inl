@@ -26,13 +26,22 @@ void StudyFeet(int tick){
 // -SkyTest -ActReel -CrossingTour. Same starting point, hero, seed, clock,
 // camera and controls for the historic reference and the three layouts.
 void CrossingTour(){
-    if(frame==10){ui.lobby.study=1;Shot(TEXT("selector"));}
+    if(frame==10){ui.lobby.study=flight::RandomCrossing;Shot(TEXT("selector"));}
     if(frame==13)Key(EKeys::Two);
-    if(frame==16){Check(ui.lobby.study==2,TEXT("Home map B"));Key(EKeys::Three);}
-    if(frame==19)Check(ui.lobby.study==3,TEXT("Home map C"));
+    if(frame==16)Key(EKeys::Three);
+    if(frame==19)Check(ui.lobby.study==flight::RandomCrossing,TEXT("No manual terrain override"));
     const int index=frame-25;
     if(index<0)return;
-    if(index>=4*180){StopQA();return;}
+    if(index>=4*180){
+        const int shot=index-4*180,who=shot/30;
+        if(who>=4){StopQA();return;}
+        InFlight=false;ui.page=Page::Armory;ui.atelierEntry=0;
+        ui.vaultTab=who==3?1:2;ui.trader=who%3;ui.shopPos=5;ui.smithOp=0;
+        if(shot%30==0)ui.lastLine.Reset();
+        if(shot%30==6||shot%30==19||shot%30==27)
+            Shot(*FString::Printf(TEXT("vendor%d-%02d"),who,shot%30));
+        return;
+    }
     const int sample=index/180,tick=index%180;
     if(!tick){
         flight::start(r,{},2,7);flight::beginAct(r,0,sample);
@@ -46,6 +55,12 @@ void CrossingTour(){
         r.p=flight::constrainRoom(r,point,.4f);r.velocity={};
         Stage.Focus=FVector2D(r.p.x,r.p.y);
     }
+    if(tick==112&&sample){
+        ui.trialPanel=true;
+        for(int k=0;k<5;++k)Check(r.survey.factor[k]==flight::ExpeditionFactors[k],TEXT("Act I default"));
+    }
+    if(tick==120&&sample)Shot(*FString::Printf(TEXT("settings%d"),sample));
+    if(tick==131)ui.trialPanel=false;
     if(tick==153)ui.actChart=true;
     if(tick==169)ui.actChart=false;
     if(tick==89||tick==144||tick==161||tick==174)
@@ -277,23 +292,21 @@ void ActReel(){
         Music.fenCursor[0]=8*32000-9;Music.fenCursor[1]=9*32000-10;
         Music.fenLevel[0]=.28f;Music.fenLevel[1]=.18f;
         mixOptions.music=0;mixOptions.effects=75;
-        Music.familiarVoice.start(60);
         Music.Step(*sketch,mixOptions,false,false,flight::Dt);
-        places&=Music.windCursor==525&&Music.fenCursor[0]==524&&Music.fenCursor[1]==523&&
-            Music.familiarVoice.cursor==533;
+        places&=Music.windCursor==525&&Music.fenCursor[0]==524&&Music.fenCursor[1]==523;
         for(int tick=1;tick<240;++tick){
             if(tick==24)Music.Fire(16);
             if(tick==43)Music.Fire(17);
             if(tick==79)Music.Fire(18);
             if(tick==106)Music.Fire(44);
             if(tick==172)Music.Fire(75);
-            if(tick==226){Music.familiarVoice.start(100);mixOptions.effects=0;}
+            if(tick==226)mixOptions.effects=0;
             Music.Step(*sketch,mixOptions,false,false,flight::Dt);
         }
         places&=Music.recording.Num()==4*32000*4;
         for(int k=Music.recording.Num()-3200;places&&k<Music.recording.Num();++k)places&=Music.recording[k]==0;
         Check(places&&FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("places.pcm"))),
-            TEXT("24 ambience and menu routes, independent loop wraps and guide mute"));
+            TEXT("24 ambience and menu routes, independent loop wraps and effects mute"));
         // Moving during a draft must silence footfalls without cutting a warning.
         Music.recording.Reset();Music.recordTick=0;Music.Voices.Reset();
         mixOptions.effects=75;
@@ -361,7 +374,6 @@ void ActReel(){
             for(int t=0;t<2400;++t){
                 if(t==86||t==142)Music.Fire(16);
                 if(t==198)Music.Fire(17);
-                if(t==261)Music.familiarVoice.start(55);
                 if(t==380)Music.Fire(44);
                 if(t>=600&&t<1200&&t%24==0)Music.Fire(t<900?36:116);
                 if(t==742)Music.Fire(39);
@@ -523,7 +535,7 @@ void AccessTour(int tick){
     }
     if(tick==6){
         Check(ui.accessTab==2,TEXT("Display effects tab accessible"));
-        ui.pendingPrefs.access.guideSeen=7;ui.focus=7;Key(EKeys::Gamepad_FaceButton_Bottom);
+        ui.pendingPrefs.access.guideSeen=7;ui.focus=6;Key(EKeys::Gamepad_FaceButton_Bottom);
     }
     if(tick==7){
         Check(ui.pendingPrefs.access.guideSeen==0&&ui.pendingPrefs.access.guide,TEXT("Reset tips only"));
@@ -748,11 +760,11 @@ void ActTour(){
         const auto main=Book.LoadAccess();
         auto original=main;
         original.apply(2);original.dps=0;original.hud=2;original.cursor=3;original.guideSeen=15;
-        original.guideVolume=0;original.palette=2;original.allyNumbers=1;
+        original.legacyVolume=0;original.palette=2;original.allyNumbers=1;
         Check(sandbox->SaveAccess(original),TEXT("Write interface settings to isolated folder"));
         auto loaded=sandbox->LoadAccess();
         Check(loaded.valid()&&loaded.numbers==3&&!loaded.dps&&loaded.hud==2&&loaded.cursor==3&&loaded.guideSeen==15&&
-            loaded.palette==2&&loaded.allyNumbers&&!loaded.guideVolume,TEXT("Interface reload is separate from old combined preference"));
+            loaded.palette==2&&loaded.allyNumbers&&!loaded.legacyVolume,TEXT("Interface reload is separate from old combined preference"));
         auto untouched=Book.LoadAccess();
         Check(FMemory::Memcmp(&untouched,&main,sizeof(main))==0,TEXT("Separate readability profiles"));
         auto invalid=original;invalid.hud=3;
@@ -1364,7 +1376,7 @@ void ActTour(){
     if(extra==180){ui.collection=d.collection;ui.page=Page::Guide;ui.back=Page::Home;}
     if(extra==182)Key(EKeys::F2);
     if(extra==184){
-        Check(ui.tips.review==0,TEXT("Decibelle replay from guide"));
+        Check(ui.tips.review==0,TEXT("Combat tips from guide"));
         Shot(TEXT("guide-replay"));Key(EKeys::Enter);
     }
     if(extra==185)Check(ui.tips.review==1,TEXT("One input one tip"));
@@ -1378,7 +1390,7 @@ void ActTour(){
     }
     if(extra==190)ui.tips.quietSince=ui.time-1.4f;
     if(extra==192){
-        Check(ui.tips.current==0,TEXT("Personal greeting during quiet start"));
+        Check(ui.tips.current==0,TEXT("Contextual tip during quiet start"));
         Shot(TEXT("advice"));
     }
     if(extra==193)Key(EKeys::F2);

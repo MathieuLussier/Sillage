@@ -528,10 +528,11 @@ void actNavigation(float t,float y,float b){
         }
     }else if(site==4)task=started?lang(TEXT("Defeat the guardian"),TEXT("Terrassez le gardien")):
         lang(TEXT("Approach the crown"),TEXT("Rejoignez la couronne"));
-    else if(site==8&&flight::wideFen(a)&&a.progress[site]>=1&&a.live[site]){
-        task=FString(lang(TEXT("Clear the brood   •   "),TEXT("Éliminez la portée   •   ")))+num(a.live[site]);
+    else if((site==8||(site==5&&flight::expedition(a)))&&flight::wideFen(a)&&a.progress[site]>=1&&a.live[site]){
+        task=FString(lang(TEXT("Defeat the guards   •   "),TEXT("Éliminez les gardes   •   ")))+num(a.live[site]);
         for(int j=0;j<r.nEnemies;++j)if(a.origins[j]==site)bearing(r.enemies[j].p,amber);
-    }else task=lang(TEXT("Mini-boss   •   14 s haste"),TEXT("Mini-boss   •   14 s de hâte"));
+    }else if((site==5||site==8)&&started&&flight::expedition(a))task=lang(TEXT("Kill the leader to stop reinforcements"),TEXT("Tuez le chef pour stopper les renforts"));
+    else task=lang(TEXT("Mini-boss   •   14 s haste"),TEXT("Mini-boss   •   14 s de hâte"));
     label(task,x+19,y+81,21,tone,0,localFight?246:350);
     if(localFight){
         const int living=a.live[site];

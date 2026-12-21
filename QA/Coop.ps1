@@ -1,5 +1,5 @@
-param([string]$Root='Livraison\ActI-Alpha24\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
-      [guid]$CheckpointStudy=[guid]::Empty,[switch]$Editor,[ValidateRange(0,3)][int]$Crossing=0)
+param([string]$Root='Livraison\ActI-Alpha25\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
+      [guid]$CheckpointStudy=[guid]::Empty,[switch]$Editor,[ValidateRange(-1,3)][int]$Crossing=0)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Optional checkout-local test root. Never share Room.txt between simultaneous QA builds.
@@ -163,6 +163,7 @@ elseif($Mode -eq 'UI'){
     }
 }
 $failed=$false
+$chosenTerrain=$Crossing
 foreach($id in ($processes.Keys|Sort-Object)){
     $proc=$processes[$id]
     if(!$proc.WaitForExit(125000)){throw "Délai pour le joueur $id"}
@@ -170,7 +171,10 @@ foreach($id in ($processes.Keys|Sort-Object)){
     "Peer $id"
     $rows
     if($proc.ExitCode -or !($rows -match '^DONE .*failed=0') -or ($rows -match '^FAIL ')){$failed=$true}
-    if($Crossing -and $id -le $size -and !($rows -match "^TERRAIN $Crossing props=[1-9]")){
+    if($Crossing -eq -1 -and $id -eq 1){
+        foreach($line in $rows){if($line -match '^TERRAIN ([1-3]) props=[1-9]'){$chosenTerrain=[int]$Matches[1]}}
+    }
+    if($Crossing -and $id -le $size -and !($rows -match "^TERRAIN $chosenTerrain props=[1-9]")){
         $failed=$true
         "FAIL wrong or missing prototype for peer $id"
     }

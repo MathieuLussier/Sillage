@@ -65,9 +65,20 @@ inline constexpr float FenLife=1.32f,FenDamage=1.25f;
 // with the existing act snapshot and checkpoint. No process-wide map choice.
 inline constexpr uint16_t CrossingBase=0x6fed;
 inline constexpr int CrossingPlan=101;
-inline int crossing(const Act& a){
-    return a.plan==CrossingPlan&&a.terrain>CrossingBase&&a.terrain<=CrossingBase+3?a.terrain-CrossingBase:0;
+inline constexpr int RandomCrossing=-1;
+// Preserve the alpha.24 trial tags. A resumed run keeps its own balance,
+// including manual F8 adjustments, regardless of which build reloads it.
+inline constexpr uint16_t ExpeditionBase=CrossingBase+3;
+inline bool expedition(const Act& a){
+    return a.plan==CrossingPlan&&a.terrain>ExpeditionBase&&a.terrain<=ExpeditionBase+3;
 }
+inline int crossing(const Act& a){
+    if(expedition(a))return a.terrain-ExpeditionBase;
+    return a.plan==CrossingPlan&&a.terrain>CrossingBase&&a.terrain<=ExpeditionBase?a.terrain-CrossingBase:0;
+}
+inline constexpr uint16_t ExpeditionFactors[5]={120,90,130,120,180};
+inline int defaultFactor(const Act& a,int key){return expedition(a)?ExpeditionFactors[key]:100;}
+inline int sealPacks(const Act& a){return expedition(a)?14:marchPacks(7);}
 inline bool braidedFen(const Act& a){return (a.terrain==0x6fed||crossing(a))&&a.plan!=0;}
 inline bool windingFen(const Act& a){return braidedFen(a)||(a.terrain==0x6fec&&a.plan!=0);}
 inline bool twinsDen(const Act& a){return braidedFen(a)&&a.plan%4==0;}
@@ -310,6 +321,8 @@ inline uint8_t fenPlan(uint32_t seed){
     seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;
     return uint8_t(1+seed%255);
 }
+// Use the same unmodified run seed at every seat. No combat RNG is consumed.
+inline int rolledCrossing(uint32_t seed){return 1+(fenPlan(seed)-1)%3;}
 inline bool drownedVault(const Act& a){return (a.plan&1)!=0;}
 inline float marchReach(const Act& a,int site){
     return site>=1&&site<=3?land(a).sites[site].radius+1.f:marchReach(site);

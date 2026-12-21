@@ -147,10 +147,10 @@ struct FSky
         PendingSave=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyPendingSave"));
         Marathon=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyMarathon"));
         proof.active=QA&&FParse::Param(FCommandLine::Get(),TEXT("InputProof"));
-        ui.lobby.study=QA?0:1;
+        ui.lobby.study=QA?0:flight::RandomCrossing;
         if(QA&&FParse::Value(FCommandLine::Get(),TEXT("Crossing="),ui.lobby.study))
-            ui.lobby.study=FMath::Clamp(ui.lobby.study,0,3);
-        bool ok=Book.Open(QA,true);
+            ui.lobby.study=FMath::Clamp(ui.lobby.study,flight::RandomCrossing,3);
+        bool ok=Book.Open(QA);
         ui.builds=Book.Builds;
         FString preset;
         if(FFileHelper::LoadFileToString(preset,*(Book.Folder/TEXT("Graphics.txt")))&&
@@ -815,10 +815,6 @@ void ASkyHud::DrawHUD()
     if(sky.motionStudy||(sky.actReel&&FParse::Param(FCommandLine::Get(),TEXT("NoPanels"))))return;
     sky.ui.mouseHeld=sky.Controller->IsInputKeyDown(EKeys::LeftMouseButton);
     sail::draw(*this,Canvas,sky.ui,sky.Current(),sky.d.Profile,sky.d.Options,sky.Title.Get(),sky.Body.Get());
-    if(sky.ui.chirp){
-        sky.Music.familiarVoice.start(sky.ui.access.guideVolume);
-        sky.ui.chirp=false;
-    }
     if(sky.ui.sound) sky.Music.Fire(15+sky.ui.sound);
     sky.Handle(sky.ui.action);
     c->CurrentMouseCursor=sky.ui.page==Page::Play&&!sky.ui.lobby.help?EMouseCursor::Crosshairs:EMouseCursor::Default;

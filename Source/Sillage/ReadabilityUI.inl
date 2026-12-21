@@ -63,7 +63,7 @@ void accessScreen(){
         label(tabs[i],x+232,242,25,active?jade:pearl,.5f,385);
         if(hit(x,212,464,59))tab(i);
     }
-    nav(8);
+    nav(u.accessTab==2?7:8);
     const auto* yes=lang(TEXT("On"),TEXT("Oui"));
     const auto* no=lang(TEXT("Off"),TEXT("Non"));
     const auto* basic=lang(TEXT("Essential"),TEXT("Essentiel"));
@@ -131,14 +131,12 @@ void accessScreen(){
         choice(lang(TEXT("Number style"),TEXT("Style des chiffres")),a.figureStyle,3,
             a.figureStyle==0?lang(TEXT("A   Outline"),TEXT("A   Contour")):a.figureStyle==1?
             lang(TEXT("B   Plaque"),TEXT("B   Tablette")):lang(TEXT("C   Rule"),TEXT("C   Filet")));
-        toggle(lang(TEXT("Decibelle’s tips"),TEXT("Conseils de Décibelle")),a.guide);
-        const int volume=row(lang(TEXT("Decibelle’s voice"),TEXT("Voix de Décibelle")),num(a.guideVolume)+TEXT(" %"));
-        if(volume)a.guideVolume=uint8((a.guideVolume+105+5*volume)%105);
+        toggle(lang(TEXT("Contextual tips"),TEXT("Conseils contextuels")),a.guide);
         if(row(lang(TEXT("Restart tips"),TEXT("Revoir les conseils")),a.guideSeen?lang(TEXT("Reset"),TEXT("Réinitialiser")):lang(TEXT("Ready"),TEXT("Prêts")))){
             a.guideSeen=0;a.guide=1;
         }
         hint=u.focus==4?lang(TEXT("Pick a style for floating damage values. Combat density stays the same."),TEXT("Choisissez l’apparence des dégâts flottants sans changer leur densité.")):
-            u.focus>4&&!s.hints?lang(TEXT("Turn on Combat tips in Settings to hear from Decibelle."),TEXT("Activez les conseils en combat dans les réglages pour retrouver Décibelle.")):
+            u.focus>4&&!s.hints?lang(TEXT("Enable Combat tips in Settings to see tips during quiet moments."),TEXT("Activez les conseils en combat dans les réglages pour les voir pendant les accalmies.")):
             u.focus>4?lang(TEXT("Restart tips to see them again as you play. This does not reset progress."),TEXT("Les conseils réapparaîtront au fil du jeu. La progression reste intacte.")):
             lang(TEXT("Reduce particles, flashes and camera shake. Combat timing and enemy attacks stay unchanged."),TEXT("Atténuez les particules, les flashs et les secousses. Le rythme des combats et des attaques reste intact."));
     }

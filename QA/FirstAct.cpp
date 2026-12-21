@@ -7,7 +7,7 @@ using namespace flight;
 static Team test;
 static Run view;
 #include "Detour.inl"
-static bool play(int count,int pilot,unsigned seed,int study=0){
+static bool play(int count,int pilot,unsigned seed,int study=0,int column=0){
     int ids[]={pilot,8,6,4};
     test.begin(seed,ids);
     test.enterAct(study);
@@ -25,7 +25,10 @@ static bool play(int count,int pilot,unsigned seed,int study=0){
                 assert(false);
             }
             if(!view.dead)alive=true;
-            if(view.reward&&!view.dead)assert(test.pick(i,handNumber(view.act),0,true));
+            if(view.reward&&!view.dead){
+                const int slot=column<test.options(i)?column:0;
+                assert(test.pick(i,handNumber(view.act),slot,true));
+            }
             test.controls[i]=autopilot(view,i);
         }
         if(!alive||test.world.route.ending)break;
@@ -186,7 +189,16 @@ int main(int argc,char** argv){
                 std::printf("Terrain %c, seed=%u, pair clears %d/%d\n",'A'+map-1,seed,wins,NPilots-1);
                 clears+=wins;
             }
-            // The map must allow a clear. Individual losses are real outcomes.
+            // Retain the original first-card sample as a separate measurement.
+            // Compare every other fixed selection on exactly the same pairs.
+            std::printf("Terrain %c, column=1, pair clears %d/16\n",'A'+map-1,clears);
+            for(int column:{1,2}){
+                int other=0;
+                for(unsigned seed:{2u,24920u})for(int pilot=0;pilot<NPilots;++pilot)
+                    if(pilot!=8)other+=play(2,pilot,seed,map,column);
+                std::printf("Terrain %c, column=%d, pair clears %d/16\n",'A'+map-1,column+1,other);
+                clears+=other;
+            }
             allReachable&=clears>0;
         }
         assert(allReachable);

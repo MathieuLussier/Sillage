@@ -14,7 +14,7 @@ bool fenLearned=false;
 bool effectsTrial=false,burstShot=false,iceShot=false,priorShield=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
-int entryHero=-1;
+int entryHero=-1,entryTerrain=0;
 FString LobbyFile()const{return FPaths::ProjectSavedDir()/(peerTest==2&&FParse::Param(FCommandLine::Get(),TEXT("SimLag"))?TEXT("BancEssai/DelayRoom.txt"):TEXT("BancEssai/Room.txt"));}
 int directoryPhase=0,firstChoice=-1,firstSlot=-1,savedPick=-1;
 double retrySearch=0,voteStarted=0;
@@ -139,7 +139,7 @@ void TestEnd(){
             Check(entryHero>=0&&matchesKit(flight::training(d.Profile,entryHero),true)&&matchesKit(flight::training(Net.view)),TEXT("rejoin ignores profile edits"));
             int resumedStudy=0;
             if(FParse::Value(FCommandLine::Get(),TEXT("ExpectCrossing="),resumedStudy))
-                Check(flight::crossing(Net.view.act)==resumedStudy,TEXT("Rejoin retains host terrain"));
+                Check(entryTerrain>0&&flight::crossing(Net.view.act)==entryTerrain,TEXT("Rejoin retains host terrain"));
             Check(savedPick>=0&&Net.view.stack(savedPick)!=0,TEXT("upgrade retained after reconnect"));
         }
     }
@@ -481,7 +481,10 @@ void PartyTest(){
         int expectedStudy=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("ExpectCrossing="),expectedStudy)){
             Check(Net.view.pilot==(peerTest==1?7:8),TEXT("Reaper host and Necromancer guest"));
-            Check(flight::crossing(Net.view.act)==expectedStudy,TEXT("Host terrain received"));
+            if(expectedStudy==flight::RandomCrossing)expectedStudy=flight::rolledCrossing(Net.view.seed);
+            entryTerrain=flight::crossing(Net.view.act);
+            Check(flight::expedition(Net.view.act)&&entryTerrain==expectedStudy,TEXT("Host terrain received"));
+            for(int k=0;k<5;++k)Check(Net.view.survey.factor[k]==flight::ExpeditionFactors[k],TEXT("Shared act balance"));
             Log(FString::Printf(TEXT("TERRAIN %d props=%d"),flight::crossing(Net.view.act),
                 int(flight::groveObjects(Net.view.act).size())));
         }

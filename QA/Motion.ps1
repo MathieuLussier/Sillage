@@ -1,5 +1,5 @@
 param(
-    [string]$Root='Livraison\ActI-Alpha24\Windows',
+    [string]$Root='Livraison\ActI-Alpha25\Windows',
     [ValidateSet('First','Sample','All','Batch','Perf','Combat')][string]$Mode='First',
     [string[]]$Case=@('H8'),
     [ValidateSet('Game','Profile')][string]$View='Game',

@@ -876,16 +876,11 @@ void arsenal(){
                 elapsed-=3;
             }
             if(!u.access.reducedMotion&&!u.quietKeepers){
-                // Landmarks in each portrait. Animate jaw, eyelids and reflections independently.
+                // Keep the painted mouth and beak intact. Only eyes and reflections react.
                 auto pt=[&](float x,float y){return XY(cx+2+x*(cw-4)/(.495f*(forge?1774:1254)),top20+2+(y-(forge?887:1254)*uvY)*(h-4)/(uvH*(forge?887:1254)));};
                 float beat=FMath::Clamp(1.8f-elapsed,0.f,1.f)*FMath::Max(0.f,FMath::Sin(19*elapsed+1.2f*FMath::Sin(7*elapsed)));
-                if(beat>.05f){
-                    if(actor==0){
-                        tri(pt(323,243),pt(345,269+beat*16),pt(359,244),hex(0x211522));
-                        tri(pt(335,265),pt(345,269+beat*16),pt(353,262),hex(0x504050));
-                    }else if(actor==1)quad(pt(336,201),pt(368,207),pt(394,215),pt(360,207+beat*11),hex(0x4c1620));
-                    else if(forge)tri(pt(550,296),pt(591,296),pt(569,296+beat*17),hex(0x3b120b));
-                    else for(int eye=0;eye<2;++eye){
+                if(actor==2&&!forge&&beat>.05f){
+                    for(int eye=0;eye<2;++eye){
                         auto iris=pt(eye?383:333,eye?218:198);
                         diamond(iris.X,iris.Y,beat*9,opacity(jade,.69f));
                     }

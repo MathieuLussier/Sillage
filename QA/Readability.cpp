@@ -13,12 +13,12 @@ int main(){
         assert(v.valid()&&v.figureStyle==2&&!v.allyNumbers&&bool(v.numbers)==!(flags&8)&&bool(v.dps)==!(flags&8));
         assert(bool(v.vitalNumbers)==!(flags&8));
     }
-    p.guideSeen=0xa188u;p.guide=0;p.guideVolume=13;p.text=2;p.cursor=2;p.cursorContrast=1;
+    p.guideSeen=0xa188u;p.guide=0;p.legacyVolume=13;p.text=2;p.cursor=2;p.cursorContrast=1;
     p.reducedMotion=p.reducedFlash=p.contrast=1;p.palette=1;p.figureStyle=0;
     for(int i=0;i<3;++i){
         p.apply(i);
         assert(p.valid()&&p.profile()==i&&p.numbers==i+1);
-        assert(p.guideSeen==0xa188u&&!p.guide&&p.guideVolume==13&&p.figureStyle==0&&p.textScale()>1.f);
+        assert(p.guideSeen==0xa188u&&!p.guide&&p.legacyVolume==13&&p.figureStyle==0&&p.textScale()>1.f);
         assert(p.reducedFlash&&p.reducedMotion&&p.cursorScale()>1.f&&p.contrast&&p.palette==1&&p.cursorContrast);
         p.dps^=1;
         assert(p.profile()==-1&&p.numbers==i+1);
@@ -30,7 +30,7 @@ int main(){
         for(int x=0;x<4;++x)for(int y=0;y<x;++y)
             assert(p.teamColor(x)!=p.teamColor(y));
     }
-    p.guideVolume=101;assert(!p.valid());p.guideVolume=100;
+    p.legacyVolume=101;assert(!p.valid());p.legacyVolume=100;
     p.figureStyle=3;assert(!p.valid());p.figureStyle=2;
     for(unsigned i=4;i<sizeof p;++i){
         auto damaged=p;reinterpret_cast<unsigned char*>(&damaged)[i]=255;

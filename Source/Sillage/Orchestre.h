@@ -18,8 +18,8 @@ struct FOrchestre
     // Impacts share a budget with pets, dash used to share a recording
     // with weapon preparation. Keep the old takes for those neighbours.
     static constexpr int ImpactSample=sillage::bestiary::End, BlockSample=ImpactSample+1,
-        BreakSample=BlockSample+1, DashSample=BreakSample+1, GuideSample=DashSample+1,
-        SparkSample=GuideSample+1, ChainSample=SparkSample+1, DiscoverySample=ChainSample+1,
+        BreakSample=BlockSample+1, DashSample=BreakSample+1, ReservedSample=DashSample+1,
+        SparkSample=ReservedSample+1, ChainSample=SparkSample+1, DiscoverySample=ChainSample+1,
         PetEndSample=DiscoverySample+1, FileCount=PetEndSample+1;
     // Logical cue IDs drive budgets, independent of the selected recording.
     int LastTake[17]{},DarkCursor=0;
@@ -70,7 +70,7 @@ struct FOrchestre
         {
             FString name=i>=25?FString::Printf(TEXT("s%d"),i-5):i<20?FString::Printf(TEXT("s%d"),i):(i==24?TEXT("wind"):FString::Printf(TEXT("m%d"),i-20));
             if(FFileHelper::LoadFileToArray(Samples[i],*(FPaths::ProjectContentDir()/TEXT("Score")/(name+TEXT(".pcm")))) && Samples[i].Num()>=4 && Samples[i].Num()%4==0
-                && (i!=GuideSample||Samples[i].Num()==4*sail::BellVoice::Length)) ++Files;
+                && (i!=ReservedSample||Samples[i].Num()==4*8500)) ++Files;
         }
         for(int i=0;i<FActMusic::Tracks;++i){
             FString name=i==FActMusic::Finale?TEXT("laurel.pcm"):FString::Printf(TEXT("act%d.pcm"),i);
@@ -273,7 +273,6 @@ struct FOrchestre
         return int16(FMath::Clamp(sample,-32760.f,32760.f)*gain);
     }
 #include "FenSound.inl"
-    sail::BellVoice familiarVoice;
     float MasterGain=-1;
     void Step(const flight::Run& r,const sail::Settings& o,bool flying,bool paused,float dt,bool victory=false)
     {
@@ -410,7 +409,6 @@ struct FOrchestre
                 v.cursor+=v.pitch;
                 if((hush&&i>=127)||v.cursor>=lengths[v.sample]) Voices.RemoveAtSwap(j,1,EAllowShrinking::No);
             }
-            familiarVoice.mix(pcm[GuideSample],lengths[GuideSample],fx*Room,l,rr);
             // Ramp over at most 10 ms at 32 kHz to avoid a click on mute.
             MasterGain+=FMath::Clamp(target-MasterGain,-1.f/320,1.f/320);
             // Stereo-linked soft knee protects overlapping casts without shifting the image.

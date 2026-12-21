@@ -67,7 +67,7 @@ bool applyTrial(Run& r,int actor,int action){
         t.enabled^=1;
     }else if(!t.enabled)return false;
     const auto prior=t;
-    if(action==2||(action==1&&!t.enabled)){for(auto& f:t.factor)f=100;}
+    if(action==2||(action==1&&!t.enabled))for(int k=0;k<5;++k)t.factor[k]=uint16_t(defaultFactor(r.act,k));
     if(action>=3){
         auto& f=t.factor[(action-3)/2];
         const int next=int(f)+((action&1)?-10:10);
@@ -192,7 +192,7 @@ static void secureMarch(Run& r,int site,V point){
     if(a.done&flag)return;
     if(dungeon(a,site)||site==5||site==8||(site==6&&twinsDen(a))){
         if(!(a.started&flag)||a.live[site]||a.progress[site]<1)return;
-        if(dungeon(a,site)&&(hallStep(a,site)!=2||a.beat[site]<(site==6?3:marchPacks(7))))return;
+        if(dungeon(a,site)&&(hallStep(a,site)!=2||a.beat[site]<(site==6?3:sealPacks(a))))return;
         for(int j=0;j<r.nEnemies;++j)
             if(a.origins[j]==site&&r.enemies[j].hp>0)return;
         if(site==5||site==8)point=a.cache[site];
@@ -279,6 +279,61 @@ static void legacyPulse(Run& r,int site,int amount){
 }
 #include "Tactics.inl"
 #include "Encounters.inl"
+// Keep the original triggers. F8 patrol size only affects road patrols.
+// Extra bodies come from deeper ranks, leaving the entrance open.
+static int hallSize(const Act& a,int count){
+    return expedition(a)?(count*11+2)/4:count;
+}
+static bool clearArrival(const Run& r,V p,float radius){
+    if(nearMarch(r,p,radius)||!onTrail(r.act,p,.78f))return false;
+    for(int j=0;j<r.nEnemies;++j)
+        if(r.enemies[j].hp>0&&len2(r.enemies[j].p-p)<sq(r.enemies[j].r+.78f))return false;
+    return true;
+}
+static void hallRank(Run& r,int site,int depth,V key,V forward,int count){
+    const auto& a=r.act;
+    const int family=hallFamily(a,site);
+    int placed=0;
+    // Alternate columns across the approach. Extra rows allow for
+    // bends, occupied tiles and a player who went ahead of the party.
+    for(int n=0;n<72&&placed<count;++n){
+        const int col=n%5;
+        const float sideStep=(col%2?1.f:-1.f)*((col+1)/2)*1.62f;
+        const float along=n<30?6.5f+1.65f*(n/5):4.8f+1.45f*((n-30)/5);
+        const V p=key+forward*along+side(forward)*(sideStep+(n>=30?.81f:0.f));
+        if(!clearArrival(r,p,3.f)||crossesWall(a,key,p,.48f))continue;
+        const int type=placed<5?hallGuard(family,placed,depth):placed%3?0:6;
+        if(!enlist(r,site,type,p))break;
+        r.enemies[r.nEnemies-1].clock+=.18f*(placed/4);
+        ++placed;
+    }
+}
+// Timers next[5] and next[8] are owned by side quests. While the leader
+// lives, the unused drop point holds its countdown. Death replaces it
+// with the real drop point. Remaining guards must die to unlock that chest.
+static void reinforceHunt(Run& r,int site,V centre,int seats){
+    auto& a=r.act;
+    if(!expedition(a)||a.progress[site]>=1||!seats)return;
+    auto& timer=a.cache[site].x;
+    if(decay(timer)>0)return;
+    const int type=site==5?16:18;
+    bool leader=false;
+    for(int j=0;j<r.nEnemies;++j)
+        if(a.origins[j]==site&&r.enemies[j].type==type&&r.enemies[j].hp>0){leader=true;break;}
+    if(!leader)return;
+    const int cap=6+3*seats;
+    const int count=lower(3+seats,cap-a.live[site]+1);
+    int placed=0;
+    for(int j=0;j<24&&placed<count&&r.nEnemies<MaxEnemies-2;++j){
+        const V p=centre+angle(Tau*((j*7)%24)/24.f+.37f*site)*(j%2?8.3f:9.5f);
+        if(!clearArrival(r,p,3.8f)||crossesWall(a,centre,p,.54f))continue;
+        if(!enlist(r,site,site==8?6:placed%3==0?2:0,p))break;
+        r.enemies[r.nEnemies-1].clock+=.14f*placed;
+        emit(r,BoneBurst,p,1.1f);
+        ++placed;
+    }
+    timer=placed?6.f/r.survey.scale(3):.5f;
+}
 // Fire each room only once for the party. An explorer on another branch
 // remains in the same simulation. The horde may follow through the arch.
 static void wakeHall(Run& r,int site){
@@ -289,12 +344,13 @@ static void wakeHall(Run& r,int site){
     const int nearby=marchParty(r,key,5.3f);
     if(!nearby)return;
     const V forward=normal(chamber(a,site,depth+1)-key);
-    const int pack=2+nearby;
+    const int pack=hallSize(a,2+nearby);
     if(r.nEnemies+pack>MaxEnemies-2||r.nZones+4>MaxZones)return;
     a.beat[5]|=1<<(2*(site-6)+depth);
     emit(r,Pulse,key,4);
     if(!depth&&braidedFen(a))emit(r,Secret,key,6);
-    for(int j=0;j<pack;++j){
+    if(expedition(a))hallRank(r,site,depth,key,forward,pack);
+    else for(int j=0;j<pack;++j){
         V p=key+forward*7.f+side(forward)*((j-(pack-1)*.5f)*1.42f);
         const int type=wideFen(a)?hallGuard(hallFamily(a,site),j,depth):j?site==7?2:0:depth?10:5;
         if(!nearMarch(r,p,2.f))enlist(r,site,type,p);
@@ -478,6 +534,7 @@ static void marchStep(Run& r,bool interact=false){
                 if(i==4){
                     a.next[4]=Entrance+(windingFen(a)?3.4f:5.8f);
                 }
+                if(i!=4&&expedition(a))a.cache[i].x=3.f/r.survey.scale(3);
                 emit(r,Pulse,origin,7);
                 continue;
             }
@@ -508,16 +565,26 @@ static void marchStep(Run& r,bool interact=false){
             }
             continue;
         }
-        if(i==5||i==8)continue;
+        if(i==5||i==8){reinforceHunt(r,i,centre,local);continue;}
         // Flooded Ossuary. Break the three locks in succession. Each chamber
         // is an open encounter so split parties never have to change scenes.
         if(i==6){
-            if(a.live[i]||a.beat[i]>=3||decay(a.next[i])>0||r.nEnemies+6+local>=MaxEnemies)continue;
+            const int count=hallSize(a,3+local);
+            const bool full=expedition(a)?r.nEnemies+count>MaxEnemies-2:r.nEnemies+6+local>=MaxEnemies;
+            if(a.live[i]||a.beat[i]>=3||decay(a.next[i])>0||full)continue;
             const int lock=a.beat[i];
             const auto post=centre+angle(Tau*(lock+.25f)/3.f)*4.7f;
             if(wideFen(a)&&r.nZones+4>MaxZones)continue;
             if(!enlist(r,i,lock==0?5:lock==1?11:12,post))continue;
-            for(int n=0;n<2+local;++n)enlist(r,i,n%2?2:0,centre+angle(1.2f*lock+Tau*n/(2+local))*6.2f);
+            if(expedition(a)){
+                int guards=0;
+                for(int n=0;n<48&&guards<count-1;++n){
+                    const V p=centre+angle(1.2f*lock+Tau*((n*7)%24)/24.f+(n>=24?.13f:0.f))*(n>=24?9.1f:6.8f);
+                    if(!clearArrival(r,p,3.15f)||!enlist(r,i,guards%4==1?2:0,p))continue;
+                    r.enemies[r.nEnemies-1].clock+=.16f*(guards/3);
+                    ++guards;
+                }
+            }else for(int n=0;n<2+local;++n)enlist(r,i,n%2?2:0,centre+angle(1.2f*lock+Tau*n/(2+local))*6.2f);
             if(wideFen(a))hallTrial(r,hallFamily(a,i),centre,normal(post-centre),lock,false);
             else zone(r,Beam,post,.78f,1.65f,11,centre+(centre-post));
             ++a.beat[i];a.progress[i]=a.beat[i]/3.f;a.next[i]=.59f;
@@ -546,7 +613,7 @@ static void marchStep(Run& r,bool interact=false){
         }
         // A fixed number of assaults, accelerated on a clean sweep. Only
         // the crypt asks a hero to stand inside a ring, for twelve seconds.
-        const int beats=marchPacks(i);
+        const int beats=i==7?sealPacks(a):marchPacks(i);
         const int allies=higher(0,local-1);
         const int basePack=(i==1?5:i==2?6:i==3?5:4)+2*allies+(allies>0?1:0)
             -(local==1&&i>=2?1:0);
@@ -556,7 +623,7 @@ static void marchStep(Run& r,bool interact=false){
         const float ramp=.65f+.035f*lower(10,r.level-1)+.08f*a.beat[i]/beats;
         const int pack=wideFen(a)&&i!=7?higher(3,int(standard*ramp+.5f)):standard;
         // The seal's small ring also carries the family traps. Stagger
-        // arrivals there while keeping the complete five-pack budget.
+        // arrivals there and wait for space before consuming a rank.
         const int liveCap=wideFen(a)&&i==7?10+6*allies:wildFen(a)?20+10*allies:14+6*allies;
         const bool crypt=i==7;
         if(crypt)a.progress[i]=lower(a.beat[i]<beats?.999f:1.f,a.progress[i]+Dt/12.f);

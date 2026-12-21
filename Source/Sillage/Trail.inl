@@ -309,8 +309,10 @@ uint16_t expeditionPiece(const Run& r,int site,int& index){
 void beginAct(Run& r,int seat,int study){
     r.survey=Survey{};r.shards={};r.loot={};
     r.act={};r.act.active=true;r.act.terrain=0x6fed;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
+    if(study==RandomCrossing)study=rolledCrossing(r.seed);
     if(study>=1&&study<=3){
-        r.act.terrain=uint16_t(CrossingBase+study);r.act.plan=CrossingPlan;
+        r.act.terrain=uint16_t(ExpeditionBase+study);r.act.plan=CrossingPlan;
+        for(int k=0;k<5;++k)r.survey.factor[k]=ExpeditionFactors[k];
     }
     r.act.quality[0]=2; // 0 and 1 retain their original loot tables on resume.
     r.act.patrol=1.8f;

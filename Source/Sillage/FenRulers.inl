@@ -145,6 +145,7 @@ static void ratCourt(Run& r,Enemy& king,int beat){
             if(r.enemies[i].type==6&&len2(r.enemies[i].p-centre)<sq(19))++live;
         const int teeth=2+frontSeats(r,8);
         for(int i=0;i<teeth&&live+i<teeth+2;++i){
+            if(expedition(r.act)&&r.act.live[8]>=7+3*frontSeats(r,8))break;
             const V p=centre+rot(side(king.dir),Tau*i/teeth)*8.4f;
             if(nearMarch(r,p,2.5f))continue;
             if(enlist(r,8,6,p))emit(r,BoneBurst,p,1.1f);

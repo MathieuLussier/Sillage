@@ -2,12 +2,12 @@
 const TCHAR* studyTitle(int number)const{
     if(number==1)return lang(TEXT("A   Open forest"),TEXT("A   Forêt ouverte"));
     if(number==2)return lang(TEXT("B   Wetlands"),TEXT("B   Marais naturel"));
-    if(number==3)return lang(TEXT("C   Settlements"),TEXT("C   Monde mixte"));
+    if(number==3)return lang(TEXT("C   Mixed terrain"),TEXT("C   Monde mixte"));
     return lang(TEXT("Act I"),TEXT("Acte I"));
 }
 const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
 const TCHAR* actTitle()const{return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));}
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.24");}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.25");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }

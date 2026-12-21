@@ -68,27 +68,11 @@ void home(){
     bool camp20=target(15,85,726,510,60);
     ring(97,766,5,amber,4,0,2);
     label(lang(TEXT("Visit camp"),TEXT("Visiter le campement")),124,766,24,camp20?jade:amber,0,456);
-    // Only the host or solo player chooses. A resume always uses the stored tag.
-    if(u.lobby.study){
-        auto& choice=u.lobby.study;
-        const bool padLeft=u.key==EKeys::Gamepad_LeftShoulder,padRight=u.key==EKeys::Gamepad_RightShoulder;
-        if(padLeft||padRight)choice=1+(choice+(padRight?0:1))%3;
-        tablet(730,341,808,168,opacity(ink,.94f),brass);
-        label(lang(TEXT("FIELD TEST   /   NEXT NEW RUN"),TEXT("ESSAI   /   PROCHAINE PARTIE")),754,370,21,amber,0,524);
-        label(u.padHints?TEXT("LB   /   RB"):TEXT("1     2     3"),1513,370,21,fog,1,175);
-        for(int j=1;j<=3;++j){
-            const float left=751+(j-1)*258;
-            const bool hot=over(left,391,250,62);
-            if(hit(left,391,250,62)||u.key==(j==1?EKeys::One:j==2?EKeys::Two:EKeys::Three)){
-                choice=j;u.sound=1;
-            }
-            const bool chosenMap=choice==j;
-            tablet(left,391,250,62,chosenMap?jade:hot?azure:ink,chosenMap||hot?pearl:steel);
-            if(chosenMap)diamond(left+17,422,5,ink);
-            label(studyTitle(j),left+128,422,23,chosenMap?ink:pearl,.5f,204);
-        }
-        label(lang(TEXT("The host chooses. Resuming keeps your map. Separate test profile."),
-                   TEXT("L’hôte choisit. La reprise garde la carte. Profil d’essai séparé.")),754,480,21,fog,0,755);
+    if(u.lobby.study&&!u.savedWave[1]){
+        tablet(730,423,808,86,opacity(ink,.86f),brass);
+        label(lang(TEXT("ACT I    /    RANDOM MAP"),TEXT("ACTE I    /    CARTE ALÉATOIRE")),754,451,21,amber,0,755);
+        label(lang(TEXT("Open forest, wetlands or mixed terrain. Resuming keeps your map."),
+                   TEXT("Forêt ouverte, marais naturel ou monde mixte. La reprise garde la carte.")),754,483,21,pearl,0,755);
     }
     rule(730,552,808,lang(TEXT("Workshop"),TEXT("Atelier")),63);
     const auto& rack=u.collection.rack;

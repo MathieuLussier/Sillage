@@ -10,14 +10,14 @@ struct Readability {
     std::uint8_t bars=1,allyFX=1,names=1,guide=1;
     std::uint8_t contrast=0,reducedMotion=0,reducedFlash=0,palette=0;
     std::uint8_t text=0,hud=1,figures=1,cursor=1;
-    std::uint8_t cursorContrast=0,hazardContrast=0,scenery=1,guideVolume=55;
+    std::uint8_t cursorContrast=0,hazardContrast=0,scenery=1,legacyVolume=55; // Retain the saved Interface.sav byte, never played.
 
     std::uint8_t figureStyle=2,padding[3]{};
 
     bool valid()const {
         return numbers<=3&&allyNumbers<=1&&vitalNumbers<=1&&dps<=1&&bars<=2&&allyFX<=3&&names<=1&&guide<=1&&
             contrast<=1&&reducedMotion<=1&&reducedFlash<=1&&palette<=3&&text<=2&&hud<=2&&figures<=3&&cursor<=3&&
-            cursorContrast<=1&&hazardContrast<=1&&scenery<=2&&guideVolume<=100&&figureStyle<=2&&!padding[0]&&!padding[1]&&!padding[2];
+            cursorContrast<=1&&hazardContrast<=1&&scenery<=2&&legacyVolume<=100&&figureStyle<=2&&!padding[0]&&!padding[1]&&!padding[2];
     }
     static Readability migrate(std::uint32_t prefs) {
         Readability result;

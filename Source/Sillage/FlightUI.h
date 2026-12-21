@@ -82,7 +82,7 @@ struct Avatar{
 void LogTrial(const flight::Run& run,const FString& checkpoint);
 struct Cabin
 {
-    int study=0; // selected at home, consumed only on a fresh host launch
+    int study=flight::RandomCrossing; // QA can force a particular layout
     FString nick,code,lastJoined;
     bool camp=false,table=false;
     int destination=-1;
@@ -211,7 +211,7 @@ struct UI
     int newFinds=0;
     bool showHistory=false;
     FirstSteps tips;
-    bool chirp=false,dismissTip=false;
+    bool dismissTip=false;
     float completionAt=-10;
     bool pickHover=false;
     int soloSeconds=0;

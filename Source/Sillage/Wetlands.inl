@@ -4,6 +4,9 @@ void FWindStage::Wetlands(const flight::Run& r){
     const auto& map=land(r.act);
     const bool wide=wideFen(r.act);
     const int study=crossing(r.act);
+    const int chapterLand=terrainStudy(r);
+    const bool usePlate=AvailableLand(chapterLand);
+    const bool otherLand6=usePlate&&chapterLand>=3;
     auto up=FVector::UpVector;
     FRandomStream wind(r.seed^0x61dd2873u);
     auto draw=[&](float a,float b){return wind.FRandRange(a,b);};
@@ -75,7 +78,8 @@ void FWindStage::Wetlands(const flight::Run& r){
         const bool cellar=(field.site==6||field.site==7)&&FMath::Abs(y)>FMath::Abs(map.sites[field.site].p.y)-33;
         C earth=ink(soil[field.site]);
         earth=FMath::Lerp(earth,cellar?ink(0x584f60):ink(0x1c4741),FMath::Clamp(.45f+cloud,0.f,1.f));
-        const float path=study?0.f:1-FMath::SmoothStep(.4f,4.4f,tread);
+        const float path=otherLand6?(1-FMath::SmoothStep(.58f,5.27f,tread))*(.48f+.23f*swash):
+            study?0.f:1-FMath::SmoothStep(.4f,4.4f,tread);
         earth=FMath::Lerp(earth,ink(cellar?0x706275:field.site==5?0x915343:0x887152),path*(.74f+.22f*fold));
         if(depth<1.43f)earth=FMath::Lerp(earth,ink(0x678044),.46f);
         if(wide){
@@ -94,7 +98,18 @@ void FWindStage::Wetlands(const flight::Run& r){
             earth=FMath::Lerp(tint(&Bank::low),tint(&Bank::high),FMath::SmoothStep(-.34f,.47f,cloud+.24f*fold));
             earth=FMath::Lerp(earth,tint(&Bank::sedge),.58f*(1-FMath::SmoothStep(.61f,2.6f,depth+swash)));
             earth=FMath::Lerp(earth,tint(&Bank::trail),path*(.83f+.18f*fold));
-            if(study){
+            if(chapterLand>=3){
+                const auto& surface=DistrictLight[chapterLand];
+                const float patches=FMath::SmoothStep(-.39f,.44f,cloud+.21f*fold);
+                water=FMath::Lerp(ink(surface.abyss),ink(surface.edge),shallows);
+                const float border=1.f-FMath::SmoothStep(.18f,2.5f,FMath::Abs(depth));
+                const float seam=.035f+.081f*FMath::SmoothStep(.1f,.75f,wave);
+                water+=ink(surface.trim)*(border*seam);
+                earth=FMath::Lerp(ink(surface.bed),ink(surface.ridge),patches);
+                earth=FMath::Lerp(earth,ink(surface.trail),path*(.65f+.15f*fold));
+                earth+=ink(surface.trim)*(.078f*border);
+                if(chapterLand==11)height-=FMath::Min(4.5f,FMath::Max(.0f,-depth)*1.61f);
+            }else if(study){
                 const C meadow=study==1?ink(0x527b39):study==2?ink(0x647c50):ink(0x9c7944);
                 earth=FMath::Lerp(earth,meadow,.26f+.18f*cloud);
                 water=FMath::Lerp(water,ink(0x156985),.61f+.15f*wave);
@@ -188,15 +203,41 @@ void FWindStage::Wetlands(const flight::Run& r){
         if(item.kind==GroveKind::Lodge)shadeBank(root,4.9f,4.5f,.71f);
         else if(item.kind==GroveKind::Headstone||item.kind==GroveKind::Rampart)shadeBank(root,1.9f,2.1f,.56f);
         else{
-            flareRoot(root,item.yaw,size,item.kind==GroveKind::Cedar,item.kind==GroveKind::Dead);
+            if(!otherLand6)flareRoot(root,item.yaw,size,item.kind==GroveKind::Cedar,item.kind==GroveKind::Dead);
             shadeBank(root+FVector(1.8,.48,0)*size,3.6f*size,2.14f*size,.43f);
-            for(int j=0;j<3;++j)Show(MarshRush,root+radial(j*2.38+item.yaw,.95f*size),size*.71,silk,black,spin(j*71));
-            if(item.yaw<66)Show(MarshCap,root+FVector(.37,.81,.03),.71,silk);
+            if(!usePlate)for(int j=0;j<3;++j)Show(MarshRush,root+radial(j*2.38+item.yaw,.95f*size),size*.71,silk,black,spin(j*71));
+            if(!usePlate&&item.yaw<66)Show(MarshCap,root+FVector(.37,.81,.03),.71,silk);
         }
     }
     const float spacing=quality?2.55f:3.46f;
     wind.Initialize(r.seed^0x3d2a8);
-    for(float x=wide?x0+9:-195;x<(wide?x1-9:85);x+=spacing)for(float y=wide?y0+9:-137;y<(wide?y1-9:137);y+=spacing){
+    // Build only the far bank here. The camera cuts the upper parts in
+    // Landmarks, after checking heroes and attacks. Keep a full footprint
+    // outside the collision shore, including the diagonal approach.
+    if(otherLand6){
+        const bool masonry6=chapterLand==4||chapterLand==5||chapterLand==7||chapterLand==10;
+        const auto crown6=pt(map.sites[4].p);
+        constexpr float pitch6=4.7f;
+        for(float x=x0+8;x<x1-8;x+=pitch6)for(float y=y0+8;y<y1-8;y+=pitch6){
+            const auto root6=FVector(x+draw(-.88f,.88f),y+draw(-.88f,.88f),-.61);
+            const V pos6{float(root6.X),float(root6.Y)};
+            const float shore6=crossingDepth(r.act,pos6);
+            if(shore6>-.79f||shore6< -14.f||inVault(pos6.x,pos6.y,7.f)||
+               (root6-pt(Portcullis)).SizeSquared2D()<16.*16.||
+               (root6-crown6).SizeSquared2D()<22.*22.)continue;
+            const float yaw6=draw(0,360);
+            const float scale6=draw(.67f,1.14f);
+            if(shore6< -3.31f&&chance(masonry6?.52f:.66f)){
+                const int shape6=chance(.45f)?0:1;
+                outerBank6.Add(FBankPiece6{root6,yaw6,scale6,shape6});
+                shadeBank(root6,2.31f*scale6,2.5f*scale6,.35f);
+            }else if(shore6> -4.51f){
+                const int shape6=shore6< -1.33f&&chance(masonry6?.72f:.32f)?4:6;
+                outerBank6.Add(FBankPiece6{root6+up*.29,yaw6,scale6,shape6});
+            }
+        }
+    }
+    if(!otherLand6)for(float x=wide?x0+9:-195;x<(wide?x1-9:85);x+=spacing)for(float y=wide?y0+9:-137;y<(wide?y1-9:137);y+=spacing){
         const auto p=FVector(x+draw(-1,1),y+draw(-1,1),-.60);
         const auto sample=sampleMarsh(map,float(p.X),float(p.Y));
         const float d=study?crossingDepth(r.act,{float(p.X),float(p.Y)}):sample.shore;
@@ -330,7 +371,7 @@ void FWindStage::Wetlands(const flight::Run& r){
             }
         }
     }
-    for(int j=0;j<supplyCount(r.act);++j){
+    if(!otherLand6)for(int j=0;j<supplyCount(r.act);++j){
         const FVector p=pt(supplyAt(r.act,j));
         for(int n=0;n<5;++n)Show(MarshRush,p+radial(2.35f+n*.42f,1.f)-up*.16,1.12,silk,black,spin(73*n));
         Show(MarshOrchid,p+FVector(.22,.65,-.02),.85,silk);
@@ -361,6 +402,7 @@ void FWindStage::Wetlands(const flight::Run& r){
             const auto lamp=marchLamp(r,site,i);
             Show(Spire,lamp-up*.09,FVector(.38,.38,.17),ink(0xcaa777));
         }
+        if(otherLand6)continue;
         if(site==1){
             portal(1,WatchTower,.84,-.84);
         }
@@ -379,14 +421,19 @@ void FWindStage::Wetlands(const flight::Run& r){
         const bool open=dungeon(r.act,site);
         const auto end=pt(map.sites[site].p);
         if(!open){
-            for(int j=0;j<7;++j)Show(MarshRush,end+radial(j*.86f,twinsDen(r.act)?12.f:4.2f)-up*.16,.84,silk,black,spin(j*41));
+            if(!otherLand6)for(int j=0;j<7;++j)Show(MarshRush,end+radial(j*.86f,twinsDen(r.act)?12.f:4.2f)-up*.16,.84,silk,black,spin(j*41));
             continue;
         }
-        portal(jamb+2,MarshGate,1.1,-.11);jamb+=4;
-        if(site==7)for(int n=0;n<3;++n){
+        if(!usePlate)portal(jamb+2,MarshGate,1.1,-.11);
+        jamb+=4;
+        if(site==7&&!usePlate)for(int n=0;n<3;++n){
             const auto trap=pt(cryptTrap(r.act,n));
             for(int j=-3;j<=3;++j)Show(Ray,trap+FVector(0,j*.29,-.036),FVector(2.1-.09*j*j,.1,1),lichen);
         }
+    }
+    if(otherLand6){
+        loam->CreateMeshSection(0,vertices,indices,{},uv,pigments,{},false);
+        return;
     }
     for(int j=0;j<14;++j){
         const auto side=radial(j*.41f,wide?map.sites[5].radius+1.85f:16.85f);
@@ -407,7 +454,9 @@ void FWindStage::Wetlands(const flight::Run& r){
         Show(Keep,pt(Portcullis)+FVector(0,sign*13.42,-2.66),.63,ink(0x7c748a));
     }
     const auto throne=pt(map.sites[4].p);
-    Show(Rift,throne-up*.05,FVector(.76,.76,1),ink(0xab6a46),ink(0x241628));
+    // A permanent red pattern under a live telegraph reads like a second
+    // attack. Keep the arch, towers, bank, and the original legacy arena.
+    if(!r.campaign.chapter)Show(Rift,throne-up*.05,FVector(.76,.76,1),ink(0xab6a46),ink(0x241628));
     Show(Archway,throne+FVector(17.85,0,-.5),2.35,ink(0xffd292));
     Show(Keep,throne+FVector(24,0,-3.42),1.25,ink(0x4c425c),ink(0x251d36));
     for(int j=-9;j<=9;++j){

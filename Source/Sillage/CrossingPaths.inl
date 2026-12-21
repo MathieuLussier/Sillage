@@ -2,11 +2,47 @@
 // remains authoritative. Cache reverse breadth-first searches by target cell
 // so a whole pack can pursue one traveller, also between the former roads.
 namespace {
+// Inside each metre cell the bilinear shore is a quadratic along a ray.
+// Uniform probes could skip a thin corner and steer straight into the
+// bank. Check the cell boundaries and any interior minimum instead.
+bool provincePassage(const CrossingGround& ground,V p,V q){
+    const V d=q-p;
+    const float start=ground.depth(p);
+    if(start<0||ground.depth(q)<.43f)return false;
+    const float margin=lower(.43f,start-.0001f);
+    const int sx=d.x<0?-1:1,sy=d.y<0?-1:1;
+    int x=int(std::floor(p.x)),y=int(std::floor(p.y));
+    const float dx=d.x!=0?std::abs(1.f/d.x):0,dy=d.y!=0?std::abs(1.f/d.y):0;
+    float tx=dx?std::abs(x+(sx>0)-p.x)*dx:2.f;
+    float ty=dy?std::abs(y+(sy>0)-p.y)*dy:2.f;
+    float t=0,z=start;
+    while(t<1.f){
+        const float end=lower(1.f,lower(tx,ty));
+        const int i=x+208,j=y+224;
+        if(i<0||i>=ground.Rows-1||j<0||j>=ground.Cols-1)return false;
+        const auto& left=ground.field[i];
+        const auto& right=ground.field[i+1];
+        const float u=p.x+d.x*end-x,v=p.y+d.y*end-y;
+        const float a0=left[j]+(left[j+1]-left[j])*v;
+        const float a1=right[j]+(right[j+1]-right[j])*v;
+        const float next=a0+(a1-a0)*u;
+        if(next<margin)return false;
+        const float k=(right[j+1]-right[j]-left[j+1]+left[j])*d.x*d.y*sq(end-t);
+        const float slope=next-z-k;
+        if(slope<0&&slope>-2*k&&sq(slope)>4*k*(z-margin))return false;
+        if(end>=1.f)return true;
+        if(tx<=end){x+=sx;tx+=dx;}
+        if(ty<=end){y+=sy;ty+=dy;}
+        t=end;z=next;
+    }
+    return true;
+}
 bool crossingClear(const Act& a,V p,V q){
     if(crossesWall(a,p,q,.43f))return false;
     const V d=q-p;
     const int n=int(std::sqrt(len2(d))*1.6f)+1;
-    const auto& ground=crossingLand(crossing(a));
+    const auto& ground=crossingLand(a);
+    if(provinceKey(a)>=0)return provincePassage(ground,p,q);
     for(int j=1;j<=n;++j)if(ground.depth(p+d*(float(j)/n))<.43f)return false;
     return true;
 }
@@ -20,7 +56,7 @@ struct CrossingRoutes {
     int queue[Cells]{},cursor=0,tag=0;
     bool open=false;
     void rebuild(const Act& a){
-        tag=crossing(a);open=gateOpen(a);
+        tag=int(a.terrain)*256+a.plan;open=gateOpen(a);
         for(auto& path:paths)path.target=-1;
         for(int n=0;n<Cells;++n){
             links[n]=0;
@@ -54,7 +90,7 @@ struct CrossingRoutes {
         return path;
     }
     V guide(const Act& a,V from,V goal){
-        if(tag!=crossing(a)||open!=gateOpen(a))rebuild(a);
+        if(tag!=int(a.terrain)*256+a.plan||open!=gateOpen(a))rebuild(a);
         auto closest=[&](V p){
             const int x=int((p.x+208)*.5f),y=int((p.y+224)*.5f);
             int best=-1;float score=1.e6f;

@@ -1,15 +1,27 @@
 param([string]$Root='Livraison\ActI-Alpha25\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
-      [guid]$CheckpointStudy=[guid]::Empty,[switch]$Editor,[ValidateRange(-1,3)][int]$Crossing=0)
+      [guid]$CheckpointStudy=[guid]::Empty,[switch]$Editor,[switch]$FenRescue,[ValidateRange(-1,3)][int]$Crossing=0,
+      [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$CampaignCase)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Optional checkout-local test root. Never share Room.txt between simultaneous QA builds.
 $testRoot="$env:LOCALAPPDATA\Sillage"
 $testDirFlag=''
+if($FenRescue -and (!$CampaignCase -or $Mode -ne 'FenTrial' -or !$Render -or $GuestRoot)){
+    throw 'La chute contrôlée nécessite deux profils FenTrial isolés avec rendu.'
+}
+$localMotion=$CampaignCase -and $Mode -in '2','3','4','Effects' -and $Render -and $MotionTrace -and !$GuestRoot
+if($CampaignCase -and ($env:SILLAGE_QA_LOCAL -ne '1' -or $CheckpointStudy -ne [guid]::Empty -or
+        ($Mode -notin 'FenTrial','Lobby' -and !$localMotion) -or $SimLag)){throw 'Essai de salon, marais ou gestes en profils isolés uniquement.'}
 if($CheckpointStudy -ne [guid]::Empty -and ($Mode -notin 'Story','Restore' -or $env:SILLAGE_QA_LOCAL -ne '1')){
     throw 'CheckpointStudy nécessite Story ou Restore et SILLAGE_QA_LOCAL=1'
 }
 if($env:SILLAGE_QA_LOCAL -eq '1'){
     $testRoot=Join-Path $PWD 'Local/QAProfile'
+    if($CampaignCase){
+        $testRoot=Join-Path $PWD "Local/Phase6/Coop/$CampaignCase"
+        if(Test-Path -LiteralPath $testRoot){throw 'Conserver chaque prise de test séparément.'}
+        New-Item -ItemType Directory -Path $testRoot | Out-Null
+    }
     if($CheckpointStudy -ne [guid]::Empty){
         $testRoot=Join-Path $testRoot $CheckpointStudy.ToString('N')
         if($Mode -eq 'Story' -and (Test-Path -LiteralPath $testRoot)){throw 'Dossier de reprise occupé'}
@@ -21,7 +33,24 @@ $env:SILLAGE_QA_BENCH=Join-Path $testRoot 'Saved/BancEssai'
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
 $bench="$testRoot\Saved\BancEssai"
 if($Editor){
-    if($Mode -notin 'FenTrial','Lobby' -or $env:SILLAGE_QA_LOCAL -ne '1' -or $GuestRoot){throw 'Editor requiert FenTrial ou Lobby et un profil local isolé'}
+    if(($Mode -notin 'FenTrial','Lobby' -and !$localMotion) -or $env:SILLAGE_QA_LOCAL -ne '1' -or $GuestRoot){throw 'Editor requiert FenTrial, Lobby ou une prise de gestes en profils isolés.'}
+}
+if($CampaignCase -and $Editor){
+    . "$PSScriptRoot/EditorStudy.ps1"
+    # This study loads an editor module, not the launcher of a published package.
+    # Keep its own provenance and do not promote it to Windows evidence.
+    if($homeDir -ne $PWD.Path -or !(Test-Path -LiteralPath "$homeDir\Sillage.uproject")){throw "Racine de l’éditeur incorrecte."}
+    $manifest=Get-Content -LiteralPath "$homeDir\Binaries\Win64\UnrealEditor.modules" -Raw|ConvertFrom-Json
+    if(!$manifest.BuildId -or $manifest.Modules.Sillage -ne 'UnrealEditor-Sillage.dll'){throw 'Module de jeu introuvable.'}
+    $image=Get-FileHash -LiteralPath "$homeDir\Binaries\Win64\UnrealEditor-Sillage.dll"
+    [ordered]@{editor=$true; mode=$Mode; module=$manifest.Modules.Sillage; engine=$manifest.BuildId; sha256=$image.Hash} |
+        ConvertTo-Json | Set-Content -LiteralPath "$testRoot\Build.json" -Encoding utf8NoBOM
+    Write-Output "Unreal Editor $($manifest.BuildId) · $($image.Hash)"
+}elseif($CampaignCase -or $Editor){
+    if($CampaignCase){
+        python -B Astra/astra.py paquet $homeDir
+        if($LASTEXITCODE){throw 'Version non vérifiée.'}
+    }
     $expected=(Get-Content Config/DefaultGame.ini | Where-Object {$_ -match '^ProjectVersion='}) -replace '^ProjectVersion=',''
     if(!$expected -or (Get-Item -LiteralPath "$homeDir\Sillage.exe").VersionInfo.ProductVersion -ne $expected){throw 'Version du lanceur'}
 }
@@ -63,6 +92,7 @@ function Start-PartyPeer([int]$Id){
         if($Id -eq 1){$flags+=" -Crossing=$Crossing"}
     }
     if($Mode -eq 'FenTrial'){$flags+=' -FenTrial'}
+    if($FenRescue){$flags+=' -FenRescue'}
     if($Mode -eq 'Guardian'){$flags+=' -MarchGuardian'}
     if($Mode -eq 'Fates'){$flags+=' -FateTrial'}
     if($Mode -eq 'Effects'){$flags+=' -EffectsTrial';if($WithoutShield){$flags+=' -WithoutShield'}}
@@ -87,8 +117,9 @@ function Start-PartyPeer([int]$Id){
     if($Editor){
         $exe='F:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
         $folder=$PWD.Path
-        $flags='"'+$folder+'\Sillage.uproject" -game '+$flags
+        $flags='"'+$folder+'\Sillage.uproject" -game -ArcPreview '+$flags
     }
+    if($CampaignCase){$flags+=' -abslog="'+$testRoot+"\UE-$Id.log"+'"'}
     $processes[$Id]=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList ($flags+$testDirFlag) -WindowStyle Hidden -PassThru
 }
 function Read-PartyLog([int]$Id){
@@ -148,6 +179,7 @@ elseif($Mode -eq 'UI'){
 }else{
     Start-PartyPeer 1
     if($Mode -notin 'Epic','Directory'){
+        if($Editor){Wait-SillageEditorStartup $processes[1] (Join-Path $testRoot 'UE-1.log')}
         Wait-Party '^LISTEN'
         if(!$LegacyCheckpoint -or $Mode -ne 'Story'){
             & python QA/Protocol.py
@@ -159,6 +191,9 @@ elseif($Mode -eq 'UI'){
             if($delay.HasExited){throw 'Délai réseau indisponible'}
         }
         foreach($peer in 2..$size){Start-PartyPeer $peer; Start-Sleep -Milliseconds 600}
+        if($Editor){
+            foreach($peer in 2..$size){Wait-SillageEditorStartup $processes[$peer] (Join-Path $testRoot "UE-$peer.log")}
+        }
         if($size -eq 4){Wait-Party '^BATTLE';Start-PartyPeer 5}
     }
 }
@@ -219,6 +254,15 @@ foreach($id in ($processes.Keys|Sort-Object)){
         $failed=$true
         "FAIL missing personal bag check for peer $id"
     }
+    if($FenRescue){
+        $seat=$id-1
+        $down=@($rows -match "^BELL seat=$seat step=3 guestDown=1 t=[0-9]+ rescues=0$")
+        $rise=@($rows -match "^BELL seat=$seat step=[36] guestDown=0 t=[0-9]+ rescues=1$")
+        if($down.Count -ne 1 -or $rise.Count -ne 1 -or !($rows -match '^PASS Bell guest rescued by host$')){
+            $failed=$true
+            "FAIL missing guest fall or host rescue during bell trial for peer $id"
+        }
+    }
     if($Mode -eq 'FenTrial' -and $Render){
         if(!($rows -match '^PASS Personal shard balance and remaining pile per seat')){
             $failed=$true
@@ -257,6 +301,9 @@ if($SimLag -and $delay){
         throw 'Aucun trafic de test confirmé par le simulateur'
     }
     $summary
+}
+if($CampaignCase -and $Editor -and (Get-FileHash -LiteralPath "$homeDir\Binaries\Win64\UnrealEditor-Sillage.dll").Hash -ne $image.Hash){
+    throw 'Changement de module pendant la prise de groupe.'
 }
 if($failed){throw 'Un test de jeu a échoué'}
 if($MotionTrace){

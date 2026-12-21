@@ -10,7 +10,7 @@ FString causeLine(const flight::VitalEvent& event)const{
     if(event.heal>0)return lang(TEXT("Healing"),TEXT("Soin"));
     if(event.shield>0)return lang(TEXT("Shield gained"),TEXT("Bouclier reçu"));
     FString cause=causes[FMath::Clamp(event.attack,0,6)];
-    if(event.foe>=0&&event.foe<flight::NTypes)cause=fr(flight::Types[event.foe])+TEXT("   •   ")+cause;
+    if(event.foe>=0&&event.foe<flight::NTypes)cause=arcCause(event.foe,event.chapterCode)+TEXT("   •   ")+cause;
     return cause;
 }
 void historyPanel(){

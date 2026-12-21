@@ -7,7 +7,9 @@
 struct FVoidReaper;
 struct FMovingCast {
     static constexpr int Bones=64, Width=3*Bones, Rows=1536, Feet=8;
-    enum EModel {Hero=0,Foe=9,Regent=34,Breed=35,Iron=43,Rook=44,Moth=45,Toad,Crow,Wisp,Total};
+    enum EModel {Hero=0,Foe=9,Regent=34,Breed=35,Iron=43,Rook=44,Moth=45,Toad,Crow,Wisp,Total,
+        Guardians=Total,Kin=Guardians+flight::ChapterEntries,Lieutenants=Kin+flight::ChapterEntries,
+        Ensemble=Lieutenants+flight::ChapterEntries};
     enum EClip {Idle,Walk,Run,Attack,Cast,Skill,Guard,Dodge,Hit,Death,Rise,Carnage,Clips};
     struct FBone {
         FName name;
@@ -67,6 +69,9 @@ struct FMovingCast {
         float prepare=0,attack=0,cast=0,skill=0,dodge=0,hit=0,guard=0,rise=-1,death=-1,cycle=-1;
         flight::HeroTiming timing;
         float dodgePhase=.42f;
+        // Simulation wind-up controls the four authored contact markers.
+        int maneuver=-1;
+        float gesturePhase=0,gestureWeight=0;
         FRotator bend=FRotator::ZeroRotator;
         bool flying=false,reset=false,spell=false,poseOnly=false;
         FLinearColor weapon=FLinearColor::Transparent;
@@ -89,7 +94,7 @@ struct FMovingCast {
         float key[Clips]{},upper[Clips]{};
     } submitted;
     TSharedPtr<FVoidReaper> reaper;
-    FModel models[Total];
+    FModel models[Ensemble];
     TMap<uint64,FTrack> tracks;
     UTexture2D* palette=nullptr;
     TArray<FVector4f> rows;

@@ -186,7 +186,7 @@ void arsenal(){
         lang(TEXT("Add one random trait to an open slot."),TEXT("Ajoute un trait aléatoire dans une place libre.")),
         lang(TEXT("Replace all unsealed traits, including imprints."),TEXT("Remplace les traits non scellés, y compris le trait imprégné.")),
         lang(TEXT("Remove a random unsealed trait."),TEXT("Retire un trait non scellé au hasard.")),
-        lang(TEXT("Reroll unsealed values. Same tier, possible losses."),TEXT("Relance les valeurs non scellées. Même palier, baisse possible.")),
+        lang(TEXT("Unsealed values can rise, fall or stay the same within their tier."),TEXT("Même palier. Les valeurs non scellées peuvent monter, baisser ou rester identiques.")),
         lang(TEXT("Choose one T2 trait on the left. One imprint per item."),TEXT("Choisis un trait T2 à gauche. Une imprégnation par objet.")),
         lang(TEXT("Select a trait on the left to protect it permanently."),TEXT("Choisis un trait à gauche pour le protéger définitivement."))};
     int& sel=u.selectedItem;
@@ -259,8 +259,9 @@ void arsenal(){
     line({-x0,header},{1600+x0,header},brass,1.5f);
     FString funds20=num(p.coins)+lang(TEXT(" shards"),TEXT(" éclats"));
     float fw=FMath::Min(232.f,width(funds20,24*u.access.textScale()));
-    shardIcon(1528-fw,cy,17);
-    label(funds20,1550,cy,24,amber,1,232);
+    const float moneyY=(!u.deferNotice()&&u.time<u.noticeUntil&&!u.notice.IsEmpty())?header-17.f:cy;
+    shardIcon(1528-fw,moneyY,15);
+    label(funds20,1550,moneyY,24,amber,1,232);
     const TCHAR* merchants[]={TEXT("Orme"),TEXT("Ysilde"),TEXT("Vesper")};
     const TCHAR* trades[]={lang(TEXT("Keeper of relics"),TEXT("Gardien des reliques")),lang(TEXT("Caravan master"),TEXT("Maîtresse des caravanes")),lang(TEXT("Dusk broker"),TEXT("Courtier du crépuscule"))};
     const TCHAR* roman[]={TEXT("I"),TEXT("II"),TEXT("III")};
@@ -288,7 +289,7 @@ void arsenal(){
             tablet(x,14,77,82,on?azure:deep,on?jade:over(x,14,77,82)?pearl:amber);
             atelierArt(j,x+3,17,71,76,.22f,.16f,.56f,.60f);
             if(on)diamond(x+38,94,5,jade);
-            if(hit(x,14,77,82)||(!modal&&!filterOpen&&!u.typingFilter&&dx!=0&&j==(hero+dx+9)%9)){hero=j;clear();return;}
+            if(u.back!=Page::Halt&&(hit(x,14,77,82)||(!modal&&!filterOpen&&!u.typingFilter&&dx!=0&&j==(hero+dx+9)%9))){hero=j;clear();return;}
         }
     }
     const float left=shop||vault?41:forge?1095:1115;
@@ -504,6 +505,10 @@ void arsenal(){
         ring(left+45,753,9,amber,20);line({left+45,746},{left+45,753},amber,2);line({left+45,753},{left+50,756},amber,2);
         label(lang(TEXT("Restock in"),TEXT("Renouvellement dans")),left+66,754,19,pearl,0,gridW-196);
         label(FString::Printf(TEXT("%02d:%02d"),seconds/60,seconds%60),left+gridW-34,754,25,jade,1,96);
+    }else if(vault&&u.reserveCount&&!u.movingItems){
+        const auto caption6=shortcut(TEXT("K"),TEXT("RS"),lang(TEXT("Recover reserve"),TEXT("Retirer de la réserve")))+TEXT("   ·   ")+num(u.reserveCount);
+        if(cellButton(left+24,735,gridW-48,46,caption6,true)||(navKeys&&(key==EKeys::K||key==EKeys::Gamepad_RightThumbstick)))
+            request(Action::ClaimReserve);
     }else if(vault)label(u.movingItems?lang(TEXT("Choose a piece, then a destination."),TEXT("Choisis une pièce puis sa destination.")):lang(TEXT("Drag an item to a slot or page."),TEXT("Glisse un objet sur une case ou une page.")),left+24,764,18,fog,0,gridW-48);
     if(arm){
         box(153,164,202,40,ink);rim20(153,164,202,40,steel);
@@ -867,7 +872,9 @@ void arsenal(){
             if(soldHere)speech=actor==0?lang(TEXT("A good bargain. It's yours."),TEXT("Belle affaire. C’est à toi.")):actor==1?lang(TEXT("Travel well!"),TEXT("Bonne route !")):lang(TEXT("Our secret."),TEXT("Cela reste entre nous."));
             else if(shop&&bag.emptyCell()<0)speech=lang(TEXT("Make room in your vault first."),TEXT("Fais de la place dans ton coffre."));
 
-            if(u.resultUntil>u.time&&forge&&u.lastSmithAction==3)speech=lang(TEXT("There. Feel the difference?"),TEXT("Alors, tu sens la différence ?"));
+            if(u.resultUntil>u.time&&forge&&u.lastSmithAction==3&&u.receiptCount&&u.receipts[0].copySerial==meta.serial)
+                speech=u.receipts[0].sameValues?lang(TEXT("Same values this time."),TEXT("Mêmes valeurs cette fois.")):
+                    lang(TEXT("There. Feel the difference?"),TEXT("Alors, tu sens la différence ?"));
             const FString cue=num(actor)+speech+(forge?num(sel):num(shown));
             if(cue!=u.lastLine){u.lastLine=cue;u.spokenAt=u.time;}
             float elapsed=u.time-u.spokenAt;
@@ -1055,7 +1062,9 @@ void arsenal(){
         }
         if(u.canUndoRack&&cellButton(arm?1039:922,841,arm?65:175,43,arm?TEXT("Z"):lang(TEXT("Z  Undo"),TEXT("Z  Annuler"))))issue(10);
     }
-    label(u.back==Page::Lobby?lang(TEXT("Lobby • Ready up again after editing"),TEXT("Salon • Confirme à nouveau ta présence")):lang(TEXT("Applies to new runs"),TEXT("Pour les nouvelles parties")),1540,862,18,fog,1,200);
+    if(u.back==Page::Halt){
+        if(cellButton(1335,841,222,43,buildLabel()))openJournal();
+    }else label(u.back==Page::Lobby?lang(TEXT("Lobby • Ready up again after editing"),TEXT("Salon • Confirme à nouveau ta présence")):lang(TEXT("Applies to new runs"),TEXT("Pour les nouvelles parties")),1540,862,18,fog,1,200);
     if(u.dragCell>=0&&u.dragMoved)jewel20(bag.at(u.dragCell).index,mx-32,my-32,64);
     if(cellButton(arm?918:shop?898:1110,841,arm?115:202,43,arm?lang(TEXT("F1   Help"),TEXT("F1   Aide")):lang(TEXT("H   History"),TEXT("H   Historique"))))u.atelierSheet=arm?2:1;
     if(modal&&u.atelierSheet){
@@ -1073,7 +1082,8 @@ void arsenal(){
                 const auto& entry20=u.receipts[i];
                 float y=313+47*i;
                 FString operation=entry20.action==1?lang(TEXT("Expand vault"),TEXT("Agrandir le coffre")):entry20.action==2?lang(TEXT("Buy"),TEXT("Achat")):entry20.action==3?ops[entry20.op]:lang(TEXT("Dismantle"),TEXT("Démontage"));
-                if(entry20.model>=0)operation+=TEXT(" · ")+pieceName(entry20.model);
+                if(entry20.sameValues)operation+=FString::Printf(TEXT(" #%u"),entry20.copySerial)+lang(TEXT(" · No change"),TEXT(" · Valeurs inchangées"));
+                else if(entry20.model>=0)operation+=TEXT(" · ")+pieceName(entry20.model);
                 line({375,y-24},{1210,y-24},steel);
                 label(operation,375,y,22,pearl,0,506);
                 label((entry20.delta>0?FString(TEXT("+")):FString())+num(entry20.delta),1030,y,22,entry20.delta>0?jade:amber,1,130);

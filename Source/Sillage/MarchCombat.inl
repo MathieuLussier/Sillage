@@ -98,7 +98,7 @@ static void resizeFronts(Run& r){
         foe.maxHp=capacity;
     }
 }
-static bool enlist(Run& r,int site,int type,V p,int elite=-1){
+static bool enlist(Run& r,int site,int type,V p,int elite=-1,bool nativeRank=false){
     const int at=r.nEnemies;
     r.waiting=1;
     spawn(r,type,p,elite);
@@ -123,7 +123,10 @@ static bool enlist(Run& r,int site,int type,V p,int elite=-1){
         foe.action=r.act.beat[site]/6;
         emit(r,Alarm,p,foe.r);
     }
-    if(wideFen(r.act))initiatePack(r,site,foe);
+    if(nativeRank&&type==4&&elite<0&&chapter_play::territory(r)>=0){
+        foe.arcRole=1;foe.r=.52f;
+    }else if(site==5&&type==16&&chapter_play::territory(r)>=0)foe.arcRole=2;
+    else if(wideFen(r.act))initiatePack(r,site,foe);
     return true;
 }
 static int marchParty(const Run& r,V p,float radius){
@@ -239,7 +242,7 @@ static void secureMarch(Run& r,int site,V point){
         if(group)group->select(old);
     }
     if(site==4){
-        r.route.completed=1;r.route.ending=1;
+        if(!r.campaign.chapter){r.route.completed=1;r.route.ending=1;}
         r.nZones=r.nShots=0;
         emit(r,Storm,point,12);
     }else r.xp+=objectiveXP(a,site);
@@ -303,7 +306,8 @@ static void hallRank(Run& r,int site,int depth,V key,V forward,int count){
         const V p=key+forward*along+side(forward)*(sideStep+(n>=30?.81f:0.f));
         if(!clearArrival(r,p,3.f)||crossesWall(a,key,p,.48f))continue;
         const int type=placed<5?hallGuard(family,placed,depth):placed%3?0:6;
-        if(!enlist(r,site,type,p))break;
+        const bool nativeRank=site==7&&placed==2&&chapter_play::territory(r)>=0;
+        if(!enlist(r,site,nativeRank?4:type,p,-1,nativeRank))break;
         r.enemies[r.nEnemies-1].clock+=.18f*(placed/4);
         ++placed;
     }
@@ -315,6 +319,15 @@ static void reinforceHunt(Run& r,int site,V centre,int seats){
     auto& a=r.act;
     if(!expedition(a)||a.progress[site]>=1||!seats)return;
     auto& timer=a.cache[site].x;
+    if(site==8&&chapter_play::territory(r)>=0){
+        // The second component is unused until the real drop is written.
+        // Both clocks stop outside the encounter and after the leader falls.
+        auto& signal=a.cache[site].y;
+        if(decay(signal)==0){
+            const float wait=chapter_play::mechanism(r,true,centre,angle(.43f*a.plan));
+            signal=wait>0?wait:.5f;
+        }
+    }
     if(decay(timer)>0)return;
     const int type=site==5?16:18;
     bool leader=false;
@@ -365,7 +378,8 @@ static void wakeHall(Run& r,int site){
         }
         if(group)group->select(previous);
     }
-    if(depth==1&&wideFen(a))hallTrial(r,hallFamily(a,site),key,forward,depth,true);
+    if(depth==1&&site==7&&chapter_play::territory(r)>=0)chapter_play::mechanism(r,false,key,forward);
+    else if(depth==1&&wideFen(a))hallTrial(r,hallFamily(a,site),key,forward,depth,true);
     else if(depth==1)for(int j=0;j<3;++j){
         const V mid=key+forward*(3.f+j*3.5f);
         const V across=side(forward)*(j==1?-1.f:1.f);
@@ -605,7 +619,10 @@ static void marchStep(Run& r,bool interact=false){
         if(i==7&&decay(a.trap)==0){
             a.lane=(a.lane+1)%3;
             a.trap=3.6f;
-            if(wideFen(a))hallTrial(r,hallFamily(a,i),centre,normal(cryptTrap(a,a.lane)-centre),a.lane,false);
+            if(chapter_play::territory(r)>=0){
+                const float rest=chapter_play::mechanism(r,false,centre,normal(cryptTrap(a,a.lane)-centre));
+                a.trap=rest>0?rest:.5f;
+            }else if(wideFen(a))hallTrial(r,hallFamily(a,i),centre,normal(cryptTrap(a,a.lane)-centre),a.lane,false);
             else{
                 zone(r,Blast,cryptTrap(r.act,a.lane),3.5f,1.15f,10);
                 if(a.progress[i]>.5f)zone(r,Blast,centre,2.6f,1.8f,10);

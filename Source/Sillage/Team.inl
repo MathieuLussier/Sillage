@@ -38,12 +38,14 @@ void Team::begin(uint32_t seed,const int* classes,const Training* kits){
     for(const auto& h:heroes)world.need=lower(world.need,h.need); // One shared first XP threshold.
 }
 bool Team::moveLoot(int seat,uint32_t order){
-    if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending)return false;
+    if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending||world.campaign.halt())return false;
     return flight::moveLoot(heroes[seat],world.act,order);
 }
 void Team::view(int seat,Run& dest) const{
     dest=world;
     personal(dest,heroes[seat]);
+    dest.campaign=heroes[seat].campaign;
+    dest.campaign.ready=world.campaign.ready;
     dest.shards=heroes[seat].shards;
     dest.loot=heroes[seat].loot;
     // Checkpoint validation also builds a view. Keep malformed counts for
@@ -147,9 +149,9 @@ __declspec(noinline)
 #endif
 bool Team::pick(int seat,uint32_t round,int slot,bool confirm){
     if(world.act.active){
-        if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending)return false;
+        if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending||world.campaign.halt())return false;
         Run& h=heroes[seat];
-        if(!h.reward||h.dead||round!=uint32_t(handNumber(h.act)))return false;
+        if(!h.reward||h.dead||round!=handToken(h))return false;
         // 3..5 pin the corresponding slot. Never infer a redraw from a
         // preview. A delayed command still carries its previous token.
         if(slot>=3&&slot<6&&confirm){
@@ -272,12 +274,13 @@ void Team::tick(int mask){
         count=n;connected=mask;
     }
     if(r.reward||r.route.choosing||r.route.ending)return;
+    if(r.campaign.chapter&&r.act.won()){settleVictory(mask);return;}
     int lead=-1;
     for(int i=0;i<4;++i)if((mask&(1<<i))&&!heroes[i].dead){lead=i;break;}
     if(lead<0)return;
     // enterAct resets the shared XP threshold before the seat mask is
     // available. Count a guest Grimoire once, excluding empty seats.
-    if(r.act.active&&!r.tick&&!r.seconds&&r.level==1){
+    if(r.act.active&&r.campaign.chapter<=1&&!r.tick&&!r.seconds&&r.level==1){
         for(int i=0;i<4;++i)if(mask&(1<<i))r.need=lower(r.need,heroes[i].need);
     }
     bool aliveBefore[4]{};
@@ -321,5 +324,6 @@ void Team::tick(int mask){
     personal(world,heroes[0]);
     if(world.act.active){
         for(int i=0;i<4;++i)dealPersonal(i);
+        if(r.campaign.chapter&&r.act.won())settleVictory(mask);
     }else if(world.reward||world.route.choosing)deal(levelBefore==1&&r.level==2);
 }

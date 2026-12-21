@@ -19,6 +19,17 @@ void StopQA()
             ActMs.Num(),ActMs[ActMs.Num()/2],ActMs[ActMs.Num()*95/100],
             Stage.hostile.samples,Stage.hostile.peak,Stage.allied.samples,Stage.allied.peak));
     }
+    if(chapterAudio){
+        const auto& sound6=Music.Arc;
+        FString counts6;
+        for(int j6=0;j6<chapter_listen::Count;++j6){
+            counts6+=FString::Printf(TEXT(" %s=%d"),UTF8_TO_TCHAR(chapter_listen::chapterVoiceInfo[j6].key),sound6.hits[j6]);
+        }
+        Log(FString::Printf(TEXT("SOUND banks=%d missing=%d accepted=%d replaced=%d rejected=%d max=%d frames=%llu%s"),
+            Music.ArcLoads,Music.ArcMissing,sound6.accepted,sound6.replaced,sound6.discarded,sound6.high,Music.Sent,*counts6));
+        Check(Music.ArcMissing==0&&Music.ArcLoads>0&&Music.Sent>0&&uint64(Music.recording.Num())==4*Music.Sent&&
+            FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("Chapter.pcm"))),TEXT("Chapter stereo recording"));
+    }
     Log(FString::Printf(TEXT("DONE audio=%d frames=%llu active=%d failed=%d"),Music.Files,Music.Sent,int(Music.Device.IsValid()),Ensures));
     FPlatformMisc::RequestExit(false);
 }

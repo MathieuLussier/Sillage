@@ -98,8 +98,8 @@ static void funeralMarch(Run& r,Enemy& king){
     case 1:
         // Two rails leave a lane along the centre. In the second phase an
         // aftershock evicts anyone who remains in the lane after impact.
-        for(int sign:{-1,1})corridor(r,target+across*(sign*3.65f),dir,14,1.03f,1.22f,20);
-        if(raised)corridor(r,target,dir,14,1.16f,2.02f,20);
+        for(int sign:{-1,1})corridor(r,target+across*(sign*3.65f),dir,14,1.03f,FuneralSides,20);
+        if(raised)corridor(r,target,dir,14,1.16f,FuneralMiddle,20);
         else zone(r,Blast,target,2.1f,1.93f,20);
         break;
     case 2:{

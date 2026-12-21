@@ -18,12 +18,12 @@ namespace sail
 enum class Page : uint8
 {
     Home, Pilots, Workshop, Log, Options, Keys, Credits, Guide,
-    Play, Pause, Draft, Dead, Abandon, Exit, Inventory, Sheet, Tree, Beast, Company, Lobby, Browser, Roads, Armory, Results, Network, Abilities, Achievements
+    Play, Pause, Draft, Dead, Abandon, Exit, Inventory, Sheet, Tree, Beast, Company, Lobby, Browser, Roads, Armory, Results, Network, Abilities, Achievements, Halt
 };
 
 enum class Action : uint8
 {
-    None, Start, Resume, Suspend, Abandon, Choose, PreviewCard, Difficulty, Buy, Settings, Quit, Train, Host, Local, Join, Leave, Invite, Launch, Paste, Browse, Refresh, SelectRoom, Visibility, Equip, Road, SoloMode, NetworkPref, Rematch, ReturnHome, PlaySolo, Smith, Practice, Charm, SwitchKit, RestartRoom
+    None, Start, Resume, Suspend, Abandon, Choose, PreviewCard, Difficulty, Buy, Settings, Quit, Train, Host, Local, Join, Leave, Invite, Launch, Paste, Browse, Refresh, SelectRoom, Visibility, Equip, Road, SoloMode, NetworkPref, Rematch, ReturnHome, PlaySolo, Smith, Practice, Charm, SwitchKit, RestartRoom, Advance, ClaimReserve, Resave
 };
 
 enum Binding : uint8 { Up, Left, Down, Right, Dash, Power, Aim, BindCount };
@@ -97,6 +97,9 @@ struct Cabin
     flight::V marker{};
     flight::Loadout gear;
     flight::Imprint imprint;
+    flight::Preparation fitted,proposal;
+    int stop=0,received=0;
+    bool confirmed=false;
     flight::Training kits[flight::NPilots]{},savedKit{};
     flight::Loadout savedGear;
     flight::Imprint savedImprint;
@@ -159,13 +162,17 @@ struct UI
     int observedPairs[3]{};
     float orbPairAt=-10;
     void resetFigures(){
+        watchedCourt=0;lastStandAt=-10;
         orbPairAt=-10;tips.startRun();figures={};chronicle={};lastSample=-1;nextHit=0;
         for(auto& total:observedDamage)total=0;
         for(auto& total:observedPairs)total=0;
     }
     int nextHit=0;
     static constexpr float VictoryDuration=2.65f;
-    float victoryAt=-10;
+    float victoryAt=-10,lastStandAt=-10;
+    int watchedCourt=0;
+    static constexpr float LastStandDuration=1.42f;
+    bool farewell()const{return page==Page::Halt&&time-lastStandAt<LastStandDuration&&!deliveryFailed;}
     bool finale()const{return page==Page::Results&&time-victoryAt<VictoryDuration;}
     struct Reading{int tick=-1;float amount=0;};
     Reading readings[17]{};
@@ -209,6 +216,13 @@ struct UI
     int announcedOffer=0;
     int seenSites=-1,completedSite=-1;
     int newFinds=0;
+    int reserveCount=0,heldFinds=0,heldMask=0;
+    uint32 receivedSerial[flight::SiteCount]{};
+    bool deliveryFailed=false,readingBuild=false;
+    int buildAct=0,buildLine=0,buildOffset=0,haltFocus=0;
+    int buildReturnFocus=0;
+    bool haltEditor()const{return back==Page::Halt&&(page==Page::Armory||page==Page::Tree);}
+    bool atHalt()const{return page==Page::Halt||haltEditor();}
     bool showHistory=false;
     FirstSteps tips;
     bool dismissTip=false;
@@ -248,7 +262,7 @@ struct UI
     float resultUntil=0,spokenAt=0;
     int atelierEntry=0,lastSmithAction=-1;
     bool quietKeepers=false,rarityMenu=false;
-    struct Receipt {int action=0,op=0,delta=0,balance=0,model=-1;};
+    struct Receipt {int action=0,op=0,delta=0,balance=0,model=-1;uint32 copySerial=0;bool sameValues=false;};
     Receipt receipts[7]{};
     int receiptCount=0,atelierSheet=0;
     int trader=0;FString lastLine;
@@ -268,7 +282,7 @@ struct UI
     float cursorFlare = 0;
     bool combatCursor() const
     {
-        return page==Page::Play && !lobby.help && mouse.X>=0 && mouse.Y>=0 && mouse.X<output.X && mouse.Y<output.Y;
+        return !readingBuild && page==Page::Play && !lobby.help && mouse.X>=0 && mouse.Y>=0 && mouse.X<output.X && mouse.Y<output.Y;
     }
     int pilot = 0;
     bool suspended = false;
@@ -300,6 +314,7 @@ struct UI
     float noticeUntil = 0;       // in UI.time
     Page last = Page::Play, back = Page::Home;
     uint32 goalsBefore = 0, pilotsBefore = 1;
+    int closingShards = 0;
     float entered = 0;
     int focus = 0, section = 0, binding = -1;
     TSharedPtr<flight::Run> preview;

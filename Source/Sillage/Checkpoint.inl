@@ -1,6 +1,6 @@
 // Private host checkpoint. No transport handles, addresses or invitations are stored.
 struct CompanySave {
-    static constexpr uint32 Format=2013;
+    static constexpr uint32 Format=2014;
     uint32 magic=0x53475631,version=Format;
     FGuid session,ids[4];
     uint32 users[4]{};
@@ -22,7 +22,9 @@ struct CompanySave {
         constexpr int32 old10=STRUCT_OFFSET(flight::Run,shards);
         constexpr int32 old11=STRUCT_OFFSET(flight::Run,imprint);
         constexpr int32 old12=STRUCT_OFFSET(flight::Run,loot);
-        const int32 prefix=size==end+4-5*(int32(sizeof(flight::Run))-old12)?old12:
+        constexpr int32 old13=STRUCT_OFFSET(flight::Run,campaign);
+        const int32 prefix=size==end+4-5*(int32(sizeof(flight::Run))-old13)?old13:
+            size==end+4-5*(int32(sizeof(flight::Run))-old12)?old12:
             size==end+4-5*(int32(sizeof(flight::Run))-old11)?old11:size==end+4-5*(int32(sizeof(flight::Run))-old10)?old10:
             size==end+4-5*(int32(sizeof(flight::Run))-old5)?old5:old9;
         const int32 prior=end-5*(int32(sizeof(flight::Run))-prefix);
@@ -33,20 +35,38 @@ struct CompanySave {
             if(FCrc::MemCrc32(src,prior)!=old)return false;
             auto* dest=reinterpret_cast<uint8*>(this);
             FMemory::Memcpy(dest,src,start);
-            if(prefix==old12?version!=2012:prefix==old11?version!=2011:prefix==old10?version!=2010:prefix==old5?version!=2005:(version<2007||version>2009))return false;
+            if(prefix==old13?version!=2013:prefix==old12?version!=2012:prefix==old11?version!=2011:prefix==old10?version!=2010:prefix==old5?version!=2005:(version<2007||version>2009))return false;
             for(int i=0;i<5;++i){
                 auto& run=i?team.heroes[i-1]:team.world;
-                run.signature={};run.survey={};run.shards={};run.imprint={};run.modLock=0;run.loot={};
+                run.signature={};run.survey={};run.shards={};run.imprint={};run.modLock=0;run.loot={};run.campaign={};
                 FMemory::Memcpy(static_cast<void*>(&run),src+start+prefix*i,prefix);
             }
             FMemory::Memcpy(dest+start+5*sizeof(flight::Run),src+start+5*prefix,prior-start-5*prefix);
+            if(team.world.act.active&&roster>=3&&roster<=15){
+                const flight::CampaignId key{session.A,session.B,session.C,session.D};
+                for(int i=0;i<5;++i){
+                    auto& r=i?team.heroes[i-1]:team.world;
+                    if(r.pilot<0||r.pilot>=flight::NPilots)return false;
+                    flight::importCampaign(r,key,roster,flight::training(r).rank);
+                }
+            }
             version=Format;crc=hash();
         }else FMemory::Memcpy(this,bytes.GetData(),sizeof(CompanySave));
-        if(magic!=0x53475631||version!=Format||finished||crc!=hash()||!session.IsValid()||
-           !(roster&1)||roster<3||roster>15||team.current!=0||team.world.nEnemies<0||team.world.nEnemies>flight::MaxEnemies||team.world.route.ending)return false;
+        if(magic!=0x53475631||version!=Format||crc!=hash()||!session.IsValid()||
+           !(roster&1)||roster<3||roster>15||team.current!=0||team.world.nEnemies<0||team.world.nEnemies>flight::MaxEnemies)return false;
+        if(finished){
+            // Only a finished campaign with unclaimed receipts may reopen.
+            // It can publish the last result, never advance the simulation.
+            if(!team.world.campaign.cleared||finished<=16||finished>31||((finished&15)&~roster))return false;
+        }else if(team.world.route.ending)return false;
+        const auto& campaign=team.world.campaign;
+        if(campaign.chapter&&(campaign.id!=flight::CampaignId{session.A,session.B,session.C,session.D}||campaign.roster!=roster))return false;
         for(int i=0;i<4;++i){
             flight::Run view;
             team.view(i,view);
+            if(view.campaign.id!=campaign.id||view.campaign.chapter!=campaign.chapter||
+               view.campaign.cleared!=campaign.cleared||view.campaign.roster!=campaign.roster||
+               ((campaign.ready&(1<<i))&&!flight::admissible(view,view.campaign.pending)))return false;
             if((team.turn&&(view.reward||view.route.choosing)&&(team.votes[i]< -1||team.votes[i]>=team.options(i)))||!flight::valid(view)||((roster&(1<<i))&&!ids[i].IsValid()))return false;
         }
         return true;

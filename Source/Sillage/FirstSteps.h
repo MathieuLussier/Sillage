@@ -11,6 +11,17 @@ struct FirstSteps {
     int current=-1,review=-1;
     float since=0,next=0,quietSince=-1;
     bool over=false;
+    // Keep a clear window for the six marks on the ground between
+    // the two fires. The triangle itself still uses the true bearing.
+    // At 16:9 the team cards end at x=429. A 156 px label fits
+    // above the pointer, between the group and the first footprints.
+    struct ForkSign {float x,y,captionY;};
+    static ForkSign forkSign(float horizontal,float vertical,float wave,bool reduced){
+        const float pulse=reduced?0.f:wave;
+        const float side=horizontal<0?-1.f:1.f;
+        const float py=450+vertical*215.f;
+        return {800+side*280.f+horizontal*pulse,py+vertical*pulse,py-41.f};
+    }
     static bool quiet(const flight::Run& run){
         if(run.dead||run.reward||run.flash>0||run.hp<=0||run.nZones>0||run.eventTime>0)return false;
         for(int i=0;i<run.nEnemies;++i){

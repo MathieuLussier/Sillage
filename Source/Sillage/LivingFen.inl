@@ -38,7 +38,11 @@ void FWindStage::LivingFen(const flight::Run& r,float dt,float effects){
         {.10f,.04f,-.026f},{.064f,-.013f,.12f},{.13f,-.036f,-.028f}};
     const auto focal=pt(map.sites[FMath::Clamp(int(here.site),0,SiteCount-1)].p);
     const float gradient=1-FMath::SmoothStep(7.f,27.f,float((pt(r.p)-focal).Size()));
-    for(int ch=0;ch<3;++ch)skyGain[ch]+=skies[biome][ch]*gradient;
+    const int localSky=terrainStudy(r);
+    for(int ch=0;ch<3;++ch){
+        if(localSky>=3)skyGain[ch]+=DistrictLight[localSky].gain[ch]+.29*skies[biome][ch]*gradient;
+        else skyGain[ch]+=skies[biome][ch]*gradient;
+    }
     auto rib=[&](FVector a,FVector b,double width,C hue){
         const auto d=b-a;
         if(d.SizeSquared()>.0001)Show(Bolt,(a+b)*.5,FVector(width,width,d.Size()*.56),

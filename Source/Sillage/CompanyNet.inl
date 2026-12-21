@@ -15,6 +15,7 @@ void FCompanyNet::Open(sail::Cabin& c,const FString& folder,bool server,bool loc
     c.scans=c.ignored=c.selfRooms=c.fullRooms=0;c.indexVerified=c.indexLate=c.indexFallback=false;
     c.open=c.listing=false;c.local=local;c.searching=browse;c.offset=0;c.rows.Reset();c.listingError.Reset();
     c.rulesRevision=0;c.unreadySeq=0;c.round=0;c.participants=c.answered=c.secondsLeft=0;c.chosen=-1;c.again=c.finished=c.saveError=false;c.tuneSerial=0;c.tuneAction=0;c.lootOrder=0;c.pingId=0;c.pingTime=0;c.newItem=-1;
+    c.stop=c.received=0;c.confirmed=false;
     w.checkpoint=folder/TEXT("Company.sav");
     if(test&&server&&!local){
         w.directory.probe=true;w.directory.bucket=TEXT("SillageQA_")+FGuid::NewGuid().ToString();
@@ -69,9 +70,9 @@ void FCompanyNet::Open(sail::Cabin& c,const FString& folder,bool server,bool loc
     if(local)w.lan(address,test);else w.epic(address);
 }
 void FCompanyNet::Start(sail::Cabin& c){
-    if(!wire||!wire->server||!wire->live||wire->playing||wire->mask<3||!c.ready)return;
+    if(!wire||!wire->server||!wire->live||wire->playing||!c.ready)return;
     auto& w=*wire;
-    if(w.restore&&w.mask!=w.restore->roster)return;
+    if(!(w.restore&&w.restore->team.world.campaign.chapter)&&(w.mask<3||(w.restore&&w.mask!=w.restore->roster)))return;
     for(int i=0;i<4;++i)if((w.mask&(1<<i))&&!(w.peers[i].cmd.flags&1))return;
     w.study=c.study;
     w.launch();
@@ -199,6 +200,14 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
     // Repeat the loadout with Ready so packet loss cannot leave a stale cloak or weapon.
     cmd.practice=!w.playing&&c.camp&&c.seat>=0&&c.seat<4?c.walkers[c.seat].practice:haven::Rehearsal{};
     cmd.pilot=c.pilot;cmd.kit=c.kits[c.pilot];cmd.gear=c.gear;cmd.imprint=c.imprint;cmd.charm=c.charm;
+    const auto& plan=c.stop&&c.confirmed?c.proposal:c.fitted;
+    if(c.stop&&c.confirmed){
+        cmd.kit=plan.skills;cmd.gear=plan.gear;cmd.imprint=plan.imprint;
+    }
+    FMemory::Memcpy(cmd.copies,plan.copies,sizeof(cmd.copies));cmd.mastery=plan.mastery;
+    const auto halt=uint32(c.stop)|(c.confirmed?8u:0u)|(uint32(c.received)<<4);
+    if(halt!=cmd.halt)w.nextSend=0;
+    cmd.halt=halt;
     cmd.cast+=uint32(input.cast);cmd.dash+=uint32(input.dash);
     if(w.browsing){
         if(w.live)w.directory.poll(now,true);
@@ -262,7 +271,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
             }
         }
         if(changed){
-            if(match!=w.state.session){c.lootOrder=0;c.again=false;c.newItem=-1;c.chosen=-1;}
+            if(match!=w.state.session){c.stop=c.received=0;c.confirmed=false;c.lootOrder=0;c.again=false;c.newItem=-1;c.chosen=-1;}
             match=w.state.session;
             c.finished=w.state.finished!=0;c.readyAgain=w.state.again;c.partyMask=w.state.roster;
             if(!w.playing&&c.rulesRevision!=w.state.rulesRevision)c.ready=false;

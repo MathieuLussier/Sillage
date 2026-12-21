@@ -1,6 +1,7 @@
 // Local clues only. A separate party on the other bank never receives
 // someone else's objective card. All inputs still go through the host.
 const TCHAR* hallTitle(int site)const{
+    if(site==7&&localProvince()>=0)return arcVault(localProvince());
     switch(flight::hallFamily(r.act,site)){
         case 0:return lang(TEXT("Crypt of Ashes"),TEXT("Crypte des Cendres"));
         case 1:return lang(TEXT("Spore Caverns"),TEXT("Grottes des Spores"));
@@ -71,7 +72,7 @@ void encounterPrompt(){
             if(flight::secretHall(marsh,id)&&flight::hallStep(marsh,id)==2&&
                marchDistance(flight::hiddenRoom(marsh,id))<6){
                 if(!(marsh.beat[0]&flight::chamberFlag(id)))card(
-                    lang(TEXT("Hidden cache"),TEXT("Réserve cachée")),
+                    id==7&&localProvince()>=0?arcCache(localProvince()):lang(TEXT("Hidden cache"),TEXT("Réserve cachée")),
                     lang(TEXT("Touch the reliquary for a shield and fresh skills"),TEXT("Touchez le reliquaire pour un bouclier et une recharge")),jade);
                 return;
             }
@@ -81,9 +82,12 @@ void encounterPrompt(){
                 lang(TEXT("Spore mines alternate sides. Weave between them."),TEXT("Les spores alternent de côté. Avancez en zigzag.")),
                 lang(TEXT("Dodge across each wave of light."),TEXT("Traversez chaque vague de lumière en esquivant.")),
                 lang(TEXT("Stay in the middle, then leave before it closes."),TEXT("Restez au centre, puis sortez avant la fermeture."))};
-            card(hallTitle(id),traps[flight::hallFamily(marsh,id)],amber);
+            card(hallTitle(id),id==7&&localProvince()>=0?arcAvoid(localProvince()):traps[flight::hallFamily(marsh,id)],amber);
             return;
         }
+        if(s.hints&&r.campaign.ruler()>=0&&flight::gateOpen(marsh)&&
+           marchDistance(flight::land(marsh).sites[3].p)<13.f&&!u.actChart&&r.nZones==0)
+            card(lang(TEXT("On the broken stones"),TEXT("Sur les pierres brisées")),arcOmen(r.campaign.ruler()),jade);
         return;
     }
     const int kind=flight::encounterKind(marsh,focus),step=flight::encounterStage(marsh,focus);

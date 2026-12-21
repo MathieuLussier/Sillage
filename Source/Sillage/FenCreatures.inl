@@ -151,7 +151,7 @@
             if(winding){
                 if((e.breed==1||e.breed==2||e.breed==3||e.breed>=7)&&
                    (pt(r.p)-p).SizeSquared()<256.)foregroundWarning=true;
-                switch(e.breed){
+                if(!sculpted)switch(e.breed){
                 case 1:{
                     const auto burgundy=ink(0x701c39);
                     Line(e.p,goal,1.08f,.117f,burgundy);

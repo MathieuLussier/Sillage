@@ -16,6 +16,25 @@ for(const auto& item:flight::groveObjects(r.act)){
     bool cut=hides(r.p,width);
     if(ui.lobby.playing)for(int i=0;i<4&&!cut;++i)
         if(ui.lobby.mask&(1<<i))cut=hides(ui.lobby.party[i].pose.p,width);
+    if(modules6){
+        cut|=inDangerSight(r,root,width);
+        // Terrain cuts use the same measured footprint, never a hidden wall.
+        if(item.kind==flight::GroveKind::Rampart){
+            Landmark(sector6,5,root-lift*.08,FVector(1,1,cut?.27:1.),rot,silk);
+            continue;
+        }
+        if(item.kind==flight::GroveKind::Headstone){
+            Landmark(sector6,4,root-lift*.07,FVector(1,1,cut?.33:1.),rot,silk);
+            continue;
+        }
+        if(!house){
+            const bool alternate=item.kind!=flight::GroveKind::Cedar;
+            if(!cut)Landmark(sector6,alternate?1:0,root-lift*.11,FVector(item.size),rot,silk);
+            else Show(Ray,root+lift*.016,FVector(2*item.box.half.x,2*item.box.half.y,1),ink(DistrictLight[sector6].ridge),black,rot);
+            if(!cut&&quality)Landmark(sector6,6,root-axis*.83-lift*.113,FVector(.72*item.size),rot,silk);
+            continue;
+        }
+    }
     if(item.kind==flight::GroveKind::Rampart){
         for(int end:{-1,1})Show(MarshRush,root+flank*(end*2.59)+axis*.51,.83,silk);
         // Broken limestone wall. The base is continuous and matches the box.
@@ -29,7 +48,8 @@ for(const auto& item:flight::groveObjects(r.act)){
         Show(Mire,root-axis*.74-lift*.05,.63,ink(0x696c46),black,rot);
     }else if(house){
         const float scale=item.size/1.36f;
-        if(!cut)Show(MarshLodge,root-lift*.24,item.size,
+        if(!cut&&modules6)Facade(sector6,root-lift*.063,axis,scale);
+        else if(!cut)Show(MarshLodge,root-lift*.24,item.size,
                      scale<.94f?ink(0xebae77):ink(0xb9cdcc),ink(0x0a0a13),rot);
         else{
             Show(Ray,root+lift*.012,FVector(4.96*scale,6.30*scale,1),ink(0x423027),black,rot);
@@ -43,7 +63,8 @@ for(const auto& item:flight::groveObjects(r.act)){
         Show(Glimmer,torch+lift*1.13,2.6,ink(0xffaa47,.57f));
         for(int post:{-1,1}){
             const auto sill=root+flank*(3.01*post*scale);
-            for(int herb=0;herb<4;++herb)
+            if(modules6)Landmark(sector6,6,sill-lift*.123,FVector(.93),rot,silk);
+            else for(int herb=0;herb<4;++herb)
                 Show(MarshRush,sill+axis*(herb-2.),.85,silk,black,spin(herb*53));
         }
     }else if(!cut){

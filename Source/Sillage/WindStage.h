@@ -62,7 +62,8 @@ struct FWindStage
         FVector previous{},contact[2]{},ground[2]{},from{},travel{};
         float phase=1,yaw=0,weight=0,toe[2]{},startYaw=0;
         int moving=0,action=-1;
-        float release=0;
+        float release=0,followThrough=0;
+        int stroke=-1;
         sillage::contact::Response response;
         uint32 batch=0;
         bool planted=false,seen=false,landed=false,warning=false;
@@ -115,6 +116,37 @@ struct FWindStage
         FLinearColor tint,FLinearColor bias,float draw,float strike,float effects,bool animated=false);
     void Hero(const Motion& pose,int id,FVector pos,float scale,FLinearColor light,bool dodge);
     FSilk batch[Count];
+    static constexpr int Glyphs=73,LandPieces=10;
+    FSilk arcMeshBatches[Glyphs],district[flight::ChapterEntries*LandPieces];
+    int arcLoaded=0,arcExpected=0,landLoaded=0;
+    int tracePieces6=0,livePieces6=0,omenSite6=0,omenChapter6=0;
+    float omenStrength6=0;
+    FVector courtFeet6[4]{};
+    int courtCount6=0,companionCount6=0,curtainRuler6=-1;
+    float curtainPose6=0,crownScale6=0,closingTime6=0;
+    double ReliefRoom(FVector foot)const;
+    bool arcReady=false;
+    void InitChapters(AActor* scene);
+    void Omens(const flight::Run& run,const sail::UI& ui);
+    void CourtArrival(int code,FVector base,float age6,bool change,float duration);
+    void Curtain(int code,FVector landing,float elapsed,bool interlude,float strength);
+    bool AvailableLand(int index)const;
+    void Landmark(int index,int piece,FVector position,FVector scale,FRotator rotation,FLinearColor tint);
+    void Facade(int index,FVector foot,FVector outside,double scale);
+    struct FBankPiece6 {
+        FVector root;
+        float yaw,size;
+        int piece;
+    };
+    TArray<FBankPiece6> outerBank6;
+    void Landmarks(const flight::Run& run,const sail::UI& ui,int index);
+    void Piece(int number,FVector at,FVector scale,FLinearColor colour,FLinearColor bias,FRotator rotation);
+    void Circular(flight::V at,float radius,float remaining,float duration,int glyph,int kind,float strength);
+    void Channel(flight::V a,flight::V b,float radius,float remaining,float duration,int glyph,bool charge=false);
+    bool CastGround(const flight::Run& r,const flight::Zone& z,float strength);
+    bool CastAhead(const flight::Run& r,int index);
+    bool Shatter(const flight::Run& r,const FWavelet& w,float strength);
+    bool ReleaseShot(const flight::Run& r,const flight::Shot& shot);
     FSilk sanctuary;
     bool amberReady=false;
     // The same ribbons and shards used for spell effects also make up the paving

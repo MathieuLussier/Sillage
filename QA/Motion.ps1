@@ -42,10 +42,13 @@ $targets=switch($Mode){
 $paths=if($Path -eq 'Both'){'Legacy','Current'}else{$Path}
 $prefix=''
 if($Editor){
-    $directory=(Get-Location).Path
-    $exe='F:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
-    $prefix='"'+(Resolve-Path -LiteralPath 'Sillage.uproject').Path+'" -game '
-    $folder=Join-Path $directory 'Saved\BancEssai\ActReel'
+    . "$PSScriptRoot/EditorStudy.ps1"
+    $directory=(Resolve-Path -LiteralPath $Root).Path
+    $testRoot=(New-Item -ItemType Directory -Path ("Local/Phase6/Motion/"+[guid]::NewGuid().ToString("N"))).FullName
+    $study=New-SillageEditorStudy -ProjectRoot $directory -Study "Motion-$Mode-$Path" -ProfileRoot $testRoot
+    $exe=$study.Launcher
+    $prefix=$study.Prefix+'-UserDir="'+$testRoot+'" '
+    $folder=Join-Path $testRoot 'Saved/BancEssai/ActReel'
 }else{
     $directory=(Resolve-Path -LiteralPath $Root).Path
     $exe=Join-Path $directory 'Sillage.exe'
@@ -168,9 +171,15 @@ foreach($name in $targets){
         $base=Join-Path $dest "$name-$pass"
         "Measuring $name $pass"
         $start=[DateTime]::UtcNow
+        if($Editor){
+            $engineLog=Join-Path $testRoot ("UE-"+[guid]::NewGuid().ToString('N')+'.log')
+            $flags+=' -abslog="'+$engineLog+'"'
+        }
         $process=Start-Process -FilePath $exe -ArgumentList $flags -WorkingDirectory $directory -WindowStyle Hidden -PassThru
+        if($Editor){Wait-SillageEditorStartup $process $engineLog}
         if($Mode -eq 'Batch'){Wait-MotionBatch $process $start}
         elseif(!$process.WaitForExit(210000)){throw "Timeout PID $($process.Id)"}
+        if($Editor){Assert-SillageEditorStudy $study}
         $rows=@(Get-Content -LiteralPath $log | Select-Object -Skip $count)
         if($Mode -eq 'Batch'){
             if($process.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0')){

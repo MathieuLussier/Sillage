@@ -106,7 +106,7 @@ struct Grimoire
             if(u.page==Page::Log){u.guideHero=u.pilot;u.guideRank=1;}
             if(u.page==Page::Guide){u.guideHero=u.back==Page::Pause?r.pilot:u.pilot;u.guideSection=0;}
             u.accessOpen=false;
-            if(u.page==Page::Armory)u.newFinds=0;
+            if(u.page==Page::Armory&&u.back!=Page::Halt)u.newFinds=0;
             u.showHistory=false;u.tips.review=-1;u.tips.hide();
             u.last=u.page;
             u.entered=u.time;
@@ -130,7 +130,7 @@ struct Grimoire
         esc=u.key==EKeys::Escape;
         dx=int(u.key==EKeys::Right)-int(u.key==EKeys::Left);
         dy=int(u.key==EKeys::Down || u.key==EKeys::MouseScrollDown)-int(u.key==EKeys::Up || u.key==EKeys::MouseScrollUp);
-        if(u.page==Page::Tree||u.page==Page::Log||u.page==Page::Inventory||u.page==Page::Beast||u.page==Page::Pause||u.page==Page::Guide||u.page==Page::Options||u.page==Page::Keys||u.page==Page::Pilots||u.page==Page::Browser||u.page==Page::Lobby||u.page==Page::Company){
+        if(u.readingBuild||u.page==Page::Halt||u.page==Page::Tree||u.page==Page::Log||u.page==Page::Inventory||u.page==Page::Beast||u.page==Page::Pause||u.page==Page::Guide||u.page==Page::Options||u.page==Page::Keys||u.page==Page::Pilots||u.page==Page::Browser||u.page==Page::Lobby||u.page==Page::Company){
             dx+=int(u.key==EKeys::Gamepad_DPad_Right)-int(u.key==EKeys::Gamepad_DPad_Left);
             dy+=int(u.key==EKeys::Gamepad_DPad_Down)-int(u.key==EKeys::Gamepad_DPad_Up);
             accept|=u.key==EKeys::Gamepad_FaceButton_Bottom;
@@ -870,6 +870,8 @@ struct Grimoire
 
     #include "EncounterUI.inl"
     #include "SkillPortraits.inl"
+    #include "ChapterNames.inl"
+    #include "ChapterUI.inl"
     #include "FieldUI.inl"
     #include "CombatFiguresUI.inl"
     void play()
@@ -1025,7 +1027,10 @@ struct Grimoire
         diamond(x+81,y+19,4.5f,amber); diamond(x+373,y+19,4.5f,amber);
         gauge(x+84,y+32,286,4,r.xp,r.need,jade);
         if (r.shield>.1f) gauge(x+84,y+5,286,4,r.shield,r.shieldCap(),pearl);
-        label(SKY_TEXT("Niv. ")+num(r.level),x+84,y+54,22,jade,0,90);
+        const bool inspect6=r.campaign.chapter&&u.page==Page::Play&&!r.reward&&!u.lobby.help&&!u.actChart&&!u.termsOpen&&!u.trialPanel;
+        const bool here6=inspect6&&over(x+82,y+31,102,43);
+        label(here6?buildLabel():SKY_TEXT("Niv. ")+num(r.level),x+84,y+54,22,here6?amber:jade,0,97);
+        if(inspect6&&here6&&click)openJournal();
         FString hpStr=num(FMath::CeilToInt(r.hp))+TEXT(" / ")+num(FMath::CeilToInt(r.maxHp))+SKY_TEXT(" PV");
         if (r.shield>.1f) hpStr+=lang(TEXT("   Shield "),TEXT("   Bouclier "))+num(FMath::CeilToInt(r.shield));
         label(hpStr,x+370,y+54,22,low>0?ember:pearl,1,214);
@@ -1103,8 +1108,17 @@ struct Grimoire
                 label(num(FMath::RoundToInt(u.dps))+lang(TEXT(" DPS"),TEXT(" DPS")),x+44,y+131,18,amber,.5f,87);
             }
         }
+        const flight::Enemy* boss=nullptr;
+        for (int i=0;i<r.nEnemies;++i)
+        {
+            const auto& e=r.enemies[i];
+            if(e.hp<=0||(e.type<15&&!(r.act.active&&flight::watchLeader(r.act.origins[i],e.type))))continue;
+            if(r.act.active&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
+            if(!boss||e.type>boss->type)boss=&e;
+        }
+        const bool showingBoss6=boss&&r.vault.entrance<=0;
         if(r.act.active){
-            if(u.page==Page::Play){actNavigation(t,y,b);if(flight::wideFen(r.act))encounterPrompt();}
+            if(u.page==Page::Play){actNavigation(t,y,b,showingBoss6);if(flight::wideFen(r.act))encounterPrompt();}
         }else{
         tablet(t-349,y-10,362,91,opacity(ink,.75f),opacity(amber,.67f));
         label(clockLabel(r.seconds),t-322,y+17,24,fog,0,121);
@@ -1119,19 +1133,11 @@ struct Grimoire
                 if(r.enemies[i].type<15) bearing(r.enemies[i].p,ember);
         }
         float centerY=y+23;
-        const flight::Enemy* boss=nullptr;
-        for (int i=0;i<r.nEnemies;++i)
-        {
-            const auto& e=r.enemies[i];
-            if(e.hp<=0||(e.type<15&&!(r.act.active&&flight::watchLeader(r.act.origins[i],e.type))))continue;
-            if(r.act.active&&FMath::Square(e.p.x-r.p.x)+FMath::Square(e.p.y-r.p.y)>24.f*24.f)continue;
-            if(!boss||e.type>boss->type)boss=&e;
-        }
-        if (boss&&r.vault.entrance<=0)
+        if (showingBoss6)
         {
             bearing(boss->p,ember);
             tablet(550,y-9,500,71,opacity(ink,.83f),amber);
-            FString name=fr(flight::Types[boss->type]);
+            FString name=arcCause(boss->type,boss->type==20?r.campaign.ruler():boss->arcRole?r.campaign.place():-1);
             if(boss->breed>=9&&boss->type>=16&&boss->type<=18){
                 const TCHAR* variants[]={
                     lang(TEXT("Thorn Warden"),TEXT("Gardien des ronces")),lang(TEXT("Glassbreaker"),TEXT("Brise-verre")),
@@ -1151,7 +1157,8 @@ struct Grimoire
             bool changing=boss->type>=20 && boss->phase && boss->action==0;
             if(changing){
                 name=SKY_TEXT("SECONDE PHASE");
-                gauge(585,y+57,430,3,1.7f-boss->clock,1.7f,amber);
+                const float span6=flight::changeDuration(r.campaign);
+                gauge(585,y+57,430,3,span6-boss->clock,span6,amber);
             }
             label(name,800,y+15,28,changing?ember:pearl,.5f,435);
             gauge(585,y+42,430,8,boss->hp,boss->maxHp,ember);
@@ -1241,10 +1248,14 @@ struct Grimoire
         skillHints(x,b);
         }
         tablet(t-298,b-52,312,62,opacity(ink,.74f),opacity(amber,.64f));
-        label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-274,b-21,23,pearl,0,137);
+        label(num(r.kills)+(r.kills<2 ? SKY_TEXT(" vaincu") : SKY_TEXT(" vaincus")),t-284,b-21,23,pearl,0,130);
         shardIcon(t-138,b-22,14);
-        label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,110);
-        if(r.act.active&&u.page==Page::Play)actPouch(b,pouchLeft);
+        if(r.campaign.chapter){
+            // This is gross run income, even after a purchase at the last halt.
+            label(SKY_TEXT("Éclats récoltés"),t-69,b-34,18,pearl,.5f,114);
+            label(FString(TEXT("+ "))+num(r.coins),t-69,b-10,22,amber,.5f,110);
+        }else label(num(r.coins)+((useEnglish?r.coins==1:r.coins<2)?SKY_TEXT("  éclat"):SKY_TEXT("  éclats")),t-14,b-21,Type::bodyText,amber,1,110);
+        if(r.act.active&&u.page==Page::Play)actPouch(b,pouchLeft,showingBoss6);
         if (r.pending>0&&!(r.act.active&&r.reward))
         {
             fade(t-280,b-100,293,43,opacity(ink,.09f),opacity(ink,.78f));
@@ -1439,23 +1450,29 @@ struct Grimoire
         bool dead=u.page==Page::Dead;
         backdrop();
         top(dead ? (r.dead ? SKY_TEXT("Dernier souffle") : SKY_TEXT("Fin du combat")) : SKY_TEXT("Répit"),dead);
+        if(r.campaign.chapter&&link(810,43,306,buildLabel()))openJournal();
         title(fr(flight::Pilots[r.pilot].name),801,291,48,pearl,0,444);
         label(r.act.active?FString(actTitle()):SKY_TEXT("Vague  ")+num(r.wave)+TEXT("    /    ")+fr(flight::Regions[r.biome]),1498,289,24,jade,1,274);
         if(r.act.active){
             const FString carried=num(FMath::CountBits(uint32(r.loot.held(r.act))));
-            const auto* detail=dead?lang(TEXT("Gear lost   •   Act unfinished"),TEXT("Butin perdu   •   Acte inachevé")):
-                lang(TEXT("Pending gear   •   Finish Act I to keep it"),TEXT("Butin en attente   •   Terminez l’acte I pour le garder"));
+            const auto* detail=dead&&r.campaign.cleared?
+                lang(TEXT("Gear lost this act   •   Earlier deposits safe"),TEXT("Butin perdu cet acte   •   Dépôts précédents conservés")):
+                dead?lang(TEXT("Gear lost   •   Act unfinished"),TEXT("Butin perdu   •   Acte inachevé")):
+                lang(TEXT("Pending gear   •   Finish the act to keep it"),TEXT("Butin en attente   •   Terminez l’acte pour le garder"));
             label(carried+TEXT("    /    ")+detail,1500,149,23,dead?ember:jade,1,695);
         }
         brief(805,dead?375:349,692,SKY_TEXT("Durée du combat"),clockLabel(r.seconds));
         brief(805,dead?432:394,692,SKY_TEXT("Ennemis vaincus"),num(r.kills));
         brief(805,dead?489:439,692,SKY_TEXT("Pouvoirs lancés"),num(r.casts));
         brief(805,dead?546:484,692,SKY_TEXT("Record de cibles"),num(r.bestPower));
-        brief(805,dead?603:529,692,SKY_TEXT("Éclats récoltés"),TEXT("+ ")+num(r.coins),amber);
+        if(r.campaign.chapter)
+            brief(805,dead?603:529,692,lang(TEXT("Shards this act"),TEXT("Éclats de cet acte")),
+                  FString(TEXT("+ "))+num(shardsThisAct())+TEXT("   ·   ")+num(r.coins)+lang(TEXT(" total"),TEXT(" au total")),amber);
+        else brief(805,dead?603:529,692,SKY_TEXT("Éclats récoltés"),TEXT("+ ")+num(r.coins),amber);
         brief(805,dead?660:574,692,SKY_TEXT("Graine"),FString::Printf(TEXT("%u"),r.seed));
         if (dead && r.dead)
         {
-            FString cause=(r.lastHit>=0 && r.lastHit<flight::NTypes)?fr(flight::Types[r.lastHit]):SKY_TEXT("Malédiction");
+            FString cause=(r.lastHit>=0 && r.lastHit<flight::NTypes)?arcLastHit(r.lastHit):SKY_TEXT("Malédiction");
             label(SKY_TEXT("Coup fatal     /     ")+cause,805,730,26,ember,0,660);
         }
         label(dead ? SKY_TEXT("BATAILLE ACHEVÉE") : SKY_TEXT("JEU EN PAUSE"),93,297,25,amber);
@@ -1668,7 +1685,6 @@ struct Grimoire
     void records()
     {
         int goals=FMath::CountBits(p.goals&actGoals);
-        int regions=FMath::CountBits(p.regions&1u);
         int foes=FMath::CountBits(p.seenEnemies);
         int found=FMath::CountBits64(p.found);
         int secrets=FMath::CountBits(p.secrets);
@@ -1680,7 +1696,7 @@ struct Grimoire
         brief(100,701,624,SKY_TEXT("Pouvoirs lancés"),num(p.casts));
         brief(842,386,654,SKY_TEXT("Gardiens majeurs vaincus"),num(p.bosses));
         brief(842,449,654,SKY_TEXT("Succès"),num(goals)+TEXT(" / ")+num(FMath::CountBits(actGoals)),jade);
-        brief(842,512,654,SKY_TEXT("Régions"),num(regions)+TEXT(" / 1"));
+        brief(842,512,654,lang(TEXT("Gear in reserve"),TEXT("Pièces en réserve")),num(u.reserveCount));
         brief(842,575,654,SKY_TEXT("Créatures"),num(foes)+TEXT(" / 25"));
         brief(842,638,654,SKY_TEXT("Cartes communes"),num(found)+TEXT(" / 60"));
         brief(842,701,654,SKY_TEXT("Secrets"),num(secrets));
@@ -1818,6 +1834,8 @@ struct Grimoire
     #include "MemorySky.inl"
     #include "ExpeditionUI.inl"
     #include "ResultsUI.inl"
+    #include "HaltUI.inl"
+    #include "BuildJournal.inl"
     void guardianTitle(float seconds)
     {
         const float blend=FMath::SmoothStep(0.f,.49f,seconds)*(1-FMath::SmoothStep(2.39f,flight::Entrance,seconds));
@@ -1830,7 +1848,7 @@ struct Grimoire
         if(words<=0)return;
         const float y=774+17*(1-words);
         const auto gold=opacity(gilding,words);
-        title(fr(flight::Types[20]).ToUpper(),800,y-18,63,opacity(pearl,words),.5f,780);
+        title(arcCause(20,r.campaign.ruler()).ToUpper(),800,y-18,63,opacity(pearl,words),.5f,780);
         label(landmark(4),800,y+46,25,gold,.5f,465);
         for(int sign:{-1,1}){
             diamond(800+sign*152,y+46,5,gold);
@@ -1841,23 +1859,32 @@ struct Grimoire
     void route()
     {
         begin();
+        if(u.readingBuild&&r.campaign.chapter){readBuild();flush();return;}
         u.pickHover=false;
         if(u.page!=Page::Play||u.lobby.help||r.reward||r.dead||flight::guardianShot(r)>=0){
             u.tips.hide();u.dismissTip=false;
         }
         if(u.page!=Page::Guide&&!(u.page==Page::Play&&u.lobby.help&&u.partyGuide))u.tips.review=-1;
-        if (u.page==Page::Play || u.page==Page::Draft || u.page==Page::Pause)
-        {
-            u.goalsBefore=p.goals;
-            u.pilotsBefore=p.pilots;
-        }
         if(u.page==Page::Play&&!u.lobby.help){
             const float shot=flight::guardianShot(r);
             if(shot>=0){guardianTitle(shot);flush();return;}
+            if(r.campaign.chapter&&(r.act.started&16)&&!r.act.won()){
+                for(int k=0;k<r.nEnemies;++k)if(r.enemies[k].type==20&&r.enemies[k].hp>0&&
+                    r.enemies[k].age>=flight::Entrance&&marchDistance(r.enemies[k].p)<23.f)
+                    u.watchedCourt=r.campaign.chapter;
+            }
         }
         if(u.inspectPowers && (u.page!=Page::Play||u.lobby.help))inspectPage();
         else switch (u.page)
         {
+        case Page::Halt:
+            if(u.farewell()){
+                const float settle6=FMath::SmoothStep(.33f,.72f,u.time-u.lastStandAt);
+                fade(0,698,1600,202,opacity(ink,0),opacity(ink,.82f),true);
+                title(chapterText(r.campaign.chapter)+lang(TEXT(" cleared"),TEXT(" terminé")),800,773,46,opacity(gilding,settle6),.5f);
+                label(lang(TEXT("Spoils secured   •   Rest stop"),TEXT("Butin déposé   •   Halte")),800,826,23,opacity(pearl,settle6),.5f);
+            }else halt();
+            break;
         case Page::Roads: roads(); break;
         case Page::Armory: arsenal(); break;
         case Page::Achievements: achievements(); break;
@@ -1867,7 +1894,7 @@ struct Grimoire
                 const float phase=u.time-u.victoryAt;
                 const float fadeIn=FMath::SmoothStep(.72f,1.23f,phase);
                 fade(0,657,1600,243,opacity(ink,0),opacity(ink,.91f),true);
-                title(lang(TEXT("ACT I CLEARED"),TEXT("ACTE I TERMINÉ")),800,773,51,opacity(gilding,fadeIn),.5f);
+                title(r.campaign.final()?lang(TEXT("VICTORY"),TEXT("VICTOIRE")):lang(TEXT("ACT CLEARED"),TEXT("ACTE TERMINÉ")),800,773,51,opacity(gilding,fadeIn),.5f);
                 label(lang(TEXT("Your spoils are safe"),TEXT("Votre butin est en sécurité")),800,827,24,opacity(pearl,fadeIn),.5f);
             }else results();
             break;
@@ -1911,9 +1938,9 @@ struct Grimoire
         {
             const bool homePage=u.page==Page::Home;
             const bool bench=u.page==Page::Armory;
-            const float cx=homePage?1135.f:bench?1395.f:800.f;
-            const float cy=homePage?492.f:bench?32.f:u.page==Page::Play?737.f:800.f;
-            const float half=FMath::Clamp(width(localized(*u.notice),25)*.5f+36.f,150.f,homePage?360.f:bench?175.f:385.f);
+            const float cx=homePage?1135.f:bench?1395.f:u.page==Page::Halt?887.f:800.f;
+            const float cy=homePage?492.f:bench?30.f:u.page==Page::Halt?72.f:u.page==Page::Play?737.f:800.f;
+            const float half=FMath::Clamp(width(localized(*u.notice),25)*.5f+36.f,150.f,homePage?360.f:bench?175.f:u.page==Page::Halt?260.f:385.f);
             if(bench)box(1219,2,370,58,ink);
             tablet(cx-half,cy-27,half*2,54,ink,brass);
             label(localized(*u.notice),cx,cy,25,amber,.5f,half*2-36);

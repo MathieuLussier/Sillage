@@ -5,6 +5,7 @@
 #include "FlightUI.h"
 #include "ActMusic.h"
 #include "FenAtmosphere.h"
+#include "ChapterMix.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
@@ -64,6 +65,48 @@ struct FOrchestre
     double windCursor=0;
     uint64 Sent=0;
     FRandomStream Tape{71326};
+    // A region and a guardian can come from different series. Only keep
+    // the active pair in memory, even with twelve complete sets on disk.
+    TArray<uint8> ChapterClips[chapter_listen::Count][3];
+    chapter_listen::Bank ChapterBank;
+    chapter_listen::Listener Ear;
+    chapter_listen::Mixer Arc;
+    int ArcLoads=0,ArcMissing=0;
+    bool ArcOn=false;
+    void Listen(const flight::Run& run,bool muted=false){
+        if((!Bus&&!capture)||!run.act.active||!run.campaign.chapter)return;
+        auto next6=Ear.step(run,muted);
+        if(next6.chief<0||flight::chapterStageOf(next6.chief)>flight::PublishedChapterStage)return;
+        if(next6.place>=0&&flight::chapterStageOf(next6.place)>flight::PublishedChapterStage)return;
+        if(ChapterBank.place!=next6.place||ChapterBank.chief!=next6.chief){
+            ChapterBank={};
+            ChapterBank.place=next6.place;ChapterBank.chief=next6.chief;
+            int files6=0;
+            for(int j6=0;j6<chapter_listen::Count;++j6){
+                const auto& meta6=chapter_listen::chapterVoiceInfo[j6];
+                const int index6=meta6.local()?next6.place:next6.chief;
+                if(index6<0)continue;
+                for(int k6=0;k6<chapter_listen::takes(meta6);++k6){
+                    auto& buffer6=ChapterClips[j6][k6];
+                    FString token6=UTF8_TO_TCHAR(meta6.key);
+                    if(meta6.variants)token6+=FString::Printf(TEXT("-%d"),k6+1);
+                    const auto path6=FPaths::ProjectContentDir()/TEXT("Score/Chapters")/
+                        FString::Printf(TEXT("%02d"),index6+1)/(token6+TEXT(".pcm"));
+                    if(!FFileHelper::LoadFileToArray(buffer6,*path6)||buffer6.Num()<4||buffer6.Num()%4)continue;
+                    ChapterBank.clips[j6][k6]={reinterpret_cast<const int16*>(buffer6.GetData()),buffer6.Num()/4};
+                    ++files6;
+                }
+            }
+            Arc.attach(ChapterBank);
+            ++ArcLoads;
+            if(!Arc.ready)++ArcMissing;
+            UE_LOG(LogTemp,Display,TEXT("ChapterSound place=%d guardian=%d files=%d ready=%d"),
+                next6.place+1,next6.chief+1,files6,int(Arc.ready));
+        }
+        Arc.queue(ChapterBank,next6);
+        ArcOn=Arc.ready;
+        if(next6.space<1&&next6.count)Alert=FMath::Max(Alert,.24f);
+    }
     void Init(UWorld* world)
     {
         for(int i=0;i<FileCount;++i)
@@ -277,6 +320,10 @@ struct FOrchestre
     void Step(const flight::Run& r,const sail::Settings& o,bool flying,bool paused,float dt,bool victory=false)
     {
         if((!Bus&&!capture)||Files!=FileCount)return;
+        const bool song6=ArcOn&&flying&&r.act.active&&r.campaign.chapter&&!victory&&
+            r.campaign.ruler()==ChapterBank.chief&&int(r.campaign.chapter)==Ear.stage&&
+            Ear.party==r.campaign.id&&Ear.seed==r.seed&&!r.campaign.halt()&&!r.campaign.final()&&!r.dead;
+        if(!flying||!r.campaign.chapter)ArcOn=false;
         for(auto& t:Cool) t-=dt;
         // During a personal draft the network still advances. Discard new
         // landings before mixing and release any audible tails in 4 ms.
@@ -289,7 +336,7 @@ struct FOrchestre
         Alert=FMath::Max(0.f,Alert-dt);
         Clatter=FMath::Max(0.f,Clatter-dt*2.05f);
         bool dark=false;
-        if(flying&&r.act.active&&!victory)
+        if(flying&&r.act.active&&!victory&&!song6)
             for(int j=0;j<r.nEnemies;++j)if(r.enemies[j].type==20&&r.enemies[j].phase&&
                 FMath::Square(r.enemies[j].p.x-r.p.x)+FMath::Square(r.enemies[j].p.y-r.p.y)<42*42){
                 dark=true;break;
@@ -346,6 +393,7 @@ struct FOrchestre
         }
         // Let alerts cut through the fusion layers, with a short attack and
         // slower release. The score, footsteps and the warning itself stay put.
+        Arc.begin(need,fx,music,song6,paused);
         float fusionTarget=1;
         for(const auto& v:Voices)if(Priority(v.id)&&v.gain>.03f){fusionTarget=.38f;break;}
         for(int i=0;i<need;++i)
@@ -380,6 +428,7 @@ struct FOrchestre
                 if(++DarkCursor>=lengths[189])DarkCursor=0;
             }
             l*=.64f+.36f*Room;rr*=.64f+.36f*Room;
+            Arc.sample(l,rr,fx,Room);
             // Keep the wind continuous across menu score loops and biome changes.
             const int windFrame=int(windCursor);
             const int windNext=windFrame+1<lengths[24]?windFrame+1:0;

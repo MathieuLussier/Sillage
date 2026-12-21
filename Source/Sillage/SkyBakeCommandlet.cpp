@@ -3,6 +3,7 @@
 #include "Misc/CommandLine.h"
 #if WITH_EDITOR
 #include "ImageUtils.h"
+#include "ChapterWorkshop.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
@@ -29,7 +30,7 @@ namespace
 {
 template<typename T> T* Asset(const FString& Name)
 {
-    UPackage* P=CreatePackage(*(TEXT("/Game/Fleet/")+Name));
+    UPackage* P=CreatePackage(*(sillage::workshop::fleet(Name)+Name));
     P->FullyLoad();
     T* Obj=NewObject<T>(P,FName(*Name),RF_Public|RF_Standalone);
     FAssetRegistryModule::AssetCreated(Obj);
@@ -260,6 +261,12 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("ArcOnly"))||FParse::Param(FCommandLine::Get(),TEXT("ArcCheck"))){
+        FString names;
+        TArray<FString> list;
+        if(!FParse::Value(FCommandLine::Get(),TEXT("ArcList="),names)||!names.ParseIntoArray(list,TEXT("+"),true))return 18;
+        return (FParse::Param(FCommandLine::Get(),TEXT("ArcCheck"))?CheckMotion(&list):BakeMotion(false,nullptr,&list))?0:18;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("ReaperOnly")))return BakeReaperGalaxy()?0:17;
     if(FParse::Param(FCommandLine::Get(),TEXT("SanctuaryOnly")))return BakeSanctuary()?0:15;
     if(FParse::Param(FCommandLine::Get(),TEXT("AmberOnly")))return BakeAmber()?0:14;

@@ -1,6 +1,8 @@
 #include "SkyMode.h"
 #include "Ledger.h"
 #include "Company.h"
+#include "RoutePilot.h"
+#include "ChapterDrill.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Orchestre.h"
 #include "WindStage.h"
@@ -47,7 +49,7 @@ struct FSky
     FOrchestre Music;
     TStrongObjectPtr<UFont> Title,Body;
     bool QA=false, InFlight=false, dash=false, cast=false;
-    bool skill=false,actReel=false;
+    bool skill=false,actReel=false,chapterAudio=false;
     int frame=0;
     // The ActTour Oracle rehearsal holds Shift to trigger Shatter.
     // Release it before measuring effects in later live frames.
@@ -131,6 +133,12 @@ struct FSky
     {
         Controller=c;
         QA=FParse::Param(FCommandLine::Get(),TEXT("SkyTest"));
+#if WITH_EDITOR
+        int catalogueStage=flight::PublishedChapterStage;
+        if(QA&&FParse::Value(FCommandLine::Get(),TEXT("ChapterStage="),catalogueStage)&&
+           catalogueStage>=flight::PublishedChapterStage&&catalogueStage<=flight::ChapterEntries)
+            flight::chapterStudyStage=catalogueStage;
+#endif
         motionStudy=QA&&FParse::Param(FCommandLine::Get(),TEXT("MotionStudy"));
         actReel=QA&&!motionStudy&&FParse::Param(FCommandLine::Get(),TEXT("ActReel"));
         DisplayTest=QA && FParse::Param(FCommandLine::Get(),TEXT("SkyDisplay"));
@@ -151,7 +159,7 @@ struct FSky
         if(QA&&FParse::Value(FCommandLine::Get(),TEXT("Crossing="),ui.lobby.study))
             ui.lobby.study=FMath::Clamp(ui.lobby.study,flight::RandomCrossing,3);
         bool ok=Book.Open(QA);
-        ui.builds=Book.Builds;
+        ui.builds=Book.Builds;ui.reserveCount=Book.Log.waiting();
         FString preset;
         if(FFileHelper::LoadFileToString(preset,*(Book.Folder/TEXT("Graphics.txt")))&&
            (preset==TEXT("0")||preset==TEXT("1")||preset==TEXT("2")))ui.quality=FCString::Atoi(*preset);
@@ -174,6 +182,7 @@ struct FSky
         ui.collection=d.collection;ui.networkPrefs=d.networkPrefs;ui.access=Book.LoadAccess();
         FMemory::Memcpy(ui.records,d.records,sizeof(d.records));
         OpenParty();
+        BeginJourney();
         Net.FindSave(ui.lobby,Book.Folder);
         ui.pilot=d.Pilot;
         ui.suspended=d.Active!=0;
@@ -181,17 +190,32 @@ struct FSky
         Title.Reset(Typeface(TEXT("Cinzel.ttf"),106));
         Body.Reset(Typeface(TEXT("Outfit.ttf"),32));
         Stage.Init(c->GetWorld());
-        if(QA)OpenMotionStudy();
-        Music.capture=DisplayTest||actReel||(motionStudy&&!motionPerf);
+        if(QA){
+            OpenMotionStudy();OpenReview();
+            if(travel.enabled||review6.enabled){
+                int animated6=0;
+                if(Stage.castRig)for(int slot6=FMovingCast::Guardians;slot6<FMovingCast::Ensemble;++slot6)
+                    if(Stage.castRig->models[slot6].batch.Mesh)++animated6;
+                Log(FString::Printf(TEXT("RESOURCE visit=%u stage=%d study=%d rigs=%d signs=%d/%d land=%d"),
+                    travel.visit,flight::chapterStage(),int(WITH_EDITOR),animated6,
+                    Stage.arcLoaded,Stage.arcExpected,Stage.landLoaded));
+            }
+        }
+        chapterAudio=QA&&(travel.enabled||review6.enabled)&&FParse::Param(FCommandLine::Get(),TEXT("ChapterAudio"));
+        Music.capture=DisplayTest||actReel||(motionStudy&&!motionPerf)||chapterAudio;
         Stage.measure=QA;
         Stage.closeup=actReel&&FParse::Param(FCommandLine::Get(),TEXT("FeetStudy"));
         Music.Init(c->GetWorld());
         Log(FString::Printf(TEXT("OPEN meshes=%d/%d file=%d serial=%llu bad=%d active=%d seed=%u tick=%d runs=%d music=%d"),Stage.loaded,int(FWindStage::Count),int(ok),d.Serial,Book.BadCopies,d.Active,r.seed,r.tick,d.Profile.runs,d.Options.music));
     }
 #include "CampControl.inl"
-    void Grant(const flight::Run& run,int seat,int& awarded){
+#include "HaltControl.inl"
+    void UpdateRecord(const flight::Run& run){
         d.Record(run);
         FMemory::Memcpy(ui.records,d.records,sizeof(d.records));
+    }
+    void Grant(const flight::Run& run,int seat,int& awarded){
+        UpdateRecord(run);
         const int fresh=(run.vault.earned|(run.act.active?0:flight::legacyTrophies(run)))&~d.trophies;
         if(fresh){d.trophies|=fresh;ui.trophies=d.trophies;}
         auto old=d.collection.rack.buildings;
@@ -201,6 +225,7 @@ struct FSky
             Notice(d.Options.french?TEXT("Fort-Braise s’agrandit !"):TEXT("Emberhold has grown!"));
         }
         if(run.act.active){
+            if(run.campaign.chapter)return;
             const auto occupied=[](const flight::Arsenal& rack){
                 int n=0;
                 for(int j=0;j<rack.capacity();++j)n+=rack.cellAt(j).piece!=0;
@@ -241,6 +266,7 @@ struct FSky
     }
     void Handle(Action a)
     {
+        if(HaltCommand(a))return;
         if(a==Action::PlaySolo&&!Net.wire&&!InFlight){
             if(ui.campaign!=(ui.index==1))Handle(Action::SoloMode);
             if(d.Active)Handle(Action::Resume);
@@ -296,8 +322,11 @@ struct FSky
         if(a==Action::Train||a==Action::Buy||a==Action::Smith||a==Action::Charm){
             auto& c=ui.lobby;
             const Page panel=a==Action::Train?Page::Tree:a==Action::Buy?Page::Workshop:a==Action::Charm?Page::Achievements:Page::Armory;
-            if(InFlight||c.playing||ui.page!=panel)return;
-            if(Net.wire&&(ui.back!=Page::Lobby||c.pending||c.ready||c.unreadySeq))return;
+            const bool stop=InFlight&&ui.haltEditor()&&Current().campaign.halt()&&!ui.deliveryFailed&&!ui.readingBuild;
+            if(ui.page!=panel)return;
+            if(stop){
+                if(c.confirmed||(a==Action::Train?ui.treeHero:ui.outfitHero)!=Current().pilot)return;
+            }else if(InFlight||c.playing||(Net.wire&&(ui.back!=Page::Lobby||c.pending||c.ready||c.unreadySeq)))return;
             // Edit the persistent profile only. A suspended run keeps its original build.
             if(a==Action::Charm){
                 if(ui.page!=Page::Achievements||ui.index<0||ui.index>=flight::TrophyCount||!(d.trophies&(1<<ui.index)))return;
@@ -328,13 +357,18 @@ struct FSky
                     case 10:if(ui.canUndoRack&&w.revision==ui.undoRevision){bag=ui.priorRack;ok=true;}break;
                 }
                 if(ok)w.revision=before.wardrobe.revision+1;
-                if(!ok||!bag.sound()||!Save()){bag=before;funds=balance;ui.sound=3;ui.collection=d.collection;return;}
+                if(!ok||!bag.sound()||!SaveEdit(ui.index==6||ui.index==7||ui.index==10||(ui.index==3&&bag.equipped(hero,flight::gearSlotOf(before.at(cell).index))==cell)?1:0)){bag=before;funds=balance;ui.sound=3;ui.collection=d.collection;return;}
                 // Local session history. Only a completed save creates a receipt.
                 if(ui.index==1||ui.index==2||ui.index==3||ui.index==5){
                     ui.receiptCount=FMath::Min(7,ui.receiptCount+1);
                     for(int j=ui.receiptCount-1;j>0;--j)ui.receipts[j]=ui.receipts[j-1];
                     const int model=ui.index==2?bag.at(before.emptyCell()).index:ui.index==3?bag.at(cell).index:-1;
                     ui.receipts[0]={ui.index,ui.smithOp,funds-balance,funds,model};
+                    if(ui.index==3){
+                        ui.receipts[0].copySerial=w.items[cell].serial;
+                        ui.receipts[0].sameValues=ui.smithOp==4&&!FMemory::Memcmp(
+                            &before.wardrobe.items[cell].traits,&w.items[cell].traits,sizeof(flight::Inscription));
+                    }
                 }
                 ui.canUndoRack=ui.index==0||(ui.index>=6&&ui.index<=9);
                 if(ui.canUndoRack){ui.priorRack=before;ui.undoRevision=w.revision;}
@@ -351,17 +385,18 @@ struct FSky
                 if(i<3){
                     if(!Book.StoreBuild(d.Profile,ui.treeHero,i)){ui.sound=3;return;}
                     ui.builds=Book.Builds;
-                }else if(!Book.Builds.apply(d.Profile,ui.treeHero,i-3)||!Save()){
+                }else if(!Book.Builds.apply(d.Profile,ui.treeHero,i-3)||!SaveEdit(2)){
                     d.Profile=before;ui.sound=3;return;
                 }
                 c.refreshTraining(d.Profile);ui.preview.Reset();return;
             }
+            const auto profileBefore=d.Profile;
             const bool changed=a==Action::Train?flight::train(d.Profile,ui.treeHero,ui.index):
                                                 flight::buy(d.Profile,ui.index);
             if(changed){
+                if(!SaveEdit(2)){d.Profile=profileBefore;ui.sound=3;return;}
                 c.refreshTraining(d.Profile);
                 ui.preview.Reset();
-                Save();
             }
             return;
         }
@@ -370,7 +405,10 @@ struct FSky
         {
         case Action::Start:
         case Action::Resume:
-            ui.previewCard=-1;
+            if(Net.wire||InFlight)return;
+            ui.previewCard=-1;ui.readingBuild=ui.deliveryFailed=false;
+            ui.lobby.stop=ui.lobby.received=0;ui.lobby.confirmed=false;
+            ui.newFinds=ui.heldFinds=0;
             if(a==Action::Start)
             {
                 if(d.Active || !(d.Profile.pilots & (1<<ui.pilot))) break;
@@ -379,11 +417,20 @@ struct FSky
                 r.rules.challenge=ui.challenge;
                 d.soloGranted=0;ui.lobby.newItem=-1;
                 r.gear=d.collection.rack.kit(d.Pilot);r.imprint=d.collection.rack.imprint(d.Pilot);r.charm=d.charm;
-                if(!QA||ui.campaign)flight::beginAct(r,0,ui.lobby.study);
+                if(!QA||ui.campaign){
+                    const auto id=FGuid::NewGuid();
+                    flight::beginCampaign(r,{id.A,id.B,id.C,id.D},flight::prepare(d.Profile,d.collection.rack,d.Pilot),ui.lobby.study);
+                    if(!r.campaign.chapter)return;
+                }
                 d.Active=1;
-                Save();
+                if(!Save()){d.Active=0;return;}
             }
             if(!d.Active) break;
+            if(r.act.active&&!r.campaign.chapter&&!r.route.ending){
+                const auto prior=MakeUnique<flight::Run>(r);
+                FLedger::MigrateAdventure(r,d.Profile);
+                if(!Save()){r=*prior;return;}
+            }
             ui.soloDeadline=0;ui.announcedOffer=0;ui.previewCard=-1;ui.pickOpen=ui.pickHover=false;ui.seenSites=-1;ui.completedSite=-1;
             acc=hold=ui.callTime=ui.silenceLifted=0; dash=cast=skill=false;
             ui.pilot=r.pilot;ui.campaign=r.route.active!=0;
@@ -393,12 +440,13 @@ struct FSky
             InFlight=true;
             ui.suspended=false;
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
+            if(r.campaign.halt()||r.campaign.final())SettleSolo();
             Log(FString::Printf(TEXT("PLAY seed=%u pilot=%d tick=%d wave=%d"),r.seed,r.pilot,r.tick,r.wave));
             break;
         case Action::Suspend:
             if(Save())
             {
-                ui.page=Page::Home; ui.suspended=true; InFlight=false;
+                ui.page=Page::Home; ui.suspended=true; InFlight=false;ui.lobby.stop=0;ui.readingBuild=false;
                 Notice(TEXT("Partie sauvegardée"));
             }
             break;
@@ -406,6 +454,8 @@ struct FSky
             if(d.Active)
             {
                 Music.Fire(19);
+                // A lethal first step after loading can precede the first HUD draw.
+                ui.goalsBefore=d.Profile.goals;ui.pilotsBefore=d.Profile.pilots;
                 flight::finish(d.Profile,r);
                 d.Active=0; ui.suspended=false; InFlight=false;
                 ui.page=Page::Dead;
@@ -424,7 +474,9 @@ struct FSky
             if(ui.index>=3)flight::redraw(r,ui.index-3);
             else{flight::choose(r,ui.index);ui.soloDeadline=0;}
             ui.page=r.route.choosing?Page::Roads:r.reward&&!r.act.active?Page::Draft:Page::Play;
-            ui.pickOpen=false;dash=cast=skill=false; acc=0; Save();
+            ui.pickOpen=false;dash=cast=skill=false; acc=0;
+            if(r.campaign.halt()||r.campaign.final())SettleSolo();
+            else Save();
             break;
         case Action::Settings:
             d.networkPrefs=ui.networkPrefs;
@@ -441,6 +493,22 @@ struct FSky
     void Key(FKey key)
     {
         ui.padHints=key.IsGamepadKey();
+        if(ui.farewell()){
+            if(key==EKeys::Escape||key==EKeys::Enter||key==EKeys::Gamepad_FaceButton_Bottom||
+               key==EKeys::Gamepad_FaceButton_Right||key==EKeys::LeftMouseButton)ui.lastStandAt=-10.f;
+            ui.key=FKey();return;
+        }
+        if(ui.readingBuild){ui.key=key;return;}
+        if(!ui.typingFilter&&Current().campaign.chapter&&(ui.atHalt()||ui.page==Page::Pause||ui.page==Page::Dead||
+             ui.page==Page::Results||ui.page==Page::Play)&&!Current().reward&&!ui.lobby.help){
+            bool bound=false;
+            if(ui.page==Page::Play)for(int i=0;i<sail::BindCount;++i)bound|=d.Options.key(i)==key;
+            const auto pad=ui.page==Page::Play?EKeys::Gamepad_RightThumbstick:ui.page==Page::Armory&&ui.vaultTab==1?EKeys::Gamepad_Special_Right:EKeys::Gamepad_Special_Left;
+            if((!bound&&key==EKeys::J)||key==pad||key==EKeys::F4){
+                ui.readingBuild=true;ui.buildLine=ui.buildOffset=0;ui.buildAct=0;
+                ui.buildReturnFocus=ui.focus;ui.key=FKey();dash=cast=skill=false;return;
+            }
+        }
         if(ui.page==Page::Play&&!ui.lobby.help&&ui.tips.current>=0){
             bool bound=false;
             for(int i=0;i<sail::BindCount;++i)if(d.Options.key(i)==EKeys::F2)bound=true;
@@ -542,7 +610,7 @@ struct FSky
         {
             in.cast=cast;in.dash=dash;in.skill=skill;
             cast=dash=skill=false;
-            if(QA && !peerTest && !Gallery && !Benchmark && !KeyTest && !PowerTest && !WaveTest && !SilenceTest && !CursorTest && !LegendTest) in=flight::autopilot(r);
+            if(QA && !peerTest && !Gallery && !Benchmark && !KeyTest && !PowerTest && !WaveTest && !SilenceTest && !CursorTest && !LegendTest) in=travel.enabled?journeytest::walk(r,0,nullptr,travel.scope):flight::autopilot(r);
             if(proof.active)ProofControls(in);
             if(QA&&!peerTest&&frame>=573&&FParse::Param(FCommandLine::Get(),TEXT("ActTour"))){
                 in={};in.skill=frame>=575&&!inspectOffers;
@@ -571,9 +639,16 @@ struct FSky
             bool arrival=r.waveTime==0 || r.rest>0;
             if(Marathon) r.hp=r.maxHp;
             const bool wasSilent=r.event==flight::SilenceEvent;
+            const bool hadWon=r.act.won();
+            const int priorCasts6=r.casts;
+            const float priorLock6=r.modLock;
             flight::step(r,in);
+            Music.Listen(r);
+            if(travel.enabled&&(r.casts!=priorCasts6||r.modLock>priorLock6))JourneyBattle(priorCasts6,priorLock6);
             if(proof.active)ProofStep();
             if(r.act.active||!QA||peerTest)Grant(r,0,d.soloGranted);
+            if(r.campaign.halt()||r.campaign.final()){SettleSolo();break;}
+            if(!hadWon&&r.campaign.chapter&&r.act.won())Save();
             if(r.route.ending){
                 flight::recordVictory(d.collection,r);ui.collection=d.collection;
                 flight::finish(d.Profile,r);d.Active=0;InFlight=false;ui.suspended=false;
@@ -616,14 +691,17 @@ struct FSky
     {
         auto file=FPaths::ConvertRelativePathToFull(Book.Folder/(FString(name)+TEXT(".png")));
         FScreenshotRequest::RequestScreenshot(file,false,false);
-        Log(FString::Printf(TEXT("CAPTURE %s page=%d frame=%d tick=%d enemies=%d"),name,int(ui.page),frame,r.tick,r.nEnemies));
+        Log(FString::Printf(TEXT("CAPTURE %s page=%d frame=%d tick=%d enemies=%d"),name,int(ui.page),frame,Current().tick,Current().nEnemies));
     }
     #include "Trial.inl"
     #include "Party.inl"
     #include "PartyTest.inl"
     #include "ActTrial.inl"
+    #include "CampaignTrial.inl"
+    #include "JourneyTrial.inl"
     #include "InputProof.inl"
     #include "MotionLab.inl"
+    #include "ChapterReview.inl"
     #include "AmberStudy.inl"
     void Tick(float delta)
     {
@@ -673,9 +751,12 @@ struct FSky
         ui.holdAlt=Controller->IsInputKeyDown(EKeys::LeftAlt)||Controller->IsInputKeyDown(EKeys::RightAlt);
         ui.heldMouse=!QA&&Controller->IsInputKeyDown(EKeys::LeftMouseButton);
         if(QA || !Controller->GetMousePosition(ui.mouse.X,ui.mouse.Y)) ui.mouse=FVector2D(-1,-1);
-        if(proof.active){if(!ProofFrame())return;}
+        if(review6.enabled){if(!ReviewFrame(delta))return;}
+        else if(travel.enabled){JourneyTick();if(travel.complete)return;}
+        else if(proof.active){if(!ProofFrame())return;}
         else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))AmberStudy();
         else if(actReel)ActReel();
+        else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("CampaignTour")))CampaignTour();
         else if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))ActTour();
         else if(peerTest)PartyTest();
         else if(QA) Test();
@@ -691,8 +772,9 @@ struct FSky
         }
         else ui.cursorFlare=0;
         CampInput(dt);
-        if(Net.wire)PartyTick(dt);
-        else if(ui.page==Page::Play)
+        if(review6.enabled){ /* ReviewFrame has already made exactly one 60 Hz step. */ }
+        else if(Net.wire)PartyTick(dt);
+        else if(ui.page==Page::Play&&!ui.readingBuild)
         {
             ui.callTime=FMath::Max(0.f,ui.callTime-dt);
             ui.silenceLifted=FMath::Max(0.f,ui.silenceLifted-dt);
@@ -711,15 +793,15 @@ struct FSky
                 // pauses the world; folding it gives control back immediately.
                 if(ui.pickOpen&&r.act.active&&r.reward&&!r.dead&&flight::guardianShot(r)<0){
                     dash=cast=skill=false;acc=0;r.nFx=0;
-                }else Sim(Marathon?6.f*flight::Dt:dt);
+                }else Sim(Marathon?6.f*flight::Dt:travel.fast?8.f*flight::Dt:dt);
             }
         }
         else {dash=cast=skill=false;}
 
         if(!Net.wire&&ui.page==Page::Play&&r.act.active&&r.reward&&!r.dead&&
-            flight::guardianShot(r)<0&&flight::handNumber(r.act)>ui.announcedOffer){
+            flight::guardianShot(r)<0&&int(flight::handToken(r))>ui.announcedOffer){
             ui.termsOpen=ui.actChart=ui.trialPanel=false;
-            ui.announcedOffer=flight::handNumber(r.act);ui.offerAt=ui.time;ui.pickOpen=true;
+            ui.announcedOffer=int(flight::handToken(r));ui.offerAt=ui.time;ui.pickOpen=true;
             ui.previewCard=-1;Music.Fire(44);
         }
         if(InFlight&&Current().act.active){
@@ -740,7 +822,7 @@ struct FSky
         RefreshMotionRoster();
         if(motionTrace)ObserveMotion(Current(),ui.lobby.playing&&Net.changed);
         const double renderStart=motionTiming?FPlatformTime::Seconds():0;
-        Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,InFlight||ui.finale());
+        Stage.Frame(ui,Current(),d.Options,Marathon?6.f*flight::Dt:dt,x>0 && y>0?float(x)/y:1.77778f,(InFlight&&!ui.atHalt())||ui.finale()||ui.farewell());
         if(motionTiming&&frame>85&&frame<505)SampleMotionStats(renderStart);
         for(const auto& cue:Stage.sounds)Music.Fire(cue.id,cue.pitch,cue.gain,cue.pan,cue.personal);
         if(InFlight&&ui.page==Page::Play&&Music.Alert<=0&&!Current().reward&&!Current().dead){
@@ -817,5 +899,5 @@ void ASkyHud::DrawHUD()
     sail::draw(*this,Canvas,sky.ui,sky.Current(),sky.d.Profile,sky.d.Options,sky.Title.Get(),sky.Body.Get());
     if(sky.ui.sound) sky.Music.Fire(15+sky.ui.sound);
     sky.Handle(sky.ui.action);
-    c->CurrentMouseCursor=sky.ui.page==Page::Play&&!sky.ui.lobby.help?EMouseCursor::Crosshairs:EMouseCursor::Default;
+    c->CurrentMouseCursor=sky.ui.page==Page::Play&&!sky.ui.lobby.help&&!sky.ui.readingBuild?EMouseCursor::Crosshairs:EMouseCursor::Default;
 }

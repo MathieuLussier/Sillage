@@ -15,7 +15,7 @@ const TCHAR* adviceText(int topic)const{
     switch(topic){
     case FirstSteps::Banks:return lang(TEXT("Reach the Watch and the Crossroads in either order. Press M for the map."),TEXT("Rejoignez le Guet et le Carrefour dans l’ordre voulu. M ouvre la carte."));
     case FirstSteps::Vote:return lang(TEXT("Check what triggers each skill. Pick one you can activate often."),TEXT("Repérez le déclencheur de chaque compétence. Choisissez celle que vous pouvez activer souvent."));
-    case FirstSteps::Loot:return lang(TEXT("Finish the act to keep your loot. Equip it in the Armory between runs."),TEXT("Terminez l’acte pour garder votre butin. Équipez-le à l’armurerie entre deux parties."));
+    case FirstSteps::Loot:return lang(TEXT("Finish the act to keep your loot. Equip it at a rest stop or before a run."),TEXT("Terminez l’acte pour garder votre butin. Équipez-le à la halte ou avant le départ."));
     case FirstSteps::Link:return lang(TEXT("Combine the same two effects again to repeat a fusion. Both powers stay available."),TEXT("Combinez à nouveau les deux effets pour répéter la fusion. Vos deux pouvoirs restent disponibles."));
     case FirstSteps::Down:return lang(TEXT("Press F on the results screen to review recent hits, healing and fusions."),TEXT("Au bilan, appuyez sur F pour revoir les derniers coups, soins et fusions."));
     case FirstSteps::Hunt:return lang(TEXT("Defeat the leader to stop reinforcements. Clear the guards to unlock the chest."),TEXT("Abattez le chef pour arrêter les renforts. Éliminez les gardes pour ouvrir le coffre."));

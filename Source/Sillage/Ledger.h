@@ -1,5 +1,6 @@
 #pragma once
 #include "FlightUI.h"
+#include "Deliveries.h"
 #include "Misc/Crc.h"
 #include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
@@ -8,7 +9,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=28;
+    static constexpr uint32 CurrentVersion=29;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -25,6 +26,9 @@ struct FVoyage
     int otherActive=0,otherGranted=0,singleCampaign=1;
     int32 trophies=0,charm=0;
     int32 records[2][4]{}; // best cleared chapter or wave, indexed by mode and difficulty
+    // Variable-length list follows the fixed v29 record in the same file.
+    // Count and digest are themselves covered by the fixed header CRC.
+    uint32 ReceiptCount=0,ReceiptCRC=0;
     uint32 Checksum=0;
     void Record(const flight::Run& run){
         const int level=run.rules.challenge;
@@ -48,7 +52,7 @@ struct FVoyage
     static_assert(ChestDelta==584);
     static constexpr int32 RackDelta=sizeof(flight::Arsenal)-STRUCT_OFFSET(flight::Arsenal,reserve);
     bool Import20(const TArray<uint8>& bytes){
-        constexpr int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*RunDelta-RackDelta;
+        constexpr int32 end=STRUCT_OFFSET(FVoyage,ReceiptCount)-2*RunDelta-RackDelta;
         if(bytes.Num()!=((end+11)&~7))return false;
         const auto* src=bytes.GetData();
         uint32 checksum=0;FMemory::Memcpy(&checksum,src+end,4);
@@ -59,8 +63,9 @@ struct FVoyage
         if(Magic!=0x454C4953||Version!=20)return false;
         FMemory::Memcpy(dest+a,src+a-RunDelta,b-a-RackDelta);
         FMemory::Memcpy(dest+b,src+b-RunDelta-RackDelta,c-b-RunDelta);
-        FMemory::Memcpy(dest+c,src+c-2*RunDelta-RackDelta,STRUCT_OFFSET(FVoyage,Checksum)-c);
+        FMemory::Memcpy(dest+c,src+c-2*RunDelta-RackDelta,STRUCT_OFFSET(FVoyage,ReceiptCount)-c);
         Run.signature={};other.signature={};Run.survey={};other.survey={};Run.imprint={};other.imprint={};Run.modLock=other.modLock=0;
+        Run.campaign={};other.campaign={};ReceiptCount=ReceiptCRC=0;
         Run.loot={};other.loot={};
         if(Version<26){Run.shards={};other.shards={};}
         const auto buildings=collection.rack.buildings;
@@ -79,13 +84,13 @@ struct FVoyage
         if(bytes.Num()<8)return false;
         const auto* src=bytes.GetData();
         FMemory::Memcpy(&version,src+4,4);
-        if(version<21||version>27)return false;
+        if(version<21||version>28)return false;
         const int32 chest=version<27?sizeof(flight::Wardrobe)+(version<25?ChestDelta:0):0;
-        const int32 extra=sizeof(flight::PersonalLoot)+(version<27?sizeof(flight::Imprint)+4:0)+
+        const int32 extra=sizeof(flight::Campaign)+(version<28?sizeof(flight::PersonalLoot):0)+(version<27?sizeof(flight::Imprint)+4:0)+
             (version<26?sizeof(flight::ShardPouch):0)+(version<24?sizeof(flight::Survey):0);
-        if(bytes.Num()!=sizeof(FVoyage)-2*extra-chest)return false;
+        if(bytes.Num()!=int32(sizeof(FVoyage))-8-2*extra-chest)return false;
         constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),b=STRUCT_OFFSET(FVoyage,granted),c=STRUCT_OFFSET(FVoyage,otherActive);
-        const int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*extra-chest;
+        const int32 end=STRUCT_OFFSET(FVoyage,ReceiptCount)-2*extra-chest;
         uint32 crc=0;FMemory::Memcpy(&crc,src+end,4);
         if(FCrc::MemCrc32(src,end)!=crc)return false;
         auto* dest=reinterpret_cast<uint8*>(this);
@@ -93,8 +98,9 @@ struct FVoyage
         FMemory::Memcpy(dest+a,src+a-extra,b-a-chest);
         if(chest){FMemory::Memzero(dest+b-chest,chest);collection.rack.wardrobe={};}
         FMemory::Memcpy(dest+b,src+b-extra-chest,c-b-extra);
-        FMemory::Memcpy(dest+c,src+c-2*extra-chest,STRUCT_OFFSET(FVoyage,Checksum)-c);
-        Run.loot={};other.loot={};
+        FMemory::Memcpy(dest+c,src+c-2*extra-chest,STRUCT_OFFSET(FVoyage,ReceiptCount)-c);
+        Run.campaign={};other.campaign={};ReceiptCount=ReceiptCRC=0;
+        if(version<28){Run.loot={};other.loot={};}
         if(version<27){Run.imprint={};other.imprint={};Run.modLock=other.modLock=0;}
         if(Version<26){Run.shards={};other.shards={};}
         if(version<24){Run.survey={};other.survey={};}
@@ -162,6 +168,27 @@ static_assert(STRUCT_OFFSET(flight::Profile,mastery)==144 && STRUCT_OFFSET(fligh
 struct FLedger
 {
     FVoyage Data;
+    flight::Deliveries Log;
+    static constexpr int64 MaxLedgerBytes=128ll*1024*1024;
+    static bool DecodeLedger(const TArray<uint8>& bytes,FVoyage& data,flight::Deliveries& result){
+        if(bytes.Num()<int32(sizeof(FVoyage))){
+            if(!data.ReadBytes(bytes))return false;
+            result.receipts.clear();
+            return true;
+        }
+        FMemory::Memcpy(static_cast<void*>(&data),bytes.GetData(),sizeof(data));
+        const int32 tail=bytes.Num()-int32(sizeof(data));
+        if(!data.Sound()||uint64(tail)!=uint64(data.ReceiptCount)*sizeof(flight::Delivery)||
+           data.ReceiptCRC!=FCrc::MemCrc32(bytes.GetData()+sizeof(data),tail))return false;
+        result.receipts.resize(data.ReceiptCount);
+        if(tail)FMemory::Memcpy(result.receipts.data(),bytes.GetData()+sizeof(data),tail);
+        return result.sound(data.collection.rack);
+    }
+    static void MigrateAdventure(flight::Run& run,const flight::Profile& owner){
+        if(!run.act.active||run.campaign.chapter||run.route.ending)return;
+        const FGuid id=FGuid::NewGuid();
+        flight::importCampaign(run,{id.A,id.B,id.C,id.D},1,flight::training(owner,run.pilot).rank);
+    }
     FString Folder;
     flight::TalentBuilds Builds;
     struct Presets {
@@ -226,6 +253,7 @@ struct FLedger
         Folder=FPaths::ProjectSavedDir()/(QA?TEXT("BancEssai"):TEXT("Carnet6"));
         if(!QA&&isolatedStudy)Folder=FPaths::ProjectSavedDir()/TEXT("Prototypes24")/TEXT("Carnet6");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("AmberStudy")))Folder/=TEXT("AmberStudy");
+        if(QA&&FParse::Param(FCommandLine::Get(),TEXT("CampaignTour")))Folder/=TEXT("CampaignTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActTour")))Folder/=TEXT("ActTour");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("ActReel")))Folder/=TEXT("ActReel");
         if(QA&&FParse::Param(FCommandLine::Get(),TEXT("InputProof")))Folder/=TEXT("InputProof");
@@ -239,12 +267,13 @@ struct FLedger
             if(!IFileManager::Get().FileExists(*file)) continue;
             TArray<uint8> buf;
             const int64 size=IFileManager::Get().FileSize(*file);
-            if(size>0&&size<=sizeof(FVoyage) && FFileHelper::LoadFileToArray(buf,*file))
+            if(size>0&&size<=MaxLedgerBytes && FFileHelper::LoadFileToArray(buf,*file))
             {
                 auto temp=MakeUnique<FVoyage>();
-                if(temp->ReadBytes(buf))
+                flight::Deliveries receipts;
+                if(DecodeLedger(buf,*temp,receipts))
                 {
-                    if(temp->Serial>Data.Serial) Data=*temp;
+                    if(temp->Serial>Data.Serial){Data=*temp;Log=MoveTemp(receipts);}
                     continue;
                 }
             }
@@ -292,14 +321,22 @@ struct FLedger
                     IFileManager::Get().Copy(*(Folder/name),*(prior/name),false);
         }
         if(!Data.Serial)Data.Profile.pilots=(1u<<flight::NPilots)-1;
+        // Upgrade a legacy adventure only on explicit Resume, leaving the other slot untouched.
         return Data.Serial!=0;
     }
     bool Save()
     {
+        const uint64 tail=Log.receipts.size()*sizeof(flight::Delivery);
+        if(tail+sizeof(Data)>uint64(MaxLedgerBytes)||!Log.sound(Data.collection.rack))return false;
+        Data.ReceiptCount=uint32(Log.receipts.size());
+        Data.ReceiptCRC=tail?FCrc::MemCrc32(Log.receipts.data(),int32(tail)):0;
         Data.Serial++;
         Data.Checksum=Data.Hash();
         FString dest=Path(Data.Serial%2), tmp=dest+TEXT(".tmp");
-        auto bytes=MakeArrayView(reinterpret_cast<const uint8*>(&Data),int32(sizeof(Data)));
+        TArray<uint8> bytes;
+        bytes.Reserve(int32(sizeof(Data)+tail));
+        bytes.Append(reinterpret_cast<const uint8*>(&Data),int32(sizeof(Data)));
+        if(tail)bytes.Append(reinterpret_cast<const uint8*>(Log.receipts.data()),int32(tail));
         if(Data.Sound() && FFileHelper::SaveArrayToFile(bytes,*tmp) &&
             IFileManager::Get().Move(*dest,*tmp,true,false,false,true)) return true;
         Data.Serial--;

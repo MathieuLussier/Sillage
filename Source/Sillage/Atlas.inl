@@ -287,6 +287,7 @@ FString decimal(float value,int precision=1) const
         if(u.key==EKeys::Tab||u.key==EKeys::Gamepad_FaceButton_Left)next=(next+1)%flight::NPilots;
         for(int i=0;i<flight::NPilots;++i)
             if(hit(864+72*i,110,64,78))next=i;
+        if(u.back==Page::Halt)next=r.pilot;
         if(next!=u.treeHero){u.comparing=-1;u.studyLane=-1;u.treeHero=next;u.focus=0;u.sound=1;u.overwriteBuild=-1;}
         const int k=u.treeHero,all=p.talents[k],free=flight::points(p,k);
         if(age==0){u.heroSeals=false;u.comparing=-1;u.studyLane=-1;u.studying=false;u.studyBook=0;u.overwriteBuild=-1;u.buildKey=-1;}
@@ -294,7 +295,8 @@ FString decimal(float value,int precision=1) const
         const bool open=flight::canTrain(p,k);
         top(SKY_TEXT("Talents"),false);
         label(fr(flight::Pilots[k].name),446,155,36,pearl,0,388);
-        label(u.padHints?lang(TEXT("X    Change hero"),TEXT("X    Changer de héros")):SKY_TEXT("Tab    Changer de héros"),864,68,23,fog);
+        if(u.back==Page::Halt){if(link(857,42,301,buildLabel()))openJournal();}
+        else label(u.padHints?lang(TEXT("X    Change hero"),TEXT("X    Changer de héros")):SKY_TEXT("Tab    Changer de héros"),864,68,23,fog);
         label(open?SKY_TEXT("Points disponibles")+FString(TEXT("    "))+num(free):FString(SKY_TEXT("Héros verrouillé")),1500,68,25,open?jade:amber,1);
         for(int i=0;i<flight::NPilots;++i){
             const int x=864+72*i;

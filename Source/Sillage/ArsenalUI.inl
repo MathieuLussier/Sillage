@@ -123,7 +123,7 @@ void achievements(){
     for(int i=0;i<flight::NGoals;++i)if(actGoals&(1u<<i))ids[count++]=i;
     if(age==0||u.focus<0||u.focus>=count)focus(0);
     nav(count,3);
-    label(FString(actTitle())+TEXT("     •     ")+num(FMath::CountBits(p.goals&actGoals))+TEXT(" / ")+num(count),1505,158,27,jade,1,730);
+    label(FString(modeName(true))+TEXT("     •     ")+num(FMath::CountBits(p.goals&actGoals))+TEXT(" / ")+num(count),1505,158,27,jade,1,730);
     for(int i=0;i<count;++i){
         const float x=87+314.f*(i%3),y=245+77.f*(i/3);
         if(hit(x,y,303,67))focus(i);

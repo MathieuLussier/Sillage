@@ -266,11 +266,28 @@ void ActReel(){
         sketch->p=flight::land(sketch->act).sites[1].p;
         Music.recording.Reset();Music.recordTick=0;
         mixOptions.master=84;mixOptions.effects=0;mixOptions.music=65;
+        // The stress take can end in a crowd. Let the real 2.1 s hold and
+        // its release decay before starting the separate nine-second take.
+        // Keep both the tail and the independent calm / surge / calm gates.
+        const float reelStart6=Music.fenLevel[2],reelHold6=Music.releaseHold;
+        float reelTail6=0;
+        sketch->nEnemies=0;
+        for(int reelGap6=0;reelGap6<240;++reelGap6){
+            Music.Step(*sketch,mixOptions,true,false,flight::Dt);
+            if(reelGap6==119)reelTail6=Music.fenLevel[2];
+        }
+        Log(FString::Printf(TEXT("SCORE_RELEASE initial=%.6f hold=%.6f t2=%.6f t4=%.6f"),
+            reelStart6,reelHold6,reelTail6,Music.fenLevel[2]));
+        Check(Music.releaseHold==0&&Music.fenLevel[2]<.02f,TEXT("Stress tail releases in four seconds"));
+        Music.recording.Reset();Music.recordTick=0;
         bool calm=false,surgeHeard=false;
         for(int beatTick=0;beatTick<540;++beatTick){
             sketch->nEnemies=beatTick>=120&&beatTick<300?9:0;
             for(int n=0;n<sketch->nEnemies;++n)sketch->enemies[n].p=sketch->p;
             Music.Step(*sketch,mixOptions,true,false,flight::Dt);
+            if(beatTick==119||beatTick==281||beatTick==539)
+                Log(FString::Printf(TEXT("SCORE_STEP tick=%d layer=%.6f bytes=%d"),
+                    beatTick,Music.fenLevel[2],Music.recording.Num()));
             if(beatTick==119)calm=Music.fenLevel[2]<.02f;
             if(beatTick==281)surgeHeard=Music.fenLevel[2]>.72f;
         }
@@ -574,7 +591,7 @@ void ActTour(){
         auto append=[&](int32 start,int32 end){raw.Append(reinterpret_cast<uint8*>(sample.Get())+start,end-start);};
         constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),b=STRUCT_OFFSET(FVoyage,granted),c=STRUCT_OFFSET(FVoyage,otherActive);
         append(0,a-FVoyage::RunDelta);append(a,b-FVoyage::RackDelta);append(b,c-FVoyage::RunDelta);
-        append(c,STRUCT_OFFSET(FVoyage,Checksum));
+        append(c,STRUCT_OFFSET(FVoyage,ReceiptCount));
         uint32 hash20=FCrc::MemCrc32(raw.GetData(),raw.Num());
         raw.Append(reinterpret_cast<uint8*>(&hash20),4);while(raw.Num()%8)raw.Add(0);
         auto test=MakeUnique<FVoyage>();
@@ -584,8 +601,8 @@ void ActTour(){
             test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
         raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
         auto oldSurvey=[&](){
-            int extra=sizeof(flight::PersonalLoot)+(sample->Version<27?sizeof(flight::Imprint)+4:0)+(sample->Version<26?sizeof(flight::ShardPouch):0)+(sample->Version<24?sizeof(flight::Survey):0);
-            raw.Reset();append(0,a-extra);append(a,b-(sample->Version<27?sizeof(flight::Wardrobe):0)-(sample->Version<25?FVoyage::ChestDelta:0));append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
+            int extra=sizeof(flight::Campaign)+(sample->Version<28?sizeof(flight::PersonalLoot):0)+(sample->Version<27?sizeof(flight::Imprint)+4:0)+(sample->Version<26?sizeof(flight::ShardPouch):0)+(sample->Version<24?sizeof(flight::Survey):0);
+            raw.Reset();append(0,a-extra);append(a,b-(sample->Version<27?sizeof(flight::Wardrobe):0)-(sample->Version<25?FVoyage::ChestDelta:0));append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,ReceiptCount));
             uint32 oldCRC=FCrc::MemCrc32(raw.GetData(),raw.Num());
             raw.Append(reinterpret_cast<uint8*>(&oldCRC),4);while(raw.Num()%8)raw.Add(0);
         };
@@ -640,20 +657,23 @@ void ActTour(){
             !test->Run.loot.dropped&&!test->other.loot.dropped&&test->collection.rack.kit(0).pieces[flight::gearSlotOf(drop)],
             TEXT("v27 both runs, wardrobe and shards intact, no phantom drops"));
         raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v27 damaged record rejected"));
-        sample->Version=FVoyage::CurrentVersion;
+        sample->Version=28;
         flight::start(sample->Run,sample->Profile,89,7);flight::beginAct(sample->Run);
         sample->Run.act.started=sample->Run.act.done=sample->Run.act.taken=6;
         Check(flight::moveLoot(sample->Run,sample->Run.act,sample->Run.loot.order(1,false)),TEXT("Solo drop before saving"));
         sample->Run.xp=sample->Run.need;flight::step(sample->Run,{});
         Check(flight::redraw(sample->Run,1),TEXT("Redraw before saving"));
         sample->Run.shards.drop({2,3},7);sample->other.shards.drop({-8,4},2);
-        sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
+        oldSurvey();
         Check(test->ReadBytes(raw)&&test->Run.shards.size==1&&test->Run.shards.piles[0].amount==7&&
               test->other.shards.size==1&&test->other.shards.piles[0].amount==2&&flight::redrawn(test->Run.act)&&!flight::canRedraw(test->Run)&&
               test->Run.loot.dropped==2&&test->Run.loot.held(test->Run.act)==4&&flight::canRetrieve(test->Run,test->Run.act,1)&&
               test->Run.reward&&test->Run.choice[0]==sample->Run.choice[0]&&
               test->Run.choice[1]==sample->Run.choice[1]&&test->Run.choice[2]==sample->Run.choice[2],
               TEXT("v28 personal bag, piles, redraw and three offers survive together"));
+        FLedger::MigrateAdventure(test->Run,test->Profile);
+        Check(test->Run.campaign.chapter==1&&test->Run.campaign.imported&&flight::valid(test->Run)&&
+              test->Run.reward&&test->Run.loot.dropped==2&&!test->other.campaign.chapter,TEXT("v28 isolated migration to campaign"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }

@@ -18,7 +18,7 @@ static FVector marchLamp(const flight::Run& r,int site,int index){
 void FWindStage::Marches(const flight::Run& r)
 {
     using namespace flight;
-    bankLife.Reset();wetPrints.Reset();
+    bankLife.Reset();wetPrints.Reset();outerBank6.Reset();
     skyGain=FVector4(1,1,1,1);
     lastPrint=pt(r.p);leftFoot=false;outdoors=1;
     if(wildFen(r.act)){Wetlands(r);return;}
@@ -509,6 +509,7 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
         for(int site:{6,7})if(dungeon(act,site)){
             const auto& post=map.solids[first];
             const auto centre=(pt(post.p)+pt(map.solids[first+1].p))*.5;
+            if(AvailableLand(terrainStudy(r))){first+=4;continue;}
             if((centre-eye).SizeSquared()<40*40){
                 if(braidedFen(act)){
                     // Each threshold wears the same crest as its inner
@@ -824,7 +825,10 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
             const float flower=1-FMath::SmoothStep(3.f,18.f,float(range2));
             for(int petal=0;petal<5;++petal){
                 const float theta=petal*UE_TWO_PI/5;
-                Show(MarshOrchid,root+radial(theta,.36f+.33f*flower),.68+.47*flower,silk,tone*.13f,spin(petal*72));
+                const int sector6=terrainStudy(r);
+                if(sector6>=3&&AvailableLand(sector6))
+                    Landmark(sector6,6,root+radial(theta,.36f+.33f*flower),FVector(.68+.47*flower),spin(petal*72),silk);
+                else Show(MarshOrchid,root+radial(theta,.36f+.33f*flower),.68+.47*flower,silk,tone*.13f,spin(petal*72));
             }
         }else Show(Coffer,root,.62,silk,tone*.15f);
         Show(Glimmer,root+up*.2,1.83,tone*.63f);
@@ -930,7 +934,7 @@ void FWindStage::MarchLife(const flight::Run& r,float dt,float effects){
     if(!(r.act.started&16))heralded=false;
     // Pilots' lanterns. Their feet and the projected light stay over water.
     // A bend of the inlet can hide a light, never move it into the road.
-    if(entrance<0||entrance>=1.f)for(int site:{0,1,3,5,6,7,8}){
+    if(terrainStudy(r)<3&&(entrance<0||entrance>=1.f))for(int site:{0,1,3,5,6,7,8}){
         if(dungeon(r.act,site))continue;
         const auto& island=land(r.act).sites[site];
         const auto shore=pt(island.p);

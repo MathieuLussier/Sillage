@@ -14,7 +14,11 @@ with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
     sock.bind(("127.0.0.1", 0))
     (folder / "DelayRoom.txt").write_text(f"127.0.0.1:{sock.getsockname()[1]}/{room[2]}",encoding="ascii")
     start = last = time.monotonic()
-    while time.monotonic()-start < 125 and time.monotonic()-last < 13:
+    limit = min(6600, max(125, int(os.environ.get("SILLAGE_QA_DELAY_LIMIT", "125"))))
+    # With several editor peers the first frame may follow mesh and shader
+    # initialization by over 20 s. Disconnection timing starts on first contact.
+    opening = 115 if limit > 125 else 13
+    while time.monotonic()-start < limit and time.monotonic()-last < (13 if peer else opening):
         now = time.monotonic()
         while pending and pending[0][0] <= now:
             _, target, payload = heapq.heappop(pending)

@@ -83,10 +83,13 @@ struct FenInvitation {
 // detours. The eclipse is rare. A hunt and champion never share a quarry id.
 inline const FenInvitation& invitation(const Act& a,int slot){
     struct Deck {
-        FenInvitation entry[766][5]{};
+        // Old saves keep their exact destinations. New bends have their own
+        // geometry, independent of the cards dealt on the same layout.
+        FenInvitation entry[766+ProvinceKeys][5]{};
         Deck(){
-            for(int row=1;row<=765;++row){
-                const int k=(row-1)%255+1;
+            for(int row=1;row<766+ProvinceKeys;++row){
+                const int key=row-766;
+                const int k=key<0?(row-1)%255+1:provincePlan(key);
                 uint32_t rng=uint32_t(k)*0x9e3779b9u;
                 auto draw=[&](int n){
                     rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
@@ -96,6 +99,7 @@ inline const FenInvitation& invitation(const Act& a,int slot){
                     ForbiddenRite,ElderHeart,draw(2)?GreatHunt:FallenChampion,CursedChest,SilentHome};
                 int lanes[]={4,5,6,7,8,9};
                 Act sample{};sample.active=true;sample.plan=uint8_t(k);sample.terrain=row>510?0x6fed:row>255?0x6fec:0x6feb;
+                if(key>=0)setProvince(sample,key);
                 const auto& layout=land(sample);
                 const int night=draw(9)==0?draw(encounterCount(sample)):-1;
                 for(int j=0;j<encounterCount(sample);++j){
@@ -113,7 +117,8 @@ inline const FenInvitation& invitation(const Act& a,int slot){
                     const V start=layout.node[e.a];
                     // Use the end of a bend, away from existing ambushes and
                     // supplies. All marks remain in the same walkable capsule.
-                    const float dir=draw(2)?1.f:-1.f,offset=draw(2)?1.5f:-1.5f;
+                    const float room=key<3*ProvinceRoutes?1.5f:std::clamp(e.radius-3.95f,0.f,1.5f);
+                    const float dir=draw(2)?1.f:-1.f,offset=draw(2)?room:-room;
                     for(int attempt=0;attempt<8;++attempt){
                         const float direction=(attempt&1)?-dir:dir,edge=(attempt&2)?-offset:offset;
                         dest.axis={direction*e.axis.x*inv,direction*e.axis.y*inv};
@@ -134,7 +139,8 @@ inline const FenInvitation& invitation(const Act& a,int slot){
         }
     };
     static const Deck deck;
-    return deck.entry[a.plan+(braidedFen(a)?510:windingFen(a)?255:0)][slot];
+    const int key=provinceKey(a);
+    return deck.entry[key>=0?766+key:a.plan+(braidedFen(a)?510:windingFen(a)?255:0)][slot];
 }
 inline int encounterKind(const Act& a,int slot){return invitation(a,slot).kind;}
 // Only one hunt can own the shared quarry token. Other cursed coffers

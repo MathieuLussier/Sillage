@@ -15,15 +15,17 @@ $folder=Join-Path $profile 'Saved/BancEssai'
 $flags="-SkyTest -MenuTour -SkyLang=$Lang -windowed -ForceRes -ResX=$w -ResY=$h -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
 $launcher="$windows\Sillage.exe"
 $expected=(Get-Content Config/DefaultGame.ini|Where-Object {$_ -match '^ProjectVersion='}) -replace '^ProjectVersion=',''
-if(!$expected -or (Get-Item -LiteralPath $launcher).VersionInfo.ProductVersion -ne $expected){throw 'Version du lanceur'}
 if($Editor){
-    if($env:SILLAGE_QA_LOCAL -ne '1'){throw 'Profil isolé requis'}
-    $launcher='F:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
-    $windows=$PWD.Path
-    $flags='"'+$windows+'\Sillage.uproject" -game '+$flags
-}
+    . "$PSScriptRoot/EditorStudy.ps1"
+    $study=New-SillageEditorStudy -ProjectRoot $windows -Study "MenuTour-$Lang-$Size" -ProfileRoot $profile
+    $launcher=$study.Launcher
+    $engineLog=Join-Path $profile 'UE.log'
+    $flags=$study.Prefix+$flags+' -abslog="'+$engineLog+'"'
+}elseif(!$expected -or (Get-Item -LiteralPath $launcher).VersionInfo.ProductVersion -ne $expected){throw 'Version du lanceur'}
 $proc=Start-Process -FilePath $launcher -WorkingDirectory $windows -ArgumentList ($flags+' -UserDir="'+$profile+'"') -PassThru -WindowStyle Hidden
+if($Editor){Wait-SillageEditorStartup $proc $engineLog}
 if(!$proc.WaitForExit(180000)){throw "MenuTour timeout $($proc.Id)"}
+if($Editor){Assert-SillageEditorStudy $study}
 $rows=Get-Content -LiteralPath "$folder/run.log"
 $rows
 if($proc.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0')){throw 'MenuTour failed'}

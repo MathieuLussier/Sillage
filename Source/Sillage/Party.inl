@@ -110,32 +110,53 @@ void CreditParty(){
     // and the progression are in the same checksummed, alternating save.
     const int beforeReceipt=d.granted[entry-d.sessions];
     Grant(v,ui.lobby.seat,d.granted[entry-d.sessions]);
-    if(v.act.won()&&beforeReceipt!=d.granted[entry-d.sessions]){
+    const auto& route=v.campaign;
+    const bool toBank=route.cleared&&ui.lobby.received!=route.cleared&&!ui.deliveryFailed;
+    if(toBank){
+        const auto old=Book.Log.receipts.size();
+        if(!Arrivals(v))return;
+        for(auto i=old;i<Book.Log.receipts.size();++i){
+            const auto& added=Book.Log.receipts[i];
+            p.bosses=FMath::Min(1000000000,p.bosses+1);
+            if(added.chapter==flight::ActCount)p.runs=FMath::Min(1000000000,p.runs+1);
+        }
+        // Session entries are a small hot cache. An older adventure also
+        // carries its credit watermark in each immutable lot of findings.
+        for(int act=1;act<=route.cleared;++act)if(const auto* lot=Book.Log.find(route.id,act,v.act.seat)){
+            entry->coins=FMath::Max(entry->coins,lot->coins);
+            entry->kills=FMath::Max(entry->kills,lot->kills);
+        }
+    }
+    if(!route.chapter&&v.act.won()&&beforeReceipt!=d.granted[entry-d.sessions]){
         p.bosses=FMath::Min(1000000000,p.bosses+1);
         p.runs=FMath::Min(1000000000,p.runs+1);
     }
     if(v.route.ending){
         const auto before=d.collection.endings;
         flight::recordVictory(d.collection,v);ui.collection=d.collection;
-        if(before!=d.collection.endings)Save();
+        if(!route.chapter&&before!=d.collection.endings)Save();
     }
     const int coins=FMath::Max(0,v.coins-entry->coins);
     const int kills=FMath::Max(0,v.kills-entry->kills);
-    if(!coins&&!kills&&v.wave<=p.bestWave)return;
+    if(!toBank&&!coins&&!kills&&v.wave<=p.bestWave)return;
     entry->coins+=coins;entry->kills+=kills;
     p.coins=FMath::Min(1000000000,p.coins+coins);
     p.kills=FMath::Min(1000000000,p.kills+kills);
     p.mastery[v.pilot]=FMath::Min(1000000000,p.mastery[v.pilot]+kills);
     p.bestWave=FMath::Max(p.bestWave,v.wave);
     p.seenEnemies|=v.seen;p.regions|=v.regions;p.secrets|=v.secrets;
-    if(coins||checkpoint>4)Save();
+    if(route.cleared)if(auto* lot=Receipt(v)){lot->coins=entry->coins;lot->kills=entry->kills;}
+    if(toBank){
+        ui.deliveryFailed=!Save();
+        if(!ui.deliveryFailed)ui.lobby.received=route.cleared;
+    }else if(coins||checkpoint>4)Save();
 }
 void LeaveParty(bool silent=false){
     auto& c=ui.lobby;
     if(c.playing){CreditParty();Save();}
-    if(peerTest&&Net.ended)TestEnd();
+    if(peerTest&&!travel.enabled&&Net.ended)TestEnd();
     Net.Close(silent);
-    ui.showDifficulty=false;
+    ui.showDifficulty=ui.readingBuild=false;c.stop=c.received=0;c.confirmed=false;
     c.camp=c.table=false;ui.practice.Reset();
     c.help=false;c.confirm=0;c.unreadySeq=0;
     if(ui.back==Page::Lobby)ui.back=Page::Home;
@@ -156,10 +177,17 @@ void PartyTick(float dt){
     auto& c=ui.lobby;
     const bool playing=c.playing;
     flight::Input input;
-    if(playing&&!c.help&&!c.secondsLeft&&!ui.pickOpen&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
+    if(playing&&!ui.readingBuild&&!c.help&&!c.secondsLeft&&!ui.pickOpen&&ui.page==Page::Play&&FSlateApplication::Get().IsActive()){
         input=Sample();input.cast=cast;input.dash=dash;input.skill=skill;
     }
-    if(peerTest&&playing&&!c.help){
+    if(travel.enabled&&playing&&!c.help){
+        journeytest::Rescues fallen6;
+        for(int i=0;i<4;++i){
+            fallen6.positions[i]=c.party[i].pose.p;
+            fallen6.marker[i]=c.rescues[i];
+        }
+        input=journeytest::walk(Net.view,c.seat,&fallen6);
+    }else if(peerTest&&playing&&!c.help){
         input=flight::autopilot(Net.view,c.seat);
         // The normal bot waits for nearby enemies. Exercise a real cast on
         // each QA peer even if allies clear everything outside melee range.
@@ -174,7 +202,9 @@ void PartyTick(float dt){
     }
     if(fenTrial&&playing){
         input={};
-        input.revive=!c.host&&Net.view.seconds>=1;
+        // Only the guest rings the bell. The host can hold the same
+        // interaction to rescue that guest within the normal 2.9 m.
+        input.revive=c.host?c.rescues[1].time>0.f:Net.view.seconds>=1;
     }
     if(effectsTrial&&playing){
         input={};
@@ -188,6 +218,7 @@ void PartyTick(float dt){
     const uint32 oldRound=c.round;
     const bool choosing=playing&&Net.view.reward;
     if(!playing)input.move=c.campInput;
+    if(!playing||c.again)c.fitted=flight::prepare(d.Profile,d.collection.rack,c.pilot);
     Net.Step(c,dt,input);
     if(Net.ended){
         const FString message=Net.error;
@@ -198,11 +229,12 @@ void PartyTick(float dt){
         return;
     }
     if(!c.playing)return;
+    if(Net.changed)Music.Listen(Net.view,c.help);
     if(!playing||c.finished||!Net.view.reward||oldRound!=c.round)ui.pickOpen=false;
     const bool council=Net.view.act.active&&Net.view.reward&&(c.participants&(1<<c.seat));
     if(c.finished||(!Net.view.act.active&&Net.view.reward)||Net.view.route.choosing)c.help=false;
     if(council&&(!playing||ui.page!=Page::Draft||oldRound!=c.round)){
-        c.help=false;c.confirm=0;ui.inspectPowers=ui.partyGuide=false;
+        ui.readingBuild=false;c.help=false;c.confirm=0;ui.inspectPowers=ui.partyGuide=false;
         ui.termsOpen=ui.actChart=ui.trialPanel=false;
         ui.last=Page::Play;ui.key=FKey();
     }
@@ -211,13 +243,22 @@ void PartyTick(float dt){
             // Winning the act can also end the session on the killing hit.
             // Read that last deduplicated frame once before opening the recap.
             if(Net.changed)for(int i=0;i<Net.view.nFx;++i)ui.contact(Net.view.fx[i]);
-            CreditParty();Save();InFlight=false;ui.noticeUntil=0;
-            if(Net.view.act.won()){ui.victoryAt=ui.time;Music.Fire(49);}
+            ui.readingBuild=false;CreditParty();
+            if(!Net.view.campaign.final())Save();
+            if(!ui.deliveryFailed){
+                InFlight=false;ui.noticeUntil=0;
+                if(Net.view.act.won()){ui.victoryAt=ui.time;Music.Fire(49);}
+            }
+        }
+        if(ui.deliveryFailed&&Net.view.campaign.final()){
+            if(!ui.atHalt())PrepareHalt(Net.view);
+            return;
         }
         ui.page=Page::Results;
         return;
     }
     if(!playing||wasFinished){
+        ui.readingBuild=ui.deliveryFailed=false;
         ui.showDifficulty=false;
     c.camp=c.table=false;ui.practice.Reset();
         ui.lobby.again=false;
@@ -225,13 +266,20 @@ void PartyTick(float dt){
         ui.callTime=ui.silenceLifted=0;ui.noticeUntil=0;
         ui.announcedOffer=0;ui.offerAt=-10;ui.seenSites=-1;ui.completedSite=-1;
     }
+    if(Net.view.campaign.halt()){
+        if(!ui.atHalt()||c.stop!=Net.view.campaign.chapter){
+            CreditParty();PrepareHalt(Net.view);
+        }
+        return;
+    }
+    if(c.stop)ReadyForTravel(Net.view);
     // Announce each hand exactly once, even if the same snapshot arrives
     // again or the player dismisses the panel and returns later.
     if(Net.view.act.active&&Net.view.reward&&!Net.view.dead&&!ui.pickOpen&&!c.help&&
-       flight::guardianShot(Net.view)<0&&flight::handNumber(Net.view.act)>ui.announcedOffer){
+       flight::guardianShot(Net.view)<0&&int(flight::handToken(Net.view))>ui.announcedOffer){
         ui.termsOpen=ui.actChart=ui.trialPanel=false;
         ui.pickOpen=true;
-        ui.announcedOffer=flight::handNumber(Net.view.act);
+        ui.announcedOffer=int(flight::handToken(Net.view));
         ui.offerAt=ui.time;
         Music.Fire(44);
     }

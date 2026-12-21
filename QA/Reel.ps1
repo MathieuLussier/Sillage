@@ -3,6 +3,7 @@ param(
     [ValidateSet('Watch','Steps','Places','Performance')][string]$Mode='Watch',
     [ValidateSet('en','fr')][string]$Lang='fr',
     [switch]$ScoreStudy,
+    [switch]$Editor,
     [switch]$UHD
 )
 # Developer tool only. No audio device, editor or capture software in the game.
@@ -25,9 +26,20 @@ if($ScoreStudy){$flags+=' -ScoreStudy'}
 if($Mode -eq 'Performance'){$flags+=' -MeasureRun'}
 if($Mode -eq 'Steps'){$flags+=' -FeetStudy -NoPanels'}
 if($Mode -eq 'Places'){$flags+=' -VistaStudy -NoPanels'}
+$launcher="$windows\Sillage.exe"
+if($Editor){
+    . "$PSScriptRoot/EditorStudy.ps1"
+    $study=New-SillageEditorStudy -ProjectRoot $windows -Study "Reel-$Mode" -ProfileRoot $profile
+    $launcher=$study.Launcher
+    $engineLog=Join-Path $profile 'UE.log'
+    $flags=$study.Prefix+$flags+' -abslog="'+$engineLog+'"'
+    $dest=Join-Path $profile "Reel-$Mode.mp4"
+}
 $start=[DateTime]::UtcNow
-$game=Start-Process -FilePath "$windows\Sillage.exe" -ArgumentList $flags -WorkingDirectory $windows -PassThru -WindowStyle Hidden
+$game=Start-Process -FilePath $launcher -ArgumentList $flags -WorkingDirectory $windows -PassThru -WindowStyle Hidden
+if($Editor){Wait-SillageEditorStartup $game $engineLog}
 if(!$game.WaitForExit(150000)){throw "Timeout PID $($game.Id)"}
+if($Editor){Assert-SillageEditorStudy $study}
 $rows=Get-Content -LiteralPath $log | Select-Object -Skip $count
 $rows | Where-Object {$_ -notmatch '^CAPTURE'}
 if($game.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0') -or

@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20250;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20260;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -42,8 +42,16 @@ struct Command
     flight::Imprint imprint;
     haven::Rehearsal practice;
     uint32 lootOrder=0;
+    uint32 copies[flight::Slots]{},mastery=0;
+    uint32 halt=0; // chapter, ready bit, last personal receipt
+    flight::Preparation proposal()const{
+        flight::Preparation plan{kit,gear,imprint};
+        FMemory::Memcpy(plan.copies,copies,sizeof(copies));
+        plan.mastery=mastery;
+        return plan;
+    }
 };
-static_assert(sizeof(Command)==240&&offsetof(Command,practice)==220&&offsetof(Command,lootOrder)==236); // QA/Protocol.py
+static_assert(sizeof(Command)==272&&offsetof(Command,practice)==220&&offsetof(Command,lootOrder)==236); // QA/Protocol.py
 struct Status
 {
     ANSICHAR name[16]{};
@@ -131,6 +139,8 @@ bool validState(const State& data){
     }
     const auto& r=data.run;
     if(!data.playing)return data.mode!=2||r.imprint.sound(data.members[data.seat].pose.gear);
+    if(r.campaign.chapter&&(r.campaign.id!=flight::CampaignId{data.session.A,data.session.B,data.session.C,data.session.D}||
+       r.act.seat!=data.seat||r.campaign.roster!=data.roster))return false;
     if(!flight::valid(r)||r.rules.challenge!=data.challenge||uint32(r.nFx)>data.effectEnd||r.wave>100000||r.level>100000||r.pilot!=data.members[data.seat].pilot)return false;
     for(int i=0;i<r.nFx;++i){
         const auto& f=r.fx[i];
@@ -157,6 +167,7 @@ using namespace company;
 #include "Timeline.inl"
 #include "Directory.inl"
 #include "Checkpoint.inl"
+#include "HostTrial.inl"
 struct FWire
 {
     bool server=false,fr=false,live=false,playing=false;
@@ -175,6 +186,8 @@ struct FWire
     EOS_NotificationId invite=EOS_INVALID_NOTIFICATIONID,renew=EOS_INVALID_NOTIFICATIONID;
     Endpoint host;
     Member peers[4];
+    uint32 owners[4]{};
+    int acknowledged[4]{};
     Command mine;
     int mask=0;
     uint32 sent=0,received=0,repaired=0;
@@ -285,7 +298,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.25";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.26";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -358,24 +371,39 @@ struct FWire
         auto data=MakeUnique<CompanySave>();
         data->session=state.session;data->team=team;data->roster=state.roster;
         data->finished=state.finished;
+        if(state.finished&&team.world.campaign.cleared){
+            int missing=0;
+            for(int i=0;i<4;++i)if((state.roster&(1<<i))&&acknowledged[i]<team.world.campaign.cleared)missing|=1<<i;
+            if(missing)data->finished=16|missing;
+        }
         for(int i=0;i<4;++i){
             data->ids[i]=peers[i].cmd.id;
-            data->users[i]=CompanySave::identity(peers[i].endpoint.uid);
+            data->users[i]=owners[i];
             data->team.controls[i]={};
         }
         writeFailed=!data->write(checkpoint);
-        retired=state.finished&&!writeFailed;
+        retired=data->finished==1&&!writeFailed;
     }
     int study=0;
     void launch(){
+        int roster=mask,completed=0;
+        for(int& n:acknowledged)n=0;
         if(restore){
-            team=restore->team;study=flight::crossing(team.world.act);
+            roster=restore->roster;
+            completed=restore->finished?1:0;
+            for(int i=0;i<4;++i){
+                owners[i]=restore->users[i];
+                if(roster&(1<<i))peers[i].cmd.id=restore->ids[i];
+                if(completed&&!(restore->finished&(1<<i)))acknowledged[i]=restore->team.world.campaign.cleared;
+            }
+            team=restore->team;team.world.campaign.ready=0;study=flight::crossing(team.world.act);
             council={};state.session=restore->session;
             if(team.world.reward||team.world.route.choosing)deadline=FPlatformTime::Seconds()+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);
             for(int i=0;i<4;++i)peers[i].cmd.pilot=team.heroes[i].pilot;
             state.mode=team.world.route.active;state.tier=team.world.route.tier;state.challenge=team.world.rules.challenge;
             restore.Reset();
         }else{
+            for(int i=0;i<4;++i)owners[i]=CompanySave::identity(peers[i].endpoint.uid);
             int ids[4]{};
             flight::Training kits[4]{};
             for(int i=0;i<4;++i)if(mask&(1<<i)){
@@ -385,6 +413,8 @@ struct FWire
             state.session=FGuid::NewGuid();
             team=flight::Team{};
             uint32 stageSeed=FMath::Max(1u,state.session.A);
+            if(udp&&FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("Journey")))
+                FParse::Value(FCommandLine::Get(),TEXT("JourneySeed="),stageSeed);
             const bool fenTest=udp&&FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
                 FParse::Param(FCommandLine::Get(),TEXT("FenTrial"));
             if(fenTest){
@@ -436,7 +466,10 @@ struct FWire
             if(state.mode==1&&!(FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&
                (FParse::Param(FCommandLine::Get(),TEXT("StoryRun"))||FParse::Param(FCommandLine::Get(),TEXT("FateTrial"))||FParse::Param(FCommandLine::Get(),TEXT("VaultTrial"))))){
                 state.tier=state.challenge=0;
-                team.enterAct(study);
+                flight::Preparation plans[4]{};
+                for(int i=0;i<4;++i)if(mask&(1<<i))plans[i]=peers[i].cmd.proposal();
+                const auto id=state.session;
+                team.enterCampaign({id.A,id.B,id.C,id.D},mask,plans,study);
                 if(fenTest){
                     const auto centre=flight::encounterPoint(team.world.act,0);
                     team.world.act.started|=6;team.world.act.done|=6;
@@ -476,7 +509,7 @@ struct FWire
             }
         }
         ++state.epoch;
-        state.roster=mask;state.finished=state.again=0;state.pingTime=0;
+        state.roster=roster;state.finished=completed;state.again=0;state.pingTime=0;
         queued=previousFx=0;totalFx=0;acc=0;endTime=0;nextSave=0;retired=false;
         playing=true;nextSend=0;directory.hide();
     }

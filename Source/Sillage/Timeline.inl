@@ -175,7 +175,7 @@ struct Playback {
         // old card with a new round id while the scene is interpolating.
         if(latest.run.act.active){
             const auto& hand=latest.run;
-            out.act=hand.act;out.reward=hand.reward;out.gift=hand.gift;
+            out.campaign=hand.campaign;out.act=hand.act;out.reward=hand.reward;out.gift=hand.gift;
             // origins is indexed by the enemy array, which still comes from a.
             for(int i=0;i<out.nEnemies;++i)out.act.origins[i]=a.run.act.origins[i];
             out.heat=hand.heat;out.premium=hand.premium;out.level=hand.level;

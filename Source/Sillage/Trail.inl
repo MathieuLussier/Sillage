@@ -159,7 +159,7 @@ static V walkBanks(const Run& r,V from,V point,float margin){
     if(crossing(r.act)){
         // Sweep even when both ends of an evasive step are dry. At the
         // first wet sample slide the unused distance along the bank.
-        const auto& g=crossingLand(crossing(r.act));
+        const auto& g=crossingLand(r.act);
         const V d=point-from;
         if(g.depth(from)<margin-.001f)return closestTrail(r.act,point,margin,inside);
         const int steps=1+int(std::sqrt(len2(d))/.32f);
@@ -284,7 +284,7 @@ bool moveLoot(Run& owner,const Act& map,uint32_t order){
 // Receipt and gear are persisted in the same ledger record. No speculative
 // pickup, duplicate conversion or auto-equip while an act is unfinished.
 bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
-    if(!r.act.won()||!r.route.ending||r.act.seat<0||r.act.seat>3)return false;
+    if(r.campaign.chapter||!r.act.won()||!r.route.ending||r.act.seat<0||r.act.seat>3)return false;
     int fresh=r.loot.held(r.act)&~receipt&510;
     if(!fresh)return false;
     for(int i=1;i<SiteCount;++i)if(fresh&(1<<i)){
@@ -301,7 +301,8 @@ static uint16_t packGear(int house,int n);
 // its slot, design and subgrade, including a natural legendary result.
 uint16_t expeditionPiece(const Run& r,int site,int& index){
     const bool den=site==6&&twinsDen(r.act);
-    const auto item=actPiece(r.seed,site,r.act.seat,index,r.route.tier,den?3:actSource(site),
+    const uint32_t rollSeed=r.campaign.chapter>1?r.seed^(uint32_t(r.campaign.chapter)*0x39bc19adu):r.seed;
+    const auto item=actPiece(rollSeed,site,r.act.seat,index,r.route.tier,den?3:actSource(site),
                              r.act.legacyLoot(),r.act.quality[0]==1);
     if(den&&grade(item)<3)return packGear(design(item),roll(item)+4*(3-grade(item)));
     return item;
@@ -312,6 +313,10 @@ void beginAct(Run& r,int seat,int study){
     if(study==RandomCrossing)study=rolledCrossing(r.seed);
     if(study>=1&&study<=3){
         r.act.terrain=uint16_t(ExpeditionBase+study);r.act.plan=CrossingPlan;
+        if(r.campaign.id.live()){
+            const int chapter=higher(int(r.campaign.chapter),1);
+            chooseProvince(r.act,(chapter-1)*3+study-1,itinerary(r.seed,chapter).layout);
+        }
         for(int k=0;k<5;++k)r.survey.factor[k]=ExpeditionFactors[k];
     }
     r.act.quality[0]=2; // 0 and 1 retain their original loot tables on resume.
@@ -321,8 +326,12 @@ void beginAct(Run& r,int seat,int study){
     r.p=land(r.act).sites[0].p+V{0,(seat==0?0.f:seat==1?-1.6f:seat==2?1.6f:3.2f)};
     r.survey.reveal(r.p);
     r.power.focus=r.p;
-    r.need=(r.meta[7]?35.f:42.f)/(wideFen(r.act)?1.15f:1.f);
-    r.rng=(r.seed^(uint32_t(seat)*0x9e3779b9U))|1u;
+    r.act.offered=r.level;
+    if(r.campaign.chapter<=1){
+        r.need=(r.meta[7]?35.f:42.f)/(wideFen(r.act)?1.15f:1.f);
+        r.rng=(r.seed^(uint32_t(seat)*0x9e3779b9U))|1u;
+    }
+    r.route.completed=r.campaign.cleared;
     for(int site=1;site<SiteCount;++site){
         int index=0;
         r.act.quality[site]=grade(expeditionPiece(r,site,index));

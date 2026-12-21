@@ -10,6 +10,7 @@ struct VitalEvent {
     float at=-10,loss=0,absorbed=0,heal=0,shield=0;
     int foe=-1,attack=0;
     bool broken=false;
+    int chapterCode=-1;
 };
 struct VitalHistory {
     static constexpr int Limit=12;
@@ -67,6 +68,7 @@ struct FigureStream {
             event.at=now;
             if(fx.kind==Hurt){
                 event.loss=fx.b.x;event.absorbed=fx.b.y;
+                event.chapterCode=int(fx.chapterMark)-1;
                 event.foe=int(fx.foe)-1;event.attack=fx.attack;event.broken=fx.broken!=0;
                 incomingAt=now;direction=fx.c;shattered=event.broken;
             }else if(fx.kind==Heal)event.heal=fx.value;

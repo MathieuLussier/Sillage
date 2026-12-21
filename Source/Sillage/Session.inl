@@ -6,7 +6,7 @@ void mark(int seat,flight::V p,double now){
     state.marker=p;state.pingOwner=seat;state.pingTime=3.5f;
 }
 void command(const Endpoint& source,const Header& h,Command c,double now){
-    if(!c.practice.valid()||c.charm<0||c.charm>flight::TrophyCount||!c.id.IsValid()||!validName(c.name)||c.pilot<0||c.pilot>=flight::NPilots||!flight::valid(c.gear)||!c.imprint.sound(c.gear)||!flight::validTraining(c.kit)||!point(c.marker)||c.latency<0||c.latency>10000||!point(c.move)||!point(c.target))return;
+    if(c.halt>76||(c.halt&7)>4||c.mastery>uint32(flight::Ranks[flight::MaxTraining-1])||!c.practice.valid()||c.charm<0||c.charm>flight::TrophyCount||!c.id.IsValid()||!validName(c.name)||c.pilot<0||c.pilot>=flight::NPilots||!flight::valid(c.gear)||!c.imprint.sound(c.gear)||!flight::validTraining(c.kit)||!point(c.marker)||c.latency<0||c.latency>10000||!point(c.move)||!point(c.target))return;
     const int64 utc=FDateTime::UtcNow().ToUnixTimestamp();
     if(c.utc<utc-120||c.utc>utc+120){send(source,Clock);return;}
     int freeSeat=-1,seat=-1;
@@ -30,17 +30,19 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         seat=freeSeat;
     }
     auto& m=peers[seat];
-    if(m.cmd.id.IsValid()&&m.endpoint.uid!=source.uid)return;
+    if(playing){
+        if(!(state.roster&(1<<seat))||owners[seat]!=CompanySave::identity(source.uid))return;
+    }else if(m.cmd.id.IsValid()&&m.endpoint.uid!=source.uid)return;
     if((mask&(1<<seat))&&m.endpoint==source&&h.seq<=m.seq)return;
     if(h.kind==Left){
         mask&=~(1<<seat);
         if(!playing)m=Member{};
-        else m.seq=h.seq;
+        else{m.seq=h.seq;team.world.campaign.ready&=uint8(~(1<<seat));}
         return;
     }
     if(playing){
         if(c.epoch!=state.epoch){
-            c.round=0;c.flags=0;c.move={};
+            c.round=0;c.flags=0;c.move={};c.halt=0;
         }
         if(team.world.act.active||deadline>now){
             if(team.world.route.choosing)team.vote(seat,c.round,c.choice);
@@ -61,7 +63,10 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         }
         // A returning player may have edited their profile. Keep the current
         // run intact, and accept a new loadout only with a vote for a new run.
-        if(!state.finished||!(c.flags&16)||c.pilot!=m.cmd.pilot){
+        const auto& stop=team.world.campaign;
+        const bool voting=stop.halt()&&(c.halt&7u)==stop.chapter&&c.pilot==m.cmd.pilot;
+        if(!voting&&(!state.finished||!(c.flags&16)||c.pilot!=m.cmd.pilot)){
+            c.halt&=~15u;
             c.gear=m.cmd.gear;c.imprint=m.cmd.imprint;c.kit=m.cmd.kit;c.charm=m.cmd.charm;
         }
         c.pilot=m.cmd.pilot;FMemory::Memcpy(c.name,m.cmd.name,sizeof(c.name));
@@ -162,7 +167,7 @@ void populate(){
     state.visible=directory.listed?1:0;
     state.online=mask;state.playing=int(playing);
     state.participants=0;state.answered=team.answered;state.automatic=team.automatic;
-    state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[0].act)):team.turn;
+    state.round=team.world.act.active?flight::handToken(team.heroes[0]):team.turn;
     state.selected=state.round?team.votes[0]:-1;
     state.secondsLeft=deadline>0?FMath::Clamp(FMath::CeilToInt(deadline-FPlatformTime::Seconds()),0,flight::PickSeconds):0;
     if(playing&&team.world.act.active){
@@ -208,7 +213,7 @@ void publish(){
         state.seat=i;state.packet=++peers[i].frames;
         state.ack=peers[i].seq; // Also acknowledge the lobby's ready state.
         if(playing){
-            state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[i].act)):team.turn;
+            state.round=team.world.act.active?flight::handToken(team.heroes[i]):team.turn;
             state.selected=state.round?team.votes[i]:-1;
             auto& r=state.run;
             team.view(i,r);
@@ -233,7 +238,7 @@ void publish(){
     previousFx=queued;
     FMemory::Memcpy(recent,effects,queued*sizeof(effects[0]));
     queued=0;
-    state.seat=0;state.round=team.world.act.active?uint32(flight::handNumber(team.heroes[0].act)):team.turn;
+    state.seat=0;state.round=team.world.act.active?flight::handToken(team.heroes[0]):team.turn;
     state.selected=state.round?team.votes[0]:-1;
 }
 void simulate(double now,float dt,flight::Input input){
@@ -252,14 +257,53 @@ void simulate(double now,float dt,flight::Input input){
         return;
     }
     state.pingTime=FMath::Max(0.f,state.pingTime-dt);
+    auto& stop=team.world.campaign;
+    bool unpaid=false;
+    if(stop.cleared)for(int i=0;i<4;++i)if(state.roster&(1<<i)){
+        const auto& msg=peers[i].cmd;
+        if((mask&(1<<i))&&msg.epoch==state.epoch&&int(msg.halt>>4)==stop.cleared&&acknowledged[i]<stop.cleared){
+            acknowledged[i]=stop.cleared;
+            if(state.finished)nextSave=0;
+        }
+        unpaid|=acknowledged[i]<stop.cleared;
+    }
     if(state.finished){
         team.world.nFx=0;
         state.again=0;
         for(int i=0;i<4;++i)if((mask&(1<<i))&&peers[i].cmd.epoch==state.epoch&&(peers[i].cmd.flags&16))state.again|=1<<i;
-        if(mask>=3&&state.again==mask)launch();
+        if(!unpaid&&mask>=3&&state.again==mask)launch();
         return;
     }
+    if(stop.halt()){
+        team.tick(mask); // Update membership only, no time elapses here.
+        const int had=stop.ready;
+        stop.ready&=uint8(mask);
+        for(int i=0;i<4;++i)if(mask&(1<<i)){
+            const auto& msg=peers[i].cmd;
+            const bool ready=msg.epoch==state.epoch&&(msg.halt&7u)==stop.chapter&&
+                (msg.halt&8u)&&msg.pilot==team.heroes[i].pilot&&acknowledged[i]==stop.chapter;
+            team.confirmHalt(i,stop.chapter,msg.proposal(),ready);
+        }
+        if(had!=stop.ready)nextSend=nextSave=0;
+        if((stop.ready&mask)==mask&&stop.chapter<flight::playableActs()){
+            if(saving&&now>=nextSave){store();nextSave=now+5;}
+            if(!writeFailed){
+                // Persist the exact entry state before releasing anyone from the
+                // halt. On failure keep the same seats, votes, map and epoch.
+                TUniquePtr<flight::Team> prior;
+                if(saving)prior=MakeUnique<flight::Team>(team);
+                if(team.depart(mask)){
+                    if(saving)store();
+                    if(writeFailed){team=*prior;nextSave=now+5;acc=0;return;}
+                    ++state.epoch;queued=previousFx=0;council={};nextSend=0;
+                    state.pingTime=0;
+                }
+            }
+        }
+        acc=0;return;
+    }
     if(council.hold(team,mask,now)){
+        if(!council.end)nextSave=0;
         team.world.nFx=0;acc=0;return;
     }
     if(team.world.reward||team.world.route.choosing){
@@ -283,14 +327,28 @@ void simulate(double now,float dt,flight::Input input){
     team.world.nFx=0;
     flight::Fx frameEvents[flight::MaxFx];int frameCount=0;
     for(;acc>=flight::Dt;acc-=flight::Dt){
+        const bool before=team.world.act.won();
+        // Isolated reproduction of the hit observed at 16 s + 39 ticks.
+        // Only the hit is staged. Death, assistance, rewards and the two
+        // hands still go through the ordinary simulation and UDP snapshots.
+        if(udp&&mask==3&&team.world.act.active&&team.world.seconds==16&&team.world.tick==38&&
+           FParse::Param(FCommandLine::Get(),TEXT("SkyTest"))&&FParse::Param(FCommandLine::Get(),TEXT("FenTrial"))&&
+           FParse::Param(FCommandLine::Get(),TEXT("FenRescue"))&&flight::encounterStage(team.world.act,0)==3&&
+           !team.heroes[1].dead&&team.scores[0].rescues==0&&team.world.nZones<flight::MaxZones){
+            auto& patient6=team.heroes[1];
+            patient6.hp=1;patient6.shield=0;patient6.invuln=0;
+            team.world.zones[team.world.nZones++]={patient6.p,{},.12f,.012f,.012f,flight::Mine,11};
+        }
         team.tick(mask);
+        if(team.world.act.won()!=before)nextSave=0;
         for(int j=0;j<team.world.nFx;++j){
             const auto& effect=team.world.fx[j];
             flight::queueFx(frameEvents,frameCount,effect);
             flight::queueFx(effects,queued,effect);
         }
         for(auto& in:team.controls)in.cast=in.dash=in.skill=false;
-        if(council.hold(team,mask,now)){nextSend=0;acc=flight::Dt;break;}
+        if(stop.halt()){nextSave=nextSend=0;acc=flight::Dt;break;}
+        if(council.hold(team,mask,now)){nextSave=nextSend=0;acc=flight::Dt;break;}
         if(team.world.route.ending){state.finished=1;nextSave=nextSend=0;acc=flight::Dt;break;}
         if(team.world.reward||team.world.route.choosing){
             deadline=now+(team.world.route.choosing?flight::RoadSeconds:flight::PickSeconds);nextSend=0;acc=flight::Dt;

@@ -5,9 +5,19 @@ const TCHAR* studyTitle(int number)const{
     if(number==3)return lang(TEXT("C   Mixed terrain"),TEXT("C   Monde mixte"));
     return lang(TEXT("Act I"),TEXT("Acte I"));
 }
-const TCHAR* modeName(bool)const{return lang(TEXT("Act I"),TEXT("Acte I"));}
-const TCHAR* actTitle()const{return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));}
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.25");}
+const TCHAR* modeName(bool)const{
+    if(flight::playableActs()==1)return lang(TEXT("Act I"),TEXT("Acte I"));
+    if(flight::playableActs()==2)return lang(TEXT("Acts I–II"),TEXT("Actes I–II"));
+    if(flight::playableActs()==3)return lang(TEXT("Acts I–III"),TEXT("Actes I–III"));
+    return lang(TEXT("Acts I–IV"),TEXT("Actes I–IV"));
+}
+const TCHAR* actTitle()const{
+    if(r.campaign.chapter==2)return lang(TEXT("The Fallen Kingdom"),TEXT("Le Royaume déchu"));
+    if(r.campaign.chapter==3)return lang(TEXT("The Eternal Peaks"),TEXT("Les Cimes éternelles"));
+    if(r.campaign.chapter==4)return lang(TEXT("The Eclipse Forges"),TEXT("Les Forges de l’Éclipse"));
+    return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));
+}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.26");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }

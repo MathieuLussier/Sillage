@@ -49,7 +49,7 @@ static bool inFooting(const Act& a,V p,float margin){
         if(insideBox(map.solids[j],p,margin))return true;
     if(crossing(a)){
         bool hit=false;
-        crossingLand(crossing(a)).visitArea(p,p,margin,[&](const FenFooting& box){hit|=insideBox(box,p,margin);});
+        crossingLand(a).visitArea(p,p,margin,[&](const FenFooting& box){hit|=insideBox(box,p,margin);});
         return hit;
     }
     return false;
@@ -83,7 +83,7 @@ static V outsideBuildings(const Act& a,V p,float margin){
         return p;
     };
     for(int j=0;j<map.solidCount;++j)if(insideBox(map.solids[j],p,margin))return project(map.solids[j]);
-    if(crossing(a))crossingLand(crossing(a)).visitArea(p,p,margin,[&](const FenFooting& b){p=project(b);});
+    if(crossing(a))crossingLand(a).visitArea(p,p,margin,[&](const FenFooting& b){p=project(b);});
     return p;
 }
 struct FenHit {bool blocked=false;float when=1;V normal{};};
@@ -114,6 +114,6 @@ static FenHit buildingHit(const Act& a,V from,V to,float margin){
         if(slab(b.axis,b.half.x)&&slab(side(b.axis),b.half.y))best={true,enter,face};
     };
     for(int i=0;i<map.solidCount;++i)sweep(map.solids[i]);
-    if(crossing(a))crossingLand(crossing(a)).visitArea(from,to,margin,sweep);
+    if(crossing(a))crossingLand(a).visitArea(from,to,margin,sweep);
     return best;
 }

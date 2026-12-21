@@ -6,6 +6,7 @@
 #endif
 
 #include "Flight.h"
+#include "Deliveries.h"
 #include "FenShore.h"
 
 #include <algorithm>
@@ -14,6 +15,8 @@
 #include <cstddef>
 #include <cstring>
 #include <type_traits>
+#include <utility>
+#include <memory>
 
 namespace flight {
 static_assert(std::is_trivially_copyable_v<Run> && std::is_trivially_copyable_v<Profile>);
@@ -506,7 +509,7 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
         previous=skip;skip=e->uid;
     }
 }
-void hurt(Run& r,float n,int source,int attack=0,V incoming={},bool byMonster=false){
+void hurt(Run& r,float n,int source,int attack=0,V incoming={},bool byMonster=false,unsigned arcRole=0){
     if(r.invuln>0||r.dead||guardianShot(r)>=0)return;
     if(r.act.active&&source>=0){
         if(source==20)n*=KingDamageScale;
@@ -541,6 +544,10 @@ void hurt(Run& r,float n,int source,int attack=0,V incoming={},bool byMonster=fa
     Fx injury{Hurt,r.p,{loss,absorbed},normal(incoming,{}),n};
     injury.recipient=group?group->current:0;
     injury.attack=attack;injury.foe=source>=0&&source<NTypes?source+1:0;
+    // Store the index at impact. The viewer may have changed regions by
+    // the time this personal history line is opened.
+    if(source==20)injury.chapterMark=unsigned(r.campaign.ruler()+1);
+    else if(arcRole&&source>=0)injury.chapterMark=unsigned(r.campaign.place()+1);
     injury.broken=absorbed>0&&r.shield<=0;
     queueFx(r.fx,r.nFx,injury);
     if(r.hp<=0){
@@ -599,14 +606,19 @@ float opening(Run& r,Enemy& e){
     return 1+.01f*r.rankValue(11);
 }
 #include "WeaponCombat.inl"
+#include "ChapterPlay.inl"
 // Velocity is a combination of AI steering and a short knockback impulse.
 // Predict only at release. The projectile still flies and collides normally.
 static float movementRate(const Run& r){return (r.act.active?EnemyMovement:1.f)*(1.f+lower(.9f,.18f*difficulty(r)))*(1+.14f*pressure(r)+.065f*r.rules.challenge);}
-static V enemyDrift(const Enemy& e,V d,float d2,V heading,bool fen){
+static V enemyDrift(const Enemy& e,V d,float d2,V heading,bool fen,const Run* scene=nullptr){
     int type=e.type;
     V flank=side(d)*((e.uid%2)?1.f:-1.f);
     auto orbit=[&](float distance,float angular){return d*(d2>sq(distance)?2.2f:d2<sq(distance-2)?-1.6f:0.f)+flank*angular;};
     if(fen){
+        if(scene&&(e.arcRole||type==20)){
+            const int chapterNumber=e.arcRole?chapter_play::territory(*scene):chapter_play::chief(*scene);
+            if(chapterNumber>=0)return chapter_play::stride(e,d,flank,d2,chapterNumber);
+        }
         // Match the same steering in prediction and in the authoritative tick.
         if(type==6&&e.phase)return e.clock<.59f?V{}:orbit(7.f,1.77f);
         switch(e.breed){
@@ -661,7 +673,7 @@ static V intercept(const Run& r,const Enemy& e,float speed,float life){
     const V relative=e.p-r.p;
     const V toward=prey->p-e.p,d=normal(toward);
     const V heading=e.type==12?normal(toward+prey->velocity*.42f):d;
-    const V drift=enemyDrift(e,d,len2(toward),heading,r.act.active)*movementRate(r);
+    const V drift=enemyDrift(e,d,len2(toward),heading,r.act.active,&r)*movementRate(r);
     const float rate=(e.chill>0?(e.type<15?.34f:.68f):1.f)*(r.slow>0?.1f:1.f);
     const float horizon=lower(.8f,life*(1+.01f*r.rankValue(10))*(r.pending==2?.7f:1.f));
     V delta=relative;
@@ -808,7 +820,7 @@ void projectiles(Run& r,float dt){
                 emit(r,Spark,s.p);s.life=0;break;
             }
             targetHero(r,prev,s.p,true);
-            if(s.life>0 && segment(r.p,prev,s.p)<sq(.37f+s.r)){
+            if(s.life>0 && segment(r.p,prev,s.p)<sq(ArrowReach+s.r)){
                 if(r.dashTime>0&&u[19]){
                     if(group)s.owner=uint8_t(group->current);
                     s.hostile=false;s.vel=s.vel*-2.f;s.dmg*=r.rankValue(19);s.style=Seeking|Secondary;s.life=1.4f;
@@ -1175,6 +1187,7 @@ void defeat(Run& r){
         const int visual=e.breed&&e.breed<=8?25+e.breed:type+1;
         Fx fallen{lord?Major:Kill,p,normal(p-r.p),{float(visual),deathMark(e.uid,e.chill>0?1:e.burn>0?2:0)},e.r};
         if(type>=16&&type<=18&&(e.breed==9||e.breed==10))fallen.attack=e.breed-8;
+        if(e.arcRole)fallen.attack=e.arcRole+2;
         queueFx(r.fx,r.nFx,fallen);
         count(r.kills);count(r.streak);count(r.slain[type]);
         if(r.weapon==Hourglass)decay(r.power.cooldown,.08f);
@@ -1284,6 +1297,7 @@ static void braceRank(Run& r,Enemy& e){
 #include "FenRulers.inl"
 void ruler(Run& r,Enemy& e){
     int k=e.type;
+    if(k==20&&chapter_play::strike(r,e))return;
     if(r.act.active&&((k>=15&&k<=18)||k==20)){fenRuler(r,e);return;}
     bool hard=e.phase>0;
     int mode=(e.action-1)%(hard?3:2);
@@ -1411,13 +1425,17 @@ void foes(Run& r,float dt){
             e.age+=Dt;e.dir=normal(r.p-e.p);e.vel={};
             e.burn=e.chill=e.mark=0;
             if(e.age>=Entrance){
-                const V centre=land(r.act).sites[4].p;
-                if(wildFen(r.act))wakeGuard(r,e);
-                for(int j:{-1,1}){
-                    const V d=angle(.29f*j);
-                    zone(r,Beam,centre-d*15,.88f,1.85f,20,centre+d*15);
+                if(!chapter_play::strike(r,e,8)){
+                    const int firstZone=r.nZones;
+                    const V centre=land(r.act).sites[4].p;
+                    if(wildFen(r.act))wakeGuard(r,e);
+                    for(int j:{-1,1}){
+                        const V d=angle(.29f*j);
+                        zone(r,Beam,centre-d*15,.88f,1.85f,20,centre+d*15);
+                    }
+                    zone(r,Blast,e.p,4.8f,2.32f,20);
+                    if(r.campaign.chapter)gestureMark(r,firstZone,0);
                 }
-                zone(r,Blast,e.p,4.8f,2.32f,20);
                 emit(r,Alarm,e.p,e.r);
             }
             continue;
@@ -1478,11 +1496,14 @@ void foes(Run& r,float dt){
         }
         if(type>=15&&e.phase==0&&e.hp<e.maxHp*.5f){
             ++e.phase;e.clock=r.act.active?1.32f:.55f;
+            const int preChange=r.nZones;
+            const bool newCourt=type==20&&chapter_play::chief(r)>=0;
             if(type>=20){
                 e.action=0;e.clock=1.7f;e.warn=e.rush=0;e.vel={};
                 r.vault.awakened=1;r.vault.fury=1.85f;
                 e.r=2.28f;
-                if(wildFen(r.act)&&type==20){
+                if(newCourt)chapter_play::strike(r,e,9);
+                else if(wildFen(r.act)&&type==20){
                     wakeGuard(r,e);
                     if(windingFen(r.act)){
                         // The broken crown sweeps inward. Two opposite doors
@@ -1498,7 +1519,10 @@ void foes(Run& r,float dt){
                 emit(r,Pulse,e.p,8.f);
             }
             emit(r,Alarm,e.p,e.r);
-            zone(r,Blast,e.p,5,r.act.active?1.54f:1.16f,type);
+            if(!newCourt){
+                zone(r,Blast,e.p,5,r.act.active?1.54f:1.16f,type);
+                if(r.campaign.chapter&&type==20)gestureMark(r,preChange,1);
+            }
         }
         if(e.hp<=0)continue;
         if(r.rules.challenge>=2&&type>=15&&int(last/5)!=int(e.age/5)){
@@ -1535,7 +1559,12 @@ void foes(Run& r,float dt){
         const bool winding=e.warn>0;
         if(type>=20&&e.phase&&e.action==0){
             e.dir=d;
-            if(decay(e.clock,r.act.active?.5f*(dt+delta):delta)==0){count(e.action);ruler(r,e);}
+            if(decay(e.clock,r.act.active?.5f*(dt+delta):delta)==0){
+                count(e.action);
+                const int firstZone=r.nZones;
+                ruler(r,e);
+                if(type==20&&r.campaign.chapter&&chapter_play::chief(r)<0)gestureMark(r,firstZone,0);
+            }
         }else if(r.pilot==2 && r.power.ticks && (e.powerHit&heroBit()) && type<15){
             e.vel={}; // Pin ordinary targets but keep their contact damage.
         }else if(specialist)fenHunt(r,e,d,d2,delta,difficultySpeed);
@@ -1559,7 +1588,7 @@ void foes(Run& r,float dt){
         }else{
             e.dir=d;
             if(type==12)e.dir=normal(r.p+r.velocity*.42f-e.p);
-            V drift=enemyDrift(e,d,d2,e.dir,r.act.active);
+            V drift=enemyDrift(e,d,d2,e.dir,r.act.active,&r);
             const bool lockShot=windingFen(r.act)&&rankArcher(e)&&(type||!(e.action%2));
             const bool archer=lockShot||(hunting&&(type==2||type==9||(type==6&&e.phase)));
             const bool occluded=archer&&crossesWall(r.act,e.p,r.p,.22f);
@@ -1595,7 +1624,13 @@ void foes(Run& r,float dt){
             else if(decay(e.clock,casting?.5f*(dt+delta):delta)==0){
                 count(e.action);
                 e.clock=2.4f;
-                if(type>=15)ruler(r,e);
+                if(e.arcRole)chapter_play::strike(r,e);
+                else if(type>=15){
+                    const int firstZone=r.nZones;
+                    ruler(r,e);
+                    if(r.campaign.chapter&&e.type==20&&chapter_play::chief(r)<0)
+                        gestureMark(r,firstZone,(e.action-1)%4);
+                }
                 else if(type==11&&r.act.active&&r.act.origins[i]==2)wardenHex(r,e);
                 else switch(type){
                     case 0:
@@ -1646,10 +1681,10 @@ void foes(Run& r,float dt){
             e.rush=0;e.clock=2.8f;e.mark=1.45f;emit(r,Spark,e.p,1.5f);
         }
         const bool melee=specialist?(!winding&&e.breed!=7&&e.rush>0&&e.warn<=0):!(r.act.active&&type==0);
-        if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)&&melee){
+        if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+BodyReach)&&melee){
             const bool shove=r.act.active&&type==12&&e.rush>0&&e.warn<=0&&r.invuln<=0;
             const float incoming=r.incoming;
-            hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type,0,e.p-r.p,ordinaryMonster(r.act.origins[i],type));
+            hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type,0,e.p-r.p,ordinaryMonster(r.act.origins[i],type),e.arcRole);
             if(hunting&&e.elite==1&&e.hp>0&&r.incoming>incoming){
                 e.hp=lower(e.maxHp,e.hp+.09f*e.maxHp);
                 emit(r,Chain,r.p,0,e.p);
@@ -1669,6 +1704,13 @@ void areas(Run& r,float dt){
     for(int i=r.nZones-1;i>=0;--i){
         Zone& z=r.zones[i];
         z.time-=dt;
+        // Resolve presentation once, independently of the host's life or
+        // currently selected seat. Fx keeps the same footprint on the wire.
+        if(r.campaign.chapter&&z.time<=0&&timedDamage(z)){
+            Fx impact{Pulse,z.a,z.b,{float(z.source),float(z.kind)},dangerRadius(z)};
+            impact.attack=1+(z.source>=0?z.arcRole:0);
+            queueFx(r.fx,r.nFx,impact);
+        }
         for(int seat=0;seat<(group?4:1);++seat){
         if(group){
             if(!(group->connected&(1<<seat)))continue;
@@ -1699,7 +1741,7 @@ void areas(Run& r,float dt){
             if(d2<sq(dangerRadius(z))&&drainDelay(z)<0){
                 const float life=r.hp;
                 const bool royal=z.source==20&&wideFen(r.act);
-                hurt(r,royal?13.f:9.f,z.source,5,z.a-r.p,z.byMonster!=0);
+                hurt(r,royal?13.f:9.f,z.source,5,z.a-r.p,z.byMonster!=0,z.arcRole);
                 if(royal&&life>r.hp)for(int j=0;j<r.nEnemies;++j){
                     auto& king=r.enemies[j];
                     if(king.type!=20||king.hp<=0)continue;
@@ -1710,7 +1752,7 @@ void areas(Run& r,float dt){
             break;
         default:
             if(z.time<=0){
-                if(!group||seat==0){
+                if(!r.campaign.chapter&&(!group||seat==0)){
                     if(wildFen(r.act)&&(z.source==15||z.source==16||z.source==20))
                         emit(r,Pulse,z.a,dangerRadius(z),z.b,{float(z.source),float(z.kind)});
                     else if(z.kind==Beam)emit(r,Chain,z.a,0,z.b);
@@ -1721,7 +1763,7 @@ void areas(Run& r,float dt){
                     float power=z.kind==Beam?15.f:13.f;
                     if(r.act.active&&z.source==20)power+=3.f;
                     if(z.kind==Blast)power*=1+pressure(r)*1.85f;
-                    hurt(r,power,z.source,z.kind==Beam?3:z.kind==Mine?4:2,z.a-r.p,z.byMonster!=0);
+                    hurt(r,power,z.source,z.kind==Beam?3:z.kind==Mine?4:2,z.a-r.p,z.byMonster!=0,z.arcRole);
                 }
             }
             break;
@@ -2001,6 +2043,7 @@ void actHand(Run& r,int allies=0,int handLevel=0,const Run* scene=nullptr){
         uint32_t key=r.seed^(uint32_t(r.act.seat+1)*0x9e3779b9u)^
             (uint32_t(r.pilot+1)*0x85ebca6bu)^(uint32_t(handLevel)*0xc2b2ae35u);
         key^=uint32_t(bonus)*0x27d4eb2du;
+        if(r.campaign.chapter>1)key^=uint32_t(r.campaign.chapter)*0x48c7bc1du;
         key^=key>>16;key*=0x7feb352du;key^=key>>15;key*=0x846ca68bu;key^=key>>16;
         r.rng=key?key:1;
     }
@@ -2076,13 +2119,15 @@ static bool dealActChoice(Run& r,int level,int allies,const Run* scene){
 void draft(Run& r){
     if(r.dead)return;
     if(r.act.active){
-        if(r.route.ending)return;
+        if(r.route.ending||r.campaign.halt())return;
         r.rules.bank=0;
-        if(r.xp>=r.need){
+        // Do not consume a threshold until its personal hand can be recorded.
+        while(r.xp>=r.need&&r.level<MaxCounter&&(!r.campaign.chapter||r.level<Campaign::Capacity-32)){
             r.xp-=r.need;
             advanceLevel(r);
             r.need=wildFen(r.act)?54.f+lower(20,r.level)*3.f:42.f+lower(20,r.level)*2.f;
             if(wideFen(r.act))r.need/=1.12f;
+            if(!r.campaign.chapter)break;
         }
         // Pending hands are stable. Deal them in level order, just like Team::dealPersonal.
         if(!group&&dealActChoice(r,r.level,0,nullptr))emit(r,Level,r.p);
@@ -2250,6 +2295,31 @@ bool adjustTrial(Run& run,int actor,int action){return applyTrial(run,actor,acti
 #include "Progression.inl"
 #include "Trail.inl"
 #include "GroundShards.inl"
+// The second-phase gauge ends on the same beat as the transition.
+float changeDuration(const Campaign& campaign){
+    const int code=campaign.ruler();
+    return code>0&&chapterActive(code)?ChapterScore[(code-1)*10+9].recovery:1.7f;
+}
+// Limit the announced corridor by the same banks and encounter footprint
+// as the charging creature. No aim, time, random draw or health change here.
+V chargeEnd(const Run& r,int enemy){
+    if(enemy<0||enemy>=r.nEnemies)return {};
+    const Enemy& e=r.enemies[enemy];
+    const int origin=r.act.active?r.act.origins[enemy]:0;
+    const auto bound=origin?frontArena(r.act,origin):ActSite{};
+    const float speed=rushSpeed(e.type,r.act.active);
+    V point=e.p;
+    float left=lower(1.f,e.rush);
+    for(int step=0;step<60&&left>0;++step){
+        V aim=point+e.dir*(lower(Dt,left)*speed);
+        if(origin)aim=bound.p+clip(aim-bound.p,bound.radius-1);
+        const auto next=walkRoom(r,point,aim,r.act.active?.35f:r.vault.room?.3f:0.f);
+        if(len2(next-point)<sq(.00001f))break;
+        point=next;
+        left-=Dt;
+    }
+    return point;
+}
 // Terrain shared by shot, off-screen bearing and ground inlay. Measure once
 // per ray at release. A stopped bolt cannot damage through the opposite bank.
 ArrowPath arrowPath(const Act& a,const Enemy& e,int ray){
@@ -2288,7 +2358,7 @@ bool redraw(Run& r,int keep,int allies,const Run* scene){
     if(n<2)return false;
     const uint32_t combat=r.rng;
     r.rng=(r.seed^0x25984b11u^(uint32_t(r.act.seat+1)*0x9e3779b9u)^
-        (uint32_t(r.pilot+1)*0x85ebca6bu)^(uint32_t(handNumber(r.act))*0xc2b2ae35u))|1u;
+        (uint32_t(r.pilot+1)*0x85ebca6bu)^(handToken(r)*0xc2b2ae35u))|1u;
     for(int j=0;j<3;++j)if(j!=keep){
         const int old=r.choice[j];
         const int tier=powerRarity(Normal,old);
@@ -2319,6 +2389,12 @@ bool redraw(Run& r,int keep,int allies,const Run* scene){
 // The final rank of an Oath must read the live map even when the
 // offer is stored on a hero whose own Act only tracks personal choices.
 static void chooseIn(Run& r,int slot,const Run& scene);
+static float baseLife(const Run& r){
+    static constexpr float life[]={100,130,94,84,106,115,90,98,90};
+    return life[r.pilot]+10.f*r.meta[0]+(r.talent(1)?12.f:0.f);
+}
+#include "Campaign.inl"
+#include "Deliveries.inl"
 #include "Team.inl"
 
 int waveSize(const Run& r){
@@ -2359,10 +2435,9 @@ void start(Run& r,const Profile& profile,uint32_t seed,int pilotIndex){
     r.pilot=pilotIndex>=0&&pilotIndex<NPilots?pilotIndex:0;
     r.seed=r.rng=seed?seed:1;
     for(int i=0;i<NMeta;++i)r.meta[i]=profile.meta[i];
-    static constexpr float life[]={100,130,94,84,106,115,90,98,90};
     r.talents=profile.talents[r.pilot];
     for(int n=12;n<TraitCount;++n)if(r.talent(n))r.artRank(seedArt(n))=1;
-    r.hp=r.maxHp=life[r.pilot]+10.f*r.meta[0]+(r.talent(1)?12.f:0.f);
+    r.hp=r.maxHp=baseLife(r);
     r.shield=12.f*r.meta[1];
     r.need=r.meta[7]?78.f:91.f;
 }
@@ -2441,6 +2516,7 @@ Practice study(Run& r,int hero,int last,int book){
 }
 void step(Run& r,Input input){
     r.nFx=0;
+    if(r.campaign.chapter&&r.act.won()){settleSolo(r);return;}
     if(r.dead||(r.reward&&!r.act.active)||r.route.choosing||r.route.ending)return;
     ++r.tick;
     if(r.tick>=60){r.tick=0;count(r.seconds);}
@@ -2454,8 +2530,12 @@ void step(Run& r,Input input){
     defeat(r);
     gatherShards(r);
     draft(r);
+    if(r.campaign.chapter&&r.act.won())settleSolo(r);
 }
-void choose(Run& r,int slot){chooseIn(r,slot,r);}
+void choose(Run& r,int slot){
+    chooseIn(r,slot,r);
+    if(r.campaign.chapter&&r.act.won())settleSolo(r);
+}
 static void chooseIn(Run& r,int slot,const Run& scene){
     if(!r.reward||slot<0||slot>=3||r.dead)return;
     if(r.gift!=Normal){
@@ -2476,17 +2556,20 @@ static void chooseIn(Run& r,int slot,const Run& scene){
         else if(id==Mend)heal(r,25);
         else if(id<Aegis)r.weapon=id;
         else r.armour=id;
+        if(r.gift==Attunement||r.gift==Calling||r.gift==Evolution)
+            noteChoice(r,r.gift==Attunement?ChoiceEntry::Passive:r.gift==Calling?ChoiceEntry::Specialization:ChoiceEntry::EvolutionPath,id,1);
         r.reward=false;r.gift=Normal;
         return;
     }
     auto grant=[&](int power){
         const auto gain=advanceCard(r,power);
+        noteChoice(r,ChoiceEntry::Card,power,r.stack(power),overdrive(r)?4:-1);
         if(gain.shield>0)protect(r,gain.shield);
         if(gain.hp>0)heal(r,gain.hp);
     };
     if(overdrive(r)){
         r.pending=r.choice[slot]+1;
-        r.heat=0;
+        noteChoice(r,ChoiceEntry::Oath,r.pending,1);
         if(r.pending==9)r.shield=0;
         if(r.premium){heal(r,18);earn(r,10);}
         // Only the cards of this ruleset count. Legacy runs have four
@@ -2498,6 +2581,7 @@ static void chooseIn(Run& r,int slot,const Run& scene){
             if(++remaining>2)break;
         }
         if(first>=0&&remaining<=2)grant(first);
+        r.heat=0;
     }else{
         const int id=r.choice[slot];
         if(id<0||id>=CardCount||r.stack(id)>=cardCap(id))return;
@@ -2533,7 +2617,8 @@ OathReceipt previewOath(const Run& hero,int slot,Run& scratch){
 bool overdrive(const Run& r){
     return r.heat>0;
 }
-const Text& stance(const Run& r){return Winds[r.pending];}
+const Text& stanceAt(int id){return Winds[id>0&&id<=WindCount?id:0];}
+const Text& stance(const Run& r){return stanceAt(r.pending);}
 const Text& offering(const Run& r,int slot){
     if(r.gift==Attunement)return passiveInfo(r.choice[slot]);
     if(r.gift==Calling)return Calls[r.pilot][r.choice[slot]];
@@ -2555,9 +2640,9 @@ bool buy(Profile& p,int i){
     return true;
 }
 void finish(Profile& p,const Run& r){
-    count(p.mastery[r.pilot],r.kills);
+    count(p.mastery[r.pilot],r.kills-r.campaign.paidKills);
     for(int i=0;i<NTypes;++i)count(p.slain[i],r.slain[i]);
-    count(p.runs);count(p.coins,r.coins);count(p.kills,r.kills);count(p.bosses,r.bosses);count(p.casts,r.casts);
+    count(p.runs);count(p.coins,r.coins-r.campaign.paidCoins);count(p.kills,r.kills);count(p.bosses,r.bosses);count(p.casts,r.casts);
     p.bestSeconds=higher(r.seconds,p.bestSeconds);p.bestKills=higher(r.kills,p.bestKills);p.bestWave=higher(r.wave,p.bestWave);
     p.regions|=r.regions;p.seenEnemies|=r.seen;p.secrets|=r.secrets;
     for(int i=0;i<NPerks;++i)if(r.perks[i])p.found|=uint64_t(1)<<i;
@@ -2592,7 +2677,7 @@ bool valid(const Profile& p){
 }
 bool valid(const Run& r){
     auto finite=[](V v){return len2(v)<=1000000;};
-    if(!r.resonance.valid()||!r.survey.sound()||!r.shards.sound())return false;
+    if(!campaignSound(r)||!r.resonance.valid()||!r.survey.sound()||!r.shards.sound())return false;
     if(r.loot.revision>PersonalLoot::RevisionMask||(r.loot.dropped&~(r.act.taken&PersonalLoot::Sites))||
        (!r.act.active&&r.loot.dropped))return false;
     for(const V p:r.loot.ground)if(!finite(p))return false;
@@ -2602,7 +2687,7 @@ bool valid(const Run& r){
            !soundDiscoveries(a)||(discovery(a)!=Discovery::None&&r.gift!=Normal)||
            a.quality[0]>2||a.offered<1||a.offered>r.level||a.seat<0||a.seat>3||a.lane<0||a.lane>2||
            (a.started&~510)||(a.done&~a.started)||((a.taken|a.loot)&~a.done)||
-           (a.won()&&((a.done&14)!=14||!(a.taken&16)))||a.won()!=bool(r.route.ending))return false;
+           (a.won()&&((a.done&14)!=14||!(a.taken&16)))||(!r.campaign.chapter&&a.won()!=bool(r.route.ending)))return false;
         for(int j=0;j<SiteCount;++j)if(!(a.progress[j]>=0&&a.progress[j]<=1&&
             a.live[j]>=0&&a.live[j]<=MaxEnemies&&a.quality[j]>=0&&a.quality[j]<=4&&
             a.next[j]>=0&&a.next[j]<=120&&a.beat[j]>=0&&a.beat[j]<encounterBeatLimit(a,j)&&finite(a.cache[j])))return false;
@@ -2664,7 +2749,7 @@ bool valid(const Run& r){
         if(e.type<0||e.type>=NTypes||e.breed>10||e.ward>240||((e.breed||e.ward)&&!wideFen(r.act))||e.elite< -1||e.elite>=8||!finite(e.p)||!finite(e.dir)||!finite(e.vel)||
            (e.breed>8&&(e.type<16||e.type>18))||(e.breed&&e.breed<=8&&(e.type>=5||e.type==3||e.elite>=0))||
            !(e.maxHp>0&&e.maxHp<1.e6f&&e.hp<=e.maxHp&&e.hp>=-1.e6f&&e.r>0&&e.r<5&&e.age>=0&&e.age<7201)
-           ||e.spare||e.phase<0||e.phase>1||e.powerHit>1||e.reactionTime>48||e.nextReaction>48||e.lastReaction>48||e.reactionType>3||
+           ||e.spare||e.arcRole>2||(e.arcRole&&(!r.campaign.chapter||e.breed||e.type!=(e.arcRole==1?4:16)||e.elite>=0||chapter_play::territory(r)<0))||e.phase<0||e.phase>1||e.powerHit>1||e.reactionTime>48||e.nextReaction>48||e.lastReaction>48||e.reactionType>3||
            ((e.reactionTime||e.nextReaction||e.lastReaction)&&!e.reactionType)||e.action<0||e.action>MaxCounter)return false;
         for(float f:{e.flash,e.chill,e.burn,e.warn,e.clock,e.rush,e.mark})if(!(f>=0&&f<1000))return false;
     }
@@ -2675,7 +2760,7 @@ bool valid(const Run& r){
     }
     for(int i=0;i<r.nZones;++i){
         const auto& z=r.zones[i];
-        if(!finite(z.a)||!finite(z.b)||z.kind<0||z.kind>Vortex||z.source< -1||z.source>=NTypes||
+        if(!finite(z.a)||!finite(z.b)||(r.campaign.chapter&&z.source>=0&&(z.firstGesture>4||(z.signer&&(!z.firstGesture||!z.arcRole))||(z.arcRole==3&&(z.firstGesture||(z.source!=11&&z.source!=18)))))||z.kind<0||z.kind>Vortex||z.source< -1||z.source>=NTypes||
             !(z.r>0&&z.r<50&&z.time>0&&z.time<=z.total&&z.total<100))return false;
     }
     return true;
@@ -2755,6 +2840,12 @@ Input autopilot(const Run& r,int seat){
     return input;
 }
 } // namespace flight
+
+#if defined(WITH_EDITOR) || defined(SILLAGE_DRILL)
+// Isolated camera lab. Access to exactly the simulation's private cast
+// functions, without exporting them to gameplay or the network.
+#include "ChapterDrill.inl"
+#endif
 
 #if defined(_MSC_VER)
 #pragma float_control(pop)

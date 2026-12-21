@@ -117,7 +117,7 @@ void guideFusions(){
              TEXT("Infligez 20 dégâts de base. Les cibles encore indemnes de feu brûlent 3 s. Gagnez 2 de Bouclier par ennemi touché, jusqu’à 6.")),12,hex(0xffb3ad));
 }
 void guideModes(){
-    guideEntry(0,lang(TEXT("Act I    /    The Gloamfen"),TEXT("Acte I    /    Les Marais du Crépuscule")),
+    guideEntry(0,lang(TEXT("Progression    /    Shared XP"),TEXT("Progression    /    XP partagée")),
         lang(TEXT("Only kills and completed objectives or events grant XP. Enemy HP and damage rise with team level, up to level 12."),
              TEXT("XP par élimination, objectif ou événement réussi. Les PV et dégâts ennemis suivent le niveau du groupe jusqu’au niveau 12.")),0,amber);
     guideEntry(1,lang(TEXT("M    /    Field map"),TEXT("M    /    Carte du terrain")),
@@ -126,9 +126,9 @@ void guideModes(){
     guideEntry(2,lang(TEXT("Save and resume"),TEXT("Sauvegarder et reprendre")),
         lang(TEXT("In solo, save from Esc. In co-op, enable Host checkpoints in Settings before you host. Resume privately with the original party."),
              TEXT("En solo, sauvegardez via Échap. En coop, activez la sauvegarde de l’hôte dans Réglages avant de créer le salon. Reprenez en privé avec le même groupe.")),2,amber);
-    guideEntry(3,lang(TEXT("Equipment stays locked during a run"),TEXT("Équipement fixe pendant la partie")),
-        lang(TEXT("Choose equipment in the Armory before starting. A saved run keeps your original gear, even if you change it at camp."),
-             TEXT("Préparez votre équipement dans l’armurerie avant le départ. Une reprise conserve les pièces de départ même si vous en changez au camp.")),6,jade);
+    guideEntry(3,lang(TEXT("Gear stays fixed during each act"),TEXT("Équipement fixe pendant chaque acte")),
+        lang(TEXT("Use the Armory before departure and at rest stops. Press J to review your powers. A saved act keeps its gear."),
+             TEXT("Changez de tenue avant le départ et aux haltes. J affiche vos pouvoirs. La reprise conserve la tenue de l’acte.")),6,jade);
 }
 void guideParty(){
     guideEntry(0,lang(TEXT("C    /    Host or join"),TEXT("C    /    Héberger ou rejoindre")),
@@ -149,14 +149,14 @@ void guideLoadout(){
         lang(TEXT("Drag or double-click to equip. U improves. Press X twice to dismantle. Merchant stock changes hourly. Saved runs keep their gear."),
              TEXT("Glisser ou double-clic pour équiper. U renforce, deux X démontent. Le stock change chaque heure. Les sauvegardes gardent leur équipement.")),3,amber);
     guideEntry(1,lang(TEXT("Keep your finds"),TEXT("Conserver ses trouvailles")),
-        lang(TEXT("Only you see your shard drops. Pass within 3.2 m to collect them. Finish the act to keep gear in your satchel. A full vault gives 5 shards per item."),
-             TEXT("Vous seul voyez vos éclats. Passez à 3,2 m pour les ramasser. Finissez l’acte pour garder le butin de la besace. Coffre plein, 5 éclats par objet.")),6,jade);
+        lang(TEXT("Collect your personal shards within 3.2 m. Defeat the boss to bank your gear. If the Vault is full, your finds wait in reserve."),
+             TEXT("Vos éclats sont personnels. Ramassez-les à 3,2 m. Battez le boss pour déposer vos pièces. Si le coffre est plein, elles vont en réserve.")),6,jade);
     guideEntry(2,lang(TEXT("T    /    Hero talents"),TEXT("T    /    Talents des héros")),
         lang(TEXT("Kills earn points. Q / E or drag to browse schools. Pick one school per branch. Backspace refunds one branch. R resets the whole hero for free."),
              TEXT("Les victimes donnent des points. Q / E ou glisser pour voir les écoles. Une par branche. Retour arrière rembourse la branche. R réinitialise gratuitement le héros.")),4,amber);
     guideEntry(3,lang(TEXT("Masteries and talents    /    Solo and co-op"),TEXT("Maîtrises et talents    /    Solo et coop")),
-        lang(TEXT("New runs use your own masteries and talents. Shared mastery bonuses apply once for the party. Resuming keeps your original bonuses."),
-             TEXT("Chaque héros part avec ses maîtrises et ses talents. Les bonus de groupe ne se cumulent pas. À la reprise, chacun garde ses bonus de départ.")),7,jade);
+        lang(TEXT("New runs use your own masteries and talents. Shared mastery bonuses apply once for the party. Resume with your last confirmed bonuses."),
+             TEXT("Chaque héros part avec ses maîtrises et ses talents. Les bonus de groupe ne se cumulent pas. La reprise garde vos derniers bonus confirmés.")),7,jade);
 }
 void guide(){
     const bool online=u.page==Page::Play,live=online||u.back==Page::Pause;

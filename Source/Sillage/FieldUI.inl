@@ -53,15 +53,22 @@ void eventTransition(float cy){
 void threatCue(XY pos){
     if(r.dead||r.rest>0)return;
     float soon=1.61f;
+    bool centreLater6=false;
     for(int i=0;i<r.nZones;++i){
         const auto& z=r.zones[i];
         if(!flight::timedDamage(z)&&z.kind!=flight::Drain)continue;
         const float remaining=z.kind==flight::Drain?FMath::Max(0.f,flight::drainDelay(z)):z.time;
-        if(remaining>=soon)continue;
+        if(remaining>soon||(remaining==soon&&!centreLater6))continue;
         XY a(z.a.x,z.a.y),seg(z.b.x-z.a.x,z.b.y-z.a.y),at(r.p.x,r.p.y);
         if(z.kind==flight::Beam&&seg.SizeSquared()>.000001)
             a+=seg*FMath::Clamp(XY::DotProduct(at-a,seg)/seg.SizeSquared(),0.,1.);
-        if((at-a).SizeSquared()<=FMath::Square(flight::dangerRadius(z)))soon=remaining;
+        if((at-a).SizeSquared()<=FMath::Square(flight::dangerRadius(z))){
+            soon=remaining;
+            // Until the outer strikes have landed, name the timing of
+            // the centre without directing anyone into the active sides.
+            centreLater6=z.kind==flight::Beam&&remaining>flight::FuneralDelay&&
+                flight::delayedMiddle(flight::chapterGlyph(r.campaign,z.source,z.arcRole),z.total);
+        }
     }
     // A single bearing for a charge or an unobstructed physical shot.
     float nearest=1.e9f;
@@ -97,7 +104,9 @@ void threatCue(XY pos){
     tablet(tx-88,ty-16,176,33,hex(0x381525),rim);
     const float extent=80.f*(1.f-FMath::Clamp(soon/1.6f,0.f,1.f));
     for(float sign:{-1.f,1.f})box(tx+(sign<0?-80.f:80.f-extent),ty+12,extent,3,rim);
-    label(soon<=0?FString(lang(TEXT("Move now"),TEXT("Sortez vite"))):FString(lang(TEXT("Move   "),TEXT("Bougez   ")))+decimal(FMath::Max(.1f,soon))+TEXT(" s"),tx,ty,21,pearl,.5f,151);
+    const auto action6=centreLater6?lang(TEXT("Center   "),TEXT("Centre   ")):lang(TEXT("Move   "),TEXT("Bougez   "));
+    label(soon<=0?FString(lang(TEXT("Move now"),TEXT("Sortez vite"))):
+          FString(action6)+decimal(FMath::Max(.1f,soon))+TEXT(" s"),tx,ty,21,pearl,.5f,151);
 }
 void skillHints(float x,float b){
     const auto& a=r;
@@ -174,6 +183,11 @@ float ossuaryPanel(float x,float b){
 // Read coordinates and objective flags from the same snapshot as the world.
 const TCHAR* landmark(int site)const{
     if(flight::wideFen(r.act)&&flight::dungeon(r.act,site))return hallTitle(site);
+    if(localProvince()>=0){
+        if(site==4)return arcRing(localProvince());
+        if(site==5)return arcLieutenant(localProvince());
+        if(site==8)return arcEvent(localProvince());
+    }
     const TCHAR* names[]={
         lang(TEXT("Dawn Quay"),TEXT("Port de l’Aube")),
         lang(TEXT("The Watch"),TEXT("Le Guet")),
@@ -431,7 +445,7 @@ void marchChart(float x,float y,int goal,bool large=false){
               x+w-15,hoverTop+48,20,hover>4?jade:amber,1,hoverWidth-29);
     }
 }
-void actNavigation(float t,float y,float b){
+void actNavigation(float t,float y,float b,bool showingBoss6){
     const auto& a=r.act;
     const int goal=flight::nearestObjective(a,r.p);
     const bool fork=flight::windingFen(a)&&!(a.done&6);
@@ -449,7 +463,7 @@ void actNavigation(float t,float y,float b){
             if(marchDistance(flight::chamber(a,id,hall))<(hall==2?17.f:12.f))site=id;
     }
     const float elapsed=u.time-u.completionAt;
-    if(u.completedSite>0&&elapsed>=0&&elapsed<3.35f){
+    if(!showingBoss6&&u.completedSite>0&&elapsed>=0&&elapsed<3.35f){
         const float glow=FMath::SmoothStep(0.f,.15f,elapsed)*(1-FMath::SmoothStep(2.85f,3.35f,elapsed));
         const float cy=56-y0+9*glow;
         tablet(536,cy-40,528,80,opacity(ink,.95f*glow),opacity(jade,glow));
@@ -475,7 +489,7 @@ void actNavigation(float t,float y,float b){
     const float percent=FMath::Clamp(a.progress[site],0.f,1.f);
     tablet(x,y-10,398,129,opacity(ink,.89f),opacity(tone,.85f));
     fade(x+10,y-5,329,36,opacity(tone,.12f),opacity(tone,0));
-    label(flight::crossing(a)?studyTitle(flight::crossing(a)):flight::dungeon(a,site)?lang(TEXT("DUNGEON"),TEXT("DONJON")):optional?lang(TEXT("DETOUR"),TEXT("DÉTOUR")):modeName(true),x+19,y+13,19,tone,0,114);
+    label(r.campaign.chapter?chapterText(r.campaign.chapter):flight::crossing(a)?studyTitle(flight::crossing(a)):flight::dungeon(a,site)?lang(TEXT("DUNGEON"),TEXT("DONJON")):optional?lang(TEXT("DETOUR"),TEXT("DÉTOUR")):modeName(true),x+19,y+13,19,tone,0,114);
     label(FString(lang(TEXT("Run  "),TEXT("Durée  ")))+clockLabel(r.seconds),t-9,y+13,19,fog,1,133);
     for(int j=1;j<=3;++j){
         const float px=x+125+j*24;
@@ -561,12 +575,15 @@ void actNavigation(float t,float y,float b){
             const auto target=flight::crossing(a)?flight::land(a).sites[bankId].p:flight::marchWaypoint(a,r.p,bankId);
             const auto dir=XY(target.y-r.p.y,r.p.x-target.x).GetSafeNormal();
             const XY edge(-dir.Y,dir.X);
-            const auto tip=XY(800,450)+dir*(215+3*FMath::Sin(u.time*3));
+            const bool trail6=flight::chapterActive(r.campaign.ruler());
+            const float pulse6=3.f*FMath::Sin(u.time*3);
+            const auto pin6=FirstSteps::forkSign(float(dir.X),float(dir.Y),pulse6,u.access.reducedMotion!=0);
+            const auto tip=trail6?XY(pin6.x,pin6.y):XY(800,450)+dir*(215+pulse6);
             const auto color=bankId==1?amber:jade;
             ring(tip.X,tip.Y,17,ink,24,0,4);
             ring(tip.X,tip.Y,17,color,24,0,1.7f);
             tri(tip+dir*10,tip-dir*5+edge*7,tip-dir*5-edge*7,color);
-            const auto caption=tip+XY(0,36);
+            const auto caption=trail6?XY(pin6.x,pin6.captionY):tip+XY(0,36);
             tablet(caption.X-78,caption.Y-14,156,28,opacity(ink,.91f),steel);
             label(landmark(bankId),caption.X,caption.Y,19,color,.5f,141);
         }
@@ -603,7 +620,8 @@ void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
     const bool carried=(r.loot.held(r.act)&(1<<site))!=0;
     const bool dropped=(r.loot.dropped&(1<<site))!=0;
     const bool selected=u.lootFocus==site;
-    const auto* state=resultsPage?(r.act.won()?lang(TEXT("Secured"),TEXT("Acquis")):lang(TEXT("Lost"),TEXT("Perdu"))):
+    const auto* state=resultsPage&&r.campaign.final()&&u.receivedSerial[site]?findDestination(site):
+        resultsPage?(r.act.won()?lang(TEXT("Secured"),TEXT("Acquis")):lang(TEXT("Lost"),TEXT("Perdu"))):
         dropped&&!flight::canRetrieve(r,r.act,site)?lang(TEXT("Move closer to pick it up"),TEXT("Approchez pour le reprendre")):
         (carried||dropped)&&r.reward?lang(TEXT("Choose your card first"),TEXT("Choisissez d’abord votre carte")):
         dropped?(u.padHints?lang(TEXT("D-pad up   •   Pick up"),TEXT("Croix haut   •   Reprendre")):
@@ -623,7 +641,7 @@ void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
     cardParagraph(pieceEffect(index,grade==4,r.pilot),x+23,y+93,20,445,65,pearl);
     label(state,cx,y+158,20,resultsPage&&!r.act.won()?ember:amber,.5f,444);
 }
-void actPouch(float b,float x){
+void actPouch(float b,float x,bool showingBoss6){
     const auto& a=r.act;
     const float y=b-53;
     tablet(x,y,492,63,opacity(ink,.87f),opacity(brass,.88f));
@@ -753,7 +771,7 @@ void actPouch(float b,float x){
         label(u.padHints?lang(TEXT("D-pad down to select   •   Up to confirm"),TEXT("Croix bas pour choisir   •   Haut pour valider")):
             lang(TEXT("I to select   •   Enter to drop or pick up"),TEXT("I pour choisir   •   Entrée pour déposer ou reprendre")),x+246,y-62,22,jade,.5f,450);
         label(lang(TEXT("Finish the act to keep your finds"),TEXT("Terminez l’acte pour garder vos trouvailles")),x+246,y-32,20,amber,.5f,450);
-    }else if((nearby||u.time<u.actFindUntil)&&!u.aiming&&u.noticeUntil<=u.time&&u.callTime<=0){
+    }else if(!showingBoss6&&(nearby||u.time<u.actFindUntil)&&!u.aiming&&u.noticeUntil<=u.time&&u.callTime<=0){
         const int site=nearby?nearby:u.actFind;
         int index=0;
         auto piece=marchFind(site,index);

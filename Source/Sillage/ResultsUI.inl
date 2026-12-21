@@ -6,7 +6,7 @@ void actResults(){
     const bool won=r.act.won();
     const Color accent=won?jade:ember;
     backdrop();
-    top(won?lang(TEXT("Act I complete"),TEXT("Acte I terminé")):lang(TEXT("The last stand"),TEXT("La dernière bataille")),false);
+    top(r.campaign.final()?lang(TEXT("Victory"),TEXT("Victoire")):won?lang(TEXT("Act complete"),TEXT("Acte terminé")):lang(TEXT("The last stand"),TEXT("La dernière bataille")),false);
     if(won){
         // The first motion resolves above the stats. Rematch and inventory remain usable.
         const float bloom=FMath::SmoothStep(0.f,1.55f,age);
@@ -50,14 +50,20 @@ void actResults(){
         label(cause,96,251,25,ember,0,1163);
     }else label(lineText,96,251,25,amber,0,1163);
     if(age<.24f)click=false;
+    if(r.campaign.chapter&&link(627,555,294,buildLabel()))openJournal();
     if(link(954,555,554,lang(TEXT("F    Damage, healing and fusions"),TEXT("F    Dégâts, soins et fusions")))||u.key==EKeys::F){
         u.showHistory=true;u.sound=1;return;
     }
-    const FString collected=FString(TEXT("+ "))+num(r.coins)+lang(TEXT(" shards"),TEXT(" éclats"));
+    const FString collected=FString(TEXT("+ "))+num(shardsThisAct())+
+        (r.campaign.chapter?lang(TEXT(" this act"),TEXT(" cet acte")):lang(TEXT(" shards"),TEXT(" éclats")));
     shardIcon(1484-FMath::Min(193.f,width(collected,24*u.access.textScale())),251,15);
     label(collected,1500,251,24,jade,1,193);
     const TCHAR* stats[]={lang(TEXT("Damage"),TEXT("Dégâts")),lang(TEXT("Kills"),TEXT("Victimes")),
-        lang(TEXT("Healing"),TEXT("Soins")),lang(TEXT("Bosses"),TEXT("Boss")),lang(TEXT("Revives"),TEXT("Secours")),lang(TEXT("Best hit"),TEXT("Record"))};
+        lang(TEXT("Healing"),TEXT("Soins")),
+        // Team scores count every type >= 15. The solo counter only
+        // records major guardians, just like the permanent profile.
+        coop&&r.campaign.chapter?lang(TEXT("Bosses + minis"),TEXT("Boss + mini-boss")):lang(TEXT("Bosses"),TEXT("Boss")),
+        lang(TEXT("Revives"),TEXT("Secours")),lang(TEXT("Best hit"),TEXT("Record"))};
     label(lang(TEXT("Hero"),TEXT("Héros")),124,305,21,fog);
     for(int j=0;j<6;++j)label(stats[j],560+j*164,305,21,fog,.5f,147);
     int rows=0;
@@ -85,7 +91,8 @@ void actResults(){
         label(lang(TEXT("Your build"),TEXT("Votre voie")),156,yy,22,amber,0,238);
         label(build,1471,yy,24,pearl,1,1047);
     }
-    label(FString(won?lang(TEXT("Gear recovered"),TEXT("Butin ramené")):
+    label(FString(r.campaign.final()?lang(TEXT("Final deposit"),TEXT("Dernier dépôt")):
+        won?lang(TEXT("Gear recovered"),TEXT("Butin ramené")):
         lang(TEXT("Gear lost"),TEXT("Butin perdu")))+TEXT("    /    ")+num(finds),100,582,25,accent,0,475);
     int hover=0,position=0;
     float hoverX=0;
@@ -100,17 +107,31 @@ void actResults(){
         tablet(left,612,168,97,hot?azure:deep,hue);
         const float shine=1-FMath::Clamp(FMath::Abs(age-.63f-position*.135f)*3.1f,0.f,1.f);
         if(won&&shine>0)fade(left+7,615,154,86,opacity(hue,.38f*shine),opacity(hue,0),true);
-        slotBadge(left+84,638,15,flight::gearSlotOf(index),hue);
+        if(r.campaign.final()&&u.receivedSerial[i]){
+            slotBadge(left+22,638,13,flight::gearSlotOf(index),hue);
+            label(FString::Printf(TEXT("#%u"),u.receivedSerial[i])+TEXT(" · ")+findDestination(i),
+                  left+155,638,18,(u.heldMask&(1<<i))?amber:jade,1,115);
+        }else slotBadge(left+84,638,15,flight::gearSlotOf(index),hue);
         label(pieceName(index),left+84,669,20,hue,.5f,150);
         label(rarity(grade),left+84,693,18,fog,.5f,150);
         if(hot){hover=i;hoverX=left+84;}
     }
     if(!finds){
         tablet(88,612,1422,97,opacity(ink,.9f),steel);
-        label(lang(TEXT("No gear collected on this run"),TEXT("Aucune pièce ramassée pendant cette partie")),800,660,25,fog,.5f);
+        label(lang(TEXT("No gear collected this act"),TEXT("Aucune pièce ramassée pendant cet acte")),800,660,25,fog,.5f);
     }
-    label(won?lang(TEXT("All finds go to the Vault. Each overflow item gives 5 shards. Your equipment stays in place."),
-        TEXT("Butin rangé au coffre. Chaque objet en trop rapporte 5 éclats. Votre équipement reste en place.")):
+    if(r.campaign.final()){
+        label(FString(lang(TEXT("Vault    "),TEXT("Coffre    ")))+num(finds-u.heldFinds)+
+              lang(TEXT("    ·    In reserve    "),TEXT("    ·    En réserve    "))+num(u.heldFinds)+
+              lang(TEXT("    ·    Gear unchanged"),TEXT("    ·    Équipement inchangé")),
+              100,744,22,fog,0,590);
+        FString wallet6=FString(lang(TEXT("Run shards   +"),TEXT("Éclats en aventure   +")))+num(r.coins);
+        if(!coop&&u.closingShards>0)
+            wallet6+=FString(lang(TEXT("    ·    Goals   +"),TEXT("    ·    Succès   +")))+num(u.closingShards);
+        wallet6+=FString(lang(TEXT("    ·    Balance   "),TEXT("    ·    Solde   ")))+num(p.coins);
+        label(wallet6,1495,744,22,amber,1,777);
+    }else label(won?lang(TEXT("Open the Vault to inspect your finds. Your equipment stays in place."),TEXT("Consultez le butin au coffre. Votre équipement reste en place.")):
+        r.campaign.cleared?lang(TEXT("Only this act’s finds are lost. Earlier deposits are safe."),TEXT("Seul le butin de cet acte est perdu. Les dépôts précédents sont conservés.")):
         lang(TEXT("Finish the act to keep its finds. Your starting equipment is safe."),TEXT("Terminez l’acte pour garder le butin. Votre équipement de départ est conservé.")),
         100,744,22,fog,0,1395);
     if(hover)inspectFind(hover,FMath::Clamp(hoverX,345.f,1255.f),600,true);

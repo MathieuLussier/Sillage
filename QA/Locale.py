@@ -89,7 +89,7 @@ for en, fr in inline:
     vocabulary(en, 'FlightUI.cpp')
     vocabulary(fr, 'FlightUI.cpp')
 pairs = len(inline)+21
-for name in menus+('AtelierUI.inl','Words.inl','NativeRules.inl','ItemRules.inl','RunSheet.inl','SurveyUI.inl','CombatFiguresUI.inl','FirstRunUI.inl','HistoryUI.inl','FamiliarUI.inl','FieldUI.inl','ReadabilityUI.inl','EncounterUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','CollectionUI.inl','HeldRules.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
+for name in menus+('ChapterUI.inl','ChapterNames.inl','HaltUI.inl','BuildJournal.inl','AtelierUI.inl','Words.inl','NativeRules.inl','ItemRules.inl','RunSheet.inl','SurveyUI.inl','CombatFiguresUI.inl','FirstRunUI.inl','HistoryUI.inl','FamiliarUI.inl','FieldUI.inl','ReadabilityUI.inl','EncounterUI.inl','Lexicon.inl','ChallengeUI.inl','PickUI.inl','CollectionUI.inl','HeldRules.inl','GlossaryUI.inl','CampUI.inl','ArsenalUI.inl','VaultUI.inl','CompanyUI.inl','ExpeditionUI.inl','DestinyUI.inl','MemorySky.inl','ResultsUI.inl','PowerGuideUI.inl','CombatGuideUI.inl'):
     extra = source(name)
     entries = re.findall(r'lang\(TEXT\("([^"]+)"\),\s*TEXT\("([^"]+)"\)\)',extra)
     calls = extra.count('lang(') - extra.count('const TCHAR* lang(')
@@ -101,6 +101,28 @@ for name in menus+('AtelierUI.inl','Words.inl','NativeRules.inl','ItemRules.inl'
         if sorted(re.findall(r'\{\w+\}',en)) != sorted(re.findall(r'\{\w+\}',fr)):
             raise ValueError(f'Inconsistent numeric placeholders in {name}: {en!r}')
     pairs += len(entries)
+# The satchel and the results page used to promise automatic conversion
+# when the Vault was full. The five shards for achievements are unrelated.
+for name in ('CombatGuideUI.inl','ResultsUI.inl'):
+    labels = re.findall(pair_pattern,source(name))
+    if not any('reserve' in en.lower() and 'réserve' in fr.lower() for en,fr in labels):
+        raise ValueError(f'Missing bilingual reserve guidance in {name}')
+    if any(re.search(r'\b5 (?:shards|éclats)\b',s,re.I) and
+           re.search(r'\b(?:overflow|vault|items?|objets?|coffre)\b',s,re.I)
+           for pair in labels for s in pair):
+        raise ValueError(f'Obsolete overflow conversion in {name}')
+# Halts also emit short notices from the controller. Check both literal
+# branches, including the integer in the reserve notification.
+control = source("HaltControl.inl")
+for notice in re.findall(r'Notice\((.+?)\);',control):
+    literals=re.findall(r'TEXT\("([^"]+)"\)',notice)
+    if 'd.Options.french?' not in notice or len(literals)!=2:
+        raise ValueError(f'Check translated halt notice {notice!r}')
+    fr,en=literals
+    if re.findall(r'%[0-9.]*\w',fr)!=re.findall(r'%[0-9.]*\w',en):
+        raise ValueError(f'Check arguments in {notice!r}')
+    for message in literals:vocabulary(message,'HaltControl.inl')
+    pairs+=1
 # Detect edits to a generated runtime table even if its translation
 # happens to remain valid. Use a separate interpreter for the generator.
 subprocess.run([sys.executable,'-X','utf8','-B',str(root/'Tools'/'Rulebook.py'),'--check'],check=True)

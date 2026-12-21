@@ -69,10 +69,32 @@ inline constexpr int RandomCrossing=-1;
 // Preserve the alpha.24 trial tags. A resumed run keeps its own balance,
 // including manual F8 adjustments, regardless of which build reloads it.
 inline constexpr uint16_t ExpeditionBase=CrossingBase+3;
+// Each province has four *authored* route graphs. Keep both fields in
+// snapshots. No reliance on how many other variants have shipped since.
+inline constexpr int ProvinceBase=0x7020,ProvinceCount=12,ProvinceRoutes=4;
+inline constexpr int ProvinceKeys=ProvinceCount*ProvinceRoutes;
+inline constexpr uint8_t provincePlan(int key){
+    constexpr uint8_t plans[ProvinceRoutes]={74,53,143,CrossingPlan};
+    return plans[key%ProvinceRoutes];
+}
+inline int provinceKey(const Act& a){
+    const int key=int(a.terrain)-ProvinceBase;
+    return key>=0&&key<ProvinceKeys&&a.plan==provincePlan(key)?key:-1;
+}
+inline int province(const Act& a){
+    const int key=provinceKey(a);
+    return key<0?-1:key/ProvinceRoutes;
+}
+inline void setProvince(Act& a,int key){
+    if(key>=0&&key<ProvinceKeys){a.terrain=uint16_t(ProvinceBase+key);a.plan=provincePlan(key);}
+}
 inline bool expedition(const Act& a){
+    if(provinceKey(a)>=0)return true;
     return a.plan==CrossingPlan&&a.terrain>ExpeditionBase&&a.terrain<=ExpeditionBase+3;
 }
 inline int crossing(const Act& a){
+    const int area=province(a);
+    if(area>=0)return 1+area%3;
     if(expedition(a))return a.terrain-ExpeditionBase;
     return a.plan==CrossingPlan&&a.terrain>CrossingBase&&a.terrain<=ExpeditionBase?a.terrain-CrossingBase:0;
 }
@@ -104,7 +126,7 @@ struct FenLayout {
     float costs[SiteCount][FenNodes]{};
     int spanCount=34;
     auto roads()const{return std::span<const Bend>(spans,spanCount);}
-    void weave(int k,bool wide,bool winding=false,bool braided=false){
+    void weave(int k,bool wide,bool winding=false,bool braided=false,int area=-1){
         uint32_t state=0x5e4dd32bu+uint32_t(k)*334214467u;
         auto draw=[&](int n){
             state^=state<<13;state^=state>>17;state^=state<<5;
@@ -273,6 +295,40 @@ struct FenLayout {
             if(draw(2))path(36,8,3.65f);
             else path(37,21,3.65f);
         }
+        if(area>=3){
+            // The last door and its causeway remain in the same space.
+            // Shape the intermediate crossings, including the passage
+            // into the side chamber, before baking any footing or cost.
+            const float bow[]={0,0,0,6,0,-7,11,-4,9,-10,4,12};
+            const float throat[]={1,1,1,1.15f,.83f,.93f,1.11f,.86f,.93f,.8f,.75f,.62f};
+            for(int j=9;j<FenNodes;++j){
+                if((j>=15&&j<=16)||j==29||j==31)continue;
+                auto& bend=node[j];
+                if(j==30||j==32){
+                    const float old=bend.x;
+                    bend.x+=bow[area]*(j==30?-1.f:1.f)*.46f;
+                    auto& wing=annex[(j-30)/2];
+                    if(wing.radius)wing.p.x+=bend.x-old;
+                }else if(area==4||area==7||area==10){
+                    if(bend.x<16){
+                        bend.x=std::round(bend.x/8.f)*8.f+(j%3)*.24f;
+                        bend.y=std::round(bend.y/8.f)*8.f-(j%4)*.39f;
+                    }
+                }else if(bend.x<15) bend.y+=bow[area]*((j%5)-2)*.45f;
+            }
+            for(int j=0;j<spanCount;++j){
+                auto& e=spans[j];
+                if(j>=9&&j<=11)continue;
+                e.axis={node[e.b].x-node[e.a].x,node[e.b].y-node[e.a].y};
+                const float d2=e.axis.x*e.axis.x+e.axis.y*e.axis.y;
+                e.inverse=d2>.0001f?1.f/d2:0.f;
+                // The middle spans carry interactions up to three metres
+                // off-axis. Allow the body radius and sampled shore as well.
+                const float minimum=j<30&&j%3==1&&j!=1?3.95f:3.45f;
+                const float width=e.radius*throat[area];
+                e.radius=width>minimum?width:minimum;
+            }
+        }
         placeBuildings(k);
         // Solve costs once, never per frame or per network seat.
         for(int site=0;site<SiteCount;++site){
@@ -293,14 +349,18 @@ struct FenLayout {
 };
 inline const FenLayout& land(const Act& a){
     struct Book {
-        FenLayout plans[1276]{};
+        FenLayout plans[1276+ProvinceKeys]{};
         Book(){
-            for(int k=0;k<=1275;++k){
+            for(int k=0;k<1276+ProvinceKeys;++k){
                 auto& m=plans[k];
                 for(int i=0;i<SiteCount;++i)m.sites[i]=SitesAct[i];
                 int j=0;
                 for(auto road:PathsAct)m.paths[j++]=road;
                 if(!k)continue;
+                if(k>=1276){
+                    m.weave(provincePlan(k-1276),true,true,true,(k-1276)/ProvinceRoutes);
+                    continue;
+                }
                 if(k>255){m.weave(1+(k-1)%255,k>510,k>765,k>1020);continue;}
                 // Keep the ford, quay and gate aligned with physical collision.
                 m.sites[2].p={float(k%7-3),float(1+(k*13)%9)};
@@ -315,7 +375,24 @@ inline const FenLayout& land(const Act& a){
         }
     };
     static const Book book;
+    const int key=provinceKey(a);
+    if(key>=0)return book.plans[1276+key];
     return book.plans[a.plan+(braidedFen(a)?1020:windingFen(a)?765:wideFen(a)?510:wildFen(a)?255:0)];
+}
+inline bool usableProvince(const Act& a){
+    if(provinceKey(a)<0)return false;
+    const auto& map=land(a);
+    for(const auto& p:map.node)
+        if(!(p.x>-205&&p.x<109&&p.y>-218&&p.y<218))return false;
+    for(const auto& e:map.roads())if(!(e.inverse>0&&e.radius>=3.4f))return false;
+    for(int j=0;j<SiteCount;++j)if(!(map.costs[j][0]<1.e5f))return false;
+    return true;
+}
+inline void chooseProvince(Act& a,int area,uint32_t layout){
+    if(area<0||area>=ProvinceCount)return;
+    setProvince(a,area*ProvinceRoutes+int(layout%ProvinceRoutes));
+    // Exactly one pre-certified fallback per place. Never reroll the seed.
+    if(!usableProvince(a))setProvince(a,area*ProvinceRoutes+ProvinceRoutes-1);
 }
 inline uint8_t fenPlan(uint32_t seed){
     seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;

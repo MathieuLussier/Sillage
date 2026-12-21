@@ -94,7 +94,7 @@ void serverBrowser(){
             box(120,y,1360,82,on?azure:deep);rim20(120,y,1360,82,on?jade:steel);
             crest(171,y+41,22,amber);
             label(room.host,223,y+27,26,pearl,0,603);
-            label(actTitle(),223,y+57,20,fog,0,610);
+            label(modeName(true),223,y+57,20,fog,0,610);
             for(int j=0;j<4;++j){
                 if(j<room.seats)diamond(961+j*30,y+41,8,jade);
                 else ring(961+j*30,y+41,8,fog,4,0,1.5f);
@@ -160,7 +160,7 @@ void companyMenu(){
         !online?lang(TEXT("Offline   ·   Choose a network"),TEXT("Hors ligne   ·   Choisissez un réseau")):visibilityText();
     label(state,622,177,22,c.indexLate||!c.listingError.IsEmpty()?amber:jade,0,578);
     if(menuBtn(1231,146,299,61,lang(TEXT("Copy code"),TEXT("Copier le code")),true,false,invite,6))request(Action::Invite);
-    bool all=c.ready&&count>=2&&(!c.resume||c.mask==c.partyMask);
+    bool all=c.ready&&(count>=2||c.resume);
     for(int i=0;i<4;++i){
         float x=70+369*i;
         const bool me=i==c.seat;
@@ -232,7 +232,7 @@ void companyMenu(){
     }
     nav(host?2:1);
     const auto* message=!c.listingError.IsEmpty()?lang(TEXT("Listing failed. Share your code."),TEXT("Publication impossible. Partagez le code.")):
-        c.resume?lang(TEXT("Original party required"),TEXT("Groupe d’origine requis")):
+        c.resume?c.checkpointCampaign?lang(TEXT("Missing allies may rejoin later."),TEXT("Les absents peuvent rejoindre plus tard.")):lang(TEXT("Original party required"),TEXT("Groupe d’origine requis")):
         !host?lang(TEXT("The host starts the run."),TEXT("L’hôte lance la partie.")):
         count<2?lang(TEXT("Invite at least one ally."),TEXT("Invitez au moins un allié.")):
         all?lang(TEXT("Your party is ready."),TEXT("Votre groupe est prêt.")):lang(TEXT("All players must be ready."),TEXT("Tous les joueurs doivent être prêts."));

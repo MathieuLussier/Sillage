@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <cmath>
 #include <span>
@@ -166,7 +167,7 @@ struct Enemy {
     // when the host compacts the array. Opening strikes are personal.
     int16_t phase:2=0;
     uint16_t lastReaction:6=0;
-    uint16_t opened:4=0, secondary:1=0, spare:3=0;
+    uint16_t opened:4=0, secondary:1=0, arcRole:2=0, spare:1=0;
     // Low four bits are the original per-seat hit flags. The upper
     // bits bound overlapping reactions on this enemy across all seats.
     uint16_t powerHit:4=0,reactionTime:8=0,reactionType:4=0;
@@ -198,7 +199,7 @@ struct Zone {
     // in the same 32-bit word as the signed source. A legacy -1 sets both
     // fields, so hurt also requires a nonnegative source.
     int source:16=0;
-    unsigned byMonster:16=0;
+    unsigned byMonster:1=0, arcRole:2=0, firstGesture:3=0, signer:10=0;
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
 static_assert(sizeof(Zone)==36);
 enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire, ShardGain, Supplement };
@@ -221,7 +222,7 @@ enum HitFamily { PhysicalHit, FlameHit, FrostHit, MinionHit, WoundHit, ArcHit,
                  BlastHit, PowerHit, FusionHit, ShieldGain, ShieldEcho };
 struct Fx {
     int kind:8=0;
-    unsigned owner:3=4,recipient:3=4,family:4=0,attack:3=0,foe:5=0,broken:1=0,guarded:1=0,spare:4=0;
+    unsigned owner:3=4,recipient:3=4,family:4=0,attack:3=0,foe:5=0,broken:1=0,guarded:1=0,chapterMark:4=0;
     V p{}, b{}, c{};
     float value=0;
     constexpr Fx()=default;
@@ -233,7 +234,9 @@ inline bool impactNumber(const Fx& f){
     return f.kind==Impact||f.kind==Critical||(f.kind==Supplement&&f.family!=ShieldGain);
 }
 inline bool validNumber(const Fx& f){
-    if(f.owner>4||f.recipient>4||f.family>ShieldEcho||f.attack>6||f.foe>NTypes||f.spare)return false;
+    if(f.owner>4||f.recipient>4||f.family>ShieldEcho||f.attack>6||f.foe>NTypes)return false;
+    if(f.chapterMark&&(f.kind!=Hurt||f.chapterMark>12||
+        (f.foe!=5&&f.foe!=12&&f.foe!=17&&f.foe!=19&&f.foe!=21)))return false;
     if(impactNumber(f)){
         return f.family<ShieldGain&&f.owner<4&&f.b.x==float(f.owner)&&f.value>=0&&
                f.b.y>=0&&f.b.y<=16777216.f&&f.b.y==float(int(f.b.y));
@@ -380,6 +383,13 @@ struct PersonalLoot {
     }
 };
 inline constexpr float LootReach=2.5f;
+struct Training {
+    uint32_t forge=0;
+    uint32_t talents:27=0,rank:5=0;
+    int forgeCount()const;
+    int learned()const;
+};
+#include "Campaign.h"
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -432,6 +442,7 @@ struct Run {
     Imprint imprint;
     float modLock=0;
     PersonalLoot loot;
+    Campaign campaign;
     uint8_t& artRank(int i){return i<4?line.ranks[i]:signature.ranks[i-4];}
     int artRank(int i)const{return i<4?line.ranks[i]:signature.ranks[i-4];}
     int stack(int id)const{
@@ -474,13 +485,31 @@ bool canRetrieve(const Run& owner,const Act& map,int site);
 bool moveLoot(Run& owner,const Act& map,uint32_t order);
 // An aimed shot uses the replicated facing and warning. No local target lookup.
 inline bool rankArcher(const Enemy& e){
-    return !e.breed&&e.elite<0&&(e.type==2||e.type==9||(!e.type&&e.phase&&e.r>.75f));
+    return !e.arcRole&&!e.breed&&e.elite<0&&(e.type==2||e.type==9||(!e.type&&e.phase&&e.r>.75f));
 }
 inline int drawnBows(const Act& a,const Enemy& e){
     return windingFen(a)&&e.warn>0&&!e.rush&&rankArcher(e)?(e.type==9?3:1):0;
 }
 struct ArrowPath { V end,axis;float distance; };
 ArrowPath arrowPath(const Act& a,const Enemy& e,int ray);
+V chargeEnd(const Run& r,int enemy);
+float changeDuration(const Campaign& campaign);
+inline constexpr float BodyReach=.34f,ArrowReach=.37f,TrapCord=.54f,TrapFall=2.2f;
+// The centre of the second funeral march is announced immediately,
+// but only rises after the two outer impacts. Match the authored cast,
+// including when a guest receives it partway through the warning.
+inline constexpr float FuneralSides=1.22f,FuneralMiddle=2.02f;
+inline constexpr float FuneralDelay=FuneralMiddle-FuneralSides;
+inline constexpr bool delayedMiddle(int glyph,float total){
+    return glyph==25&&total>FuneralMiddle-.001f&&total<FuneralMiddle+.001f;
+}
+inline int shotRole(const Shot& s){return s.hostile?int((uint32_t(s.style)>>12)&3u):0;}
+inline int chapterGlyph(const Campaign& c,int type,int role=0){
+    if((role==1||role==3)&&c.place()>=0)return 37+c.place();
+    if(role==2&&c.place()>=0)return 49+c.place();
+    if(type==20&&c.ruler()>=0)return 25+c.ruler();
+    return type>=0&&type<NTypes?type:10;
+}
 float guardianShot(const Run& r);
 V constrainRoom(const Run& r,V point,float margin=0);
 void arrive(Run& h,int seat);
@@ -504,12 +533,6 @@ void takeRoad(Run& r,int slot);
 inline int forged(const int* meta,int row){
     int n=0;for(int j=0;j<5;++j)n+=meta[row*5+j];return n;
 }
-struct Training {
-    uint32_t forge=0;
-    uint32_t talents:27=0,rank:5=0;
-    int forgeCount()const;
-    int learned()const;
-};
 Training training(const Profile& p,int pilot);
 Training training(const Run& run);
 bool validTraining(Training kit);
@@ -531,6 +554,10 @@ struct Team {
     void deal(bool firstLevel=false);
     void dealPersonal(int seat);
     void enterAct(int study=0);
+    void enterCampaign(CampaignId id,int roster,const Preparation* plans,int study=RandomCrossing);
+    void settleVictory(int mask);
+    bool confirmHalt(int seat,int chapter,const Preparation& plan,bool ready);
+    bool depart(int mask,int available=playableActs());
     bool moveLoot(int seat,uint32_t order);
     int options(int seat) const;
     bool vote(int seat,uint32_t round,int slot);
@@ -595,7 +622,7 @@ struct ChoiceClock {
                 const auto& h=t.heroes[i];
                 // Apply exactly the hand shown. Any queued hand gets a new
                 // clock before the host can advance the next world tick.
-                const uint32_t token=uint32_t(handNumber(h.act));
+                const uint32_t token=handToken(h);
                 const int slot=t.votes[i]>=0?t.votes[i]:int((h.seed+token+i)%t.options(i));
                 if(t.pick(i,token,slot,true)&&!(ready&(1<<i)))t.automatic|=1<<i;
             }
@@ -678,6 +705,7 @@ struct OathReceipt {
     float hp=0,shield=0;
 };
 OathReceipt previewOath(const Run& hero,int slot,Run& scratch);
+const Text& stanceAt(int id);
 const Text& stance(const Run& run); // pending = active stance (0 none)
 int cost(int index);
 bool buy(Profile& profile,int index);

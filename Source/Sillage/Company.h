@@ -12,6 +12,7 @@ struct FCompanyNet
     void Visibility(bool open);
     bool Probe(int phase);
     void TrialDown();
+    static bool TrialCampaign(const FString& folder);
     static bool TrialLoot(const FString& folder);
     void TrialDefeat();
     uint32 Blends()const;

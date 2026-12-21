@@ -443,9 +443,21 @@ void MotionFrame(){
             FFileHelper::SaveArrayToFile(Music.recording,*(Book.Folder/TEXT("motion.pcm"))),TEXT("Motion audio"));
         Check(Stage.loaded==int(FWindStage::Count),TEXT("Motion fixtures rendered"));
         if(!FParse::Param(FCommandLine::Get(),TEXT("LegacyMotion"))){
-            bool ready=true;
-            for(auto& model:Stage.castRig->models)ready=ready&&model.batch.Mesh!=nullptr;
-            Check(ready,TEXT("Motion 49 rig banks available"));
+            static_assert(FMovingCast::Total==49);
+            int historicalRigs6=0,activeRigs6=0,unexpectedRigs6=0;
+            if(Stage.castRig){
+                for(int rigSlot6=0;rigSlot6<FMovingCast::Ensemble;++rigSlot6){
+                    if(!Stage.castRig->models[rigSlot6].batch.Mesh)continue;
+                    if(rigSlot6<FMovingCast::Guardians)++historicalRigs6;
+                    else if(flight::chapterActive((rigSlot6-FMovingCast::Guardians)%flight::ChapterEntries))
+                        ++activeRigs6;
+                    else ++unexpectedRigs6;
+                }
+            }
+            Log(FString::Printf(TEXT("MOTION_RIGS original=%d chapter=%d expected=%d unexpected=%d"),
+                historicalRigs6,activeRigs6,3*flight::chapterStage(),unexpectedRigs6));
+            Check(historicalRigs6==FMovingCast::Total,TEXT("Motion 49 rig banks available"));
+            Check(activeRigs6==3*flight::chapterStage()&&!unexpectedRigs6,TEXT("Motion exact chapter rig set"));
         }
         if(motionBatch){
             FinishMotionStudy();

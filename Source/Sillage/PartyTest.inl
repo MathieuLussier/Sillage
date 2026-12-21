@@ -10,7 +10,7 @@ bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shat
 bool shardSeen=false,fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
 int lootStep=0;
 int fenSteps=0,fenSkill=-1,fenPickStep=0;
-bool fenLearned=false;
+bool fenLearned=false,fenGuestDown=false;
 bool effectsTrial=false,burstShot=false,iceShot=false,priorShield=false;
 int blastsSeen=0,arcsSeen=0,iceSeen=0,prisonsSeen=0;
 bool epicProbe=false,attempted=false,returned=false,missing=false,done=false;
@@ -537,6 +537,12 @@ void PartyTest(){
             trialSeen=true;Check(true,TEXT("Shared survey and host-approved guest change"));
         }
         const int phase=flight::encounterStage(here,0);
+        if(fenGuestDown!=(c.rescues[1].time>0.f)){
+            fenGuestDown=c.rescues[1].time>0.f;
+            Log(FString::Printf(TEXT("BELL seat=%d step=%d guestDown=%d t=%d rescues=%d"),
+                c.seat,phase,int(fenGuestDown),elapsedTicks,c.scores[0].rescues));
+            if(!fenGuestDown)Check(c.scores[0].rescues>0,TEXT("Bell guest rescued by host"));
+        }
         if(phase>=1&&phase<=3)fenSteps|=1<<phase;
         if(phase==6&&(here.beat[0]&flight::encounterFlag(0))&&!fenPaid){
             fenPaid=true;

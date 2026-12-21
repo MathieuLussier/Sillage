@@ -105,7 +105,7 @@ static void fenSnap(Run& r,Enemy& e){
             if(!(group->connected&(1<<i)))continue;
             group->select(i);
         }
-        if(!r.dead&&(rope?segment(r.p,e.p,end)<=sq(.54f):len2(r.p-end)<=sq(2.2f))&&
+        if(!r.dead&&(rope?segment(r.p,e.p,end)<=sq(TrapCord):len2(r.p-end)<=sq(TrapFall))&&
            !crossesWall(r.act,e.p,r.p,.05f))hurt(r,rope?15.f:11.f,e.type,6,e.p-r.p,ordinaryMonster(0,e.type));
     }
     if(group)group->select(seat);

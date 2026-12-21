@@ -1,4 +1,5 @@
 #include "MotionSkin.h"
+#include "ChapterWorkshop.h"
 #include <initializer_list>
 #include "MotionProbe.h"
 #include "Engine/Texture2D.h"
@@ -163,20 +164,29 @@ void FMovingCast::Init(AActor* scene,FWindStage* stage){
     palette->UpdateResource();
     auto* mat=UMaterialInstanceDynamic::Create(base,scene);
     mat->SetTextureParameterValue(TEXT("BoneRows"),palette);
-    int loaded=0;
-    for(int i=0;i<Total;++i){
-        const FString code=i<Foe?FString::Printf(TEXT("hero%d"),i):
+    int loaded=0,chapters=0,expected=0;
+    for(int i=0;i<Ensemble;++i){
+        const int which=(i-Guardians)%flight::ChapterEntries;
+        if(i>=Guardians){
+            if(!flight::chapterActive(which))continue;
+            ++expected;
+        }
+        const FString code=i>=Guardians?FString::Printf(TEXT("arc%c%02d"),i<Kin?'B':i<Lieutenants?'C':'M',which+1):
+            i<Foe?FString::Printf(TEXT("hero%d"),i):
             i<Regent?FString::Printf(TEXT("foe%d"),i-Foe):i==Regent?FString(TEXT("regent")):
             i<Iron?FString::Printf(TEXT("breed%d"),1+i-Breed):FString(i==Iron?TEXT("ironmask"):i==Rook?TEXT("rook"):i==Moth?TEXT("moth"):i==Toad?TEXT("toad"):i==Crow?TEXT("crow"):TEXT("wisp"));
         auto& model=models[i];
-        if(!model.load(FPaths::ProjectContentDir()/TEXT("Motions")/code,i)||
+        if(!model.load(sillage::workshop::clips(i>=Guardians)/code,i)||
+           (i>=Guardians&&(!model.actions[Walk].samples||!model.actions[Run].samples||!model.actions[Attack].samples||
+                            !model.actions[Cast].samples||!model.actions[Skill].samples||!model.actions[Guard].samples||
+                            !model.actions[Death].samples||!model.actions[Rise].samples))||
            (i<Foe&&(!model.actions[Attack].samples||!model.actions[Skill].samples||
                     !model.actions[Cast].samples||(i==5&&!model.actions[Carnage].samples)))){
             UE_LOG(LogTemp,Warning,TEXT("Motion data unavailable %s"),*code);
             continue;
         }
         const FString name=TEXT("P_")+code;
-        auto* asset=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Fleet/")+name+TEXT(".")+name));
+        auto* asset=LoadObject<UStaticMesh>(nullptr,*(sillage::workshop::fleet(name)+name+TEXT(".")+name));
         if(!asset)continue;
         auto* m=NewObject<UInstancedStaticMeshComponent>(scene);
         m->SetMobility(EComponentMobility::Movable);m->SetStaticMesh(asset);
@@ -184,10 +194,12 @@ void FMovingCast::Init(AActor* scene,FWindStage* stage){
         m->SetCastShadow(false);m->SetNumCustomDataFloats(10);
         m->SetMaterial(0,mat);
         scene->AddInstanceComponent(m);m->RegisterComponent();
-        model.batch.Mesh=m;++loaded;
+        model.batch.Mesh=m;
+        if(i>=Guardians)++chapters;else ++loaded;
     }
     UE_LOG(LogTemp,Display,TEXT("Motion: %d/%d rigs, palette %dx%d"),loaded,int(Total),Width,Rows);
-    if(!loaded)palette=nullptr;
+    UE_LOG(LogTemp,Display,TEXT("ChapterMotion rigs=%d/%d stage=%d"),chapters,expected,flight::chapterStage());
+    if(!loaded&&!chapters)palette=nullptr;
     if(models[7].batch.Mesh){
         auto skin=MakeShared<FVoidReaper>();
         if(skin->Load(scene,models[7]))reaper=skin;
@@ -399,7 +411,7 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
 }
 
 bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLinearColor tint,FLinearColor bias,const FInput& input){
-    if(index<0||index>=Total||!models[index].batch.Mesh||scale<.0001f)return false;
+    if(index<0||index>=Ensemble||!models[index].batch.Mesh||scale<.0001f)return false;
     if(rows.Num()>=Width*Rows){++overflow;return false;}
     peakRows=FMath::Max(peakRows,rows.Num()/Width+1);
     if(sillage::probe::active)sillage::probe::Model(uid,index,p);
@@ -487,6 +499,9 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         if(index==5){
             layer(hero.carnage?Carnage:Cast,hero.feastPhase,FMath::Min(manual,hero.feastWeight));
         }else if(input.cast>0)layer(Cast,1-.6f*input.cast,castIn*FMath::Min(manual,3*input.cast));
+    }else if(index>=Guardians&&input.maneuver>=0&&input.maneuver<4){
+        constexpr int gestures[]={Attack,Cast,Skill,Guard};
+        layer(gestures[input.maneuver],input.gesturePhase,input.gestureWeight);
     }else{
         if(input.prepare>0&&!input.attack)layer(input.spell?Cast:Attack,input.prepare*.37f,input.prepare);
         if(input.attack>0)layer(input.spell?Cast:Attack,1-.6f*input.attack,FMath::Min(1.f,3*input.attack));
@@ -677,7 +692,7 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         const auto weapon=input.weapon.A>0?input.weapon:bias;
         b.Dye.Append({tint.R,tint.G,tint.B,bias.R,bias.G,bias.B,float(rows.Num()/Width),weapon.R,weapon.G,weapon.B});
     }
-    if(owner->outliningFoe&&index>=Foe&&index<=Rook)b.Outline(owner->Camera,float(rows.Num()/Width));
+    if(owner->outliningFoe&&((index>=Foe&&index<=Rook)||index>=Guardians))b.Outline(owner->Camera,float(rows.Num()/Width));
     const FQuat4f orient(rot);
     const int start=rows.AddZeroed(Width);
     auto* row=rows.GetData()+start;

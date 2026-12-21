@@ -71,7 +71,9 @@ static void marchPulse(Run& r,int site,int amount){
         const int badge=packBadge(r.act,site,j);
         if(badge==1||badge==3)type=badge==1?4:5;
         const V point=openRank(r,site,front,slot,j);
-        if(enlist(r,site,type,point,badge)){
+        const int regionCode=chapter_play::territory(r);
+        const bool nativeRank=j==1&&site<=3&&regionCode>=0&&(beat+site+regionCode)%4==1;
+        if(enlist(r,site,nativeRank?4:type,point,badge,nativeRank)){
             Enemy& e=r.enemies[r.nEnemies-1];
             e.clock+=.13f*(j%3)+.18f*(j/6);
         }

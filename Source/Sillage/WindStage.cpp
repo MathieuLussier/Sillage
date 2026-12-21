@@ -1,10 +1,15 @@
 #include "WindStage.h"
+#include "ChapterWorkshop.h"
 #include "BestiaryAudio.h"
 #include "MotionSkin.h"
 #include "MotionProbe.h"
 #include "FenShore.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
 #include "GameFramework/Actor.h"
 
 namespace
@@ -116,9 +121,11 @@ void FWindStage::Init(UWorld* world)
     loam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     loam->SetCanEverAffectNavigation(false);
     loam->SetCastShadow(false);
-    loam->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fleet/M_Tidelands.M_Tidelands")));
+    auto* bed6=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Fleet/M_Tidelands.M_Tidelands"));
+    loam->SetMaterial(0,bed6);
     scene->AddInstanceComponent(loam);
-    loam->RegisterComponent();
+    // A procedural component advertises one material per section. Wait
+    // until Wetlands has submitted the real section before registration.
     for(int i=0;i<Count;++i)
     {
         FString name=i<Foe?FString::Printf(TEXT("%s%d"),parts[i/9],i%9):i<Court?FString::Printf(TEXT("foe%d"),i-Foe):
@@ -152,7 +159,66 @@ void FWindStage::Init(UWorld* world)
         ++loaded;
     }
     amberReady=batch[RawAmber].Mesh&&batch[EmberPool].Mesh;
+    InitChapters(scene);
+    // The menu already exercises Enamel and Motion. It has no draw of
+    // the riverbed or additive lights. Resolve these two material paths
+    // at startup, independently of the first gameplay tick or camera.
+    auto& glow6=batch[Glimmer];
+    auto* tile6=batch[Ray].Mesh?batch[Ray].Mesh->GetStaticMesh().Get():nullptr;
+    auto* mist6=glow6.Mesh?glow6.Mesh->GetMaterial(0):nullptr;
+    if(world->Scene&&FApp::CanEverRender()&&tile6&&bed6&&mist6){
+#if WITH_EDITOR
+        const double began6=FPlatformTime::Seconds();
+        const bool groundReady6=bed6->IsComplete(),glowReady6=mist6->IsComplete();
+        bed6->EnsureIsComplete();
+        mist6->EnsureIsComplete();
+#endif
+        // Reuse the existing horizontal patch and the very same instanced
+        // glow. Restrict this one offscreen pass to these two components.
+        // No viewport, world seed, waiting frame or gameplay capture.
+        auto* patch6=NewObject<UStaticMeshComponent>(scene);
+        patch6->SetMobility(EComponentMobility::Movable);
+        patch6->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        patch6->SetCanEverAffectNavigation(false);
+        patch6->SetCastShadow(false);
+        patch6->SetStaticMesh(tile6);
+        patch6->SetMaterial(0,bed6);
+        patch6->SetWorldScale3D(FVector(3.,3.,1.));
+        patch6->RegisterComponent();
+        Show(Glimmer,FVector(0,0,.04),.85,silk);
+        glow6.Flush();
+        auto* target6=NewObject<UTextureRenderTarget2D>(scene);
+        target6->RenderTargetFormat=RTF_RGBA16f;
+        target6->InitAutoFormat(32,32);
+        target6->UpdateResourceImmediate(true);
+        auto* pass6=NewObject<USceneCaptureComponent2D>(scene);
+        pass6->bCaptureEveryFrame=false;
+        pass6->bCaptureOnMovement=false;
+        pass6->SetWorldLocationAndRotation(FVector(0,0,150),FRotator(-90,0,0));
+        pass6->FOVAngle=65.f;
+        pass6->TextureTarget=target6;
+        pass6->CaptureSource=SCS_SceneColorHDR;
+        pass6->PrimitiveRenderMode=ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+        pass6->ShowOnlyComponent(patch6);
+        pass6->ShowOnlyComponent(glow6.Mesh);
+        pass6->RegisterComponent();
+        pass6->CaptureScene();
+        pass6->DestroyComponent();
+        patch6->DestroyComponent();
+        glow6.Flush();
+#if WITH_EDITOR
+        UE_LOG(LogTemp,Display,TEXT("SurfaceStartup ground=%d/%d lights=%d/%d submit=%.3fms"),
+            int(groundReady6),int(bed6->IsComplete()),int(glowReady6),int(mist6->IsComplete()),
+            (FPlatformTime::Seconds()-began6)*1000.);
+#endif
+    }
 }
+#include "ChapterArrangement.h"
+static_assert(chapter_art::Stage==flight::PublishedChapterStage);
+#include "ChapterWorld.inl"
+#include "ChapterLens.inl"
+#include "ChapterLands.inl"
+#include "ChapterProcession.inl"
 void FWindStage::Show(int i,FVector p,FVector s,C dye,C bias,FRotator rot)
 {
     if(i>=Court && i<=Sky && !BuildDecor) return;
@@ -251,11 +317,20 @@ void FWindStage::BeginEffects(const sail::UI& ui,const flight::Run& r,const sill
 void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& o,float dt,float aspect,bool game)
 {
     reaperWarning=false;
+    tracePieces6=livePieces6=omenSite6=omenChapter6=courtCount6=companionCount6=0;omenStrength6=0;
+    curtainRuler6=-1;curtainPose6=crownScale6=closingTime6=0;
+    if(game&&r.campaign.chapter){
+        if(ui.lobby.playing){
+            for(int j=0;j<4;++j)if(ui.lobby.mask&(1<<j))
+                courtFeet6[courtCount6++]=pt(ui.lobby.party[j].pose.p);
+        }else courtFeet6[courtCount6++]=pt(r.p);
+    }
     sounds.Reset();audible=false;tableauNear=-1;
     viewPrefs=ui.access;viewSeat=game&&ui.lobby.playing?ui.lobby.seat:-1;viewHero=r.p;
     // Online offers and menus belong to the owner. The world underneath
     // them keeps advancing, including locally reconstructed pose and FX.
-    const bool advancing=ui.finale()||ui.page==sail::Page::Play||(ui.lobby.playing&&r.act.active);
+    const bool settling=ui.finale()||ui.farewell();
+    const bool advancing=settling||ui.page==sail::Page::Play||(ui.lobby.playing&&r.act.active);
     const bool fittingRoom=!game&&ui.page==sail::Page::Armory;
     const bool freezePortrait=fittingRoom&&(ui.stillHero||ui.access.reducedMotion);
     castRig->Begin(!freezePortrait&&(!game||advancing)?dt:0,ui.quality,ui.inCamp()?2:game?1:0);
@@ -264,7 +339,11 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     rumble=FMath::Max(0.f,rumble-dt*2.6f);
     const bool act=game&&r.act.active&&!ui.inCamp();
     if(loam)loam->SetVisibility(act&&flight::wildFen(r.act));
-    if(!act&&LastBiome==MarchesSector)for(auto& layer:terrain)layer.Flush();
+    if(!act&&LastBiome==MarchesSector){
+        for(auto& layer:terrain)layer.Flush();
+        for(auto& layer:district)layer.Flush();
+        for(auto& layer:arcMeshBatches)layer.Flush();
+    }
     if(ui.inCamp()){sanctuary.Flush();ResetEffects();Village(ui,dt,aspect);castRig->End();return;}
     const bool cellar=game&&!act&&r.vault.room;
     const bool throne=game&&!act&&flight::guardianFloor(r);
@@ -275,19 +354,33 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     const float reveal=FMath::SmoothStep(.02f,.89f,age)*(1-FMath::SmoothStep(2.03f,flight::Entrance-.04f,age));
     const float arc=FMath::SmoothStep(.27f,2.81f,age);
     FVector throneFocus=FVector::ZeroVector;
+    const int entryCode=act&&!closeup&&!settling?r.campaign.ruler():-1;
+    FVector entryFeet=FVector::ZeroVector;
+    float lensWeight=0,entryAge=0;
+    if(entryCode>=0&&flight::gateOpen(r.act)&&!(r.act.started&16)){
+        entryFeet=pt(flight::land(r.act).sites[4].p)+FVector(5,0,0);
+        lensWeight=1.f-FMath::SmoothStep(17.f,28.f,float((entryFeet-pt(r.p)).Size2D()));
+    }
     if(act)for(int j=0;j<r.nEnemies;++j)if(r.enemies[j].type==20){
         const auto& guardian=r.enemies[j];
         // At the western threshold the crown would sit under the health bar.
         // Widen only for the approach, retaining the close reveal for melee.
         approach=GuardianApproach(r,guardian);
         throneFocus=pt(guardian.p,2.35f+.78f*(1-arc));
+        if(entryCode>=0){
+            entryFeet=pt(guardian.p);
+            entryAge=guardian.age;
+            lensWeight=(1.f-FMath::SmoothStep(flight::Entrance,flight::Entrance+.77f,entryAge))*
+                (1.f-FMath::SmoothStep(17.f,28.f,float((entryFeet-pt(r.p)).Size2D())));
+        }
     }
-    const float ending=act&&ui.finale()?ui.time-ui.victoryAt:0.f;
+    if(lensWeight>0)throneFocus=entryFeet+FVector(0,0,arcCentre(entryCode,entryAge));
+    const float ending=act&&settling?ui.time-(ui.farewell()?ui.lastStandAt:ui.victoryAt):0.f;
+    closingTime6=ending;
     const FVector remains=pt(r.act.cache[4],.17f);
-    const float closing=ending>0?FMath::SmoothStep(.06f,.84f,ending):0;
+    const float closing=ending>0?FMath::SmoothStep(.06f,.84f,ending)*(ui.farewell()?.68f:1.f):0;
     const float playingHeight=act?19.f*FMath::Lerp(ui.magnification,1.f,FMath::Max(approach,closing))+approach*3.f-11.f*closing:cellar?19.5f:17.75f-6.5f*opening;
-    const float height=fittingRoom?6.95f*FMath::Max(1.f,1.778f/aspect):closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
-    Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
+    float height=fittingRoom?6.95f*FMath::Max(1.f,1.778f/aspect):closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
     FVector2D target=game?FVector2D(r.p.x*.92,r.p.y*.84):FVector2D::ZeroVector;
     if(cellar)target=FVector2D(r.p.x*.48,r.p.y*.28);
     if(opening>0)target=target*(1-opening)+FVector2D(r.enemies[0].p.x,r.enemies[0].p.y)*opening;
@@ -301,11 +394,21 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     // catch-up or snap when we hand the view back to the player.
     Pitch=FRotator(game?(cellar?-59.f:-55.f+23*opening+reveal*(34.f+arc*10.f)):-3.5f,
         reveal*(21.f-33.f*arc)-12*closing,0);
+    if(entryCode>=0&&viewPrefs.reducedMotion&&reveal>0)Pitch=FRotator(-55.f+13.f*reveal,0,0);
     Pitch.Pitch+=37*closing;
     FVector focal=game?FVector(Focus.X+j*FMath::Sin(145*time),Focus.Y+j*FMath::Cos(103*time),.52+1.6*opening):FVector(0,-height*FMath::Min(1.778f,aspect)*.21f,1.12);
     if(fittingRoom)focal=FVector(0,4.03,1.035);
+    // Lead the outgoing shot before the cinematic bars close in. Never
+    // pull a separated player toward another party's encounter.
+    if(lensWeight>0){
+        const double lead=.36*lensWeight*(1.-FMath::SmoothStep(2.17f,flight::Entrance+.45f,entryAge));
+        focal=FMath::Lerp(focal,throneFocus,lead);
+    }
     focal=FMath::Lerp(focal,throneFocus,double(reveal));
     focal=FMath::Lerp(focal,remains+FVector(-.87,0,1.27),double(closing));
+    if(lensWeight>0)
+        height=arcFrame(entryCode,entryAge,entryFeet,focal,Pitch,dist,aspect,height,lensWeight);
+    Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
     Camera=(focal-Pitch.Vector()*dist)*100;
     if(closing>0){
         // The last hit may put a gate banner between the camera and the
@@ -341,12 +444,17 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             buildingTerrain=true;
             Marches(r);
             buildingTerrain=false;
+            if(loam&&!loam->IsRegistered()&&flight::wildFen(r.act)&&loam->GetNumSections())
+                loam->RegisterComponent();
             for(auto& layer:terrain)layer.Flush();
         }
         if(flight::wildFen(r.act)){
             // The camera is local. Keep the footprint from placeBuildings
             // and cut away only the obstructing walls, never the collision.
+            const int sector6=terrainStudy(r);
+            const bool modules6=AvailableLand(sector6);
             if(flight::crossing(r.act)){
+                if(modules6)Landmarks(r,ui,sector6);
                 #include "CrossingDecor.inl"
             }
             const auto& box=flight::land(r.act).solids[0];
@@ -372,12 +480,13 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
                 }
                 return false;
             };
-            bool cut=behind(r.p);
+            bool cut=behind(r.p)||(modules6&&inDangerSight(r,centre,4.4));
             if(ui.lobby.playing)for(int seat=0;seat<4&&!cut;++seat)
                 if(ui.lobby.mask&(1<<seat))cut=behind(ui.lobby.party[seat].pose.p);
             if(!cut){
                 const auto hut=centre-up*.24;
-                Show(MarshLodge,hut,1.36,silk,ink(0x0a0a13),front.Rotation());
+                if(modules6)Facade(sector6,centre-up*.077,front,1.);
+                else Show(MarshLodge,hut,1.36,silk,ink(0x0a0a13),front.Rotation());
                 Show(Glimmer,hut-front*2.86+up*1.96,3.4,ink(0xffa53f,.55f));
             }else{
                 // A top-down section retains the doorway and the exact
@@ -403,9 +512,12 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     if(game){
         const float step=advancing?dt:0.f;
         const float effects=o.intensity*.01f*(quality==0?.3f:quality==1?.65f:1.f)*(viewPrefs.reducedFlash?.52f:1.f);
-        if(act&&!ui.finale())MarchLife(r,step,effects*viewPrefs.decorGain());
-        if(!ui.finale())Combat(r,step,effects,ui.lobby);
-        else{
+        if(act&&!settling){
+            MarchLife(r,step,effects*viewPrefs.decorGain());
+            if(r.campaign.chapter)Omens(r,ui);
+        }
+        if(!settling)Combat(r,step,effects,ui.lobby);
+        else if(ui.finale()){
             ResetEffects();
             // Final tableau. Keep the actual party and equipment, but stage
             // the portraits independently of distance, death or spectator mode.
@@ -421,14 +533,20 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
                 pose.gesture=.55f*FMath::Sin(FMath::SmoothStep(.68f,2.18f,ending)*UE_PI);
                 pose.gait=time*1.4f;
                 if(arrive>.01f){
-                    Show(Disc,position,.79,ink(0x231b26));
+                    Show(Disc,position,.79*arrive,ink(0x231b26));
                     Show(Arc,position+FVector(0,0,.09),.95*arrive,gold,black,spin(90*time+60*seat));
                     actingSeat=seat;
                     Hero(pose,actor.pilot,position,1.27f*arrive,ink(0xffbe75,.09f),false);
                 }
             }
         }
-        if(ending>0){
+        if(settling&&r.campaign.ruler()>=0&&ending<1.42f)
+            Curtain(r.campaign.ruler(),remains,ending,ui.farewell(),effects);
+        // Leave the dying figure and its own motif alone. The old trophy
+        // previously cut through the body at mid-swing. Keep the party,
+        // camera, final pose, title and return on their original clocks.
+        const float salute6=r.campaign.final()&&arcReady?FMath::SmoothStep(.92f,1.17f,ending):1.f;
+        if(ending>0&&ui.finale()&&salute6>.001f){
             const float t=FMath::Clamp(ending/ui.VictoryDuration,0.f,1.f);
             const auto up=FVector::UpVector;
             const auto ghost=ink(0x75d7d1,1.12f);
@@ -436,19 +554,20 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             const auto soul=remains+up*(1.62+5*t*t);
             if(fade>.001f){
                 // Dissolve the curse before the group poses for the tableau.
-                Show(Glimmer,soul,4*fade,ghost*(.24f+.28f*effects));
+                Show(Glimmer,soul,4*fade*salute6,ghost*(.24f+.28f*effects));
                 for(int k=0;k<9;++k){
                     const float phi=k*UE_TWO_PI/9+3*t;
                     const auto echo=soul+radial(phi,1.84f*fade)+up*(k%3*.42);
-                    Show(SoulRibbon,echo,FVector(.32,.39,.67)*fade,ghost*.43f,ghost*.23f,spin(phi*57));
+                    Show(SoulRibbon,echo,FVector(.32,.39,.67)*(fade*salute6),ghost*.43f,ghost*.23f,spin(phi*57));
                 }
             }
-            Show(Diadem,remains+up*(.12+3.2*fade),1.39,gold,black,FRotator(0,160*t,18*fade));
-            Show(Arc,remains,1.5+8*t,gold*(1-t),black,spin(126*t));
-            Show(Glimmer,remains,4.62,gold*.43f);
+            crownScale6=salute6;
+            Show(Diadem,remains+up*(.12+3.2*fade),1.39*salute6,gold,black,FRotator(0,160*t,18*fade));
+            Show(Arc,remains,(1.5+8*t)*salute6,gold*(1-t),black,spin(126*t));
+            Show(Glimmer,remains,4.62*salute6,gold*.43f);
             // The three beacons answer the falling crown. Keep the fan on
             // the far side of the landing, above the owner and victory text.
-            const float swell=FMath::SmoothStep(.03f,.37f,t)*(1-FMath::SmoothStep(.73f,.99f,t));
+            const float swell=salute6*FMath::SmoothStep(.03f,.37f,t)*(1-FMath::SmoothStep(.73f,.99f,t));
             if(swell>.001f){
                 const auto heart=remains+FVector(1.07,0,1.22+1.63*fade);
                 const FLinearColor pearl=ink(0xffedb9,1.71f);
@@ -490,15 +609,15 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             for(int i=0;i<10+quality*7;++i){
                 float a=i*2.4f+t*3.5f;
                 auto q=remains+radial(a,(2+3*t)*(.4f+.18f*(i%5)))+up*(.4+9*t*t+.44*(i%6));
-                Show(Bolt,q,FVector(.046,.046,.24)*(1-t),i%2?ghost:gold,black,spin(52*i));
-                if(i%4==0)Show(WardenMask,q,.45*(1-t),ghost,ghost*.14f,spin(180+35*t));
+                Show(Bolt,q,FVector(.046,.046,.24)*((1-t)*salute6),i%2?ghost:gold,black,spin(52*i));
+                if(i%4==0)Show(WardenMask,q,.45*(1-t)*salute6,ghost,ghost*.14f,spin(180+35*t));
             }
         }
         if(ui.lobby.playing&&(ui.networkPrefs&2)&&ui.lobby.pingTime>0){
             Show(Ring,pt(ui.lobby.marker,.16f),.85+.19*FMath::Sin(9*time),ice);
             Show(Bolt,pt(ui.lobby.marker,1),FVector(.09,.09,2),ice);
         }
-        if(ui.lobby.playing&&!ui.finale()&&reveal<.92f){
+        if(ui.lobby.playing&&!settling&&reveal<.92f){
             for(int i=0;i<4;++i)if(ui.lobby.mask&(1<<i)){
                 auto actor=ui.lobby.party[i].pose;
                 if(i==ui.lobby.seat)actor.p=r.p;
@@ -525,6 +644,10 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
         ResetEffects();
     }
     castRig->End();
+    if(act){
+        for(auto& layer:arcMeshBatches)layer.Flush();
+        for(auto& layer:district)layer.Flush();
+    }
     for(int m=0;m<Count;++m) if(m<Court || m>Sky || BuildDecor) batch[m].Flush();
 }
 // One planted foot in world space while the other catches up. Render only.
@@ -1063,7 +1186,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         }
     }
     for(int i=0;i<5;++i){
-        if(r.hp>0&&r.skill.minions[i].life>0)Skeleton(r,walkers[i],i,dt);
+        if(r.hp>0&&r.skill.minions[i].life>0){Skeleton(r,walkers[i],i,dt);++companionCount6;}
         else walkers[i].life=0;
     }
     if(r.hp<=0&&!closeup&&!castRig->hideFallen){
@@ -1200,6 +1323,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 offset-=axis*FMath::Clamp(FVector::DotProduct(offset,axis)/axis.SizeSquared(),0.,1.);
             if(offset.SizeSquared()<FMath::Square(radius+6.f))foregroundWarning=true;
         }
+        if(CastGround(r,z,effects))continue;
         const auto shade=ink(0x2b0719),light=ink(heavyEdge?0xffffff:0xffe7af,viewPrefs.reducedFlash?1.23f:2.04f);
         auto col=z.kind==Shrine?gold:z.kind==Sanctuary?ice:z.kind==Vortex?ink(0x9969df):hazardHue;
         if(z.kind==Beam)
@@ -1318,7 +1442,10 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Arc,pt(e.p,-.155f),e.r*1.25f,hue,black,spin(time*65));
             if(e.elite>=0)Show(Bolt,p+FVector(0,0,e.r*2.28f),FVector(.06,.06,.12),hue);
         }
-        if(e.warn>0&&windingFen(r.act)&&e.type==5&&e.elite<0){
+        const bool sculpted=CastAhead(r,i);
+        if(sculpted){
+            if((pt(r.p)-p).SizeSquared()<256.)foregroundWarning=true;
+        }else if(e.warn>0&&windingFen(r.act)&&e.type==5&&e.elite<0){
             // Show the resistant facing, never imply a circular damage zone.
             if(e.chill<=0&&e.burn<=0){
                 V prev{};
@@ -1452,7 +1579,12 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
         if(e.type>=20){
             const auto color=ink(hues[e.type-20],1.7f);
-            if(r.act.active&&e.type==20&&e.age<Entrance){
+            const int courtNumber=e.type==20&&r.act.active?r.campaign.ruler():-1;
+            const bool hasSigil=courtNumber>0&&arcReady&&flight::chapterActive(courtNumber);
+            if(hasSigil&&e.age<Entrance){
+                CourtArrival(courtNumber,p,e.age,false,Entrance);
+                lift+=float(arcLift(courtNumber,e.age));
+            }else if(r.act.active&&e.type==20&&e.age<Entrance){
                 const float arise=1-FMath::SmoothStep(.29f,1.64f,e.age);
                 lift+=arise*1.69f;tilt-=arise*12;
                 const float reign=FMath::SmoothStep(.46f,1.53f,e.age)*(1-FMath::SmoothStep(2.26f,2.86f,e.age));
@@ -1485,7 +1617,16 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             }
             if(e.phase){
                 if(e.type!=15&&!(r.act.active&&e.type==20))Show(Diadem,pt(e.p,lift+2.4f),1.41,silk,color*.12f,spin(time*25));
-                if(r.act.active&&e.type==20){
+                if(hasSigil){
+                    const float change6=flight::changeDuration(r.campaign);
+                    if(!e.action)CourtArrival(courtNumber,p,change6-e.clock,true,change6);
+                    const auto trim6=ink(CourtMotifs[courtNumber].accent,viewPrefs.reducedFlash?.36f:.68f);
+                    for(int arm6:{-1,1}){
+                        const double lean6=viewPrefs.reducedMotion?0.:.12*FMath::Sin(3.1f*e.age);
+                        const auto point6=p+FVector(0,arm6*(1.12+lean6),3.74+lean6);
+                        Piece(25+courtNumber,point6,FVector(.66),silk,trim6*.24f,FRotator(0,180,25*arm6));
+                    }
+                }else if(r.act.active&&e.type==20){
                     const auto firelight=ink(0xff5429,1.26f);
                     const auto crown=pt(e.p,lift+3.8f);
                     for(int point=0;point<5;++point){
@@ -1496,7 +1637,8 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                     }
                     Show(Arc,crown,1.24,gold,black,spin(time*105));
                 }
-                tint*=ink(hues[e.type-20])*.54f+silk*.44f;
+                tint*=hasSigil?ink(CourtMotifs[courtNumber].accent,.17f)+silk*.83f:
+                    ink(hues[e.type-20])*.54f+silk*.44f;
                 bias+=color*.044f;
             }
         }
@@ -1573,8 +1715,13 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
         if(r.act.active&&e.type==0&&draw>.08f&&(pt(r.p)-base).SizeSquared()<12){
             foregroundWarning=true;
-            Show(Edge,base+FVector(0,0,.06),e.r+1.12f,red*(.26f+.62f*draw));
-            Show(Arc,base+FVector(0,0,.08),(e.r+1.12f)*draw,red*.82f,black,spin(facing));
+            if(arcReady&&r.campaign.chapter){
+                if(!e.breed&&!e.arcRole&&!(e.phase&&e.r>.75f))
+                    Circular(e.p,e.r+1.12f,e.clock,.54f,0,Blast,effects);
+            }else{
+                Show(Edge,base+FVector(0,0,.06),e.r+1.12f,red*(.26f+.62f*draw));
+                Show(Arc,base+FVector(0,0,.08),(e.r+1.12f)*draw,red*.82f,black,spin(facing));
+            }
         }
         if(e.type==5&&e.chill<=0&&e.burn<=0&&e.flash>0)
             Show(Arc,base+FVector(0,0,.7),.93,gold,black,spin(facing));
@@ -1584,42 +1731,75 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         actPose.spell=caster;actPose.guard=e.type==5&&e.chill<=0&&e.burn<=0?.54f:0.f;
         actPose.flying=e.rush>0;
         if(e.type==20&&r.act.active&&e.age<Entrance)actPose.rise=FMath::Clamp(e.age/Entrance,0.f,1.f);
-        const int key=e.type==20?FMovingCast::Regent:FMovingCast::Foe+e.type;
+        const int slot6=e.type==20?r.campaign.ruler():e.arcRole?r.campaign.place():-1;
+        const int visual6=slot6<0?-1:(e.type==20?FMovingCast::Guardians:
+            e.arcRole==1?FMovingCast::Kin:FMovingCast::Lieutenants)+slot6;
+        const bool rigged6=visual6>=0&&castRig->models[visual6].batch.Mesh;
+        const int key=rigged6?visual6:e.type==20?FMovingCast::Regent:FMovingCast::Foe+e.type;
+        if(rigged6){
+            actPose.guard=0;
+            const flight::Zone* leading=nullptr;
+            if(e.type==20||e.arcRole)for(int iz=0;iz<r.nZones;++iz){
+                const auto& q=r.zones[iz];
+                if(q.firstGesture>0&&q.firstGesture<=4&&q.source==e.type&&q.arcRole==e.arcRole&&
+                   (!e.arcRole||q.signer==(unsigned(e.uid)&1023u))&&
+                   (q.kind!=Drain||drainDelay(q)>0)){
+                    leading=&q;break;
+                }
+            }
+            if(leading){
+                const bool well=leading->kind==Drain;
+                const float remaining=well?drainDelay(*leading):leading->time;
+                const float duration=well?.75f:leading->total;
+                const float beat=FMath::Clamp(1-remaining/duration,0.f,1.f);
+                actPose.maneuver=pose.stroke=leading->firstGesture-1;
+                actPose.gesturePhase=.4f*beat;
+                actPose.gestureWeight=FMath::SmoothStep(0.f,.14f,beat);
+                pose.followThrough=1;
+            }else if(pose.stroke>=0&&pose.followThrough>0){
+                actPose.maneuver=pose.stroke;
+                actPose.gesturePhase=1-.6f*pose.followThrough;
+                actPose.gestureWeight=FMath::SmoothStep(0.f,.26f,pose.followThrough);
+                pose.followThrough=FMath::Max(0.f,pose.followThrough-dt*2.31f);
+            }
+        }
         auto where=base;
-        if(rig<0&&!castRig->models[key].numFeet)where.Z=p.Z+lift+(caster&&e.type!=8?.21f*draw+.05f*sway:0);
+        if((rig<0||rigged6)&&!castRig->models[key].numFeet)where.Z=p.Z+lift+(caster&&e.type!=8?.21f*draw+.05f*sway:0);
         auto cloth=tint;
         auto rimLight=bias;
-        if(e.type==20){cloth*=ink(0xb9c1dc);rimLight*=.39f;}
+        if(e.type==20&&(!rigged6||slot6==0)){cloth*=ink(0xb9c1dc);rimLight*=.39f;}
         if(e.type==15)cloth*=ink(0xffb198);
         if(castRig->Draw(key,sillage::probe::Foe(e.uid),where,facing,size,cloth,rimLight,actPose)){
             if(castRig->pose.landed)stomp();
-            const auto root=spin(facing).Quaternion();
-            auto bone=[&](FName name){return FTransform(castRig->pose.joint(name));};
-            auto point=[&](FName name,FVector at){return where+root.RotateVector(bone(name).TransformPosition(at))*size;};
-            const FQuat skull=root*bone(TEXT("head")).GetRotation();
-            // Match the two luminous triangles of Regent in Art/Vault.txt.
-            if(flight::lichRage(e))for(int side:{-1,1})
-                Show(Bolt,point(TEXT("head"),{.313,.094*side,1.65}),FVector(.048,.093,.033)*size,ink(0xff0905,4),black,skull.Rotator());
-            const FQuat torso=root*bone(TEXT("chest")).GetRotation();
-            if(e.type<=2){
-                Show(HollowEyes,point(TEXT("head"),{}),size,silk,black,skull.Rotator());
-                if(!e.type&&e.phase&&e.r>.8f)for(int flank:{-1,1})
-                    Show(Glaive,point(TEXT("chest"),{0,.38*flank,1.19}),FVector(.65,.48,1.)*size,ink(0xbd472f),gold*.08f,FRotator(55,facing,flank*26));
-            }
-            if(e.type==4){
-                for(int side:{-1,1}){
-                    Show(RimeSpire,point(TEXT("head"),{.39,.17*side,.58}),FVector(.14,.10,.31)*size,ink(0x483847),bias,(skull*FRotator(23,0,side*14).Quaternion()).Rotator());
-                    Show(Bolt,point(TEXT("head"),{.62,.14*side,.54}),FVector(.093,.061,.039)*size,ink(0xffbd67,1.72f),black,skull.Rotator());
+            if(!rigged6||(!e.arcRole&&!slot6)){
+                const auto root=spin(facing).Quaternion();
+                auto bone=[&](FName name){return FTransform(castRig->pose.joint(name));};
+                auto point=[&](FName name,FVector at){return where+root.RotateVector(bone(name).TransformPosition(at))*size;};
+                const FQuat skull=root*bone(TEXT("head")).GetRotation();
+                // Match the two luminous triangles of Regent in Art/Vault.txt.
+                if(flight::lichRage(e))for(int side:{-1,1})
+                    Show(Bolt,point(TEXT("head"),{.313,.094*side,1.65}),FVector(.048,.093,.033)*size,ink(0xff0905,4),black,skull.Rotator());
+                const FQuat torso=root*bone(TEXT("chest")).GetRotation();
+                if(e.type<=2){
+                    Show(HollowEyes,point(TEXT("head"),{}),size,silk,black,skull.Rotator());
+                    if(!e.type&&e.phase&&e.r>.8f)for(int flank:{-1,1})
+                        Show(Glaive,point(TEXT("chest"),{0,.38*flank,1.19}),FVector(.65,.48,1.)*size,ink(0xbd472f),gold*.08f,FRotator(55,facing,flank*26));
                 }
-                Show(Bolt,point(TEXT("chest"),{-.12,0,.59}),FVector(.53,.23,.16)*size,ink(0x645051),bias,torso.Rotator());
+                if(e.type==4){
+                    for(int side:{-1,1}){
+                        Show(RimeSpire,point(TEXT("head"),{.39,.17*side,.58}),FVector(.14,.10,.31)*size,ink(0x483847),bias,(skull*FRotator(23,0,side*14).Quaternion()).Rotator());
+                        Show(Bolt,point(TEXT("head"),{.62,.14*side,.54}),FVector(.093,.061,.039)*size,ink(0xffbd67,1.72f),black,skull.Rotator());
+                    }
+                    Show(Bolt,point(TEXT("chest"),{-.12,0,.59}),FVector(.53,.23,.16)*size,ink(0x645051),bias,torso.Rotator());
+                }
+                if(e.type==18){
+                    for(int side:{-1,1})Show(SoulRibbon,point(TEXT("chest"),{-.34,0,.64}),FVector(.93+.24*draw,.61,.7)*size,
+                        ink(0xff6779),ink(0x95141e,.23f),(torso*FRotator(-26-24*draw+38*strike,-side*(21+10*FMath::Sin(e.age*7+side)+23*draw),14*FMath::Sin(e.age*7+side)).Quaternion()).Rotator());
+                    if(draw>.05f)Show(Glimmer,point(TEXT("head"),{.58,0,.53}),1.48*draw,ink(0xff4c30,1.7f));
+                }
+                if(e.type==11||e.type==15||e.type==16||e.type==17||e.type==20)
+                    Command(e,point(TEXT("chest"),{}),torso,size,tint,bias,draw,strike,effects,true);
             }
-            if(e.type==18){
-                for(int side:{-1,1})Show(SoulRibbon,point(TEXT("chest"),{-.34,0,.64}),FVector(.93+.24*draw,.61,.7)*size,
-                    ink(0xff6779),ink(0x95141e,.23f),(torso*FRotator(-26-24*draw+38*strike,-side*(21+10*FMath::Sin(e.age*7+side)+23*draw),14*FMath::Sin(e.age*7+side)).Quaternion()).Rotator());
-                if(draw>.05f)Show(Glimmer,point(TEXT("head"),{.58,0,.53}),1.48*draw,ink(0xff4c30,1.7f));
-            }
-            if(e.type==11||e.type==15||e.type==16||e.type==17||e.type==20)
-                Command(e,point(TEXT("chest"),{}),torso,size,tint,bias,draw,strike,effects,true);
         }else if(rig>=0){
             if(pose.landed&&pose.weight>.17f)stomp();
             const int first=Runner+rig*3;
@@ -1740,6 +1920,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         auto center=pt(s.p,.83f);
         if(s.hostile)
         {
+            if(ReleaseShot(r,s))continue;
             const auto tail=rot.Vector()*size;
             const auto ember=ink(0xff7428,1.98f);
             // Keep a solid warm edge at the actual hurt radius, even on Low.
@@ -1876,6 +2057,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             Show(Gem,centre,3.13*weight,gold);
             continue;
         }
+        if(f.kind==Pulse&&f.attack&&Shatter(r,piece,effects))continue;
         if(f.kind==Pulse&&f.c.x>=15){
             const int id=int(f.c.x);
             const auto hue=ink(id==16?0xffad52:id==15?0xff643d:0x57efc6,1.78f);

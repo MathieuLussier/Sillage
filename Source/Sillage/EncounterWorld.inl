@@ -177,6 +177,7 @@
             Show(Glimmer,mote,.74,ice*(.24f+.11f*FMath::Sin(time*2-j)));
             Show(Gem,mote+up*.19,.27,ice*.68f);
         }
+        if(open&&site==7&&AvailableLand(terrainStudy(r)))continue;
         Show(Cairn,end-up*.32,.64,ink(0x889194));
         if(open){
             Show(Reliquary,end+up*(1.42+.12*FMath::Sin(time*2)),1.04,silk,gold*.34f,spin(37*time));

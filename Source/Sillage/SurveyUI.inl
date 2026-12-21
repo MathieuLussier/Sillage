@@ -99,7 +99,7 @@ void fieldTools(){
         // Max-size health and shield end at x=470, the objective starts at
         // x=1182. Keep the lower edge above Ossuary, status and pouch hints.
         tablet(482,32,684,698,opacity(ink,.985f),brass);
-        label(lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule")),505,63,28,gilding,0,468);
+        label(r.campaign.place()>=0?arcRegion(r.campaign.place()):actTitle(),505,63,28,gilding,0,468);
         label(lang(TEXT("M    Close"),TEXT("M    Fermer")),1143,63,20,jade,1,136);
         if(hit(994,37,158,51)){u.actChart=false;return;}
         const int goal=flight::nearestObjective(r.act,r.p);

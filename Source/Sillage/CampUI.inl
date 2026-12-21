@@ -32,7 +32,7 @@ void campMenu(){
             if(link(535,514,530,lang(TEXT("Open lobby"),TEXT("Ouvrir le salon")))||accept){c.table=c.camp=false;}
         }else{
             nav(2);
-            label(actTitle(),800,335,25,jade,.5f,682);
+            label(modeName(true),800,335,25,jade,.5f,682);
             if(button(0,FString(TEXT("Solo    /    "))+runAction(),518,397,564,64)){
                 if(p.pilots&(1<<k))u.pilot=k;
                 c.table=c.camp=false;request(Action::PlaySolo,1);
@@ -149,7 +149,7 @@ void campMenu(){
     if(link(927,767,181,TEXT("T   Talents"))||u.key==EKeys::T)go=haven::Library;
     if(link(1118,767,157,lang(TEXT("F  Masteries"),TEXT("F  Maîtrises")))||u.key==EKeys::F)go=haven::Smith;
     if(room){
-        const bool canLaunch=c.host&&c.ready&&(!c.resume||c.mask==c.partyMask)&&c.mask>1&&((c.mask&2)==0||c.party[1].ready)&&((c.mask&4)==0||c.party[2].ready)&&((c.mask&8)==0||c.party[3].ready);
+        const bool canLaunch=c.host&&c.ready&&(c.resume||c.mask>1)&&((c.mask&2)==0||c.party[1].ready)&&((c.mask&4)==0||c.party[2].ready)&&((c.mask&8)==0||c.party[3].ready);
         auto* command=canLaunch?lang(TEXT("Start battle"),TEXT("Lancer le combat")):
             c.ready?lang(TEXT("Unready"),TEXT("Annuler")):lang(TEXT("Ready up"),TEXT("Je suis prêt"));
         if((link(1285,767,266,command)||accept)&&!c.unreadySeq){

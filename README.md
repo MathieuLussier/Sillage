@@ -1,8 +1,8 @@
 # Sillage
 
-**2.0.0-alpha.25** · Acte I · Windows · Solo et coopération de 2 à 4 joueurs
+**2.0.0-alpha.26** · Campagne · Windows · Solo et coopération de 2 à 4 joueurs
 
-Cette copie publique permet de relire le code et de tester la simulation du premier acte. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.25).
+Cette copie publique permet de relire le code et de tester les transitions de campagne au banc. Pour examiner les changements depuis la [1.11.0](https://github.com/MathieuLussier/Sillage/tree/v1.11.0), consulter le [différentiel de l’alpha](https://github.com/MathieuLussier/Sillage/compare/v1.11.0...v2.0.0-alpha.26).
 
 ## Suivre une partie dans le code
 
@@ -13,11 +13,20 @@ Cette copie publique permet de relire le code et de tester la simulation du prem
 | Comment les équipements et passifs interagissent-ils ? | [Arsenal.inl](Source/Sillage/Arsenal.inl), [Resonance.inl](Source/Sillage/Resonance.inl), [ResonantCombat.inl](Source/Sillage/ResonantCombat.inl) |
 | Qui choisit pendant une pause de groupe et quand le combat reprend-il ? | [Flight.h](Source/Sillage/Flight.h), [Team.inl](Source/Sillage/Team.inl), [Session.inl](Source/Sillage/Session.inl), [PickUI.inl](Source/Sillage/PickUI.inl) |
 | Comment les salons, la réplication et la reconnexion fonctionnent-ils ? | [Directory.inl](Source/Sillage/Directory.inl), [CompanyNet.inl](Source/Sillage/CompanyNet.inl), [Party.inl](Source/Sillage/Party.inl), [Timeline.inl](Source/Sillage/Timeline.inl) |
+| Comment la progression traverse-t-elle une halte ? | [Campaign.h](Source/Sillage/Campaign.h), [Campaign.inl](Source/Sillage/Campaign.inl), [HaltControl.inl](Source/Sillage/HaltControl.inl) |
+| Comment retrouver les pouvoirs et les rangs choisis ? | [BuildJournal.inl](Source/Sillage/BuildJournal.inl), [HaltUI.inl](Source/Sillage/HaltUI.inl) |
+| Comment un reçu est-il rattaché à son propriétaire ? | [Deliveries.h](Source/Sillage/Deliveries.h), [Deliveries.inl](Source/Sillage/Deliveries.inl) |
 | Quand le butin est-il acquis et comment reprendre une partie ? | [SkyMode.cpp](Source/Sillage/SkyMode.cpp), [Ledger.h](Source/Sillage/Ledger.h), [Checkpoint.inl](Source/Sillage/Checkpoint.inl) |
 
 L’hôte simule la partie à 60 Hz et valide les actions des joueurs. L’XP est commune. Les choix et les trouvailles appartiennent à chaque joueur. Terminer l’acte permet de conserver les pièces ramassées. Chaque joueur peut déposer et reprendre ses propres pièces pendant l’acte.
 
-Cette alpha couvre le premier acte jusqu’au bilan. Protocole réseau 20250. La reprise 2013 lit aussi 2012, 2011, 2010, 2009, 2008, 2007 et 2005. Le carnet v28 utilise Carnet6. Il lit les anciennes banques v27, v26, v25, v24, v23, v22 et v21. L’import direct v20 conserve la remise à zéro des pièces de l’alpha.7.
+## Alpha.26 · Première halte
+
+Depuis le 21 décembre 2026, la campagne est prévue pour quatre actes. Cette étape conserve les trois terrains du I et s’arrête à sa première halte. Le héros peut comparer les objets du coffre, préparer sa tenue pour l’acte suivant, modifier ses talents ou reprendre plus tard. Le journal distingue les choix acquis et les bonus portés. La tenue reste fixe pendant chaque acte. Seul le quatrième acte peut donner la victoire finale.
+
+[Campaign](QA/Campaign.cpp) exerce des états de transition ciblés. [Journey](QA/Journey.ps1) utilise les actions du menu et des profils d’essai isolés. [JourneyCohort](QA/JourneyCohort.py) distingue une étude privée des quatre traversées sur un même paquet Windows. Les lecteurs de traces dépendent des enregistrements et des mesures du studio. Le contrôle des paquets utilise aussi les outils privés de production. Le [banc des signaux](QA/ChapterCues.cpp) et [son en-tête](QA/ChapterCues.h) vérifient les déclenchements en silence. Le [mixeur stéréo](Source/Sillage/ChapterMix.h) utilise les [signaux de campagne](Source/Sillage/CampaignCues.h). La vérification du mix nécessite les banques privées.
+
+Protocole réseau 20260. La reprise 2014 lit aussi 2013, 2012, 2011, 2010, 2009, 2008, 2007 et 2005. Le carnet v29 utilise Carnet6. Il lit les anciennes banques v28, v27, v26, v25, v24, v23, v22 et v21. L’import direct v20 conserve la remise à zéro des pièces de l’alpha.7.
 
 ## Alpha.25 · Les trois terrains de l’acte I
 
@@ -33,7 +42,7 @@ Les trois compositions gardent les objectifs du plan 101. [Géographie](Source/S
 
 ## Alpha.23 · Choisir ensemble et combattre à portée
 
-[Comparer avec l’alpha.22](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.22...v2.0.0-alpha.25). En coopération, les bonus de quête annexe, de mini-boss et de donjon suspendent le combat. Seuls les bénéficiaires choisissent, avec un maximum de 45 secondes par offre. Le [banc Alpha23](QA/Alpha23.cpp) teste aussi la portée aller de la faux, le bouclier du Pas astral, l’attraction vers les Squelettes et les déplacements ennemis. Les ennemis se déplacent 10 % plus vite. Le Roi-liche a 5 % de PV en moins et inflige 10 % de dégâts en plus.
+[Comparer avec l’alpha.22](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.22...v2.0.0-alpha.26). En coopération, les bonus de quête annexe, de mini-boss et de donjon suspendent le combat. Seuls les bénéficiaires choisissent, avec un maximum de 45 secondes par offre. Le [banc Alpha23](QA/Alpha23.cpp) teste aussi la portée aller de la faux, le bouclier du Pas astral, l’attraction vers les Squelettes et les déplacements ennemis. Les ennemis se déplacent 10 % plus vite. Le Roi-liche a 5 % de PV en moins et inflige 10 % de dégâts en plus.
 
 Depuis PowerShell 7 avec les outils C++ de Visual Studio 2022, lancer `./QA/CombatCheck.ps1 -Suite Alpha23`, puis Council, Earned et OmegaEdges.
 
@@ -45,7 +54,7 @@ Depuis PowerShell 7 avec les outils C++ de Visual Studio 2022, lancer `./QA/Comb
 
 ## Alpha.21 · Les neuf héros et les choix de progression
 
-[Comparer avec l’alpha.20.3](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.20.3...v2.0.0-alpha.25). Les règles des armes se lisent dans [WeaponRhythm](Source/Sillage/WeaponRhythm.inl) et [WeaponCombat](Source/Sillage/WeaponCombat.inl). [Rulebook](Tools/Rulebook.py) produit les tables des deux langues, les définitions et les affinités de classe. La [fiche de partie](Source/Sillage/RunSheet.inl) et les [propositions](Source/Sillage/PickUI.inl) décrivent le prochain effet selon le héros et le rang. Le choix reste individuel.
+[Comparer avec l’alpha.20.3](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.20.3...v2.0.0-alpha.26). Les règles des armes se lisent dans [WeaponRhythm](Source/Sillage/WeaponRhythm.inl) et [WeaponCombat](Source/Sillage/WeaponCombat.inl). [Rulebook](Tools/Rulebook.py) produit les tables des deux langues, les définitions et les affinités de classe. La [fiche de partie](Source/Sillage/RunSheet.inl) et les [propositions](Source/Sillage/PickUI.inl) décrivent le prochain effet selon le héros et le rang. Le choix reste individuel.
 
 [OmegaRules](QA/OmegaRules.cpp) isole les conditions de résolution. [OmegaLinks](QA/OmegaLinks.cpp) vérifie les affinités des tirages. [OmegaEdges](QA/OmegaEdges.cpp) fait varier séparément les deux cartes de chaque association dans les fonctions de combat et compare les neuf couples de rangs. [OmegaRuns](QA/OmegaRuns.cpp) suit les choix du même pilote sur plusieurs graines. Le paramètre `2:slow:proof` joue deux séries par orientation et mesure ce qui change en retirant un effet acquis. Un écart indique que cet effet a servi, même s’il a parfois nui à la partie. Ces essais ne mesurent ni l’agrément ni la compréhension.
 
@@ -153,11 +162,11 @@ Avec Visual Studio 2022 et PowerShell 7, lancer `./QA/CombatCheck.ps1 -Suite Hyb
 
 ## Explorer l’alpha.7
 
-[Changements depuis l’alpha.6](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.6...v2.0.0-alpha.25). Les neuf héros ont chacun 12 arts et 21 talents. [Lineages](Source/Sillage/Lineages.inl) déclare les rangs, [Signatures](Source/Sillage/Signatures.inl) applique les effets et [Team](Source/Sillage/Team.inl) isole les joueurs. [Signatures.cpp](QA/Signatures.cpp) vérifie le coffre, les points, les blessures, la reconnexion simulée et les renforts. [Disciplines](QA/Disciplines.cpp) examine les 2 097 152 masques de talents. [ClassDraft](QA/ClassDraft.cpp) teste les offres.
+[Changements depuis l’alpha.6](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.6...v2.0.0-alpha.26). Les neuf héros ont chacun 12 arts et 21 talents. [Lineages](Source/Sillage/Lineages.inl) déclare les rangs, [Signatures](Source/Sillage/Signatures.inl) applique les effets et [Team](Source/Sillage/Team.inl) isole les joueurs. [Signatures.cpp](QA/Signatures.cpp) vérifie le coffre, les points, les blessures, la reconnexion simulée et les renforts. [Disciplines](QA/Disciplines.cpp) examine les 2 097 152 masques de talents. [ClassDraft](QA/ClassDraft.cpp) teste les offres.
 
 ## Explorer l’alpha.6
 
-[Changements depuis l’alpha.5.5](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.5...v2.0.0-alpha.25). Un nouveau départ crée un marais étendu avec un ou deux donjons. [Wetlands](QA/Wetlands.cpp) compare les surfaces de collision sur 255 paires de plans. [Fen](QA/Fen.cpp) vérifie les trajets, les brasiers, les récompenses et les reconnexions. Le rendu du terrain se trouve dans [Wetlands.inl](Source/Sillage/Wetlands.inl).
+[Changements depuis l’alpha.5.5](https://github.com/MathieuLussier/Sillage/compare/v2.0.0-alpha.5.5...v2.0.0-alpha.26). Un nouveau départ crée un marais étendu avec un ou deux donjons. [Wetlands](QA/Wetlands.cpp) compare les surfaces de collision sur 255 paires de plans. [Fen](QA/Fen.cpp) vérifie les trajets, les brasiers, les récompenses et les reconnexions. Le rendu du terrain se trouve dans [Wetlands.inl](Source/Sillage/Wetlands.inl).
 
 [Buildings](QA/Buildings.cpp) teste les maisons, les arches et les obstacles. [Roads](QA/Roads.cpp) vérifie sept rencontres de chemin par plan. [VaultStone](Source/Sillage/VaultStone.inl) dessine les salles souterraines. [Pressure](QA/Pressure.cpp) mesure la densité des combats et les intervalles entre les niveaux pour chaque taille de groupe.
 
@@ -210,4 +219,4 @@ python -B QA/Locale.py
 
 ## Périmètre de la copie publique
 
-Les sources, les tests, les scripts de production et la table de traduction sont disponibles ici. Le jeu complet nécessite aussi les ressources binaires, le moteur, les SDK et la configuration Epic. Ces éléments, les profils, les résultats privés et les exécutables restent hors du dépôt. Les essais Windows de [QA/ActOne.ps1](QA/ActOne.ps1) demandent une installation du jeu et des profils de test isolés.
+Cette copie contient les sources filtrées, leurs tests, les outils publiables et la table de traduction. Les études, les ateliers de fabrication et les sélections audio et visuelles de campagne restent privés. Le jeu complet nécessite aussi les ressources binaires, le moteur, les SDK et la configuration Epic. Ces éléments, les profils, les résultats privés et les exécutables restent hors du dépôt. Les essais Windows de [QA/ActOne.ps1](QA/ActOne.ps1) demandent une installation du jeu et des profils de test isolés.

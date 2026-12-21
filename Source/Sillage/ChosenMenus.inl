@@ -108,7 +108,7 @@ void pilots(){
     fade(0,0,1600,360,opacity(ink,.90f),opacity(ink,.19f),true);
     fade(0,360,1600,370,opacity(ink,.19f),ink,true);box(0,730,1600,100,ink);
     fade(0,0,390,730,opacity(ink,.75f),opacity(ink,0));fade(1210,0,390,730,opacity(ink,0),opacity(ink,.75f));
-    label(lang(TEXT("P L A Y   S O L O    /    A C T   I"),TEXT("J O U E R   E N   S O L O   /   A C T E   I")),800,46,19,amber,.5f);
+    label(lang(TEXT("P L A Y   S O L O    /    C A M P A I G N"),TEXT("J O U E R   E N   S O L O   /   C A M P A G N E")),800,46,19,amber,.5f);
     title(fr(flight::Pilots[k].name),800,95,70,pearl,.5f,930);
     const int effort[]={1,2,1,3,1,2,2,3,3};
     int grade=effort[k];

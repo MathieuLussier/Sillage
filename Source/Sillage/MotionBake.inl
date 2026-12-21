@@ -49,14 +49,28 @@ bool FHeroSource::load(const FString& code,int bones){
     }
     return blade>=0&&(code!=TEXT("hero5")||second>=0);
 }
-bool BakeMotion(bool heroesOnly=false,UMaterial* original=nullptr){
+// For a new chapter only ever bake the explicit changed list. The historical
+// 49 actor pass keeps its own source directory and exact coverage threshold.
+bool SelectArcSources(const TArray<FString>& requested,TArray<FString>& files){
+    if(requested.IsEmpty())return false;
+    for(const auto& key:requested){
+        if(key.Len()<6||key.Len()>24||!key.StartsWith(TEXT("arc"),ESearchCase::CaseSensitive))return false;
+        for(int i=3;i<key.Len();++i)if(!FChar::IsAlnum(key[i]))return false;
+        const FString path=key+TEXT(".tri");
+        if(files.Contains(path))return false;
+        files.Add(path);
+    }
+    return true;
+}
+bool FixedArc(const FString& code){return code.StartsWith(TEXT("arcF"))||code.StartsWith(TEXT("arcD"));}
+bool BakeMotion(bool heroesOnly=false,UMaterial* original=nullptr,const TArray<FString>* arc=nullptr){
     // Share the glaze with the bestiary. A hero-only pass never rewrites it.
     if(!original)original=LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel"));
     if(!original)return false;
-    const FString art=FPaths::ProjectDir()/TEXT("Art");
+    const FString art=(arc?sillage::workshop::root():FPaths::ProjectDir())/TEXT("Art");
     TArray<uint8> bytes;
     UMaterial* mat=nullptr;
-    if(heroesOnly)mat=LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Motion.M_Motion"));
+    if(heroesOnly||arc)mat=LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Motion.M_Motion"));
     else{
         if(!FFileHelper::LoadFileToArray(bytes,*(art/TEXT("MotionPaint.bgra")))||bytes.Num()!=512*512*4)return false;
         auto* paint=Asset<UTexture2D>(TEXT("T_MotionPaint"));
@@ -68,9 +82,10 @@ bool BakeMotion(bool heroesOnly=false,UMaterial* original=nullptr){
         mat=Enamel(false,paint,TEXT("M_Motion"));
     }
     if(!mat)return false;
-    const FString folder=art/TEXT("Rigs");
+    const FString folder=art/(arc?TEXT("Phase6/Rigs"):TEXT("Rigs"));
     TArray<FString> files;
-    if(heroesOnly){
+    if(arc){if(!SelectArcSources(*arc,files))return false;}
+    else if(heroesOnly){
         int32 mask=511;
         FParse::Value(FCommandLine::Get(),TEXT("HeroMask="),mask);
         if(mask<=0||mask>511)return false;
@@ -121,25 +136,28 @@ bool BakeMotion(bool heroesOnly=false,UMaterial* original=nullptr){
                 if(!split[part].Num()||!Bake(FString(HeroParts[part])+code.Right(1),split[part],original))return false;
             }
         }
-        if(!Bake(TEXT("P_")+code,faces,mat,uv.GetData()))return false;
+        if(!Bake(TEXT("P_")+code,faces,arc&&FixedArc(code)?original:mat,uv.GetData()))return false;
     }
     return !files.IsEmpty();
 }
 
 // A fresh commandlet reloads serialized assets, with no geometry creation.
 // Compare every UV, joint and weight against the corresponding Blender corner.
-bool CheckMotion(){
-    const FString folder=FPaths::ProjectDir()/TEXT("Art/Rigs");
+bool CheckMotion(const TArray<FString>* arc=nullptr){
+    const FString folder=(arc?sillage::workshop::root():FPaths::ProjectDir())/(arc?TEXT("Art/Phase6/Rigs"):TEXT("Art/Rigs"));
     TArray<FString> files;
-    IFileManager::Get().FindFiles(files,*(folder/TEXT("*.tri")),true,false);
+    if(arc){if(!SelectArcSources(*arc,files))return false;}
+    else IFileManager::Get().FindFiles(files,*(folder/TEXT("*.tri")),true,false);
+    auto* enamel=LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Enamel.M_Enamel"));
+    if(arc&&!enamel)return false;
     files.Sort();
     auto* mat=LoadObject<UMaterial>(nullptr,TEXT("/Game/Fleet/M_Motion.M_Motion"));
     auto* glaze=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Fleet/T_MotionPaint.T_MotionPaint"));
     if(!mat||!glaze||glaze->SRGB||glaze->Source.GetSizeX()!=512||glaze->Source.GetSizeY()!=512)return false;
     for(const auto& file:files){
         const FString name=TEXT("P_")+FPaths::GetBaseFilename(file);
-        auto* mesh=LoadObject<UStaticMesh>(nullptr,*(TEXT("/Game/Fleet/")+name+TEXT(".")+name));
-        if(!mesh||mesh->GetMaterial(0)!=mat||!mesh->GetSourceModel(0).BuildSettings.bUseFullPrecisionUVs)return false;
+        auto* mesh=LoadObject<UStaticMesh>(nullptr,*(sillage::workshop::fleet(name)+name+TEXT(".")+name));
+        if(!mesh||mesh->GetMaterial(0)!=(arc&&FixedArc(file)?enamel:mat)||!mesh->GetSourceModel(0).BuildSettings.bUseFullPrecisionUVs)return false;
         auto* data=mesh->GetMeshDescription(0);
         if(!data)return false;
         FStaticMeshConstAttributes attrs(*data);
@@ -204,7 +222,7 @@ bool CheckMotion(){
                 FMemory::Memcpy(v,p,20);FMemory::Memcpy(w,p+24,16);
                 const FVertexInstanceID vi(index++);
                 if(!data->VertexInstances().IsValid(vi))return false;
-                if(hero){
+                if(hero||arc){
                     if(!positions[data->GetVertexInstanceVertex(vi)].Equals(pos[j]*100,.0001f)||
                        !colors[vi].Equals(color,.00001f))return false;
                 }
@@ -221,5 +239,5 @@ bool CheckMotion(){
         UE_LOG(LogTemp,Display,TEXT("MotionCheck %s corners=%d uvChannels=7 maxError=%.9f"),*name,index,peak);
         if(peak>.000001f||index!=data->VertexInstances().Num())return false;
     }
-    return files.Num()==49;
+    return files.Num()==(arc?arc->Num():49);
 }

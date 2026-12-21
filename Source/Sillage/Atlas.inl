@@ -289,7 +289,7 @@ FString decimal(float value,int precision=1) const
             if(hit(864+72*i,110,64,78))next=i;
         if(next!=u.treeHero){u.comparing=-1;u.studyLane=-1;u.treeHero=next;u.focus=0;u.sound=1;u.overwriteBuild=-1;}
         const int k=u.treeHero,all=p.talents[k],free=flight::points(p,k);
-        if(age==0){u.comparing=-1;u.studyLane=-1;u.studying=false;u.studyBook=0;u.overwriteBuild=-1;u.buildKey=-1;}
+        if(age==0){u.heroSeals=false;u.comparing=-1;u.studyLane=-1;u.studying=false;u.studyBook=0;u.overwriteBuild=-1;u.buildKey=-1;}
         if(u.focus<0||u.focus>=flight::TraitCount)focus(0);
         const bool open=flight::canTrain(p,k);
         top(SKY_TEXT("Talents"),false);
@@ -311,6 +311,7 @@ FString decimal(float value,int precision=1) const
             }
             if(on)diamond(x+32,192,6,amber);
         }
+        #include "HeroSeals.inl"
         if(open)label(lang(TEXT("10 points per hero   •   Pick a path in each branch   •   Final talents cost 2"),TEXT("10 points par héros   •   Une voie par branche   •   Talents finaux à 2 points")),91,261,24,pearl,0,1010);
         else label(fr(flight::Unlock[k])+SKY_TEXT("   •   Ou 80 éliminations en coop pour apprendre."),91,261,24,amber,0,1010);
         int target=flight::Ranks[9];
@@ -450,6 +451,7 @@ FString decimal(float value,int precision=1) const
             int paid=0;
             for(int off:order)if(all&(1<<(off+i)))paid+=flight::traitCost(off+i);
             for(int j=0;j<4;++j)diamond(159+j*18,y+88,4.5f,j<paid?jade:steel);
+            if(flight::sealedBranch(all,i))star(237,y+87,8,amber);
             if(on)diamond(294,y+52,7,gilding);
         }
         auto spot=[](int n){

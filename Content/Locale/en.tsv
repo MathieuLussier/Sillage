@@ -759,7 +759,7 @@ Esquive confère {n} de Bouclier et repousse les ennemis mineurs à 3 m.	Dodge t
 Esquive lance {n} lames devant vous pour 18 dégâts chacune.	Dodge fires {n} blades ahead of you for 18 damage each.
 Garde fixe	Fixed Guard
 À chaque frappe de Danse d’acier, les ennemis restés dans le cercle initial mais hors du cercle mobile subissent {n} dégâts.	Each Steel Dance swing also deals {n} damage in its starting circle to enemies outside your moving circle.
-Au début de Danse d’acier, réduisez la recharge de Rempart de {n} s.	Starting Steel Dance cuts the Cooldown of Rampart by {n} s.
+Au début de Danse d’acier, réduisez la recharge de Rempart de {n} s.	Starting Steel Dance reduces the Cooldown of Rampart by {n} s.
 Avant de donner du Bouclier, Rempart inflige {n} dégâts plus votre Bouclier actuel sur 5 m.	Before granting Shield, Rampart deals {n} damage plus your current Shield within 5 m.
 Pendant {n} s après Rempart, chaque attaque lance une seconde lame perforante vers l’avant pour 23 dégâts.	For {n} s after Rampart, each attack sends a second piercing blade straight ahead for 23 damage.
 En mêlée, infligez {n} dégâts sur 3 m derrière la cible toutes les 0,6 s. Touchez 2 ennemis d’un coup pour gagner 3 de Bouclier.	Melee hits deal {n} damage in a 3 m burst behind the target every 0.6 s. Hit 2 foes in a swing to gain 3 Shield.
@@ -799,7 +799,7 @@ Après la première salve, chaque salve de Ronceciel attire les ennemis mineurs 
 Cercle d’épines	Thorn Ring
 Ronceciel lance {n} flèches depuis le centre vers l’extérieur pour 30 dégâts chacune.	Briarfall fires {n} arrows outwards from the centre for 30 damage each.
 Tir de couverture	Covering Fire
-Éventail repousse les ennemis sur 4 m et réduit la recharge de l’Esquive de {n} s.	Fan of Arrows pushes foes back within 4 m and cuts your Dodge Cooldown by {n} s.
+Éventail repousse les ennemis sur 4 m et réduit la recharge de l’Esquive de {n} s.	Fan of Arrows pushes foes back within 4 m and reduces your Dodge Cooldown by {n} s.
 Fusée éclairante	Flare
 Avant de tirer, Éventail applique Marque {n} s et inflige 35 dégâts dans un cône de 12 m.	Before firing, Fan of Arrows applies Mark for {n} s and deals 35 damage in a 12 m cone.
 À l’arrivée de Pas astral, la Foudre frappe jusqu’à {n} fois pour 34 dégâts par impact.	On arrival, Astral Step chains Lightning up to {n} times for 34 damage per hit.
@@ -869,7 +869,7 @@ Fracture tire {n} éclats en éventail. Chacun inflige 30 dégâts et applique G
 Neige vivante	Living Snow
 Pendant {n} s après Fracture, le trident applique Givre 2 s à 3 m de chaque cible touchée.	For {n} s after Shatter, trident hits apply Chill for 2 s within 3 m of the target.
 Fil d’âme	Soul Thread
-En mêlée, infligez aussi {n} dégâts à l’autre ennemi le plus proche à 8 m. Recharge 0,35 s.	Melee hits relay {n} damage to the closest other foe within 8 m. Cooldown 0.35 s.
+En mêlée, infligez aussi {n} dégâts à l’autre ennemi le plus proche à 8 m. Recharge 0,35 s.	Melee hits also deal {n} damage to the nearest other enemy within 8 m. Cooldown 0.35 s.
 Passeur	Ferryman
 À chaque élimination, appliquez Marque {n} s à l’ennemi le plus proche à 10 m de la victime.	On kill, apply Mark for {n} s to the closest enemy within 10 m of the victim.
 Sentence rend {n} PV par ennemi marqué à portée, jusqu’à 5 ennemis.	Judgment restores {n} HP per marked enemy in range, up to 5 enemies.
@@ -881,18 +881,15 @@ Au début de Moisson d’âmes, gagnez {n} de Bouclier par ennemi à 7 m du cent
 Voile tendu	Drawn Veil
 Avant l’impact de Sentence, infligez {n} dégâts sur 7 m. Consommez Saignement pour ajouter {n} dégâts par cumul.	Before Judgment hits, deal {n} damage within 7 m. Consume Bleed to add {n} damage per Stack.
 Pendant {n} s après Sentence, chaque coup de faux applique Marque 4 s et rend 1 PV.	For {n} s after Judgment, scythe hits apply Mark for 4 s and restore 1 HP.
-Éliminations, invocations et pertes de Squelettes laissent des Os. Sous le maximum de Bouclier, approchez un Os pour le dépenser et gagner {n} de Bouclier.	Kills, summons and Skeleton losses leave Bones. While below maximum Shield, approach a Bone to spend it and gain {n} Shield.
 Gagnez {n} de Bouclier par Squelette levé.	Gain {n} Shield for each Skeleton raised.
-Ossuaire lance {n} esprits guidés de 35 dégâts. Sans Squelette au départ, réduisez aussi la recharge de l’Esquive de 2 s.	Ossuary fires {n} homing spirits for 35 damage each. With no Skeletons at the start, also cut your Dodge Cooldown by 2 s.
-Le sceptre inflige {n} % de dégâts en plus par Squelette actif.	Your sceptre deals {n}% more damage per active Skeleton.
+Ossuaire lance {n} esprits guidés de 35 dégâts. Sans Squelette au départ, réduisez aussi la recharge de l’Esquive de 2 s.	Ossuary fires {n} homing spirits for 35 damage each. With no Skeletons at the start, also reduce your Dodge Cooldown by 2 s.
 Tous les 3 traits de sceptre réussis, levez {n} Squelettes sur la cible pour 4 s. Chaque trait compte une fois.	Every third sceptre bolt that hits raises {n} Skeletons at the target for 4 s. Each bolt counts once.
-L’Esquive attire les ennemis mineurs à {n} m vers le point quitté.	Dodge pulls lesser enemies within {n} m towards the spot you left.
 Ralliement des morts	Muster
 L’Esquive confère {n} de Bouclier. À l’arrivée, rassemblez vos Squelettes autour de vous et réarmez leurs attaques.	Dodge grants {n} Shield. On landing, gather your Skeletons around you and ready their attacks.
 Légion funèbre prolonge la durée de vie restante de chaque Squelette de {n} s, jusqu’à 18 s.	Grave Legion extends the remaining lifetime of each Skeleton by {n} s, up to 18 s.
 Séisme funèbre	Grave Tremor
 Au début de Légion funèbre, chaque Squelette inflige {n} dégâts sur 3 m et réarme son attaque.	When Grave Legion starts, each Skeleton deals {n} damage within 3 m and readies its attack.
-Après un sacrifice, Ossuaire relève {n} Squelettes au bout de 0,7 s pour 4 s. Si vous gardez l’armée, réduisez plutôt la recharge de Légion funèbre de {n} s.	After a sacrifice, Ossuary raises {n} Skeletons for 4 s after 0.7 s. If you keep the army, cut the Cooldown of Grave Legion by {n} s instead.
+Après un sacrifice, Ossuaire relève {n} Squelettes au bout de 0,7 s pour 4 s. Si vous gardez l’armée, réduisez plutôt la recharge de Légion funèbre de {n} s.	After a sacrifice, Ossuary raises {n} Skeletons for 4 s after 0.7 s. If you keep the army, reduce the Cooldown of Grave Legion by {n} s instead.
 Chaque attaque tire aussi {n} projectiles derrière vous.	Each attack also fires {n} shots behind you.
 Les projectiles traversent {n} ennemis de plus.	Shots pierce {n} additional enemies.
 Les projectiles traversent {n} ennemis de plus. Après chaque traversée, ils dévient vers une autre cible à 16 m.	Shots pierce {n} more enemies. After each pierce, redirect towards another foe within 16 m.
@@ -918,7 +915,7 @@ Grande foulée	Long Stride
 Esquivez sur 8,4 m au plus et gagnez Invulnérabilité pendant {n} s.	Dodge up to 8.4 m and gain Invulnerability for {n} s.
 Gagnez {n} de Bouclier au départ de l’Esquive.	Gain {n} Shield when you Dodge.
 Gagnez Hâte pendant {n} s au départ de l’Esquive.	Gain Haste for {n} s when you Dodge.
-L’Esquive réduit la recharge de {power} de {n} s.	Dodge cuts the Cooldown of {power} by {n} s.
+L’Esquive réduit la recharge de {power} de {n} s.	Dodge reduces the Cooldown of {power} by {n} s.
 Augmentez le rayon de {power} de {n} %.	Increase the radius of {power} by {n}%.
 {power} rend {n} PV par ennemi distinct touché, jusqu’à 5 ennemis par utilisation.	{power} restores {n} HP per distinct enemy hit, up to 5 enemies per use.
 Réduisez la recharge de {power} de {n} %.	Reduce the Cooldown of {power} by {n}%.
@@ -971,9 +968,9 @@ Avant le tir, Éventail applique Givre 2 s aux ennemis à 7 m de vous.	Fan of Ar
 Pas astral donne 16 de Bouclier. Foudre vive réarme l’Esquive, inflige 48 dégâts et applique Givre 2 s sur 8 m.	Astral Step grants 16 Shield. Living Storm resets Dodge, deals 48 damage and applies Chill for 2 s within 8 m.
 Grâce inflige 140 dégâts sur 8 m. Vous infligez 25 % de dégâts en plus aux cibles en feu.	Grace deals 140 damage within 8 m. You deal 25% more damage to burning enemies.
 Soif de sang inflige 180 dégâts sur 8 m et repousse les ennemis mineurs. Le dernier coup de Festin rouge inflige le double de dégâts.	Bloodlust deals 180 damage within 8 m and pushes lesser enemies back. The final strike of Blood Feast deals double damage.
-Soif de sang donne Hâte 6 s et réduit la recharge de Festin rouge de 1 s, ou de 3 s sous 50 % de PV.	Bloodlust grants Haste for 6 s. Cut the Cooldown of Blood Feast by 1 s, or 3 s below 50% HP.
+Soif de sang donne Hâte 6 s et réduit la recharge de Festin rouge de 1 s, ou de 3 s sous 50 % de PV.	Bloodlust grants Haste for 6 s. Reduce the Cooldown of Blood Feast by 1 s, or 3 s below 50% HP.
 Glace fragile	Brittle Ice
-Fracture inflige 290 dégâts aux cibles givrées. Chaque élimination réduit sa recharge de 0,3 s.	Shatter deals 290 damage to chilled enemies. Each kill cuts its Cooldown by 0.3 s.
+Fracture inflige 290 dégâts aux cibles givrées. Chaque élimination réduit sa recharge de 0,3 s.	Shatter deals 290 damage to chilled enemies. Each kill reduces its Cooldown by 0.3 s.
 Fracture donne 3 de Bouclier de plus par ennemi givré à 8 m, jusqu’à 18, et réarme l’Esquive.	Shatter grants 3 extra Shield per chilled enemy within 8 m, up to 18, and resets Dodge.
 Sentence rend 4 PV par cible marquée touchée, jusqu’à 20 PV. Récupérez 1 PV par élimination.	Judgment restores 4 HP per marked enemy hit, up to 20 HP. Recover 1 HP per kill.
 Sentence porte à 10 m et inflige 480 dégâts aux cibles marquées, Marque comprise. L’Esquive applique Marque 4 s sur 5 m.	Judgment reaches 10 m and deals 480 damage to marked enemies including Mark. Dodge applies Mark for 4 s within 5 m.
@@ -991,9 +988,9 @@ Front d’orage	Stormfront
 Au départ de Pas astral, la Foudre frappe jusqu’à 4 fois depuis votre position initiale pour 45 dégâts par impact.	Before you move, Astral Step chains Lightning from your starting point up to 4 times for 45 damage per hit.
 Festin de chair	Feast of Flesh
 Festin rouge rend 4 PV de base au lieu de 2 par ennemi distinct touché, jusqu’à 8 ennemis.	Blood Feast restores 4 base HP per distinct enemy hit instead of 2, up to 8 enemies.
-Au début de Festin rouge, gagnez Hâte 3 s et réduisez la recharge de Soif de sang de 3 s.	When Blood Feast starts, gain Haste for 3 s and cut the Cooldown of Bloodlust by 3 s.
+Au début de Festin rouge, gagnez Hâte 3 s et réduisez la recharge de Soif de sang de 3 s.	When Blood Feast starts, gain Haste for 3 s and reduce the Cooldown of Bloodlust by 3 s.
 Augmentez le rayon de Nuit polaire de 40 %.	Increase the radius of Polar Night by 40%.
-Au début de Nuit polaire, appliquez Givre 2 s à 7 m du point visé et réduisez la recharge de Fracture de 2 s.	When Polar Night starts, apply Chill for 2 s within 7 m of the target point and cut the Cooldown of Shatter by 2 s.
+Au début de Nuit polaire, appliquez Givre 2 s à 7 m du point visé et réduisez la recharge de Fracture de 2 s.	When Polar Night starts, apply Chill for 2 s within 7 m of the target point and reduce the Cooldown of Shatter by 2 s.
 La dernière pulsation de Moisson d’âmes inflige 8 fois les dégâts ordinaires au lieu de 4.	The final pulse of Soul Harvest deals 8 times normal damage instead of 4 times.
 Linceul des âmes	Shroud of Souls
 Au début de Moisson d’âmes, récupérez 8 PV et appliquez Marque 5 s à 6 m du point visé.	When Soul Harvest starts, recover 8 HP and apply Mark for 5 s within 6 m of the target point.
@@ -1020,7 +1017,7 @@ Gagnez 15 % de la vitesse de base de vos projectiles.	Gain 15% of your base proj
 Au lancement, votre pouvoir intercepte aussi les tirs ennemis à moins de 4 m de vous.	When your Power starts, it also intercepts enemy shots within 4 m of you.
 Le premier niveau gagné utilise le tirage amélioré.	Your first level gained uses the enhanced draw.
 Gagnez 5 points de chance de Coup critique. L’épée porte 0,35 m plus loin.	Add 5 points of Critical Strike Chance. Your sword reaches 0.35 m farther.
-Gagnez 12 PV maximum. Esquiver avec du Bouclier réduit la recharge de Rempart de 0,6 s.	Raise maximum HP by 12. Dodge with Shield to cut the Cooldown of Rampart by 0.6 s.
+Gagnez 12 PV maximum. Esquiver avec du Bouclier réduit la recharge de Rempart de 0,6 s.	Raise maximum HP by 12. Dodge with Shield to reduce the Cooldown of Rampart by 0.6 s.
 Réduisez la recharge de Danse d’acier de 8 %. Gagnez 5 de Bouclier au lancement.	Reduce the Cooldown of Steel Dance by 8%. Gain 5 Shield when it starts.
 Augmentez de 25 % les dégâts de base de l’épée en mêlée.	Increase the base melee damage of your sword by 25%.
 Garde d’épée	Sword Guard
@@ -1029,7 +1026,7 @@ Augmentez le rayon de Danse d’acier de 20 %.	Increase the radius of Steel Danc
 Pendant l’Esquive, votre épée repousse les ennemis mineurs à 20 m/s.	While dodging, your sword pushes lesser enemies back at 20 m/s.
 Rempart donne 10 de Bouclier de plus à vous et aux alliés à 5 m.	Rampart grants 10 extra Shield to you and allies within 5 m.
 Au début de Danse d’acier, la Foudre frappe jusqu’à 3 fois pour 32 dégâts par impact.	When Steel Dance starts, chain Lightning up to 3 times for 32 damage per hit.
-Chaque Coup critique en mêlée réduit la recharge de Rempart de 0,25 s.	Each melee Critical Strike cuts the Cooldown of Rampart by 0.25 s.
+Chaque Coup critique en mêlée réduit la recharge de Rempart de 0,25 s.	Each melee Critical Strike reduces the Cooldown of Rampart by 0.25 s.
 Esquivez sans Bouclier pour récupérer 5 PV.	Dodge without Shield to recover 5 HP.
 Tant que vous avez du Bouclier, chaque coup de Danse d’acier inflige 24 dégâts de plus.	While you have Shield, each hit of Steel Dance deals 24 extra damage.
 Gagnez 5 points de chance de Coup critique. La hache inflige 15 % de dégâts de plus aux cibles repoussées ou attirées.	Add 5 points of Critical Strike Chance. Your axe deals 15% more melee damage to enemies under knockback or pull.
@@ -1043,7 +1040,7 @@ Les ennemis mineurs frappés par la hache attendent au moins 1,4 s avant leur pr
 Aimant de fer donne 3 de Bouclier par ennemi touché, jusqu’à 12.	Iron Grip grants 3 Shield per enemy hit, up to 12.
 Les 5 premières éruptions de Fendeterre attirent les ennemis ordinaires vers leur centre au lieu de les repousser.	The first 5 eruptions of Earthsplitter pull ordinary enemies towards each eruption instead of pushing them away.
 La hache inflige 35 % de dégâts de mêlée en plus aux élites et aux chefs.	Your axe deals 35% more melee damage to elites and bosses.
-Avec au moins 10 de Bouclier, l’Esquive réduit sa propre recharge de 0,5 s.	With at least 10 Shield, Dodge cuts its own Cooldown by 0.5 s.
+Avec au moins 10 de Bouclier, l’Esquive réduit sa propre recharge de 0,5 s.	With at least 10 Shield, Dodge reduces its own Cooldown by 0.5 s.
 La dernière éruption de Fendeterre inflige 40 dégâts de plus et applique Brûlure 5 s.	The last eruption of Earthsplitter deals 40 extra damage and applies Burn for 5 s.
 Gagnez 5 points de chance de Coup critique. Vos tirs d’arme infligent 15 % de dégâts en plus à plus de 6 m à l’impact.	Add 5 points of Critical Strike Chance. Weapon arrows deal 15% more damage from beyond 6 m on impact.
 Gagnez 12 PV maximum. L’Esquive donne Hâte 0,6 s.	Raise maximum HP by 12. Gain Haste for 0.6 s on Dodge.
@@ -1057,8 +1054,8 @@ Chaque salve de Ronceciel applique Marque 3,5 s au lieu de 1,45 s.	Each volley o
 Les Coups critiques appliquent Marque 3 s.	Critical Strikes apply Mark for 3 s.
 L’Esquive tire 3 flèches derrière vous pour 32 dégâts chacune.	Dodge fires 3 arrows behind you for 32 damage each.
 Ronceciel inflige 20 dégâts de plus aux cibles déjà sous Marque.	Briarfall deals 20 extra damage to enemies already affected by Mark.
-Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de Foudre vive de 0,2 s.	Add 5 points of Critical Strike Chance. Critical Strikes cut the Cooldown of Living Storm by 0.2 s.
-Gagnez 12 PV maximum. L’Esquive réduit la recharge de Pas astral de 0,4 s.	Raise maximum HP by 12. Dodge cuts the Cooldown of Astral Step by 0.4 s.
+Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de Foudre vive de 0,2 s.	Add 5 points of Critical Strike Chance. Critical Strikes reduce the Cooldown of Living Storm by 0.2 s.
+Gagnez 12 PV maximum. L’Esquive réduit la recharge de Pas astral de 0,4 s.	Raise maximum HP by 12. Dodge reduces the Cooldown of Astral Step by 0.4 s.
 Chaque attaque tire 3 orbes convergents au lieu de 2.	Fire 3 converging orbs per attack instead of 2.
 Gagnez 8 de Bouclier à l’arrivée de Pas astral.	Gain 8 Shield on arrival with Astral Step.
 Portez la distance de Pas astral de 11 m à 15 m.	Increase the range of Astral Step from 11 m to 15 m.
@@ -1083,8 +1080,8 @@ Gagnez 12 PV maximum. Esquivez sous 50 % de PV pour gagner 3 de Bouclier.	Raise 
 Réduisez la recharge de Festin rouge de 8 %. Son lancement donne Hâte 1 s.	Reduce the Cooldown of Blood Feast by 8%. When it starts, gain Haste for 1 s.
 Les haches portent 0,3 m plus loin. Augmentez les dégâts de base de l’arme de 15 %.	Your axes reach 0.3 m farther. Increase base weapon damage by 15%.
 L’Esquive rend 2 PV, ou 4 PV pendant Soif de sang.	Dodge restores 2 HP, or 4 HP during Bloodlust.
-Festin rouge inflige 20 % de dégâts en plus et réduit la recharge de Soif de sang de 1 s au lancement.	Blood Feast deals 20% more damage and cuts the Cooldown of Bloodlust by 1 s when cast.
-Chaque Coup critique en mêlée réduit la recharge de l’Esquive de 0,18 s.	Each melee Critical Strike cuts your Dodge Cooldown by 0.18 s.
+Festin rouge inflige 20 % de dégâts en plus et réduit la recharge de Soif de sang de 1 s au lancement.	Blood Feast deals 20% more damage and reduces the Cooldown of Bloodlust by 1 s when cast.
+Chaque Coup critique en mêlée réduit la recharge de l’Esquive de 0,18 s.	Each melee Critical Strike reduces your Dodge Cooldown by 0.18 s.
 Utilisez Soif de sang sous 60 % de PV pour gagner 12 de Bouclier.	Use Bloodlust below 60% HP to gain 12 Shield.
 Crocs sanglants	Blood Fangs
 Festin rouge inflige 18 dégâts de plus aux ennemis sous 50 % de PV.	Blood Feast deals 18 extra damage to enemies below 50% HP.
@@ -1098,7 +1095,7 @@ Fracture donne 6 de Bouclier au lieu de 4 pour chacune des 3 premières cibles g
 Long hiver	Long Winter
 Nuit polaire inflige 20 % de dégâts en plus. Sa première vague applique Givre 5 s.	Polar Night deals 20% more damage. Its first wave applies Chill for 5 s.
 Un Coup critique sur une cible givrée applique Givre 2 s sur 3 m autour d’elle.	A Critical Strike against a chilled enemy applies Chill for 2 s within 3 m of it.
-Fracture réduit la recharge de l’Esquive de 0,4 s par ennemi givré touché, jusqu’à 1,2 s.	Shatter cuts your Dodge Cooldown by 0.4 s per chilled enemy hit, up to 1.2 s.
+Fracture réduit la recharge de l’Esquive de 0,4 s par ennemi givré touché, jusqu’à 1,2 s.	Shatter reduces your Dodge Cooldown by 0.4 s per chilled enemy hit, up to 1.2 s.
 Quand Fracture blesse une cible givrée, renouvelez Givre pour 5 s.	When Shatter damages a chilled enemy, renew Chill for 5 s.
 Les tirs du trident infligent 25 % de dégâts en plus aux ennemis givrés.	Trident shots deal 25% more damage to chilled enemies.
 Au début de Nuit polaire, gagnez 10 de Bouclier et réarmez l’Esquive.	When Polar Night starts, gain 10 Shield and reset Dodge.
@@ -1113,11 +1110,11 @@ La faux inflige 25 % de dégâts de mêlée en plus aux élites et aux chefs.	Th
 Sentence donne 8 de Bouclier au lieu de 5 par cible marquée touchée, jusqu’à 32.	Judgment grants 8 Shield instead of 5 per marked enemy hit, up to 32.
 Moisson d’âmes ajoute 14 dégâts contre les ennemis marqués avant le multiplicateur de Marque.	Soul Harvest adds 14 damage against marked enemies before the Mark multiplier.
 Sombre récolte	Dark Harvest
-Chaque coup de mêlée sur un ennemi marqué réduit la recharge de Sentence de 0,15 s.	Each melee hit against a marked enemy cuts the Cooldown of Judgment by 0.15 s.
+Chaque coup de mêlée sur un ennemi marqué réduit la recharge de Sentence de 0,15 s.	Each melee hit against a marked enemy reduces the Cooldown of Judgment by 0.15 s.
 Sentence réarme l’Esquive et donne Hâte 1,5 s.	Judgment resets Dodge and grants Haste for 1.5 s.
 Sentence renouvelle Marque pour 5 s sur les cibles marquées.	Judgment renews Mark for 5 s on marked enemies.
 Encre funéraire	Grave Ink
-Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de Légion funèbre de 0,3 s.	Add 5 points of Critical Strike Chance. Each Critical Strike cuts the Cooldown of Grave Legion by 0.3 s.
+Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de Légion funèbre de 0,3 s.	Add 5 points of Critical Strike Chance. Each Critical Strike reduces the Cooldown of Grave Legion by 0.3 s.
 Gagnez 12 PV maximum. L’Esquive donne 1 de Bouclier par Squelette actif.	Raise maximum HP by 12. Dodge grants 1 Shield per active Skeleton.
 Ordre funèbre	Grave Command
 Les traits du sceptre gagnent 15 % de dégâts de base et traversent un ennemi de plus.	Sceptre bolts deal 15% more base damage and pierce one additional enemy.
@@ -1144,30 +1141,30 @@ Hiver bref	Short Winter
 Hors d’Aube sacrée, chaque pulsation inflige {n} dégâts et applique Brûlure 3 s à 5 m de vous. Si le halo vous suit, déplacez-vous pour déclencher l’effet.	Outside Sacred Dawn, each pulse deals {n} damage and applies Burn for 3 s within 5 m of you. With a moving halo, move to trigger it.
 L’Esquive confère {n} de Bouclier et 2 PV. Partez d’Aube sacrée pour rendre 4 PV à vous et aux alliés à 5 m de l’arrivée.	Dodge grants {n} Shield and 2 HP. Start inside Sacred Dawn to heal yourself and allies within 5 m for 4 HP on landing.
 Au début d’Aube sacrée, attirez les ennemis mineurs à {n} m vers le centre.	When Sacred Dawn starts, pull lesser enemies within {n} m towards the centre.
-Pendant {n} s après Grâce, chaque coup de marteau réduit la recharge d’Aube sacrée de 0,3 s.	For {n} s after Grace, each hammer hit cuts the Cooldown of Sacred Dawn by 0.3 s.
+Pendant {n} s après Grâce, chaque coup de marteau réduit la recharge d’Aube sacrée de 0,3 s.	For {n} s after Grace, each hammer hit reduces the Cooldown of Sacred Dawn by 0.3 s.
 Gagnez {n} de Bouclier par Squelette présent au début d’Ossuaire, même s’il survit.	Gain {n} Shield per Skeleton present at the start of Ossuary, even if it survives.
 Grâce rend 32 PV sur 12 m. Dans le halo, chaque pulsation d’Aube sacrée vous rend 3 PV de plus.	Grace restores 32 HP within 12 m. Each pulse of Sacred Dawn restores 3 more HP to you inside the halo.
-Grâce réarme l’Esquive et réduit la recharge d’Aube sacrée de 3 s.	Grace resets Dodge and cuts the Cooldown of Sacred Dawn by 3 s.
+Grâce réarme l’Esquive et réduit la recharge d’Aube sacrée de 3 s.	Grace resets Dodge and reduces the Cooldown of Sacred Dawn by 3 s.
 Dans le halo d’Aube sacrée, chaque pulsation rend désormais 6 PV de base et donne 6 de Bouclier de base.	Inside Sacred Dawn, each pulse now restores 6 base HP and grants 6 base Shield.
 Au début d’Aube sacrée, gagnez 10 de Bouclier et appliquez Brûlure 4 s sur 8 m.	When Sacred Dawn starts, gain 10 Shield and apply Burn for 4 s within 8 m.
 Dans le halo d’Aube sacrée, gagnez 3 de Bouclier de plus par pulsation.	Inside Sacred Dawn, gain 3 extra Shield per pulse.
 Augmentez le rayon d’Aube sacrée de 20 %.	Increase the radius of Sacred Dawn by 20%.
 La première pulsation d’Aube sacrée applique Brûlure 7 s.	The first pulse of Sacred Dawn applies Burn for 7 s.
 La dernière pulsation d’Aube sacrée inflige 85 dégâts de plus.	The final pulse of Sacred Dawn deals 85 extra damage.
-Quand un Squelette frappe la cible de votre ordre, réduisez la recharge d’Ossuaire de 0,15 s.	When a Skeleton hits the target of your order, cut the Cooldown of Ossuary by 0.15 s.
+Quand un Squelette frappe la cible de votre ordre, réduisez la recharge d’Ossuaire de 0,15 s.	When a Skeleton hits the target of your order, reduce the Cooldown of Ossuary by 0.15 s.
 Chaque explosion de Squelette d’Ossuaire inflige 42 dégâts de plus dans le même rayon.	Each Skeleton blast from Ossuary deals 42 extra damage within the same radius.
 Les flèches traversent 4 ennemis et accélèrent de 25 % au premier impact. Les impacts suivants donnent 3 de Bouclier toutes les 1,35 s. Visée manuelle, +37 points de Coup critique.	Arrows pierce 4 enemies and accelerate by 25% on the first hit. Hits after the first grant 3 Shield every 1.35 s. Manual aim adds 37 points of Critical Strike Chance.
 Tirez 3 éclats qui appliquent Givre 1,25 s. L’éclat central touche jusqu’à 2 cibles.	Fire 3 shards that apply Chill for 1.25 s. The centre shard hits up to 2 targets.
 Convertissez {n} % de votre Sursoin en Bouclier.	Convert {n}% of your Overheal into Shield.
 L’éclat central arrêté par une cible, Nuit polaire et les tirs que le pouvoir bloque laissent un Cristal. Après 1 s, il inflige {n} dégâts et Givre 2 s sur 3 m.	The centre shard leaves a Crystal where it stops on a foe. So do Polar Night and shots it blocks. Each bursts after 1 s for {n} damage and 2 s of Chill within 3 m.
 Tir divisé	Split Shot
-Vos éliminations réduisent la recharge de {power} de 0,5 s. Recharge 1 s.	Your kills cut the Cooldown of {power} by 0.5 s. Cooldown 1 s.
+Vos éliminations réduisent la recharge de {power} de 0,5 s. Recharge 1 s.	Your kills reduce the Cooldown of {power} by 0.5 s. Cooldown 1 s.
 2 orbes guidés convergent 4 m devant vous. Deux impacts consécutifs sur une cible en 0,5 s forment une paire. La recharge de base de l’Esquive est de 1,12 s.	2 homing orbs converge 4 m ahead. Two consecutive hits on one foe within 0.5 s form a pair. Dodge has a base Cooldown of 1.12 s.
 Rempart donne 32 de Bouclier. Récupérez 2 PV par tir renvoyé par Danse d’acier et à la parade (une fois par seconde).	Rampart grants 32 Shield. Recover 2 HP per shot reflected by Steel Dance and on parry (once per second).
 Aimant de fer donne 18 de Bouclier et applique Givre 3 s à l’impact. Le tir lourd donne 5 de Bouclier au lieu de 2.	Iron Grip grants 18 Shield and applies Chill for 3 s on hit. Heavy shots grant 5 Shield instead of 2.
 Le tir lourd attire le premier ennemi touché, sauf les boss. Aimant de fer réarme l’Esquive et donne 9 de Bouclier.	Heavy shots pull the first enemy hit towards you unless it is a boss. Iron Grip resets Dodge and grants 9 Shield.
 Tirez en cercle 18 flèches avec Éventail et 8 à l’Esquive. La première traversée de la flèche centrale en tire 2 de côté. Chacune inflige 32 dégâts.	Fire 18 arrows in a ring with Fan of Arrows, 8 on Dodge and 2 sideways on your centre arrow’s first pierce. Each deals 32 damage.
-Foudre vive réduit la recharge de Pas astral de 3 s et donne 12 de Bouclier. Gagnez 1 de Bouclier par paire d’orbes.	Living Storm cuts the Cooldown of Astral Step by 3 s and grants 12 Shield. Gain 1 Shield per orb pair.
+Foudre vive réduit la recharge de Pas astral de 3 s et donne 12 de Bouclier. Gagnez 1 de Bouclier par paire d’orbes.	Living Storm reduces the Cooldown of Astral Step by 3 s and grants 12 Shield. Gain 1 Shield per orb pair.
 Attirez les ennemis mineurs à 6 m vers vous avant Foudre vive et à 2,5 m vers l’impact de chaque paire d’orbes.	Pull lesser enemies to you within 6 m before Living Storm and to each orb pair’s impact within 2.5 m.
 Grâce applique Brûlure 4 s sur 6 m et donne 10 de Bouclier à vous et aux alliés à 5 m. Chaque explosion du marteau vous en donne 2.	Grace applies Burn for 4 s within 6 m and grants 10 Shield to you and allies within 5 m. Hammer bursts grant you 2 Shield.
 Festin rouge rend 2 PV de plus par cible distincte, jusqu’à 8 cibles. Frappez au moins 3 ennemis en un coup pour récupérer 2 PV.	Blood Feast restores 2 extra HP per distinct enemy hit, up to 8 enemies. A swing that hits 3 or more enemies restores 2 HP.
@@ -1176,7 +1173,7 @@ Fracture applique Givre 4 s à l’impact. L’Esquive inflige 24 dégâts et Gi
 Avant les dégâts, Fracture applique Givre 2 s sur 5 m et votre éclat central applique Givre à sa cible.	Before damage, Shatter applies Chill for 2 s within 5 m and your centre shard applies Chill to its target.
 Avant les dégâts, Sentence applique Marque 3 s sur 6 m. À l’aller, la lame applique Marque 3 s après chaque impact.	Judgment applies Mark for 3 s within 6 m before dealing damage. The outgoing blade applies Mark for 3 s after each hit.
 Ossuaire inflige 260 dégâts et rend 9 PV par sacrifice. Sans Squelette, infligez 160 dégâts autour de vous. Une élimination par le trait central rend 1 PV.	Ossuary deals 260 damage and restores 9 HP per sacrifice. Without Skeletons, deal 160 damage around you. Centre bolt kills restore 1 HP.
-Après un sacrifice, Ossuaire lève 1 Squelette pour 4 s et réduit la recharge de Légion funèbre de 2 s. Le trait central rebondit à chaque élimination.	After a sacrifice, Ossuary raises 1 Skeleton for 4 s and cuts the Cooldown of Grave Legion by 2 s. Centre bolts bounce on every kill.
+Après un sacrifice, Ossuaire lève 1 Squelette pour 4 s et réduit la recharge de Légion funèbre de 2 s. Le trait central rebondit à chaque élimination.	After a sacrifice, Ossuary raises 1 Skeleton for 4 s and reduces the Cooldown of Grave Legion by 2 s. Centre bolts bounce on every kill.
 Une parade donne 6 de Bouclier au lieu de 3. Gagnez 3 de Bouclier par tir renvoyé par Danse d’acier.	Parry for 6 Shield instead of 3. Gain 3 Shield per shot reflected by Steel Dance.
 Chaque 3e frappe et chaque impact de Danse d’acier attirent les ennemis mineurs vers vous.	Every third swing and each hit of Steel Dance pull lesser enemies towards you.
 Doublez les dégâts de l’explosion finale de Fendeterre. Au premier impact, le tir lourd inflige 22 dégâts sur 2,5 m.	Double the final blast of Earthsplitter. Heavy shots burst on the first hit for 22 damage within 2.5 m.
@@ -1207,7 +1204,7 @@ Doublez votre vitesse d’attaque si un ennemi est à moins de 6 m. Sinon, divis
 Perdez tout Bouclier et ne pouvez plus en gagner. Chaque seconde, infligez 72 dégâts sur 9 m et attirez les ennemis mineurs.	Lose all Shield and prevent Shield gain. Every second, deal 72 damage within 9 m and pull lesser enemies towards you.
 Les Coups critiques de votre arme infligent 35 % de dégâts en plus.	Your weapon’s Critical Strikes deal 35% more damage.
 L’Esquive lance 3 étoiles guidées de 32 dégâts chacune.	Dodge fires 3 homing stars for 32 damage each.
-Chaque élimination réduit la recharge de votre pouvoir de 0,08 s.	Each kill cuts your Power Cooldown by 0.08 s.
+Chaque élimination réduit la recharge de votre pouvoir de 0,08 s.	Each kill reduces your Power Cooldown by 0.08 s.
 Vos coups d’arme appliquent Brûlure pendant 4 s.	Weapon hits apply Burn for 4 s.
 À chaque attaque, la Foudre frappe jusqu’à 2 fois pour 14 dégâts par impact.	Each attack chains Lightning up to twice for 14 damage per hit.
 Subissez 18 % de dégâts en moins.	Take 18% less damage.
@@ -1216,7 +1213,7 @@ Gagnez 18 % de vitesse de déplacement. Réduisez la recharge de l’Esquive de 
 Quand vous encaissez un coup, infligez 90 dégâts sur 5 m.	When hit, deal 90 damage within 5 m.
 Gardez vos deux reliques et récupérez 25 PV.	Keep both relics and recover 25 HP.
 Sous 50 % de PV, gagnez {n} de Bouclier quand vous touchez en mêlée. Recharge 1 s.	While below 50% HP, gain {n} Shield when you hit in melee. Cooldown 1 s.
-Un Os par ennemi tué et par Squelette levé ou perdu. Ossuaire les fait exploser pour {n} dégâts chacun à 4 m. Sans Squelette, recharge de Légion funèbre réduite de 1 s par Os (max. 2 s).	Kills, summons and fallen Skeletons leave Bones. Ossuary detonates each for {n} damage within 4 m. With no Skeletons, cut the Cooldown of Grave Legion by 1 s per Bone, up to 2 s.
+Un Os par ennemi tué et par Squelette levé ou perdu. Ossuaire les fait exploser pour {n} dégâts chacun à 4 m. Sans Squelette, recharge de Légion funèbre réduite de 1 s par Os (max. 2 s).	Kills, summons and fallen Skeletons leave Bones. Ossuary detonates each for {n} damage within 4 m. With no Skeletons, reduce the Cooldown of Grave Legion by 1 s per Bone, up to 2 s.
 L’Esquive applique d’abord Marque 2 s sur 6 m. Après 0,6 s, infligez {n} dégâts à 4 m du même point.	Dodge first applies Mark for 2 s within 6 m. After 0.6 s, deal {n} damage within 4 m of the same spot.
 L’Esquive inflige {n} dégâts sur 5 m. Dégâts triplés contre les cibles marquées, bonus de Marque inclus.	Dodge deals {n} damage within 5 m. Marked enemies take triple damage, including Mark.
 Au prochain coup de mêlée, la Foudre frappe jusqu’à {n} fois. Chaque éclair inflige 45 dégâts après une parade ou 26 après 3 frappes réussies sous Bouclier.	Your next melee hit chains Lightning up to {n} times. Each hit deals 45 damage after a parry or 26 after 3 swings that hit while you have Shield.
@@ -1232,13 +1229,16 @@ Refrappez la même cible en mêlée sous 2 s pour un cumul (+{n} %, max. 3). Dè
 La faux ajoute un cumul de Saignement ({n} dégâts/s). Tuez une cible marquée pour transmettre la moitié de vos cumuls, arrondie vers le bas, à son plus proche voisin à 10 m.	Each scythe hit adds a Bleed Stack ({n} damage/s). Kill a marked foe to pass half your Stacks, rounded down, to the enemy closest to it within 10 m.
 Vos flèches d’arme infligent {n} % de dégâts en plus si vous êtes à plus de 7 m de la cible à l’impact.	Weapon arrows deal {n}% more damage if you are over 7 m from the target on impact.
 Parer un tir donne 3 de Bouclier une fois par seconde. Chaque 3e frappe porte 1,2 m plus loin et ajoute 14 dégâts à l’épée et au tir central. L’Esquive réarme l’épée et donne Hâte 1 s. Vos coups en mêlée pendant l’Esquive sont des Coups critiques.	Parry a shot to gain 3 Shield once per second. Every third swing reaches 1.2 m farther and adds 14 damage to both sword and centre shot. Dodge readies your sword and grants Haste for 1 s. Melee hits during Dodge are Critical Strikes.
-Réduisez la recharge de Ronceciel de 8 %. Chaque salve qui retouche une cible du même lancement réduit la recharge d’Éventail de 0,3 s.	Reduce the Cooldown of Briarfall by 8%. Each volley that hits a foe again in this cast cuts the Cooldown of Fan of Arrows by 0.3 s.
-Réduisez la recharge de Pas astral de 8 %. Parcourez au moins 4 m avec Pas astral pour réduire la recharge de Foudre vive de 1,5 s.	Reduce the Cooldown of Astral Step by 8%. Travel at least 4 m with Astral Step to cut the Cooldown of Living Storm by 1.5 s.
-Réduisez la recharge d’Aube sacrée de 8 %. Chaque pulsation reçue dans le halo réduit la recharge de Grâce de 0,25 s.	Reduce the Cooldown of Sacred Dawn by 8%. Each pulse while you are inside the halo cuts the Cooldown of Grace by 0.25 s.
-Réduisez la recharge de Nuit polaire de 8 %. Chaque vague qui bloque un tir réduit la recharge de Fracture de 0,5 s.	Reduce the Cooldown of Polar Night by 8%. Each wave that blocks a shot cuts the Cooldown of Shatter by 0.5 s.
-Réduisez la recharge de Moisson d’âmes de 8 %. Au lancement, réduisez la recharge de Sentence de 0,5 s par ennemi déjà marqué dans la zone, jusqu’à 2 s.	Reduce the Cooldown of Soul Harvest by 8%. On cast, cut the Cooldown of Judgment by 0.5 s per enemy already marked in the area, up to 2 s.
-Réduisez la recharge de Légion funèbre de 8 %. Chaque nouveau Squelette levé par Légion funèbre réduit la recharge d’Ossuaire de 0,4 s. Les renouvellements sont exclus.	Reduce the Cooldown of Grave Legion by 8%. Each new Skeleton it raises cuts the Cooldown of Ossuary by 0.4 s. Excludes renewals.
+Réduisez la recharge de Ronceciel de 8 %. Chaque salve qui retouche une cible du même lancement réduit la recharge d’Éventail de 0,3 s.	Reduce the Cooldown of Briarfall by 8%. Each volley that hits a foe again in this cast reduces the Cooldown of Fan of Arrows by 0.3 s.
+Réduisez la recharge de Pas astral de 8 %. Parcourez au moins 4 m avec Pas astral pour réduire la recharge de Foudre vive de 1,5 s.	Reduce the Cooldown of Astral Step by 8%. Travel at least 4 m with Astral Step to reduce the Cooldown of Living Storm by 1.5 s.
+Réduisez la recharge d’Aube sacrée de 8 %. Chaque pulsation reçue dans le halo réduit la recharge de Grâce de 0,25 s.	Reduce the Cooldown of Sacred Dawn by 8%. Each pulse while you are inside the halo reduces the Cooldown of Grace by 0.25 s.
+Réduisez la recharge de Nuit polaire de 8 %. Chaque vague qui bloque un tir réduit la recharge de Fracture de 0,5 s.	Reduce the Cooldown of Polar Night by 8%. Each wave that blocks a shot reduces the Cooldown of Shatter by 0.5 s.
+Réduisez la recharge de Moisson d’âmes de 8 %. Au lancement, réduisez la recharge de Sentence de 0,5 s par ennemi déjà marqué dans la zone, jusqu’à 2 s.	Reduce the Cooldown of Soul Harvest by 8%. On cast, reduce the Cooldown of Judgment by 0.5 s per enemy already marked in the area, up to 2 s.
+Réduisez la recharge de Légion funèbre de 8 %. Chaque nouveau Squelette levé par Légion funèbre réduit la recharge d’Ossuaire de 0,4 s. Les renouvellements sont exclus.	Reduce the Cooldown of Grave Legion by 8%. Each new Skeleton it raises reduces the Cooldown of Ossuary by 0.4 s. Excludes renewals.
 À la fin de Pas astral, une seconde onde relie le départ à votre position actuelle. Chaque paire d’orbes envoie un tir guidé de 16 dégâts vers un autre ennemi.	Astral Step ends with a second wave from the start to your current position. Orb pairs fire a homing shot for 16 damage towards another enemy.
 Récupérez {n} PV par carte commune, art de classe ou serment choisi. Cette carte compte aussi.	Recover {n} HP when you take a common card, class art or Oath. Includes this card.
 Doublez l’XP et les éclats des éliminations. Subissez 30 % de dégâts en plus.	Double XP and shards from kills. Take 30% more damage.
 Chaque attaque ajoute {n} tirs sous différents angles à 65 % des dégâts de base.	Each attack fires {n} extra shots in a spread at 65% base damage.
+Un Os par ennemi tué ou Squelette levé ou perdu. Si le Bouclier est incomplet, ramassez un Os pour gagner {n} de Bouclier.	Killing an enemy, raising a Skeleton or losing one leaves a Bone. If your Shield is below its maximum, collect a Bone to gain {n} Shield.
+Quand vous esquivez, attirez les ennemis mineurs à {n} m vers votre point de départ.	When you Dodge, pull lesser enemies within {n} m to your starting point.
+Votre attaque automatique inflige {n} % de dégâts en plus par Squelette actif.	Your auto-attacks deal {n}% more damage per active Skeleton.

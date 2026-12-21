@@ -79,7 +79,7 @@ static void wakeGuard(Run& r,const Enemy& king){
 static void funeralMarch(Run& r,Enemy& king){
     const V target=r.p,dir=king.dir,across=side(dir);
     const bool raised=king.phase!=0;
-    const bool fallen=king.hp<.24f*king.maxHp;
+    const bool fallen=lichRage(king);
     const int beat=(king.action-1)%4;
     king.clock=raised?2.06f:2.34f;
     if(raised&&(beat==2||beat==0)&&windingFen(r.act))graveLegion(r,king,true);

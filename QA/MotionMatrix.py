@@ -28,7 +28,7 @@ CODES = ([f"hero{i}" for i in range(9)] + [f"foe{i}" for i in range(25)] + ["reg
 GAITS = {"biped":"bipède", "trot":"quatre appuis", "crawl":"reptation", "float":"lévitation",
          "fly":"vol", "hop":"saut", "hover":"suspension"}
 HANDS = ["lame et écu","hache et épaulières","arc et corde","bâton et orbes","marteau et halo",
-         "deux haches alternées","trident et éclats","faux à deux mains","sceptre et crâne"]
+         "deux haches alternées","trident et éclats","faux à deux mains, robe cosmique","sceptre et crâne"]
 BREEDS = [
     ("Crabe", "dérouler le câble, pincer, réarmer"),
     ("Gueule des eaux", "charger, freiner, fermer la mâchoire"),
@@ -204,7 +204,9 @@ def inspect(code, catalog):
             partition=(ROOT/f"Art/Rigs/{code}.parts").read_bytes()
             require(len(partition)==faces and set(partition)==set(range(5)), "découpe de repli")
             require(set(actions)==set(hero_frames(index)) and feet==["foot.L","foot.R"], "actions ou appuis du héros")
-            require((ROOT/"Art"/SCENES[index]).is_file() and (ROOT/f"Content/Atelier/{code}.png").is_file(), "scène ou portrait absent")
+            portrait=ROOT/"Content/Atelier"/("Reaper.png" if index==7 else f"{code}.png")
+            require((ROOT/"Art"/SCENES[index]).is_file() and portrait.is_file(), "scène ou portrait absent")
+            if index==7:require((ROOT/"Content/Motions/hero7.vr3").is_file(),"surface du Faucheur absente")
         else:
             row=catalog[code]
             require(set(row["bones"])==set(bones) and row["triangles"]==faces and set(row["actions"])==set(actions)
@@ -462,14 +464,15 @@ def register():
         if row.key=="F20":remedy="poser le corps de présentation"
         if row.key=="Breed1":remedy="dissocier pinces et quatre pattes"
         if row.key=="F23":remedy="séparer ailes, cou et diagonales"
-        info=[f"{row.key} · {row.title}",f"{src} · {morph}",row.usage,row.action,row.original+" → "+remedy,
+        info=[f"{row.key} · {row.title}",f"{src} · {morph}",row.usage,row.action,("[R3](../../Art/HeroRigs.md#faucheur-r3) · vérifier la prise et le bas de robe à la sortie de l’esquive" if row.key=="H7" else row.original+" → "+remedy),
               *cells," · ".join(refs) or "validation visuelle en attente"]
         entries.append("| "+" | ".join(info)+" |")
     for code,d in data.items():
         hero=code.startswith("hero")
         source=SCENES[int(code[-1])] if hero else "CreatureRigs.blend"
         refs=[link("Blender",ROOT/"Art"/source),link("export","Art/HeroExport.py" if hero else "Art/CreatureRigs.py")]
-        if hero:refs.append(link("portrait",f"Content/Atelier/{code}.png"))
+        if code=="hero7":refs.extend([link("coupe","Art/ReaperCut.py"),link("surface","Content/Motions/hero7.vr3")])
+        if hero:refs.append(link("portrait","Content/Atelier/Reaper.png" if code=="hero7" else f"Content/Atelier/{code}.png"))
         refs.extend(link(label,path) for label,path in zip(("mesh","poses","sol","Unreal"),[*d["files"],d["source"]]))
         raw.append(f"| {code} | {d['note']} | {' · '.join(filter(None,refs))} | {d['sign'] or 'à compléter'} |")
     ready=sum(d["ok"] for d in data.values())

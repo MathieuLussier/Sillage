@@ -45,7 +45,7 @@ static float keeperLife(const Act& a,int type){
 // Health belongs to the local front. Recompute from the same inputs when
 // a second party arrives, leaves or resumes, retaining damage as a ratio.
 static float frontCapacity(const Act& a,int site,int type,int elite,int seats){
-    float base=frontHealth(site,type,elite,seats)*(wildFen(a)?FenLife:1.f)*keeperLife(a,type);
+    float base=frontHealth(site,type,elite,seats)*(wildFen(a)?FenLife:1.f)*keeperLife(a,type)*monsterLifeScale(site,type);
     if(!braidedFen(a))return base;
     if(site==6&&twinsDen(a)&&(type==16||type==17))
         base=frontHealth(4,20,-1,seats)*FenLife*keeperLife(a,20)*(type==17?.68f:.64f);

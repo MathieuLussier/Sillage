@@ -8,7 +8,7 @@
 struct FVoyage
 {
     uint32 Magic=0x454C4953;
-    static constexpr uint32 CurrentVersion=27;
+    static constexpr uint32 CurrentVersion=28;
     uint32 Version=CurrentVersion;
     uint64 Serial=0;
     flight::Profile Profile;
@@ -61,6 +61,7 @@ struct FVoyage
         FMemory::Memcpy(dest+b,src+b-RunDelta-RackDelta,c-b-RunDelta);
         FMemory::Memcpy(dest+c,src+c-2*RunDelta-RackDelta,STRUCT_OFFSET(FVoyage,Checksum)-c);
         Run.signature={};other.signature={};Run.survey={};other.survey={};Run.imprint={};other.imprint={};Run.modLock=other.modLock=0;
+        Run.loot={};other.loot={};
         if(Version<26){Run.shards={};other.shards={};}
         const auto buildings=collection.rack.buildings;
         const auto endings=collection.endings;
@@ -78,9 +79,10 @@ struct FVoyage
         if(bytes.Num()<8)return false;
         const auto* src=bytes.GetData();
         FMemory::Memcpy(&version,src+4,4);
-        if(version<21||version>26)return false;
-        const int32 chest=sizeof(flight::Wardrobe)+(version<25?ChestDelta:0);
-        const int32 extra=sizeof(flight::Imprint)+4+(version<26?sizeof(flight::ShardPouch):0)+(version<24?sizeof(flight::Survey):0);
+        if(version<21||version>27)return false;
+        const int32 chest=version<27?sizeof(flight::Wardrobe)+(version<25?ChestDelta:0):0;
+        const int32 extra=sizeof(flight::PersonalLoot)+(version<27?sizeof(flight::Imprint)+4:0)+
+            (version<26?sizeof(flight::ShardPouch):0)+(version<24?sizeof(flight::Survey):0);
         if(bytes.Num()!=sizeof(FVoyage)-2*extra-chest)return false;
         constexpr int32 a=STRUCT_OFFSET(FVoyage,Active),b=STRUCT_OFFSET(FVoyage,granted),c=STRUCT_OFFSET(FVoyage,otherActive);
         const int32 end=STRUCT_OFFSET(FVoyage,Checksum)-2*extra-chest;
@@ -89,10 +91,11 @@ struct FVoyage
         auto* dest=reinterpret_cast<uint8*>(this);
         FMemory::Memcpy(dest,src,a-extra);
         FMemory::Memcpy(dest+a,src+a-extra,b-a-chest);
-        FMemory::Memzero(dest+b-chest,chest);collection.rack.wardrobe={};
+        if(chest){FMemory::Memzero(dest+b-chest,chest);collection.rack.wardrobe={};}
         FMemory::Memcpy(dest+b,src+b-extra-chest,c-b-extra);
         FMemory::Memcpy(dest+c,src+c-2*extra-chest,STRUCT_OFFSET(FVoyage,Checksum)-c);
-        Run.imprint={};other.imprint={};Run.modLock=other.modLock=0;
+        Run.loot={};other.loot={};
+        if(version<27){Run.imprint={};other.imprint={};Run.modLock=other.modLock=0;}
         if(Version<26){Run.shards={};other.shards={};}
         if(version<24){Run.survey={};other.survey={};}
         if(version>=25){Version=CurrentVersion;Checksum=Hash();return Sound();}

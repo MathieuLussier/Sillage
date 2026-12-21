@@ -110,7 +110,7 @@ Guard Point|Pointe du guet|4,6,9|Shield|WD|4,3|If your third swing hits, gain {n
 Iron Footfall|Pas de fer|3,5,8|Shield|DD|4,3,10|Dodge to gain {n} Shield and push lesser enemies back within 3 m.|Esquive confère {n} de Bouclier et repousse les ennemis mineurs à 3 m.
 Herald Volley|Salve héraldique|5,8,12|Blades|DA|1,6|Dodge fires {n} blades ahead of you for 18 damage each.|Esquive lance {n} lames devant vous pour 18 dégâts chacune.
 Fixed Guard|Garde fixe|21,34,52|Damage|PA|2|Each @P swing also deals {n} damage in its starting circle to enemies outside your moving circle.|À chaque frappe de @P, les ennemis restés dans le cercle initial mais hors du cercle mobile subissent {n} dégâts.
-Rally|Ralliement|2,3,5|Recovery|PU|11,10|Starting @P cuts the Cooldown of @T by {n} s.|Au début de @P, réduisez la recharge de @T de {n} s.
+Rally|Ralliement|2,3,5|Recovery|PU|11,10|Starting @P reduces the Cooldown of @T by {n} s.|Au début de @P, réduisez la recharge de @T de {n} s.
 Bastion Shock|Choc du rempart|38,65,94|Damage|SA|2,5,6|Before granting Shield, @T deals {n} damage plus your current Shield within 5 m.|Avant de donner du Bouclier, @T inflige {n} dégâts plus votre Bouclier actuel sur 5 m.
 Lion Guard|Garde du lion|2,4,6|Duration|SA|9,0|For {n} s after @T, each attack sends a second piercing blade straight ahead for 23 damage.|Pendant {n} s après @T, chaque attaque lance une seconde lame perforante vers l’avant pour 23 dégâts.
 # Ironbreaker
@@ -137,7 +137,7 @@ Breakaway|Décrochage|3,5,7|Range|DM|0,7|Dodge to deal 8 damage and push foes ba
 Briar Rain|Pluie de ronces|1,2,3|Duration|DA|10,6,0|For {n} s after Dodge, your weapon arrows deal 35% more damage.|Pendant {n} s après une Esquive, vos flèches d’arme infligent 35 % de dégâts en plus.
 Creeping Briars|Ronces rampantes|5,7,9|Range|PC|9,1|After the first volley, each @P volley pulls lesser enemies within {n} m to the centre.|Après la première salve, chaque salve de @P attire les ennemis mineurs à {n} m vers le centre.
 Thorn Ring|Cercle d’épines|6,10,16|Arrows|PA|1,8|@P fires {n} arrows outwards from the centre for 30 damage each.|@P lance {n} flèches depuis le centre vers l’extérieur pour 30 dégâts chacune.
-Covering Fire|Tir de couverture|1,2,3|Recovery|SM|7,0|@T pushes foes back within 4 m and cuts your Dodge Cooldown by {n} s.|@T repousse les ennemis sur 4 m et réduit la recharge de l’Esquive de {n} s.
+Covering Fire|Tir de couverture|1,2,3|Recovery|SM|7,0|@T pushes foes back within 4 m and reduces your Dodge Cooldown by {n} s.|@T repousse les ennemis sur 4 m et réduit la recharge de l’Esquive de {n} s.
 Flare|Fusée éclairante|2,4,7|Duration|SC|3,5,2|Before firing, @T applies Mark for {n} s and deals 35 damage in a 12 m cone.|Avant de tirer, @T applique Marque {n} s et inflige 35 dégâts dans un cône de 12 m.
 # Arcanist
 Astral Relay|Relais astral|3,5,8|Bolts|PA|3,8|On arrival, @P chains Lightning up to {n} times for 34 damage per hit.|À l’arrivée de @P, la Foudre frappe jusqu’à {n} fois pour 34 dégâts par impact.
@@ -163,7 +163,7 @@ Just Stride|Pas du juste|20,33,52|Damage|DA|2,3,9|When Dodge ends, deal {n} dama
 Incense|Encens|3,5,7|Shield|DS|0,3|Dodge grants {n} Shield and 2 HP. Start inside @P to heal yourself and allies within 5 m for 4 HP on landing.|L’Esquive confère {n} de Bouclier et 2 PV. Partez de @P pour rendre 4 PV à vous et aux alliés à 5 m de l’arrivée.
 Pilgrim’s Bell|Cloche du pèlerin|5,7,9|Range|PC|9,4|When @P starts, pull lesser enemies within {n} m towards the centre.|Au début de @P, attirez les ennemis mineurs à {n} m vers le centre.
 Rose Window|Rosace|8,14,20|Rays|PA|8,4|@P fires {n} rays in a ring. Each deals 30 damage and applies Burn for 3 s.|@P lance {n} rayons en cercle. Chacun inflige 30 dégâts et applique Brûlure 3 s.
-Absolution|Absolution|2,4,6|Duration|SU|5,8|For {n} s after @T, each hammer hit cuts the Cooldown of @P by 0.3 s.|Pendant {n} s après @T, chaque coup de marteau réduit la recharge de @P de 0,3 s.
+Absolution|Absolution|2,4,6|Duration|SU|5,8|For {n} s after @T, each hammer hit reduces the Cooldown of @P by 0.3 s.|Pendant {n} s après @T, chaque coup de marteau réduit la recharge de @P de 0,3 s.
 Sun Verdict|Verdict solaire|42,72,112|Damage|SA|2,9|@T deals {n} damage within 6 m. Double against enemies with Burn.|@T inflige {n} dégâts sur 6 m. Doublez-les contre les ennemis sous Brûlure.
 # Blood Berserker
 Defiance|Défi|4,7,11|Shield|WD|3,7|While below 50% HP, gain {n} Shield when you hit in melee. Cooldown 1 s.|Sous 50 % de PV, gagnez {n} de Bouclier quand vous touchez en mêlée. Recharge 1 s.
@@ -192,7 +192,7 @@ Deep Freeze|Gel profond|58,94,144|Damage|PA|8,0|After 0.7 s, @P deals {n} damage
 Northern Splinters|Éclats du nord|8,14,20|Shards|SA|1,4|@T fires {n} shards in a fan. Each deals 30 damage and applies Chill for 2 s.|@T tire {n} éclats en éventail. Chacun inflige 30 dégâts et applique Givre 2 s.
 Living Snow|Neige vivante|2,4,6|Duration|SC|4,5|For {n} s after @T, trident hits apply Chill for 2 s within 3 m of the target.|Pendant {n} s après @T, le trident applique Givre 2 s à 3 m de chaque cible touchée.
 # Veil Reaper
-Soul Thread|Fil d’âme|30,54,90|Damage|WA|1,4|Melee hits relay {n} damage to the closest other foe within 8 m. Cooldown 0.35 s.|En mêlée, infligez aussi {n} dégâts à l’autre ennemi le plus proche à 8 m. Recharge 0,35 s.
+Soul Thread|Fil d’âme|30,54,90|Damage|WA|1,4|Melee hits also deal {n} damage to the nearest other enemy within 8 m. Cooldown 0.35 s.|En mêlée, infligez aussi {n} dégâts à l’autre ennemi le plus proche à 8 m. Recharge 0,35 s.
 Ferryman|Passeur|3,5,8|Duration|KC|4,0,9|On kill, apply Mark for {n} s to the closest enemy within 10 m of the victim.|À chaque élimination, appliquez Marque {n} s à l’ennemi le plus proche à 10 m de la victime.
 Pale Harvest|Moisson pâle|3,5,8|HitPoints|SS|6,11|@T restores {n} HP per marked enemy in range, up to 5 enemies.|@T rend {n} PV par ennemi marqué à portée, jusqu’à 5 ennemis.
 Veil Gate|Porte du voile|55,95,155|Damage|DA|7,6|Dodge first applies Mark for 2 s within 6 m. After 0.6 s, deal {n} damage within 4 m of the same spot.|L’Esquive applique d’abord Marque 2 s sur 6 m. Après 0,6 s, infligez {n} dégâts à 4 m du même point.
@@ -205,17 +205,17 @@ Drawn Veil|Voile tendu|38,66,105|Damage|PA|6,1,8|@P deals {n} damage to marked e
 Last Breath|Dernier souffle|18,30,46|Damage|SA|4,2|Before @T hits, deal {n} damage within 7 m. Consume Bleed to add {n} damage per Stack.|Avant l’impact de @T, infligez {n} dégâts sur 7 m. Consommez Saignement pour ajouter {n} dégâts par cumul.
 Spectral Scythe|Faux spectrale|2,4,6|Duration|SS|9,2|For {n} s after @T, scythe hits apply Mark for 4 s and restore 1 HP.|Pendant {n} s après @T, chaque coup de faux applique Marque 4 s et rend 1 PV.
 # Necromancer
-Boneyard Keeper|Gardien du charnier|4,7,11|Shield|MD|2,1,5|Kills, summons and Skeleton losses leave Bones. While below maximum Shield, approach a Bone to spend it and gain {n} Shield.|Éliminations, invocations et pertes de Squelettes laissent des Os. Sous le maximum de Bouclier, approchez un Os pour le dépenser et gagner {n} de Bouclier.
-Grave Watch|Guet funèbre|68,118,185|Damage|SA|6,0,3,5|Kills, summons and fallen Skeletons leave Bones. @T detonates each for {n} damage within 4 m. With no Skeletons, cut the Cooldown of @P by 1 s per Bone, up to 2 s.|Un Os par ennemi tué et par Squelette levé ou perdu. @T les fait exploser pour {n} dégâts chacun à 4 m. Sans Squelette, recharge de @P réduite de 1 s par Os (max. 2 s).
+Boneyard Keeper|Gardien du charnier|4,7,11|Shield|MD|2,1,5|Killing an enemy, raising a Skeleton or losing one leaves a Bone. If your Shield is below its maximum, collect a Bone to gain {n} Shield.|Un Os par ennemi tué ou Squelette levé ou perdu. Si le Bouclier est incomplet, ramassez un Os pour gagner {n} de Bouclier.
+Grave Watch|Guet funèbre|68,118,185|Damage|SA|6,0,3,5|Kills, summons and fallen Skeletons leave Bones. @T detonates each for {n} damage within 4 m. With no Skeletons, reduce the Cooldown of @P by 1 s per Bone, up to 2 s.|Un Os par ennemi tué et par Squelette levé ou perdu. @T les fait exploser pour {n} dégâts chacun à 4 m. Sans Squelette, recharge de @P réduite de 1 s par Os (max. 2 s).
 Dead Banner|Bannière des morts|4,7,11|Shield|MD|5,10,0|Gain {n} Shield for each Skeleton raised.|Gagnez {n} de Bouclier par Squelette levé.
-Death Debt|Dette des morts|8,13,20|Spirits|SA|1,10|@T fires {n} homing spirits for 35 damage each. With no Skeletons at the start, also cut your Dodge Cooldown by 2 s.|@T lance {n} esprits guidés de 35 dégâts. Sans Squelette au départ, réduisez aussi la recharge de l’Esquive de 2 s.
-Gravedigger Pact|Pacte du fossoyeur|5,9,13|Percent|WA|5,8,10|Your sceptre deals {n}% more damage per active Skeleton.|Le sceptre inflige {n} % de dégâts en plus par Squelette actif.
+Death Debt|Dette des morts|8,13,20|Spirits|SA|1,10|@T fires {n} homing spirits for 35 damage each. With no Skeletons at the start, also reduce your Dodge Cooldown by 2 s.|@T lance {n} esprits guidés de 35 dégâts. Sans Squelette au départ, réduisez aussi la recharge de l’Esquive de 2 s.
+Gravedigger Pact|Pacte du fossoyeur|5,9,13|Percent|WA|5,8,10|Your auto-attacks deal {n}% more damage per active Skeleton.|Votre attaque automatique inflige {n} % de dégâts en plus par Squelette actif.
 Grave Seed|Graine funeste|1,2,3|Servants|WA|4,2,1|Every third sceptre bolt that hits raises {n} Skeletons at the target for 4 s. Each bolt counts once.|Tous les 3 traits de sceptre réussis, levez {n} Squelettes sur la cible pour 4 s. Chaque trait compte une fois.
-Grave Pull|Emprise funèbre|4,6,8|Range|DC|1,7|Dodge pulls lesser enemies within {n} m towards the spot you left.|L’Esquive attire les ennemis mineurs à {n} m vers le point quitté.
+Grave Pull|Emprise funèbre|4,6,8|Range|DC|1,7|When you Dodge, pull lesser enemies within {n} m to your starting point.|Quand vous esquivez, attirez les ennemis mineurs à {n} m vers votre point de départ.
 Muster|Ralliement des morts|3,5,8|Shield|DD|9,6|Dodge grants {n} Shield. On landing, gather your Skeletons around you and ready their attacks.|L’Esquive confère {n} de Bouclier. À l’arrivée, rassemblez vos Squelettes autour de vous et réarmez leurs attaques.
 Death Watch|Veillée|2,4,6|Duration|PU|4,9|@P extends the remaining lifetime of each Skeleton by {n} s, up to 18 s.|@P prolonge la durée de vie restante de chaque Squelette de {n} s, jusqu’à 18 s.
 Grave Tremor|Séisme funèbre|22,38,62|Damage|PA|7,8|When @P starts, each Skeleton deals {n} damage within 3 m and readies its attack.|Au début de @P, chaque Squelette inflige {n} dégâts sur 3 m et réarme son attaque.
-Wandering Souls|Âmes errantes|1,2,3|Servants|SU|11,2,0|After a sacrifice, @T raises {n} Skeletons for 4 s after 0.7 s. If you keep the army, cut the Cooldown of @P by {n} s instead.|Après un sacrifice, @T relève {n} Squelettes au bout de 0,7 s pour 4 s. Si vous gardez l’armée, réduisez plutôt la recharge de @P de {n} s.
+Wandering Souls|Âmes errantes|1,2,3|Servants|SU|11,2,0|After a sacrifice, @T raises {n} Skeletons for 4 s after 0.7 s. If you keep the army, reduce the Cooldown of @P by {n} s instead.|Après un sacrifice, @T relève {n} Squelettes au bout de 0,7 s pour 4 s. Si vous gardez l’armée, réduisez plutôt la recharge de @P de {n} s.
 Final Tribute|Dernier tribut|3,5,8|Shield|SD|10,5|Gain {n} Shield per Skeleton present at the start of @T, even if it survives.|Gagnez {n} de Bouclier par Squelette présent au début de @T, même s’il survit.
 """)
 
@@ -244,7 +244,7 @@ Wolf’s Step|Pas du loup|Reduce your Dodge Cooldown by {n}%.|Réduisez la recha
 Long Stride|Grande foulée|Dodge up to 8.4 m and gain Invulnerability for {n} s.|Esquivez sur 8,4 m au plus et gagnez Invulnérabilité pendant {n} s.
 High Guard|Garde haute|Gain {n} Shield when you Dodge.|Gagnez {n} de Bouclier au départ de l’Esquive.
 Momentum|Élan|Gain Haste for {n} s when you Dodge.|Gagnez Hâte pendant {n} s au départ de l’Esquive.
-Second Wind|Second souffle|Dodge cuts the Cooldown of {power} by {n} s.|L’Esquive réduit la recharge de {power} de {n} s.
+Second Wind|Second souffle|Dodge reduces the Cooldown of {power} by {n} s.|L’Esquive réduit la recharge de {power} de {n} s.
 Reach|Portée|Increase the radius of {power} by {n}%.|Augmentez le rayon de {power} de {n} %.
 Offering|Offrande|{power} restores {n} HP per distinct enemy hit, up to 5 enemies per use.|{power} rend {n} PV par ennemi distinct touché, jusqu’à 5 ennemis par utilisation.
 Impatience|Impatience|Reduce the Cooldown of {power} by {n}%.|Réduisez la recharge de {power} de {n} %.
@@ -283,7 +283,7 @@ Meteor|Météore|Every second, deal {n} damage within 3 m of the enemy with the 
 """)
 TOOLS = lines("""
 Deep Reserve|Réserve profonde|Raise maximum Shield from 60 to 70 for this run. Gain 10 Shield now.|Portez le maximum de Bouclier de 60 à 70 pour cette partie. Gagnez 10 de Bouclier maintenant.
-Quick Reprieve|Bref répit|Your kills cut the Cooldown of {power} by 0.5 s. Cooldown 1 s.|Vos éliminations réduisent la recharge de {power} de 0,5 s. Recharge 1 s.
+Quick Reprieve|Bref répit|Your kills reduce the Cooldown of {power} by 0.5 s. Cooldown 1 s.|Vos éliminations réduisent la recharge de {power} de 0,5 s. Recharge 1 s.
 """)
 # A one-time gain has already happened in the inventory. Restate only
 # effects whose timing or total would be misleading after acquisition.
@@ -311,7 +311,7 @@ def inventory_rules():
 WORDS = lines("""
 Flame|Burn|Brûlure|{dps} base damage/s. A longer Burn replaces the previous one and takes ownership.|{dps} dégâts de base/s. Seule une Brûlure plus longue remplace la précédente et change sa source.
 Frost|Chill|Givre|Slows enemies by 66% and bosses by 32%. Only the longest duration applies.|Ralentit les ennemis de 66 % et les chefs de 32 %. Seule la durée la plus longue s’applique.
-Brand|Mark|Marque|The target takes 50% more damage from everyone. A new Mark can extend the duration.|La cible subit 50 % de dégâts en plus de tous les joueurs. Une nouvelle Marque peut prolonger la durée.
+Brand|Mark|Marque|A violet outline marks the target. It takes 50% more damage from everyone. Marking it again can extend the duration.|Un contour mauve signale la cible. Elle subit 50 % de dégâts en plus de tous les joueurs. Renouveler la Marque peut prolonger sa durée.
 StormBolt|Lightning|Foudre|Each hit seeks the nearest enemy within 15 m, excluding the last two targets.|Chaque éclair cherche la cible la plus proche à 15 m en excluant les deux dernières cibles.
 Guard|Shield|Bouclier|Absorbs damage before HP. Maximum {cap}.|Absorbe les dégâts avant les PV. Maximum de {cap}.
 Precision|Critical Strike|Coup critique|Weapon hits deal ×2 in melee and ×2.1 with shots. Auto-aim {auto}%. Manual aim {manual}%.|Dégâts d’arme ×2 en mêlée et ×2,1 au tir. Visée automatique {auto} %. Visée manuelle {manual} %.
@@ -400,12 +400,12 @@ Thorn Hedge|Haie d’épines|Dodge grants 4 Shield. When Shield absorbs damage, 
 Twin Souls|Âmes jumelles|After @T resolves, raise 1 Skeleton for 4 s. Double all Skeletons raised, up to 5 active.|Après @T, levez 1 Squelette pour 4 s. Doublez le nombre de Squelettes levés, jusqu’à 5 actifs.
 Last Rites|Derniers rites|Every 6th kill raises a Skeleton for 4 s. On expiry or sacrifice, each Skeleton deals 36 damage within 3 m.|Chaque 6e élimination lève un Squelette pour 4 s. À l’expiration ou au sacrifice, chacun inflige 36 dégâts sur 3 m.
 Crimson Wake|Sillage écarlate|Dodge deals 18 damage within 4 m. Below 50% HP, deal 36 instead and gain Haste for 1 s.|L’Esquive inflige 18 dégâts sur 4 m. Sous 50 % de PV, infligez 36 dégâts à la place et gagnez Hâte 1 s.
-Quick Hands|Cadence|Multiply Attack Speed by 1.15.|Multipliez votre vitesse d’attaque par 1,15.
+Quick Hands|Cadence|Increase Attack Speed by 15%.|Augmentez votre vitesse d’attaque de 15 %.
 Iron Hide|Peau de fer|Take 10% less damage, including damage to Shield.|Subissez 10 % de dégâts en moins, y compris sur le Bouclier.
 Steady Pulse|Souffle vital|Every second, recover 0.8% of your maximum HP.|Chaque seconde, récupérez 0,8 % de vos PV maximum.
-Relay Step|Pas cadencé|When @P starts, cut your Dodge Cooldown by 1.5 s.|Au début de @P, réduisez la recharge de l’Esquive de 1,5 s.
-Back in Stride|Reprise|After other Dodge effects, gain 1 s of Haste or extend it by 1 s, up to 5 s.|Après les autres effets d’Esquive, gagnez Hâte 1 s ou prolongez-la de 1 s (max. 5 s).
-Hand Off|Relève|When @T starts, cut the Cooldown of @P by 1.5 s.|Au début de @T, réduisez la recharge de @P de 1,5 s.
+Relay Step|Pas cadencé|When @P starts, reduce your Dodge Cooldown by 1.5 s.|Au début de @P, réduisez la recharge de l’Esquive de 1,5 s.
+Back in Stride|Reprise|After other Dodge effects, gain 1 s of Haste. If already active, extend it by 1 s, up to 5 s.|Après les autres effets d’Esquive, gagnez Hâte 1 s ou prolongez-la de 1 s (max. 5 s).
+Hand Off|Relève|When @T starts, reduce the Cooldown of @P by 1.5 s.|Au début de @T, réduisez la recharge de @P de 1,5 s.
 """)
 
 CALLS = lines("""
@@ -426,21 +426,21 @@ Rime hunt|Chasse glacée|@T applies Chill for 2 s within 7 m of you before firin
 
 Stormweaver|Tisseuse d’éclairs|On arrival, @P chains Lightning up to 5 times for 60 damage per hit. @T gains 5 hits and deals 72 damage per hit.|À l’arrivée de @P, la Foudre frappe jusqu’à 5 fois pour 60 dégâts par impact. @T gagne 5 impacts et inflige 72 dégâts par impact.
 Astral Mirror|Miroir astral|@P grants 16 Shield. @T resets Dodge, deals 48 damage and applies Chill for 2 s within 8 m.|@P donne 16 de Bouclier. @T réarme l’Esquive, inflige 48 dégâts et applique Givre 2 s sur 8 m.
-Mana Current|Flux de mana|@T cuts the Cooldown of @P by 3 s and grants 12 Shield. Gain 1 Shield per orb pair.|@T réduit la recharge de @P de 3 s et donne 12 de Bouclier. Gagnez 1 de Bouclier par paire d’orbes.
+Mana Current|Flux de mana|@T reduces the Cooldown of @P by 3 s and grants 12 Shield. Gain 1 Shield per orb pair.|@T réduit la recharge de @P de 3 s et donne 12 de Bouclier. Gagnez 1 de Bouclier par paire d’orbes.
 Sealed tempest|Orage scellé|Pull lesser enemies to you within 6 m before @T and to each orb pair’s impact within 2.5 m.|Attirez les ennemis mineurs à 6 m vers vous avant @T et à 2,5 m vers l’impact de chaque paire d’orbes.
 
 Hospitaller|Hospitalier|@T restores 32 HP within 12 m. Each pulse of @P restores 3 more HP to you inside the halo.|@T rend 32 PV sur 12 m. Dans le halo, chaque pulsation de @P vous rend 3 PV de plus.
 Inquisitor|Inquisiteur|@T deals 140 damage within 8 m. You deal 25% more damage to burning enemies.|@T inflige 140 dégâts sur 8 m. Vous infligez 25 % de dégâts en plus aux cibles en feu.
 Sun Vigil|Vigile solaire|@T applies Burn for 4 s within 6 m and grants 10 Shield to you and allies within 5 m. Hammer bursts grant you 2 Shield.|@T applique Brûlure 4 s sur 6 m et donne 10 de Bouclier à vous et aux alliés à 5 m. Chaque explosion du marteau vous en donne 2.
-Pilgrim’s seal|Sceau du pèlerin|@T resets Dodge and cuts the Cooldown of @P by 3 s.|@T réarme l’Esquive et réduit la recharge de @P de 3 s.
+Pilgrim’s seal|Sceau du pèlerin|@T resets Dodge and reduces the Cooldown of @P by 3 s.|@T réarme l’Esquive et réduit la recharge de @P de 3 s.
 
 Blood Reaver|Saigneur|@P restores 2 extra HP per distinct enemy hit, up to 8 enemies. A swing that hits 3 or more enemies restores 2 HP.|@P rend 2 PV de plus par cible distincte, jusqu’à 8 cibles. Frappez au moins 3 ennemis en un coup pour récupérer 2 PV.
 Worldbreaker|Brise-monde|@T deals 180 damage within 8 m and pushes lesser enemies back. The final strike of @P deals double damage.|@T inflige 180 dégâts sur 8 m et repousse les ennemis mineurs. Le dernier coup de @P inflige le double de dégâts.
-Pack Fury|Rage de la meute|@T grants Haste for 6 s. Cut the Cooldown of @P by 1 s, or 3 s below 50% HP.|@T donne Hâte 6 s et réduit la recharge de @P de 1 s, ou de 3 s sous 50 % de PV.
+Pack Fury|Rage de la meute|@T grants Haste for 6 s. Reduce the Cooldown of @P by 1 s, or 3 s below 50% HP.|@T donne Hâte 6 s et réduit la recharge de @P de 1 s, ou de 3 s sous 50 % de PV.
 Giant’s dare|Défi du géant|@T pulls lesser enemies within 7 m. Below 50% HP, it also grants 16 Shield and your opening swings pull lesser enemies.|@T attire les ennemis mineurs à 7 m. Sous 50 % des PV, il donne aussi 16 de Bouclier et la première frappe de chaque paire attire les ennemis mineurs.
 
 Endless Winter|Hiver éternel|@T applies Chill for 4 s on hit. Dodge deals 24 damage and applies Chill for 2 s within 5 m. Trident Chill lasts 1 s longer.|@T applique Givre 4 s à l’impact. L’Esquive inflige 24 dégâts et Givre 2 s sur 5 m. Le Givre du trident dure 1 s de plus.
-Brittle Ice|Glace fragile|@T deals 290 damage to chilled enemies. Each kill cuts its Cooldown by 0.3 s.|@T inflige 290 dégâts aux cibles givrées. Chaque élimination réduit sa recharge de 0,3 s.
+Brittle Ice|Glace fragile|@T deals 290 damage to chilled enemies. Each kill reduces its Cooldown by 0.3 s.|@T inflige 290 dégâts aux cibles givrées. Chaque élimination réduit sa recharge de 0,3 s.
 Mirror of Rime|Miroir de givre|@T grants 3 extra Shield per chilled enemy within 8 m, up to 18, and resets Dodge.|@T donne 3 de Bouclier de plus par ennemi givré à 8 m, jusqu’à 18, et réarme l’Esquive.
 Northern lights|Aurore boréale|Before damage, @T applies Chill for 2 s within 5 m and your centre shard applies Chill to its target.|Avant les dégâts, @T applique Givre 2 s sur 5 m et votre éclat central applique Givre à sa cible.
 
@@ -451,7 +451,7 @@ Shadow passage|Passage des ombres|@T grants Invulnerability for 0.8 s and resets
 
 Lord of Bones|Seigneur des os|@P raises 5 Skeletons. @T keeps them alive and deals 75 damage around each, without healing you.|@P lève 5 Squelettes. @T les préserve et inflige 75 dégâts autour de chacun sans vous soigner.
 Soul Harvester|Moissonneur|@T deals 260 damage and restores 9 HP per sacrifice. Without Skeletons, deal 160 damage around you. Centre bolt kills restore 1 HP.|@T inflige 260 dégâts et rend 9 PV par sacrifice. Sans Squelette, infligez 160 dégâts autour de vous. Une élimination par le trait central rend 1 PV.
-Second Burial|Seconde sépulture|After a sacrifice, @T raises 1 Skeleton for 4 s and cuts the Cooldown of @P by 2 s. Centre bolts bounce on every kill.|Après un sacrifice, @T lève 1 Squelette pour 4 s et réduit la recharge de @P de 2 s. Le trait central rebondit à chaque élimination.
+Second Burial|Seconde sépulture|After a sacrifice, @T raises 1 Skeleton for 4 s and reduces the Cooldown of @P by 2 s. Centre bolts bounce on every kill.|Après un sacrifice, @T lève 1 Squelette pour 4 s et réduit la recharge de @P de 2 s. Le trait central rebondit à chaque élimination.
 Bone reliquary|Reliquaire d’os|Each Skeleton sacrificed by @T grants 5 Shield to you and allies within 5 m of you.|Chaque Squelette sacrifié par @T donne 5 de Bouclier à vous et aux alliés à 5 m de vous.
 """)
 PATHS = lines("""
@@ -483,12 +483,12 @@ Glass crown|Couronne de verre|When @P starts, gain 10 Shield and apply Burn for 
 Carnage|Carnage|@P strikes 8 times instead of 6 over 2 s. Your return stroke is as wide as your opening swing.|@P frappe 8 fois au lieu de 6 en 2 s. Votre revers est aussi large que la première frappe.
 Feast of Flesh|Festin de chair|@P restores 4 base HP per distinct enemy hit instead of 2, up to 8 enemies.|@P rend 4 PV de base au lieu de 2 par ennemi distinct touché, jusqu’à 8 ennemis.
 Execution|Exécution|The last strike of @P deals 3× base damage. Return strokes deal 50% more damage to foes below 50% HP.|Le dernier coup de @P inflige 3× les dégâts de base. Le revers inflige 50 % de dégâts de plus aux ennemis sous 50 % des PV.
-Rising fury|Fureur montante|When @P starts, gain Haste for 3 s and cut the Cooldown of @T by 3 s.|Au début de @P, gagnez Hâte 3 s et réduisez la recharge de @T de 3 s.
+Rising fury|Fureur montante|When @P starts, gain Haste for 3 s and reduce the Cooldown of @T by 3 s.|Au début de @P, gagnez Hâte 3 s et réduisez la recharge de @T de 3 s.
 
 Ice shelf|Banquise|Increase the radius of @P by 40%.|Augmentez le rayon de @P de 40 %.
 Hail|Grêle|@P strikes 6 times instead of 4 over 3 s. Side shards pierce 1 more enemy.|@P frappe 6 fois au lieu de 4 en 3 s. Les éclats latéraux traversent 1 ennemi de plus.
 Ice mirror|Miroir de gel|Gain 4 Shield per wave of @P and 2 when your centre shard stops on a chilled enemy.|Gagnez 4 de Bouclier par vague de @P et 2 si votre éclat central s’arrête sur un ennemi sous Givre.
-Blizzard eye|Œil du blizzard|When @P starts, apply Chill for 2 s within 7 m of the target point and cut the Cooldown of @T by 2 s.|Au début de @P, appliquez Givre 2 s à 7 m du point visé et réduisez la recharge de @T de 2 s.
+Blizzard eye|Œil du blizzard|When @P starts, apply Chill for 2 s within 7 m of the target point and reduce the Cooldown of @T by 2 s.|Au début de @P, appliquez Givre 2 s à 7 m du point visé et réduisez la recharge de @T de 2 s.
 
 Abyss|Abîme|The final pulse of @P deals 8 times normal damage instead of 4 times.|La dernière pulsation de @P inflige 8 fois les dégâts ordinaires au lieu de 4.
 Fetters|Entraves|Each hit of @P applies Mark for 4 s. The returning blade pulls lesser enemies towards you.|Chaque impact de @P applique Marque 4 s. Au retour, la lame attire les ennemis mineurs vers vous.
@@ -502,7 +502,7 @@ Funeral march|Défilé funèbre|When @P starts, pull lesser enemies within 8 m t
 """)
 TALENTS = lines("""
 Swordplay|Garde du fil|Add 5 points of Critical Strike Chance. Your sword reaches 0.35 m farther.|Gagnez 5 points de chance de Coup critique. L’épée porte 0,35 m plus loin.
-Shield Step|Pas du rempart|Raise maximum HP by 12. Dodge with Shield to cut the Cooldown of @T by 0.6 s.|Gagnez 12 PV maximum. Esquiver avec du Bouclier réduit la recharge de @T de 0,6 s.
+Shield Step|Pas du rempart|Raise maximum HP by 12. Dodge with Shield to reduce the Cooldown of @T by 0.6 s.|Gagnez 12 PV maximum. Esquiver avec du Bouclier réduit la recharge de @T de 0,6 s.
 Iron Circle|Ronde de fer|Reduce the Cooldown of @P by 8%. Gain 5 Shield when it starts.|Réduisez la recharge de @P de 8 %. Gagnez 5 de Bouclier au lancement.
 Crosscut|Taille croisée|Increase the base melee damage of your sword by 25%.|Augmentez de 25 % les dégâts de base de l’épée en mêlée.
 Sword Guard|Garde d’épée|Gain 1 Shield per shot parried by a sword swing.|Gagnez 1 de Bouclier par tir paré d’un coup d’épée.
@@ -510,7 +510,7 @@ Grand Circle|Grand cercle|Increase the radius of @P by 20%.|Augmentez le rayon d
 Royal Lunge|Fente royale|While dodging, your sword pushes lesser enemies back at 20 m/s.|Pendant l’Esquive, votre épée repousse les ennemis mineurs à 20 m/s.
 Watchkeeper|Serment du guet|@T grants 10 extra Shield to you and allies within 5 m.|@T donne 10 de Bouclier de plus à vous et aux alliés à 5 m.
 Storm Ring|Cercle orageux|When @P starts, chain Lightning up to 3 times for 32 damage per hit.|Au début de @P, la Foudre frappe jusqu’à 3 fois pour 32 dégâts par impact.
-Burnished Edge|Lame ardente|Each melee Critical Strike cuts the Cooldown of @T by 0.25 s.|Chaque Coup critique en mêlée réduit la recharge de @T de 0,25 s.
+Burnished Edge|Lame ardente|Each melee Critical Strike reduces the Cooldown of @T by 0.25 s.|Chaque Coup critique en mêlée réduit la recharge de @T de 0,25 s.
 Renewal|Pas de reprise|Dodge without Shield to recover 5 HP.|Esquivez sans Bouclier pour récupérer 5 PV.
 Steel Orbit|Orbite d’acier|While you have Shield, each hit of @P deals 24 extra damage.|Tant que vous avez du Bouclier, chaque coup de @P inflige 24 dégâts de plus.
 
@@ -524,12 +524,12 @@ Hamstring|Coupe-jarret|Axe hits delay lesser enemies’ next action by at least 
 Anchor|Ancrage|@T grants 3 Shield per enemy hit, up to 12.|@T donne 3 de Bouclier par ennemi touché, jusqu’à 12.
 Stone Call|Appel du roc|The first 5 eruptions of @P pull ordinary enemies towards each eruption instead of pushing them away.|Les 5 premières éruptions de @P attirent les ennemis ordinaires vers leur centre au lieu de les repousser.
 Siegebreaker|Brise-siège|Your axe deals 35% more melee damage to elites and bosses.|La hache inflige 35 % de dégâts de mêlée en plus aux élites et aux chefs.
-Counterweight|Contrepoids|With at least 10 Shield, Dodge cuts its own Cooldown by 0.5 s.|Avec au moins 10 de Bouclier, l’Esquive réduit sa propre recharge de 0,5 s.
+Counterweight|Contrepoids|With at least 10 Shield, Dodge reduces its own Cooldown by 0.5 s.|Avec au moins 10 de Bouclier, l’Esquive réduit sa propre recharge de 0,5 s.
 Kiln|Fournaise|The last eruption of @P deals 40 extra damage and applies Burn for 5 s.|La dernière éruption de @P inflige 40 dégâts de plus et applique Brûlure 5 s.
 
 High Shot|Tir haut|Add 5 points of Critical Strike Chance. Weapon arrows deal 15% more damage from beyond 6 m on impact.|Gagnez 5 points de chance de Coup critique. Vos tirs d’arme infligent 15 % de dégâts en plus à plus de 6 m à l’impact.
 Forest Stride|Élan des bois|Raise maximum HP by 12. Gain Haste for 0.6 s on Dodge.|Gagnez 12 PV maximum. L’Esquive donne Hâte 0,6 s.
-Open Season|Chasse ouverte|Reduce the Cooldown of @P by 8%. Each volley that hits a foe again in this cast cuts the Cooldown of @T by 0.3 s.|Réduisez la recharge de @P de 8 %. Chaque salve qui retouche une cible du même lancement réduit la recharge de @T de 0,3 s.
+Open Season|Chasse ouverte|Reduce the Cooldown of @P by 8%. Each volley that hits a foe again in this cast reduces the Cooldown of @T by 0.3 s.|Réduisez la recharge de @P de 8 %. Chaque salve qui retouche une cible du même lancement réduit la recharge de @T de 0,3 s.
 Silver Tip|Pointe d’argent|Your arrows pierce 6 enemies instead of 4.|Vos flèches traversent 6 ennemis au lieu de 4.
 Light Step|Pas léger|Gain 3 Shield when you Dodge.|Gagnez 3 de Bouclier au départ de l’Esquive.
 Deep Roots|Racines profondes|Increase the radius of @P by 25%.|Augmentez le rayon de @P de 25 %.
@@ -540,9 +540,9 @@ Lynx Eye|Œil du lynx|Critical Strikes apply Mark for 3 s.|Les Coups critiques a
 Parting Shot|Tir de fuite|Dodge fires 3 arrows behind you for 32 damage each.|L’Esquive tire 3 flèches derrière vous pour 32 dégâts chacune.
 Steel Rain|Pluie d’acier|@P deals 20 extra damage to enemies already affected by Mark.|@P inflige 20 dégâts de plus aux cibles déjà sous Marque.
 
-First Spark|Étincelle|Add 5 points of Critical Strike Chance. Critical Strikes cut the Cooldown of @T by 0.2 s.|Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de @T de 0,2 s.
-Veiled Step|Pas voilé|Raise maximum HP by 12. Dodge cuts the Cooldown of @P by 0.4 s.|Gagnez 12 PV maximum. L’Esquive réduit la recharge de @P de 0,4 s.
-Conduit|Conduit|Reduce the Cooldown of @P by 8%. Travel at least 4 m with @P to cut the Cooldown of @T by 1.5 s.|Réduisez la recharge de @P de 8 %. Parcourez au moins 4 m avec @P pour réduire la recharge de @T de 1,5 s.
+First Spark|Étincelle|Add 5 points of Critical Strike Chance. Critical Strikes reduce the Cooldown of @T by 0.2 s.|Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de @T de 0,2 s.
+Veiled Step|Pas voilé|Raise maximum HP by 12. Dodge reduces the Cooldown of @P by 0.4 s.|Gagnez 12 PV maximum. L’Esquive réduit la recharge de @P de 0,4 s.
+Conduit|Conduit|Reduce the Cooldown of @P by 8%. Travel at least 4 m with @P to reduce the Cooldown of @T by 1.5 s.|Réduisez la recharge de @P de 8 %. Parcourez au moins 4 m avec @P pour réduire la recharge de @T de 1,5 s.
 Kindred Orb|Orbe jumeau|Fire 3 converging orbs per attack instead of 2.|Chaque attaque tire 3 orbes convergents au lieu de 2.
 Star Veil|Voile stellaire|Gain 8 Shield on arrival with @P.|Gagnez 8 de Bouclier à l’arrivée de @P.
 Zenith|Zénith|Increase the range of @P from 11 m to 15 m.|Portez la distance de @P de 11 m à 15 m.
@@ -555,7 +555,7 @@ Resonance|Résonance|@P chains Lightning at the destination up to 4 times for 50
 
 First Light|Première lueur|Add 5 points of Critical Strike Chance. Your hammer reaches 0.4 m farther.|Gagnez 5 points de chance de Coup critique. Le marteau porte 0,4 m plus loin.
 Asylum|Asile|Raise maximum HP by 12. Dodge while @P is active to gain 4 Shield.|Gagnez 12 PV maximum. Esquivez pendant @P pour gagner 4 de Bouclier.
-Prayer|Prière|Reduce the Cooldown of @P by 8%. Each pulse while you are inside the halo cuts the Cooldown of @T by 0.25 s.|Réduisez la recharge de @P de 8 %. Chaque pulsation reçue dans le halo réduit la recharge de @T de 0,25 s.
+Prayer|Prière|Reduce the Cooldown of @P by 8%. Each pulse while you are inside the halo reduces the Cooldown of @T by 0.25 s.|Réduisez la recharge de @P de 8 %. Chaque pulsation reçue dans le halo réduit la recharge de @T de 0,25 s.
 Sunhammer|Marteau solaire|Increase your hammer’s base melee damage by 30%.|Augmentez de 30 % les dégâts de base du marteau en mêlée.
 Sanctuary|Sanctuaire|Inside @P, gain 3 extra Shield per pulse.|Dans le halo de @P, gagnez 3 de Bouclier de plus par pulsation.
 Radiance|Clarté|Increase the radius of @P by 20%.|Augmentez le rayon de @P de 20 %.
@@ -571,8 +571,8 @@ Last Gasp|Sursaut|Raise maximum HP by 12. Dodge below 50% HP to gain 3 Shield.|G
 Glory|Soif de gloire|Reduce the Cooldown of @P by 8%. When it starts, gain Haste for 1 s.|Réduisez la recharge de @P de 8 %. Son lancement donne Hâte 1 s.
 Twin Axes|Haches jumelles|Your axes reach 0.3 m farther. Increase base weapon damage by 15%.|Les haches portent 0,3 m plus loin. Augmentez les dégâts de base de l’arme de 15 %.
 Second Blood|Second sang|Dodge restores 2 HP, or 4 HP during @T.|L’Esquive rend 2 PV, ou 4 PV pendant @T.
-Banquet|Banquet|@P deals 20% more damage and cuts the Cooldown of @T by 1 s when cast.|@P inflige 20 % de dégâts en plus et réduit la recharge de @T de 1 s au lancement.
-Savagery|Sauvagerie|Each melee Critical Strike cuts your Dodge Cooldown by 0.18 s.|Chaque Coup critique en mêlée réduit la recharge de l’Esquive de 0,18 s.
+Banquet|Banquet|@P deals 20% more damage and reduces the Cooldown of @T by 1 s when cast.|@P inflige 20 % de dégâts en plus et réduit la recharge de @T de 1 s au lancement.
+Savagery|Sauvagerie|Each melee Critical Strike reduces your Dodge Cooldown by 0.18 s.|Chaque Coup critique en mêlée réduit la recharge de l’Esquive de 0,18 s.
 Wolf Hide|Peau de loup|Use @T below 60% HP to gain 12 Shield.|Utilisez @T sous 60 % de PV pour gagner 12 de Bouclier.
 Blood Fangs|Crocs sanglants|@P deals 18 extra damage to enemies below 50% HP.|@P inflige 18 dégâts de plus aux ennemis sous 50 % de PV.
 White Fury|Furie blanche|Deal 25% more melee damage to enemies below 50% HP.|Infligez 25 % de dégâts de mêlée en plus aux ennemis sous 50 % de PV.
@@ -581,12 +581,12 @@ Moon Hunt|Chasse au clair de lune|@T deals 44 damage within 6 m and pushes lesse
 
 Deep Cold|Gel persistant|Add 5 points of Critical Strike Chance. Trident hits apply Chill for 2 s instead of 1.25 s.|Gagnez 5 points de chance de Coup critique. Le trident applique Givre 2 s au lieu de 1,25 s.
 Snowstep|Pas de neige|Raise maximum HP by 12. Dodge applies Chill for 1.5 s within 3 m.|Gagnez 12 PV maximum. L’Esquive applique Givre 1,5 s sur 3 m.
-Short Winter|Hiver bref|Reduce the Cooldown of @P by 8%. Each wave that blocks a shot cuts the Cooldown of @T by 0.5 s.|Réduisez la recharge de @P de 8 %. Chaque vague qui bloque un tir réduit la recharge de @T de 0,5 s.
+Short Winter|Hiver bref|Reduce the Cooldown of @P by 8%. Each wave that blocks a shot reduces the Cooldown of @T by 0.5 s.|Réduisez la recharge de @P de 8 %. Chaque vague qui bloque un tir réduit la recharge de @T de 0,5 s.
 Ice Fang|Dent de glace|Trident shots deal 15% more base damage. The centre shard pierces 2 enemies instead of 1.|Les tirs du trident gagnent 15 % de dégâts de base. L’éclat central traverse 2 ennemis au lieu de 1.
 Icebound|Givre protecteur|@T grants 6 Shield instead of 4 for each of the first 3 chilled enemies hit.|@T donne 6 de Bouclier au lieu de 4 pour chacune des 3 premières cibles givrées touchées.
 Long Winter|Long hiver|@P deals 20% more damage. Its first wave applies Chill for 5 s.|@P inflige 20 % de dégâts en plus. Sa première vague applique Givre 5 s.
 Prism|Prisme|A Critical Strike against a chilled enemy applies Chill for 2 s within 3 m of it.|Un Coup critique sur une cible givrée applique Givre 2 s sur 3 m autour d’elle.
-Still Winter|Hiver tranquille|@T cuts your Dodge Cooldown by 0.4 s per chilled enemy hit, up to 1.2 s.|@T réduit la recharge de l’Esquive de 0,4 s par ennemi givré touché, jusqu’à 1,2 s.
+Still Winter|Hiver tranquille|@T reduces your Dodge Cooldown by 0.4 s per chilled enemy hit, up to 1.2 s.|@T réduit la recharge de l’Esquive de 0,4 s par ennemi givré touché, jusqu’à 1,2 s.
 Aftershocks|Éclats tardifs|When @T damages a chilled enemy, renew Chill for 5 s.|Quand @T blesse une cible givrée, renouvelez Givre pour 5 s.
 Erosion|Érosion|Trident shots deal 25% more damage to chilled enemies.|Les tirs du trident infligent 25 % de dégâts en plus aux ennemis givrés.
 Pale Dawn|Aube pâle|When @P starts, gain 10 Shield and reset Dodge.|Au début de @P, gagnez 10 de Bouclier et réarmez l’Esquive.
@@ -594,27 +594,27 @@ Razor Mist|Brume coupante|@P deals 25 extra damage to chilled enemies.|@P inflig
 
 Long Harvest|Longue moisson|Add 5 points of Critical Strike Chance. Your scythe reaches 0.4 m farther.|Gagnez 5 points de chance de Coup critique. La faux porte 0,4 m plus loin.
 Grave Step|Pas funèbre|Raise maximum HP by 12. Dodge applies Mark for 2 s within 3 m.|Gagnez 12 PV maximum. L’Esquive applique Marque 2 s sur 3 m.
-Dark Hour|Heure sombre|Reduce the Cooldown of @P by 8%. On cast, cut the Cooldown of @T by 0.5 s per enemy already marked in the area, up to 2 s.|Réduisez la recharge de @P de 8 %. Au lancement, réduisez la recharge de @T de 0,5 s par ennemi déjà marqué dans la zone, jusqu’à 2 s.
+Dark Hour|Heure sombre|Reduce the Cooldown of @P by 8%. On cast, reduce the Cooldown of @T by 0.5 s per enemy already marked in the area, up to 2 s.|Réduisez la recharge de @P de 8 %. Au lancement, réduisez la recharge de @T de 0,5 s par ennemi déjà marqué dans la zone, jusqu’à 2 s.
 Silver Scythe|Faux d’argent|The scythe deals 15% more base damage. Its melee hits apply Mark for 3.5 s instead of 2.4 s.|La faux gagne 15 % de dégâts de base. En mêlée, elle applique Marque 3,5 s au lieu de 2,4 s.
 Soul Mist|Brume vitale|When Dodge starts, gain 2 Shield per marked enemy within 3 m, up to 6.|Au départ de l’Esquive, gagnez 2 de Bouclier par ennemi marqué à 3 m, jusqu’à 6.
 Vortex of Souls|Vortex des âmes|@P deals 20% more damage and applies Mark for 2 s on the first pulse.|@P inflige 20 % de dégâts en plus et applique Marque 2 s à la première pulsation.
 Duel|Tête-à-tête|The scythe deals 25% more melee damage to elites and bosses.|La faux inflige 25 % de dégâts de mêlée en plus aux élites et aux chefs.
 Ransom|Rançon|@T grants 8 Shield instead of 5 per marked enemy hit, up to 32.|@T donne 8 de Bouclier au lieu de 5 par cible marquée touchée, jusqu’à 32.
 Eclipse|Éclipse|@P adds 14 damage against marked enemies before the Mark multiplier.|@P ajoute 14 dégâts contre les ennemis marqués avant le multiplicateur de Marque.
-Dark Harvest|Sombre récolte|Each melee hit against a marked enemy cuts the Cooldown of @T by 0.15 s.|Chaque coup de mêlée sur un ennemi marqué réduit la recharge de @T de 0,15 s.
+Dark Harvest|Sombre récolte|Each melee hit against a marked enemy reduces the Cooldown of @T by 0.15 s.|Chaque coup de mêlée sur un ennemi marqué réduit la recharge de @T de 0,15 s.
 Secret Passage|Passage secret|@T resets Dodge and grants Haste for 1.5 s.|@T réarme l’Esquive et donne Hâte 1,5 s.
 Final Verdict|Jugement dernier|@T renews Mark for 5 s on marked enemies.|@T renouvelle Marque pour 5 s sur les cibles marquées.
 
-Grave Ink|Encre funéraire|Add 5 points of Critical Strike Chance. Each Critical Strike cuts the Cooldown of @P by 0.3 s.|Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de @P de 0,3 s.
+Grave Ink|Encre funéraire|Add 5 points of Critical Strike Chance. Each Critical Strike reduces the Cooldown of @P by 0.3 s.|Gagnez 5 points de chance de Coup critique. Chaque Coup critique réduit la recharge de @P de 0,3 s.
 Bone Ward|Garde d’os|Raise maximum HP by 12. Dodge grants 1 Shield per active Skeleton.|Gagnez 12 PV maximum. L’Esquive donne 1 de Bouclier par Squelette actif.
-Grave Command|Ordre funèbre|Reduce the Cooldown of @P by 8%. Each new Skeleton it raises cuts the Cooldown of @T by 0.4 s. Excludes renewals.|Réduisez la recharge de @P de 8 %. Chaque nouveau Squelette levé par @P réduit la recharge de @T de 0,4 s. Les renouvellements sont exclus.
+Grave Command|Ordre funèbre|Reduce the Cooldown of @P by 8%. Each new Skeleton it raises reduces the Cooldown of @T by 0.4 s. Excludes renewals.|Réduisez la recharge de @P de 8 %. Chaque nouveau Squelette levé par @P réduit la recharge de @T de 0,4 s. Les renouvellements sont exclus.
 Ancient Rod|Sceptre ancien|Sceptre bolts deal 15% more base damage and pierce one additional enemy.|Les traits du sceptre gagnent 15 % de dégâts de base et traversent un ennemi de plus.
 Night March|Marche noire|Dodge advances each Skeleton’s next attack by 0.4 s.|L’Esquive avance la prochaine attaque de chaque Squelette de 0,4 s.
 Pale Host|Ost blême|Skeleton attacks deal 20% more damage and repeat every 0.65 s instead of 0.75 s.|Les Squelettes infligent 20 % de dégâts en plus et attaquent toutes les 0,65 s au lieu de 0,75 s.
 Epitaph|Épitaphe|Sceptre bolts deal 30% more damage to the enemy currently targeted by your order.|Les traits du sceptre infligent 30 % de dégâts en plus à la cible de votre ordre en cours.
 Flesh Pact|Pacte de chair|@T grants 4 Shield per active Skeleton before any sacrifice.|@T donne 4 de Bouclier par Squelette actif avant tout sacrifice.
 Mass Grave|Fosse commune|After @T resolves, raise 1 Skeleton for 4 s.|Après @T, levez 1 Squelette pour 4 s.
-Master’s Will|Volonté du maître|When a Skeleton hits the target of your order, cut the Cooldown of @T by 0.15 s.|Quand un Squelette frappe la cible de votre ordre, réduisez la recharge de @T de 0,15 s.
+Master’s Will|Volonté du maître|When a Skeleton hits the target of your order, reduce the Cooldown of @T by 0.15 s.|Quand un Squelette frappe la cible de votre ordre, réduisez la recharge de @T de 0,15 s.
 Recall|Rappel|@P restores 2 HP per Skeleton raised.|@P rend 2 PV par Squelette levé.
 Charred Bones|Os calcinés|Each Skeleton blast from @T deals 42 extra damage within the same radius.|Chaque explosion de Squelette de @T inflige 42 dégâts de plus dans le même rayon.
 """)
@@ -670,21 +670,21 @@ Saint’s Knot|Nœud du saint|Gain {n} Shield when you use {technique}.|À l’a
 Bell of Storms|Cloche des tempêtes|{technique} chains Lightning up to {n} times for 26 damage per hit.|Avec {technique}, la Foudre frappe jusqu’à {n} fois pour 26 dégâts par impact.
 Hollow Reliquary|Reliquaire creux|Bone pickups deal {blast} damage within 2 m. These kills leave no Bones. {technique} grants {ward} Shield per Bone detonated, up to {cap}.|Ramasser un Os inflige {blast} dégâts sur 2 m. Les victimes ne laissent aucun Os. {technique} donne {ward} de Bouclier par Os détoné, maximum {cap}.
 Lantern hook|Crochet des veilleurs|Every 4th weapon hit applies Mark for 3 s within 3 m. Gain 5 Shield if the target has Chill.|Chaque 4e coup d’arme applique Marque 3 s sur 3 m. Gagnez 5 de Bouclier si la cible est sous Givre.
-Debt collector|Collecteur|Weapon Critical Strikes cut the Cooldown of {power} by 0.35 s, or 1 s against Mark. Cooldown 2 s.|Un Coup critique d’arme réduit la recharge de {power} de 0,35 s, ou de 1 s sur cible marquée. Recharge 2 s.
-Mirror mail|Mailles miroir|When Shield absorbs damage, cut your Dodge Cooldown by 0.65 s.|Si le Bouclier absorbe des dégâts, réduisez la recharge de l’Esquive de 0,65 s.
+Debt collector|Collecteur|Weapon Critical Strikes reduce the Cooldown of {power} by 0.35 s, or 1 s against Mark. Cooldown 2 s.|Un Coup critique d’arme réduit la recharge de {power} de 0,35 s, ou de 1 s sur cible marquée. Recharge 2 s.
+Mirror mail|Mailles miroir|When Shield absorbs damage, reduce your Dodge Cooldown by 0.65 s.|Si le Bouclier absorbe des dégâts, réduisez la recharge de l’Esquive de 0,65 s.
 Night patrol|Ronde de nuit|Dodge while {power} is on Cooldown to gain 5 Shield.|Pendant la recharge de {power}, l’Esquive donne 5 de Bouclier.
 Drawbridge|Pont-levis|During Dodge Cooldown, {power} pulls lesser enemies within 6 m and applies Mark to them for 3 s.|Pendant la recharge de l’Esquive, {power} attire les ennemis mineurs à 6 m et leur applique Marque 3 s.
-Coal tooth|Croc de houille|Every 4th weapon hit applies Burn for 3 s. Against Mark, also cut the Cooldown of {technique} by 0.8 s.|Chaque 4e coup d’arme applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s.
+Coal tooth|Croc de houille|Every 4th weapon hit applies Burn for 3 s. Against Mark, also reduce the Cooldown of {technique} by 0.8 s.|Chaque 4e coup d’arme applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s.
 Furnace crown|Couronne du four|Weapon Critical Strikes apply Burn for 3 s within 2 m of the target, or 5 m with Shield. Cooldown 2 s.|Un Coup critique d’arme applique Brûlure 3 s à 2 m de la cible, ou 5 m sous Bouclier. Recharge 2 s.
 Heartwood Plate|Plastron de cœur|When hit without Shield, gain Haste for 0.8 s.|Quand vous subissez un coup sans Bouclier, gagnez Hâte 0,8 s.
 Flint heels|Talons de silex|Dodge grants 4 Shield. With Shield, apply Burn for 3 s within 5 m instead.|L’Esquive donne 4 de Bouclier. Déjà sous Bouclier, appliquez plutôt Brûlure 3 s sur 5 m.
 Solstice|Solstice|Below 50% HP, {power} restores 10 HP. Otherwise, apply Burn for 4 s within 5 m of you.|Sous 50 % de PV, {power} rend 10 PV. Sinon, appliquez Brûlure 4 s à 5 m de vous.
-Firebird|Oiseau de feu|{technique} applies Burn for 3 s within 4 m. With Haste, also cut the Cooldown of {power} by 2 s.|{technique} applique Brûlure 3 s sur 4 m. Sous Hâte, réduisez aussi la recharge de {power} de 2 s.
-Sleet|Grésil|Every 4th weapon hit applies Chill for 2 s within 3 m. Against Burn, cut your Dodge Cooldown by 1 s.|Chaque 4e coup d’arme applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s.
+Firebird|Oiseau de feu|{technique} applies Burn for 3 s within 4 m. With Haste, also reduce the Cooldown of {power} by 2 s.|{technique} applique Brûlure 3 s sur 4 m. Sous Hâte, réduisez aussi la recharge de {power} de 2 s.
+Sleet|Grésil|Every 4th weapon hit applies Chill for 2 s within 3 m. Against Burn, reduce your Dodge Cooldown by 1 s.|Chaque 4e coup d’arme applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s.
 Cold forge|Forge froide|Weapon Critical Strikes apply Chill for 2 s within 2 m. Gain 4 Shield against Burn. Cooldown 2 s.|Un Coup critique d’arme applique Givre 2 s sur 2 m. Sur cible en feu, gagnez 4 de Bouclier. Recharge 2 s.
 Breakwater|Brise-lames|When Shield absorbs damage, apply Chill for 2 s within 4 m of you.|Si le Bouclier absorbe des dégâts, appliquez Givre 2 s à 4 m de vous.
-Ice crossing|Passe des glaces|Dodge cuts the Cooldown of {technique} by 1.2 s.|L’Esquive réduit la recharge de {technique} de 1,2 s.
-Hailstone|Grêlon|{power} applies Chill for 2 s within 5 m of you. With Shield, also cut the Cooldown of {technique} by 2 s.|{power} applique Givre 2 s à 5 m de vous. Sous Bouclier, réduisez aussi la recharge de {technique} de 2 s.
+Ice crossing|Passe des glaces|Dodge reduces the Cooldown of {technique} by 1.2 s.|L’Esquive réduit la recharge de {technique} de 1,2 s.
+Hailstone|Grêlon|{power} applies Chill for 2 s within 5 m of you. With Shield, also reduce the Cooldown of {technique} by 2 s.|{power} applique Givre 2 s à 5 m de vous. Sous Bouclier, réduisez aussi la recharge de {technique} de 2 s.
 Silent watch|Guet silencieux|{technique} grants 7 Shield. With Shield, apply Mark for 3 s within 7 m instead.|{technique} donne 7 de Bouclier. Déjà sous Bouclier, appliquez plutôt Marque 3 s sur 7 m.
 """)
 GEAR_EXTRA = lines("""
@@ -706,13 +706,13 @@ Dodge spends 4 Shield if available to restore 3 HP.|L’Esquive dépense 4 de Bo
 Dodge grants 3 Shield to allies within 8 m, or 2 to you in solo.|L’Esquive donne 3 de Bouclier aux alliés à 8 m, ou 2 à vous en solo.
 {power} pulls lesser enemies within 5 m and applies Mark to them for 1.5 s.|{power} attire les ennemis mineurs à 5 m et leur applique Marque 1,5 s.
 {power} deals 22 damage within 4 m and pushes lesser foes back.|{power} inflige 22 dégâts sur 4 m et repousse les ennemis mineurs.
-{power} restores 5 HP. At full HP, cut Dodge Cooldown by 0.6 s instead.|{power} rend 5 PV. À tous vos PV, réduisez plutôt la recharge de l’Esquive de 0,6 s.
+{power} restores 5 HP. At full HP, reduce Dodge Cooldown by 0.6 s instead.|{power} rend 5 PV. À tous vos PV, réduisez plutôt la recharge de l’Esquive de 0,6 s.
 {technique} applies Burn for 2 s within 4 m.|{technique} applique Brûlure 2 s sur 4 m.
-{technique} grants 9 Shield. With Shield, cut the Cooldown of {power} by 1 s instead.|{technique} donne 9 de Bouclier. Sous Bouclier, réduisez plutôt la recharge de {power} de 1 s.
+{technique} grants 9 Shield. With Shield, reduce the Cooldown of {power} by 1 s instead.|{technique} donne 9 de Bouclier. Sous Bouclier, réduisez plutôt la recharge de {power} de 1 s.
 {technique} deals 24 damage within 3 m of one active Skeleton.|{technique} inflige 24 dégâts à 3 m d’un Squelette actif.
 Dodge applies Chill for 2 s within 2.5 m.|L’Esquive applique Givre 2 s sur 2,5 m.
 Dodge applies Burn for 3 s to the nearest enemy within 7 m.|L’Esquive applique Brûlure 3 s à l’ennemi le plus proche à 7 m ou moins.
-Below 50% HP, Dodge cuts the Cooldown of {technique} by 0.7 s. Otherwise, cut that of {power} by 0.35 s.|Sous 50 % de PV, l’Esquive réduit la recharge de {technique} de 0,7 s. Sinon, celle de {power} de 0,35 s.
+Below 50% HP, Dodge reduces the Cooldown of {technique} by 0.7 s. Otherwise, reduce that of {power} by 0.35 s.|Sous 50 % de PV, l’Esquive réduit la recharge de {technique} de 0,7 s. Sinon, celle de {power} de 0,35 s.
 """)
 
 # The Eclipse ring has a separate origin for the Necromancer.
@@ -729,7 +729,7 @@ At 50% HP or less, multiply Attack Speed by 1.25.|À 50 % de PV ou moins, multip
 """)
 SET_RULES = lines("""
 Deal 8% more damage.|Infligez 8 % de dégâts en plus.
-Kills cut the Cooldown of {power} by 0.15 s.|Chaque élimination réduit la recharge de {power} de 0,15 s.
+Kills reduce the Cooldown of {power} by 0.15 s.|Chaque élimination réduit la recharge de {power} de 0,15 s.
 Take 8% less damage.|Subissez 8 % de dégâts en moins.
 Dodge grants 5 Shield.|L’Esquive donne 5 de Bouclier.
 Reduce the Cooldown of {power} by 8%.|Réduisez la recharge de {power} de 8 %.
@@ -768,7 +768,7 @@ RELICS = lines("""
 Empty|Aucun objet|Defeat a captain to earn your first choice.|Vainquez un capitaine pour obtenir un premier choix.
 Moonfang|Croc de lune|Your weapon’s Critical Strikes deal 35% more damage.|Les Coups critiques de votre arme infligent 35 % de dégâts en plus.
 Comet|Comète|Dodge fires 3 homing stars for 32 damage each.|L’Esquive lance 3 étoiles guidées de 32 dégâts chacune.
-King’s Hourglass|Sablier du roi|Each kill cuts your Power Cooldown by 0.08 s.|Chaque élimination réduit la recharge de votre pouvoir de 0,08 s.
+King’s Hourglass|Sablier du roi|Each kill reduces your Power Cooldown by 0.08 s.|Chaque élimination réduit la recharge de votre pouvoir de 0,08 s.
 Sacred Ember|Tison sacré|Weapon hits apply Burn for 4 s.|Vos coups d’arme appliquent Brûlure pendant 4 s.
 Stormbow|Arc de l’orage|Each attack chains Lightning up to twice for 14 damage per hit.|À chaque attaque, la Foudre frappe jusqu’à 2 fois pour 14 dégâts par impact.
 Watchman’s Shield|Pavois du veilleur|Take 18% less damage.|Subissez 18 % de dégâts en moins.

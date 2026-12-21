@@ -21,7 +21,7 @@ void guideControls(const flight::Run& hero){
     guideControl(1,bind(Aim),lang(TEXT("Manual aim"),TEXT("Visée manuelle")),
         lang(TEXT("Hold to attack toward the cursor. Release to resume automatic targeting."),TEXT("Maintenez pour attaquer vers le curseur. Relâchez pour revenir à la visée automatique.")));
     guideControl(2,bind(Dash),lang(TEXT("Dodge"),TEXT("Esquive")),
-        lang(TEXT("Dodge in the direction you’re moving to pass through enemies and briefly avoid damage."),TEXT("Esquivez dans le sens de votre déplacement. Vous pouvez traverser les ennemis et éviter brièvement les dégâts.")));
+        lang(TEXT("Dodge through enemies as you move. A gold ring means brief invulnerability. Ice blue means shield."),TEXT("Esquivez en mouvement pour traverser les ennemis. Cercle doré, invulnérabilité brève. Bleu clair, bouclier.")));
     guideControl(3,bind(Power),fr(flight::Powers[k].name),actions.primary.effect,flight::powerDelay(hero));
     guideControl(4,shiftKey(),fr(flight::Skills[k].name),actions.shift.effect,flight::techniqueDelay(hero));
 }
@@ -78,9 +78,9 @@ void guideGrowth(){
     guideEntry(0,lang(TEXT("Level up    /    Choose your card"),TEXT("Gain de niveau    /    Choisir une carte")),
         lang(TEXT("Two class arts and one shared pick when available. Select or clear with 1–3. Enter confirms. Esc then Tab compares all three."),
              TEXT("Deux arts et un choix commun si disponibles. 1–3 pour choisir ou retirer. Entrée confirme. Échap puis Tab pour comparer.")),7,jade);
-    guideEntry(1,lang(TEXT("Levels 3 and 7    /    Resonance"),TEXT("Niveaux 3 et 7    /    Résonance")),
-        lang(TEXT("Choose one passive for each of the two hexagons. Effects combine automatically. Hover over a hexagon to review your choice."),
-             TEXT("Choisissez un passif pour chaque hexagone. Les effets compatibles se combinent automatiquement. Survolez un hexagone pour relire son effet.")),8,amber);
+    guideEntry(1,lang(TEXT("Levels 3 and 7    /    Passives"),TEXT("Niveaux 3 et 7    /    Passifs")),
+        lang(TEXT("Pick one passive at each level. Both work automatically until the run ends. Hover over either hexagon to review it."),
+             TEXT("Un passif à chaque palier. Les deux agissent jusqu’à la fin de la partie. Survolez un hexagone pour relire son effet.")),8,amber);
     guideEntry(2,lang(TEXT("Level 5    /    Specialization"),TEXT("Niveau 5    /    Spécialisation")),
         lang(TEXT("Choose one of the offered specializations. It lasts until the run ends."),
              TEXT("Choisissez une des spécialisations proposées. Vous la gardez jusqu’à la fin de cette partie.")),4,amber);

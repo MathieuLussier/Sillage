@@ -4,6 +4,7 @@
 // All rendering state lives on the stage. The replicated actor and save format
 // know nothing about the skeleton. Attachment queries use the very same pose
 // as the shader, including floor corrections and secondary motion.
+struct FVoidReaper;
 struct FMovingCast {
     static constexpr int Bones=64, Width=3*Bones, Rows=1536, Feet=8;
     enum EModel {Hero=0,Foe=9,Regent=34,Breed=35,Iron=43,Rook=44,Moth=45,Toad,Crow,Wisp,Total};
@@ -50,7 +51,7 @@ struct FMovingCast {
     };
     struct FAnchor {
         FVector world{},last{},from{};
-        float angle=0;
+        float angle=0,toeYaw=0;
         bool planted=false,tickless=true,landing=false;
     };
     struct FTrack {
@@ -58,6 +59,7 @@ struct FMovingCast {
         int model=-1;
         float scale=0,rate=0,phase=0,pace=0,angle=0,lag=0,velocity=0,sway=0,turn=0,clock=0;
         FVector last{},heading{};
+        bool reaperSurface=false;
         FAnchor pins[Feet];
         flight::WeaponApproach lift;
     };
@@ -86,6 +88,7 @@ struct FMovingCast {
         FVector4f axes[3]={FVector4f::Zero(),FVector4f::Zero(),FVector4f::Zero()};
         float key[Clips]{},upper[Clips]{};
     } submitted;
+    TSharedPtr<FVoidReaper> reaper;
     FModel models[Total];
     TMap<uint64,FTrack> tracks;
     UTexture2D* palette=nullptr;

@@ -305,6 +305,14 @@ void marchChart(float x,float y,int goal,bool large=false){
             if(a.started&(1<<i))diamond(xx,yy,4,tone);
         }
     }
+    for(int site=1;site<flight::SiteCount;++site)if(r.loot.dropped&(1<<site)){
+        const auto mark=place(r.loot.ground[site-1]);
+        if(!inside(mark,9))continue;
+        const auto hue=rarityColor(a.quality[site]);
+        ring(mark.X,mark.Y,7,ink,16,0,4);
+        ring(mark.X,mark.Y,7,hue,16,0,2);
+        diamond(mark.X,mark.Y,3,hue);
+    }
     // Only reveal a shared encounter after someone has started it. Personal
     // receipts immediately remove its reward pin on the collecting client.
     int taskHover=-1;
@@ -422,9 +430,9 @@ void actNavigation(float t,float y,float b){
         line({576,cy+8},{590,cy-9},opacity(jade,glow),3);
         label(FString(lang(TEXT("Complete   •   "),TEXT("Terminé   •   ")))+landmark(u.completedSite),
             614,cy-14,23,opacity(jade,glow),0,431);
-        const int gained=flight::objectiveXP(a,u.completedSite);
+        const float gained=flight::objectiveXP(a,u.completedSite);
         const FString benefit=u.completedSite<=3?lang(TEXT("   •   Recovery"),TEXT("   •   Soin")):TEXT("");
-        const FString paid=gained?FString::Printf(TEXT("+%d XP%s    |    "),gained,*benefit):FString();
+        const FString paid=gained>0?TEXT("+")+decimal(gained)+TEXT(" XP")+benefit+TEXT("    |    "):FString();
         label(paid+lang(TEXT("Next   ›   "),TEXT("Suite   ›   "))+landmark(goal),614,cy+15,20,opacity(gilding,glow),0,433);
     }
     const float x=t-386;
@@ -563,9 +571,17 @@ void inspectFind(int site,float cx,float bottom,bool resultsPage=false){
     const auto piece=marchFind(site,index);
     const int grade=flight::grade(piece),slot=flight::gearSlotOf(index);
     const Color hue=rarityColor(grade);
-    const bool carried=(r.act.taken&(1<<site))!=0;
+    const bool carried=(r.loot.held(r.act)&(1<<site))!=0;
+    const bool dropped=(r.loot.dropped&(1<<site))!=0;
+    const bool selected=u.lootFocus==site;
     const auto* state=resultsPage?(r.act.won()?lang(TEXT("Secured"),TEXT("Acquis")):lang(TEXT("Lost"),TEXT("Perdu"))):
-        carried?lang(TEXT("Pending   •   Finish this act"),TEXT("En attente   •   Terminez l’acte")):
+        dropped&&!flight::canRetrieve(r,r.act,site)?lang(TEXT("Move closer to pick it up"),TEXT("Approchez pour le reprendre")):
+        (carried||dropped)&&r.reward?lang(TEXT("Choose your card first"),TEXT("Choisissez d’abord votre carte")):
+        dropped?(u.padHints?lang(TEXT("D-pad up   •   Pick up"),TEXT("Croix haut   •   Reprendre")):
+            lang(TEXT("Click or Enter   •   Pick up"),TEXT("Clic ou Entrée   •   Reprendre"))):
+        carried&&selected?(u.padHints?lang(TEXT("D-pad up   •   Drop for yourself"),TEXT("Croix haut   •   Déposer pour soi")):
+            lang(TEXT("Click again or Enter   •   Drop for yourself"),TEXT("Recliquez ou Entrée   •   Déposer pour soi"))):
+        carried?lang(TEXT("Click to select   •   Only you see your drops"),TEXT("Clic pour choisir   •   Dépôt visible par vous seul")):
             lang(TEXT("Move closer to collect"),TEXT("Approchez pour le ramasser"));
     const float x=cx-244,y=bottom-183;
     tablet(x,y,488,183,opacity(ink,.98f),hue);
@@ -605,13 +621,27 @@ void actPouch(float b,float x){
         }
     }
     box(x+117,y+9,1,45,brass);
+    const int carried=r.loot.held(a);
+    const bool available=!r.reward&&!r.dead&&!a.won()&&!u.termsOpen&&!u.actChart&&!u.trialPanel&&
+        !u.lobby.stale&&flight::guardianShot(r)<0;
+    if(!available||u.time>=u.lootUntil||u.actSeed!=r.seed||!(a.taken&(1<<u.lootFocus)))u.lootFocus=0;
+    bool freeKey=true;
+    for(int j=0;j<BindCount;++j)if(s.key(j)==u.key)freeKey=false;
+    if(available&&freeKey&&(u.key==EKeys::I||u.key==EKeys::Gamepad_DPad_Down)){
+        int next=u.lootFocus;
+        do{
+            next=(next+1)%flight::SiteCount;
+        }while(next&&!(carried&(1<<next))&&!flight::canRetrieve(r,a,next));
+        u.lootFocus=next;u.lootUntil=u.time+5;
+    }
     int hovered=0,count=0;
     for(int i=1;i<flight::SiteCount;++i){
-        if(!(a.taken&(1<<i)))continue;
+        if(!(carried&(1<<i)))continue;
         const float px=x+147+45*count++;
         int index=0;
         const auto piece=marchFind(i,index);
         const Color hue=rarityColor(flight::grade(piece));
+        if(i==u.lootFocus)ring(px,y+30,21,pearl,24,0,2);
         slotBadge(px,y+30,17,flight::gearSlotOf(index),hue);
         for(int j=0;j<=flight::grade(piece);++j)diamond(px+6*(j-flight::grade(piece)*.5f),y+53,2,hue);
         if(over(px-21,y+3,42,57))hovered=i;
@@ -619,11 +649,12 @@ void actPouch(float b,float x){
     for(int i=count;i<8;++i)ring(x+147+45*i,y+30,13,steel,20,0,1.25f);
     if(over(x+117,y,375,63)&&!hovered)
         label(FString(lang(TEXT("BAG   "),TEXT("SAC   ")))+num(count)+TEXT(" / 8"),x+307,y-17,22,gilding,.5f);
-    if(u.actSeed!=r.seed||(a.taken&u.actSeen)!=u.actSeen){
+    if(u.actSeed!=r.seed){
         u.actSeen=0;u.actSeed=r.seed;u.actFindUntil=0;
     }
-    const int added=a.taken&~u.actSeen;
-    u.actSeen=a.taken;
+    const int added=carried&~u.actSeen;
+    u.actSeen=carried;
+    if(!(carried&(1<<u.actFind)))u.actFindUntil=0;
     if(added){
         for(int i=1;i<flight::SiteCount;++i)if(added&(1<<i))u.actFind=i;
         u.actFindUntil=u.time+3.8f;
@@ -645,6 +676,44 @@ void actPouch(float b,float x){
             if(over(left,topY,156,31))hovered=i;
         }
     }
+    // Use the owner's view. A second player can still have an unclaimed
+    // cache for this site at an entirely different position.
+    float closest=22*22;
+    for(int i=1;i<flight::SiteCount;++i)if(r.loot.dropped&(1<<i)){
+        const auto point=r.loot.ground[i-1];
+        if(marchDistance(point)>17)continue;
+        const auto mark=hud.Project(FVector(point.x*100,point.y*100,112));
+        const float px=float(mark.X/scale-x0),py=float(mark.Y/scale-y0);
+        if(px<30||px>1570||py<121||py>695)continue;
+        int index=0;
+        const auto piece=marchFind(i,index);
+        slotBadge(px,py,15,flight::gearSlotOf(index),rarityColor(flight::grade(piece)));
+        if(i==u.lootFocus)ring(px,py,20,pearl,24,0,2);
+        const float distance=FMath::Square(mx-px)+FMath::Square(my-py);
+        if(distance<closest){hovered=i;closest=distance;}
+    }
+    if(available){
+        const bool hot=hovered&&(a.taken&(1<<hovered));
+        if(hot)u.pickHover=true;
+        int action=0;
+        if(click){
+            if(hot&&(u.lootFocus==hovered||(r.loot.dropped&(1<<hovered))))action=hovered;
+            u.lootFocus=hot?hovered:0;u.lootUntil=u.time+5;
+        }else if(freeKey&&(u.key==EKeys::Enter||u.key==EKeys::Gamepad_DPad_Up)){
+            action=u.lootFocus;
+            if(u.key==EKeys::Enter&&hot&&hovered!=action)
+                action=(r.loot.dropped&(1<<hovered))?hovered:0;
+        }
+        if(action){
+            const bool retrieve=(r.loot.dropped&(1<<action))!=0;
+            if(!retrieve||flight::canRetrieve(r,a,action)){
+                const uint32 retry=(u.lobby.lootOrder^0x80000000u)&0x80000000u;
+                u.lobby.lootOrder=r.loot.order(action,retrieve)|retry;
+                u.lootFocus=0;
+            }
+        }
+        if(u.lootFocus&&!click&&(u.padHints||(!hovered&&!hoveredPassive)))hovered=u.lootFocus;
+    }
     if(hovered)inspectFind(hovered,x+246,y-53);
     else if(hoveredPassive){
         tablet(x,y-129,492,117,opacity(ink,.96f),jade);
@@ -652,7 +721,8 @@ void actPouch(float b,float x){
         paragraph(passiveEffect(hoveredPassive),x+23,y-70,20,444,pearl);
     }else if(over(x,y,492,63)){
         tablet(x,y-85,492,74,opacity(ink,.96f),brass);
-        label(lang(TEXT("Passives     /     Gear in your satchel"),TEXT("Passifs     /     Équipement dans la besace")),x+246,y-62,22,jade,.5f,450);
+        label(u.padHints?lang(TEXT("D-pad down to select   •   Up to confirm"),TEXT("Croix bas pour choisir   •   Haut pour valider")):
+            lang(TEXT("I to select   •   Enter to drop or pick up"),TEXT("I pour choisir   •   Entrée pour déposer ou reprendre")),x+246,y-62,22,jade,.5f,450);
         label(lang(TEXT("Finish the act to keep your finds"),TEXT("Terminez l’acte pour garder vos trouvailles")),x+246,y-32,20,amber,.5f,450);
     }else if((nearby||u.time<u.actFindUntil)&&!u.aiming&&u.noticeUntil<=u.time&&u.callTime<=0){
         const int site=nearby?nearby:u.actFind;

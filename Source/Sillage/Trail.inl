@@ -203,11 +203,45 @@ float guardianShot(const Run& r){
 V cryptTrap(const Act& act,int lane){
     return land(act).sites[7].p+angle(Tau*lane/3.f)*4.65f;
 }
+bool canRetrieve(const Run& owner,const Act& map,int site){
+    if(site<=0||site>=SiteCount||!(owner.loot.dropped&(1<<site)))return false;
+    const V p=owner.loot.ground[site-1];
+    return len2(p-owner.p)<=sq(LootReach)&&!crossesWall(map,owner.p,p,.08f);
+}
+bool moveLoot(Run& owner,const Act& map,uint32_t order){
+    const int site=int(order&15u);
+    auto& loot=owner.loot;
+    if(!map.active||map.won()||owner.dead||owner.hp<=0||owner.reward||
+       site<1||site>=SiteCount||site==4||((order>>5)&PersonalLoot::RevisionMask)!=loot.revision)return false;
+    const int bit=1<<site;
+    if(!(owner.act.taken&bit)||!(map.done&bit))return false;
+    V& at=loot.ground[site-1];
+    if(order&16u){
+        if(!canRetrieve(owner,map,site))return false;
+        loot.dropped&=~bit;at={};
+    }else{
+        if(loot.dropped&bit)return false;
+        // Start next to the hero. Prefer a clear position accessible on foot
+        // without changing any encounter cache or consuming the gameplay RNG.
+        at=owner.p;
+        for(int i=0;i<12;++i){
+            const V candidate=owner.p+angle(Tau*((i*5+3)%12)/12.f)*1.95f;
+            if(!onTrail(map,candidate,.4f)||crossesWall(map,owner.p,candidate,.4f))continue;
+            bool clear=true;
+            for(int k=1;k<SiteCount;++k)if((loot.dropped&(1<<k))&&
+                len2(candidate-loot.ground[k-1])<sq(1.2f)){clear=false;break;}
+            if(clear){at=candidate;break;}
+        }
+        loot.dropped|=bit;
+    }
+    loot.revision=(loot.revision+1u)&PersonalLoot::RevisionMask;
+    return true;
+}
 // Receipt and gear are persisted in the same ledger record. No speculative
 // pickup, duplicate conversion or auto-equip while an act is unfinished.
 bool bankAct(const Run& r,Collection& book,Profile& profile,int& receipt){
     if(!r.act.won()||!r.route.ending||r.act.seat<0||r.act.seat>3)return false;
-    int fresh=r.act.taken&~receipt&510;
+    int fresh=r.loot.held(r.act)&~receipt&510;
     if(!fresh)return false;
     for(int i=1;i<SiteCount;++i)if(fresh&(1<<i)){
         int slot=0;
@@ -229,7 +263,7 @@ uint16_t expeditionPiece(const Run& r,int site,int& index){
     return item;
 }
 void beginAct(Run& r,int seat){
-    r.survey=Survey{};r.shards={};
+    r.survey=Survey{};r.shards={};r.loot={};
     r.act={};r.act.active=true;r.act.terrain=0x6fed;r.act.plan=fenPlan(r.seed);r.act.seat=seat;
     r.act.quality[0]=2; // 0 and 1 retain their original loot tables on resume.
     r.act.patrol=1.8f;

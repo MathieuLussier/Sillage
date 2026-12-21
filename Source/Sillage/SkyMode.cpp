@@ -455,6 +455,10 @@ struct FSky
             if(key==EKeys::Gamepad_FaceButton_Right&&(ui.termsOpen||ui.actChart||ui.trialPanel))key=EKeys::Escape;
             if(key==EKeys::Gamepad_Special_Right&&!ui.pickOpen)key=Net.wire?EKeys::Escape:EKeys::Tab;
         }
+        if(ui.page==Page::Play&&ui.lootFocus&&key==EKeys::Escape&&!ui.termsOpen&&!ui.actChart&&!ui.trialPanel){
+            ui.lootFocus=0;ui.key=FKey();return;
+        }
+        if(ui.page==Page::Play&&ui.pickHover&&key==EKeys::LeftMouseButton){ui.key=key;return;}
         if(ui.page==Page::Play&&key==EKeys::Escape&&(ui.termsOpen||ui.actChart||ui.trialPanel)){
             ui.termsOpen=ui.actChart=ui.trialPanel=false;ui.key=FKey();return;
         }
@@ -624,6 +628,11 @@ struct FSky
             if(!Book.SaveAccess(ui.access))Notice(d.Options.french?TEXT("Échec de sauvegarde des réglages d’interface"):TEXT("Could not save interface settings"));
         }
         Net.Pump();
+        if(!Net.wire&&ui.lobby.lootOrder){
+            const uint32 order=ui.lobby.lootOrder;
+            ui.lobby.lootOrder=0;
+            if(InFlight&&ui.page==Page::Play)flight::moveLoot(r,r.act,order);
+        }
         // F8 belongs to the interface. A level can stop Sim for 45 s, and
         // postponing these clicks would overwrite every action but the last.
         if(!Net.wire&&ui.lobby.tuneAction){

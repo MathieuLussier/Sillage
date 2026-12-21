@@ -48,6 +48,12 @@ bool train(Profile& p,int id,int node){
         const int lane=node-96;
         tree&=~(branchBits(lane)|schoolBits(lane,3));return true;
     }
+    if(node>=SealFirst&&node<SealFirst+3){
+        const int lane=node-SealFirst;
+        if(!completeOrigin(tree,lane)||(!sealedBranch(tree,lane)&&points(p,id)<1))return false;
+        tree^=schoolBits(lane,3); // A second click refunds only this seal.
+        return true;
+    }
     if(node<0||node>=96)return false;
     const int book=node/32;node%=32;
     if(node>=TraitCount||points(p,id)<traitCost(node)||(tree&(1<<node)))return false;
@@ -124,6 +130,17 @@ AttackProfile attackProfile(const Run& r){
         if(r.path!=1)w.arc.y=1.02f;
         w.damage+=14;
     }
+    if(r.seal(0))switch(r.pilot){
+        case 0:if(r.shield>0)w.damage+=15;break;
+        case 1:w.arc.y+=.38f;w.damage+=8;break;
+        case 2:w.speed*=1.18f;w.shot+=5;break;
+        case 3:w.shot+=3;break;
+        case 4:w.arc.x+=.65f;break;
+        case 5:if(r.signature.strikes==1)w.damage+=24;break;
+        case 6:w.centreBonus+=16;break;
+        case 7:w.arc.x+=.45f;w.shot+=6;break;
+        case 8:w.centreBonus+=11;break;
+    }
     return w;
 }
 float dodgeDelay(const Run& r){
@@ -165,7 +182,7 @@ float attackRate(const Run& r){
         rate*=close?2.f:.5f;
     }
     if(r.pilot==5)rate*=1+.85f*(1-r.hp/r.maxHp);
-    return rate*(r.resonance.has(Tempo)?1.15f:1.f)*(r.charm==5?1.15f:1.f)*(1+.01f*roll(r.gear.pieces[4]))*(legendary(r.gear,4)&&r.hp<=r.maxHp*.5f?1.25f:1.f)/attackProfile(r).period;
+    return rate*(r.resonance.has(Tempo)?TempoFactor:1.f)*(r.charm==5?1.15f:1.f)*(1+.01f*roll(r.gear.pieces[4]))*(legendary(r.gear,4)&&r.hp<=r.maxHp*.5f?1.25f:1.f)/attackProfile(r).period;
 }
 PowerStats powerStats(const Run& r){
     const int k=r.pilot,b=r.path;

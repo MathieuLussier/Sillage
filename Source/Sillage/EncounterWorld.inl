@@ -20,6 +20,7 @@
         const auto hot=ink(0xff4932,1.85f);
         const auto tint=foe.chill>0?ice:silk;
         const auto glow=foe.flash>0?gold*.45f:foe.burn>0?hot*.32f:black;
+        TGuardValue<bool> contour(outliningFoe,foe.mark>0&&foe.hp>0);
         Show(Coffer,seat,FVector(1.16,1.14,.36),tint,glow,lowerJaw);
         Show(Coffer,cap,FVector(1.16,1.14,.74),tint,glow,lid);
         Show(Bolt,seat+lowerJaw.RotateVector(FVector(-.24,0,.29)),FVector(.43,.67,.12),ink(0x761335),black,lowerJaw);

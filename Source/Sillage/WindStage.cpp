@@ -47,15 +47,32 @@ struct StudioPose {float yaw,size,offset;};
 constexpr StudioPose studioPoses[]={
     {149.f,.97f,-.08f},
     {195.f,1.08f,.13f},
-    {166.f,1.f,0.f},
+    {166.f,1.f,-.12f},
     {160.f,.99f,.02f},
     {185.f,.97f,.06f},
-    {198.f,1.f,.21f},
+    {198.f,1.f,.08f},
     {169.f,.99f,.015f},
-    {191.f,1.f,-.28f},
-    {165.f,1.f,0.f},
+    {130.f,.94f,.135f},
+    {165.f,1.f,.15f},
 };
 static_assert(UE_ARRAY_COUNT(studioPoses)==flight::NPilots);
+}
+// A narrow violet silhouette. Copy only the instance transform and reuse
+// the live palette row, including weapons. No second animation or light.
+void FSilk::Outline(FVector camera,float boneRow)
+{
+    const FTransform body=Poses.Last();
+    const FVector sight=(body.GetLocation()+FVector(0,0,80)-camera).GetSafeNormal();
+    FVector right,up;
+    sight.FindBestAxisVectors(right,up);
+    const C hue=ink(0xb879da,boneRow<0?1.f:.5f); // M_Motion applies a 2x glaze.
+    for(const FVector& axis:{right,-right,up,-up}){
+        FTransform edge=body;
+        edge.AddToTranslation(sight*21.+axis*4.1);
+        Poses.Add(edge);
+        Dye.Append({0.f,0.f,0.f,hue.R,hue.G,hue.B});
+        if(boneRow>=0)Dye.Append({boneRow,hue.R,hue.G,hue.B});
+    }
 }
 void FSilk::Flush()
 {
@@ -143,6 +160,9 @@ void FWindStage::Show(int i,FVector p,FVector s,C dye,C bias,FRotator rot)
     if(!b.Mesh) return;
     b.Poses.Emplace(rot,p*100,s);
     b.Dye.Append({dye.R,dye.G,dye.B,bias.R,bias.G,bias.B});
+    if(outliningFoe&&((i>=Foe&&i<Court)||(i>=Reach0_0&&i<=Reach10_2)||
+        (i>=Cast11_0&&i<=Cast20_2)||(i>=Regent&&i<=RegentRight)||i>=Runner||i==Coffer))
+        b.Outline(Camera);
 }
 void FWindStage::Line(V a,V b,float width,float h,C c)
 {
@@ -230,6 +250,7 @@ void FWindStage::BeginEffects(const sail::UI& ui,const flight::Run& r,const sill
 }
 void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& o,float dt,float aspect,bool game)
 {
+    reaperWarning=false;
     sounds.Reset();audible=false;tableauNear=-1;
     viewPrefs=ui.access;viewSeat=game&&ui.lobby.playing?ui.lobby.seat:-1;viewHero=r.p;
     // Online offers and menus belong to the owner. The world underneath
@@ -263,7 +284,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
     }
     const float ending=act&&ui.finale()?ui.time-ui.victoryAt:0.f;
     const FVector remains=pt(r.act.cache[4],.17f);
-    const float closing=ending>0?FMath::SmoothStep(0.f,.95f,ending):0;
+    const float closing=ending>0?FMath::SmoothStep(.06f,.84f,ending):0;
     const float playingHeight=act?19.f*FMath::Lerp(ui.magnification,1.f,FMath::Max(approach,closing))+approach*3.f-11.f*closing:cellar?19.5f:17.75f-6.5f*opening;
     const float height=fittingRoom?6.95f*FMath::Max(1.f,1.778f/aspect):closeup?7.f:(game?FMath::Lerp(playingHeight,11.2f-2.5f*arc,reveal):3.92f)*FMath::Max(1.f,1.62f/aspect);
     Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/dist));
@@ -386,7 +407,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             // Final tableau. Keep the actual party and equipment, but stage
             // the portraits independently of distance, death or spectator mode.
             const int mask=ui.lobby.playing&&ui.lobby.mask?ui.lobby.mask:1;
-            const float arrive=FMath::SmoothStep(.36f,1.24f,ending);
+            const float arrive=FMath::SmoothStep(.23f,1.01f,ending);
             int seats=0,order=0;
             for(int seat=0;seat<4;++seat)seats+=(mask>>seat)&1;
             for(int seat=0;seat<4;++seat)if(mask&(1<<seat)){
@@ -394,7 +415,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
                 const float side=order++-.5f*(seats-1);
                 const auto position=remains+spin(-12).RotateVector(FVector(-1.3+side*side*.37,side*1.99,-.15));
                 Motion pose{};pose.yaw=168+side*11;
-                pose.gesture=.55f*FMath::Sin(FMath::SmoothStep(.87f,2.57f,ending)*UE_PI);
+                pose.gesture=.55f*FMath::Sin(FMath::SmoothStep(.68f,2.18f,ending)*UE_PI);
                 pose.gait=time*1.4f;
                 if(arrive>.01f){
                     Show(Disc,position,.79,ink(0x231b26));
@@ -405,7 +426,7 @@ void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Setti
             }
         }
         if(ending>0){
-            const float t=FMath::Clamp(ending/3.f,0.f,1.f);
+            const float t=FMath::Clamp(ending/ui.VictoryDuration,0.f,1.f);
             const auto up=FVector::UpVector;
             const auto ghost=ink(0x75d7d1,1.12f);
             const float fade=1-FMath::SmoothStep(.03f,.58f,t);
@@ -780,12 +801,27 @@ void FWindStage::Scenery(int biome,uint32 seed,bool game)
         Show(Bolt,p,FVector(.64,.69,1.44)*size,(game && biome==3?silk:gold)*1.52f,black,spin(time*65+i*77));
     }
 }
+#include "ReaperWorld.inl"
 #include "CombatWorld.inl"
 
 void FWindStage::Burst(const flight::Fx& fx)
 {
     using namespace flight;
-    if(fx.kind==Supplement)return; // Numeric feedback only.
+    if(fx.kind==Supplement){
+        // Decorate a fresh Sentence only for actual, credited self-shields.
+        if(fx.family==ShieldGain&&fx.owner==fx.recipient&&fx.value>0){
+            for(int i=streaks.Num()-1;i>=0;--i){
+                auto& wave=streaks[i];
+                const auto& cast=wave.fx;
+                if(wave.sentenceBatch==effectBatch&&cast.kind==PowerWave&&cast.c.x==8&&cast.c.y<0&&cast.owner==fx.owner&&
+                    cast.p.x==fx.p.x&&cast.p.y==fx.p.y){
+                    wave.shieldFacets=FMath::Min(4,wave.shieldFacets+1);
+                    break;
+                }
+            }
+        }
+        return;
+    }
     const bool fromTeammate=viewSeat>=0&&fx.owner<4&&int(fx.owner)!=viewSeat;
     if((fx.kind==Hurt&&(viewSeat<0||fx.recipient==4||int(fx.recipient)==viewSeat))||fx.kind==Major)rumble=.34f;
     if(fx.kind==Pulse&&fx.c.x>=15&&FVector2D::DistSquared(Focus,FVector2D(fx.p.x,fx.p.y))<24*24){
@@ -794,6 +830,8 @@ void FWindStage::Burst(const flight::Fx& fx)
     }
     if(fx.kind==PowerCast&&viewSeat<0){solo.gesture=1;solo.balance.castStart=true;if(sillage::probe::active&&!sillage::probe::active->team)sillage::probe::Gesture(sillage::probe::Hero(0),2);}
     if(!fromTeammate&&(fx.kind==PowerCast || fx.kind==Dash))rumble=FMath::Max(.14f,rumble);
+    // Leave gesture and camera feedback intact. The avatar owns all four beats.
+    if(fx.c.x==8&&(fx.kind==PowerCast||(fx.kind==PowerWave&&fx.c.y>0)))return;
     if(fx.kind==Fire){
         // Party avatars already receive the authoritative release count.
         // Never advance the solo animation for a teammate's attack.
@@ -835,6 +873,7 @@ void FWindStage::Burst(const flight::Fx& fx)
         fx.kind==Chain?.29f+.083f*FMath::Clamp(fx.c.x,0.f,11.f):fx.kind==BoneBurst?.76f:fx.kind==PetEnd?.5f:
         fx.kind==SteamBurst?.64f:fx.kind==StarPrison?.83f:fx.kind==SoulFire?.76f:
         fx.kind==FrostBreak?.53f:fx.kind==EmberPulse||fx.kind==Detonate?.37f:contact::impact(fx)?contact::Duration:.2f;
+    if(fx.kind==PowerWave&&fx.c.x==8&&fx.c.y<0)life=42.f/60.f;
     float facing=0;
     int lastModel=-1;
     if((fx.kind==Kill||fx.kind==Major)&&fx.c.x>=1&&fx.c.x<=33){
@@ -846,6 +885,7 @@ void FWindStage::Burst(const flight::Fx& fx)
     }
     const int serial=marker++;
     streaks.Add({fx,0,life,serial%43,facing,lastModel,serial});
+    if(fx.kind==PowerWave&&fx.c.x==8&&fx.c.y<0)streaks.Last().sentenceBatch=effectBatch;
     marker%=100000;
 }
 #include "Heraldry.inl"
@@ -956,6 +996,11 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
     {
         const float reach=r.radius;
         const auto centre=r.pilot==0?r.p:r.focus;
+        if(r.pilot==7&&(!remote||viewPrefs.allyFX)){
+            // advancePower decrements before the frame is presented.
+            const float tick=float(FMath::Max(0,Powers[7].ticks-r.ticks-1));
+            ReaperScythes(pt(centre,.085f),reach,tick,false,reaperWarning?effects*.42f:effects);
+        }
         if(r.pilot==0)
         {
             for(int side:{0,180})
@@ -1028,7 +1073,7 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         balance.returnTime=FMath::Max(0.f,balance.returnTime-2.6f*dt);
         if(r.dash>0||swing>.5f||gesture>.5f||shift>.5f||stride>.5f)balance.returnTime=0;
         Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*(viewPrefs.reducedFlash?.1f:.36f):black,r.dash>0);
-        if(castRig->models[r.pilot].batch.Mesh?castRig->pose.landed:steps.landed&&stride>.18f)footfall();
+        if(r.pilot!=7&&(castRig->models[r.pilot].batch.Mesh?castRig->pose.landed:steps.landed&&stride>.18f))footfall();
         Mantle(r,motion,dt,effects,remote);
     }
 }
@@ -1325,7 +1370,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             }
         }
         // A player's own temporary target only. Keep the indicators
-        // on the target and separate from the pink shared Mark above it.
+        // on the ground, separate from the shared violet silhouette.
         if((r.pilot==8||r.pilot==5||r.pilot==3)&&r.line.target==e.uid&&
             (r.pilot==3?r.line.guard:r.line.ember)>0){
             const C tone=r.pilot==8?ink(0x72eac3,1.44f):r.pilot==3?ink(0xd5a6ff,1.38f):gold;
@@ -1349,11 +1394,6 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
                 Line(at,{at.x+.28f,at.y+.085f},.092f,height,hue);
             }
         }
-        if(e.mark>0){
-            const auto rune=pt(e.p,1.28f+e.r*1.56f);
-            Show(Gem,rune,.38,ink(0xff87c1,2.4f));
-            if(quality>0)Show(Ring,rune,.28,ink(0xff80bd,1.4f));
-        }
         if(e.chill>0&&quality>0){
             const float melt=FMath::Clamp(e.chill*4.f,.18f,1.f);
             for(int sign:{-1,1})Show(RimeSpire,pt(e.p)+FVector(.13,sign*e.r*.63,0),
@@ -1370,6 +1410,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         C tint=e.chill>0?ink(0x72cbff):silk;
         C bias=e.burn>0?ink(0x76200c):e.chill>0?ink(0x144b71):black;
         if(r.act.active&&e.type==12&&(e.uid&0xffffff)==encounterTarget(r.act)&&mimicAwake(r.act))continue; // EncounterWorld draws both jaws.
+        TGuardValue<bool> contour(outliningFoe,e.mark>0&&e.hp>0);
         auto& pose=Track(e,previousBatch);
         const float reaction=pose.response.advance(e,dt,viewPrefs.reducedMotion!=0);
         // Grounded rotation shared by the puppet and rigid fallback. Leave
@@ -1553,6 +1594,9 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             auto bone=[&](FName name){return FTransform(castRig->pose.joint(name));};
             auto point=[&](FName name,FVector at){return where+root.RotateVector(bone(name).TransformPosition(at))*size;};
             const FQuat skull=root*bone(TEXT("head")).GetRotation();
+            // Match the two luminous triangles of Regent in Art/Vault.txt.
+            if(flight::lichRage(e))for(int side:{-1,1})
+                Show(Bolt,point(TEXT("head"),{.313,.094*side,1.65}),FVector(.048,.093,.033)*size,ink(0xff0905,4),black,skull.Rotator());
             const FQuat torso=root*bone(TEXT("chest")).GetRotation();
             if(e.type<=2){
                 Show(HollowEyes,point(TEXT("head"),{}),size,silk,black,skull.Rotator());
@@ -1679,6 +1723,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         }
     }
     for(auto it=tracks.CreateIterator();it;++it)if(!it.Value().seen)it.RemoveCurrent();
+    reaperWarning=foregroundWarning;
     if(!coop){
         const float shot=guardianShot(r);
         if(shot<.75f||shot>2.22f)Animate(sail::Avatar::read(r,solo.shots),solo,dt,effects,false);
@@ -1782,6 +1827,7 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
     {
         auto& piece=streaks[i];
         auto& f=piece.fx;
+        const float beforeStep=piece.t;
         piece.t+=dt;
         const float x=piece.t/piece.life,y=1-x;
         if(x>=1){streaks.RemoveAtSwap(i,1,EAllowShrinking::No);continue;}
@@ -1898,6 +1944,22 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
         if(f.kind==SteamBurst||f.kind==StarPrison||f.kind==SoulFire){
             if(fusions<=0||(pt(f.p)-pt(r.p)).SizeSquared()>729)continue;
             --fusions;
+        }
+        if(f.kind==PowerWave&&f.c.x==8&&f.c.y<0){
+            if(allyEffect&&!viewPrefs.allyFX)continue;
+            ReaperScythes(pt(f.p,.085f),f.value,beforeStep*60.f,true,effects);
+            // Keep the sweep fixed at impact, but carry earned facets with their owner.
+            if(piece.shieldFacets&&effects>.08f&&!foregroundWarning){
+                const auto caster=coop&&f.owner<4&&int(f.owner)!=lobby.seat?lobby.party[f.owner].pose.p:r.p;
+                const float fade=1-FMath::SmoothStep(.52f,1.f,x);
+                for(int j=0;j<piece.shieldFacets;++j){
+                    const float angle=UE_TWO_PI*j/piece.shieldFacets-.65f+(viewPrefs.reducedMotion?0.f:.63f*x);
+                    const auto at=pt(caster,.91f)+radial(angle,1.46f);
+                    Show(Bolt,at,FVector(.18,.51,.72)*fade,gold*fade,black,spin(angle*57.296f));
+                    Show(Bolt,at,FVector(.22,.41,.61)*fade,ice*(effects*fade),black,spin(angle*57.296f));
+                }
+            }
+            continue;
         }
         if(Signature(piece,effects))continue;
         auto col=f.kind==Kill?ink(0xf07135):f.kind==Hurt?red:f.kind==Dash || f.kind==Chain || f.kind==Heal || f.kind==Pulse?ice:gold;

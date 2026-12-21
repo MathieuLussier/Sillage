@@ -173,6 +173,15 @@ static int routes(){
 int main(int argc,char** argv){
     setvbuf(stdout,nullptr,_IONBF,0);
     if(argc==2&&!std::strcmp(argv[1],"routes"))return routes();
+    // Additional diagnostic. Keep the original three-party gate below.
+    if(argc==2&&!std::strcmp(argv[1],"groups")){
+        for(int n=2;n<=4;++n){
+            int wins=0;
+            for(int pilot=0;pilot<NPilots;++pilot)wins+=play(n,pilot,24918+n);
+            std::printf("GROUP %d players, all first heroes, fixed route %d/%d\n",n,wins,NPilots);
+        }
+        return 0;
+    }
     int wins=0;
     for(int pilot=0;pilot<NPilots;++pilot)wins+=play(1,pilot,24915+pilot);
     printf("solo team model wins=%d/9\n",wins);

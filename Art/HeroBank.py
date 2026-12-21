@@ -143,6 +143,21 @@ def record_bake(data):
     if not receipt().exists() or receipt().read_bytes()!=content:install(receipt(),content)
 
 def check_bake(heroes):
+    # The baked bank still provides the H7 mixer, but its old surface and
+    # portrait alone are no longer sufficient for the packaged game.
+    if 7 in heroes:
+        surface=ROOT/'Content/Motions/hero7.vr3'
+        portrait=ROOT/'Content/Atelier/Reaper.png'
+        require(surface.is_file() and portrait.is_file(), 'Faucheur R3 absent de Motions ou Atelier')
+        with surface.open('rb') as f:
+            magic,n,cloth,joints,faces,edges,*clips=struct.unpack('<4s5I11I',f.read(68))
+        expected=68+17*n+12*faces+8*edges+sum(clips)*(32*joints+6*cloth)
+        require(magic==b'VR03' and cloth==15*145+224 and edges==0 and min(clips)>=2 and surface.stat().st_size==expected,
+                'Export du Faucheur R3 incomplet')
+        with portrait.open('rb') as f:
+            png=f.read(24)
+        require(png[:8]==b'\x89PNG\r\n\x1a\n' and png[16:24]==struct.pack('>II',780,780),
+                'Portrait du Faucheur R3 incompatible')
     previous=bindings()
     for rel,value in captured(heroes).items():
         require(value is not None and value==previous.get(rel), f'{rel} ne correspond pas à la dernière relecture')

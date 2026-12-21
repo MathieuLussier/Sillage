@@ -7,8 +7,16 @@ void FWindStage::Village(const sail::UI& ui,float dt,float aspect){
     float distance=21.f;
     float height=15.6f*FMath::Max(1.f,1.7f/aspect);
     Pitch=FRotator(-43,0,0);
-    Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/distance));
     FVector focal(me.p.x*.58,me.p.y*.58,.72);
+    if(ui.practice){
+        // See both silhouettes side by side, regardless of the approach path.
+        const auto straw=haven::sites[haven::Dummy];
+        height=8.4f*FMath::Max(1.f,1.7f/aspect);
+        distance=11.f;
+        Pitch=FRotator(-35,FMath::RadiansToDegrees(FMath::Atan2(straw.y-me.p.y,straw.x-me.p.x))-90.f,0);
+        focal=FVector((me.p.x+straw.x)*.5,(me.p.y+straw.y)*.5,.28);
+    }
+    Fov=FMath::RadiansToDegrees(2.f*FMath::Atan(height*aspect*.5f/distance));
     Camera=(focal-Pitch.Vector()*distance)*100;
     quality=ui.quality;
     BuildDecor=LastBiome!=-3||LastSeed!=ui.collection.rack.buildings;
@@ -78,7 +86,17 @@ void FWindStage::Village(const sail::UI& ui,float dt,float aspect){
             for(auto& pet:actor.skill.minions)if(pet.life>0)pet.p=inCamp(pet.p);
             for(int k=0;k<target.nShots;++k)Show(Bolt,pt(inCamp(target.shots[k].p),.8f),.16,gold);
         }
+        const bool newCut=actor.pilot==7&&party[i].balance.hero==7&&actor.skill.uses>party[i].shifts;
         Animate(actor,party[i],dt,quality?.75f:.32f,i!=local);
+        // Practice has no combat wave queue. Its caster stands at the dummy station.
+        auto& cut=party[i].balance.practiceCut;
+        if(i==local&&ui.practice&&actor.pilot==7){
+            if(newCut)cut=0;
+            if(cut<42.f){
+                ReaperScythes(pt(actor.p,.085f),flight::shiftRadius(*ui.practice),cut,true,quality?.75f:.32f);
+                cut+=dt*60.f;
+            }
+        }else cut=42.f;
     }
     streaks.Reset();
     for(int m=0;m<Count;++m)if(m<Court||m>Sky||BuildDecor)batch[m].Flush();

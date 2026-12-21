@@ -17,7 +17,7 @@ import numpy as np
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from HeroExport import ROOT, open_source, sha256, bevel_and_uv
+from HeroExport import ROOT, open_source, sha256, patina_uv
 from HeroSources import frames
 from HeroPortrait import STUDIO
 from HeroAudit import locations
@@ -156,7 +156,7 @@ def review(i,args):
     objects=[ob for group in groups for ob in group]
     if i==8:
         for ob in objects:
-            bevel_and_uv(ob)
+            patina_uv(ob)
     studio(scene,rig,objects,args)
     profile(scene,i,rig,objects,actions)
     spans=frames(i)

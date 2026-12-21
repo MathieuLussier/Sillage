@@ -68,7 +68,7 @@ const TCHAR* runeRule(int t)const{
     switch(t){
     case Flame:return lang(TEXT("{dps} base damage/s. A longer Burn replaces the previous one and takes ownership."),TEXT("{dps} dégâts de base/s. Seule une Brûlure plus longue remplace la précédente et change sa source."));
     case Frost:return lang(TEXT("Slows enemies by 66% and bosses by 32%. Only the longest duration applies."),TEXT("Ralentit les ennemis de 66 % et les chefs de 32 %. Seule la durée la plus longue s’applique."));
-    case Brand:return lang(TEXT("The target takes 50% more damage from everyone. A new Mark can extend the duration."),TEXT("La cible subit 50 % de dégâts en plus de tous les joueurs. Une nouvelle Marque peut prolonger la durée."));
+    case Brand:return lang(TEXT("A violet outline marks the target. It takes 50% more damage from everyone. Marking it again can extend the duration."),TEXT("Un contour mauve signale la cible. Elle subit 50 % de dégâts en plus de tous les joueurs. Renouveler la Marque peut prolonger sa durée."));
     case StormBolt:return lang(TEXT("Each hit seeks the nearest enemy within 15 m, excluding the last two targets."),TEXT("Chaque éclair cherche la cible la plus proche à 15 m en excluant les deux dernières cibles."));
     case Guard:return lang(TEXT("Absorbs damage before HP. Maximum {cap}."),TEXT("Absorbe les dégâts avant les PV. Maximum de {cap}."));
     case Precision:return lang(TEXT("Weapon hits deal ×2 in melee and ×2.1 with shots. Auto-aim {auto}%. Manual aim {manual}%."),TEXT("Dégâts d’arme ×2 en mêlée et ×2,1 au tir. Visée automatique {auto} %. Visée manuelle {manual} %."));

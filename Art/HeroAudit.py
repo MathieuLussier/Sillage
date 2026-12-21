@@ -2,7 +2,7 @@
 
 Lancer dans un nouveau processus Blender. Les scènes sont ouvertes en
 lecture seule. La géométrie de référence est celle calculée par Blender
-avec ses modificateurs, y compris les biseaux d'Ossuaire.
+avec ses modificateurs.
 """
 import argparse
 import json
@@ -117,6 +117,10 @@ def audit(i,project):
     assert np.isfinite(tri['corner']['uv']).all()
     bones=list(rig.data.bones)
     names=[b.name for b in bones]
+    if i==8:
+        for side in ('.L','.R'):
+            for child,parent in [('foot','shin'),('shin','thigh'),('weapon','hand')]:
+                assert rig.data.bones[child+side].parent.name==parent+side
     parents=[names.index(b.parent.name) if b.parent else -1 for b in bones]
     rest=[b.matrix_local.inverted() for b in bones]
     for j,b in enumerate(bones):
@@ -182,7 +186,9 @@ def audit(i,project):
             if key in ('walk','run'):
                 length=walk if key=='walk' else run
                 for foot,p in enumerate(pins):
-                    if not foot*.5<=phase<=(foot+1)*.5:continue
+                    # Comme Support dans MotionSkin, la course H8 inclut une suspension.
+                    stance=.40 if i==8 and key=='run' else .50
+                    if not foot*.5<=phase<=foot*.5+stance:continue
                     for marker in (1,4):
                         tip=chain[p[0]]@Vector(p[marker:marker+3])
                         tip.x+=length*phase

@@ -516,6 +516,7 @@ void ActTour(){
     };
     if(frame==3){
         d.Active=d.otherActive=0;d.Profile.pilots=511;
+        Check(FCompanyNet::TrialLoot(Book.Folder),TEXT("Personal bag host v2013, guest restore, v2012 migration and corruption"));
         // Synthetic old record, never access a personal save during tests.
         auto sample=MakeUnique<FVoyage>();
         sample->Version=20;sample->Serial=31;sample->Profile.pilots=511;
@@ -540,8 +541,8 @@ void ActTour(){
             test->collection.rack.buildings==3&&test->Profile.coins==256,TEXT("v20 profile migration and isolated gear reset"));
         raw[24]^=1;Check(!test->Import20(raw),TEXT("v20 damaged profile rejected"));
         auto oldSurvey=[&](){
-            int extra=sizeof(flight::Imprint)+4+(sample->Version<26?sizeof(flight::ShardPouch):0)+(sample->Version<24?sizeof(flight::Survey):0);
-            raw.Reset();append(0,a-extra);append(a,b-sizeof(flight::Wardrobe)-(sample->Version<25?FVoyage::ChestDelta:0));append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
+            int extra=sizeof(flight::PersonalLoot)+(sample->Version<27?sizeof(flight::Imprint)+4:0)+(sample->Version<26?sizeof(flight::ShardPouch):0)+(sample->Version<24?sizeof(flight::Survey):0);
+            raw.Reset();append(0,a-extra);append(a,b-(sample->Version<27?sizeof(flight::Wardrobe):0)-(sample->Version<25?FVoyage::ChestDelta:0));append(b,c-extra);append(c,STRUCT_OFFSET(FVoyage,Checksum));
             uint32 oldCRC=FCrc::MemCrc32(raw.GetData(),raw.Num());
             raw.Append(reinterpret_cast<uint8*>(&oldCRC),4);while(raw.Num()%8)raw.Add(0);
         };
@@ -590,17 +591,26 @@ void ActTour(){
         Check(test->ReadBytes(raw)&&test->Run.shards.size==1&&test->collection.rack.pages==4,TEXT("v26 preserved before wardrobe migration"));
         test->collection.rack.prepare();
         Check(test->collection.rack.sound()&&test->collection.rack.kit(0).pieces[flight::gearSlotOf(drop)],TEXT("v27 imported outfit"));
+        sample->Version=27;sample->collection.rack.prepare();oldSurvey();
+        test->Run.loot.dropped=2;test->other.loot.dropped=8;
+        Check(test->ReadBytes(raw)&&test->Run.shards.size==1&&test->other.seed==79&&
+            !test->Run.loot.dropped&&!test->other.loot.dropped&&test->collection.rack.kit(0).pieces[flight::gearSlotOf(drop)],
+            TEXT("v27 both runs, wardrobe and shards intact, no phantom drops"));
+        raw[24]^=1;Check(!test->ReadBytes(raw),TEXT("v27 damaged record rejected"));
         sample->Version=FVoyage::CurrentVersion;
         flight::start(sample->Run,sample->Profile,89,7);flight::beginAct(sample->Run);
+        sample->Run.act.started=sample->Run.act.done=sample->Run.act.taken=6;
+        Check(flight::moveLoot(sample->Run,sample->Run.act,sample->Run.loot.order(1,false)),TEXT("Solo drop before saving"));
         sample->Run.xp=sample->Run.need;flight::step(sample->Run,{});
         Check(flight::redraw(sample->Run,1),TEXT("Redraw before saving"));
         sample->Run.shards.drop({2,3},7);sample->other.shards.drop({-8,4},2);
         sample->Checksum=sample->Hash();raw.Reset();append(0,sizeof(FVoyage));
         Check(test->ReadBytes(raw)&&test->Run.shards.size==1&&test->Run.shards.piles[0].amount==7&&
               test->other.shards.size==1&&test->other.shards.piles[0].amount==2&&flight::redrawn(test->Run.act)&&!flight::canRedraw(test->Run)&&
+              test->Run.loot.dropped==2&&test->Run.loot.held(test->Run.act)==4&&flight::canRetrieve(test->Run,test->Run.act,1)&&
               test->Run.reward&&test->Run.choice[0]==sample->Run.choice[0]&&
               test->Run.choice[1]==sample->Run.choice[1]&&test->Run.choice[2]==sample->Run.choice[2],
-              TEXT("v26 personal piles, redraw and three offers survive together"));
+              TEXT("v28 personal bag, piles, redraw and three offers survive together"));
         ui.page=Page::Home;ui.suspended=false;ui.campaign=true;
         ui.seed=603711;
     }
@@ -659,6 +669,35 @@ void ActTour(){
         const bool bent=wake.samples>=6&&wake.wake[1].Y>.42&&wake.wake[5].X<.51&&FMath::Abs(wake.wake[5].Y)<.001;
         march(15,15);
         Check(bent&&wake.samples==1&&wake.fade==0,TEXT("Spectral trail follows a corner and resets on a remote correction"));
+        // Only the sockets have this scale in the reduced-detail pass.
+        auto sockets=[&](bool sentence,float tick,float radius){
+            const auto& bolts=sample->batch[FWindStage::Bolt].Poses;
+            const int first=bolts.Num();
+            const FVector origin(11,-5,.085);
+            sample->ReaperScythes(origin,radius,tick,sentence,.3f);
+            int found=0;
+            for(int j=first;j<bolts.Num();++j){
+                const FVector delta=bolts[j].GetLocation()*.01-origin;
+                if(delta.Size2D()>radius||delta.ContainsNaN())return -1;
+                if(delta.Size2D()>radius*.5)++found;
+            }
+            return found;
+        };
+        Check(sockets(false,0,5.7f)==3&&sockets(false,27,5.7f)==3&&sockets(false,54,5.7f)==3&&
+              sockets(false,81,5.7f)==0&&sockets(true,0,7)==2&&sockets(true,0,10)==2&&sockets(true,42,7)==0,
+              TEXT("Harvest has three scythes until implosion and Sentence has two at either reach"));
+        flight::Fx sentenceFx{flight::PowerWave,{3,5},{3,5},{8,-1},7};
+        sentenceFx.owner=1;
+        sample->Burst(sentenceFx);
+        flight::Fx shieldFx{flight::Supplement,{3,5},{},{},5};
+        shieldFx.family=flight::ShieldGain;shieldFx.owner=1;shieldFx.recipient=1;
+        sample->Burst(shieldFx);
+        shieldFx.recipient=0;
+        sample->Burst(shieldFx);
+        sentenceFx.c.y=1;
+        sample->Burst(sentenceFx);
+        Check(sample->streaks.Num()==1&&sample->streaks[0].shieldFacets==1,
+              TEXT("Only credited self-shields decorate Sentence and no duplicate wave is queued"));
         FWavelet blizzard{};
         blizzard.fx.kind=flight::PowerWave;blizzard.fx.value=4;
         blizzard.fx.c={7,1};blizzard.life=.58f;blizzard.t=.17f;
@@ -774,6 +813,40 @@ void ActTour(){
         r.act.started=r.act.done=r.act.taken=6;
         r.p={32.5f,-1.5f};Shot(TEXT("wall"));
     }
+    if(frame==151){
+        r.fire=3;r.invuln=2;r.act.patrol=60;
+        r.nEnemies=2;
+        for(int j=0;j<2;++j){
+            auto& unit=r.enemies[j];unit={};unit.type=5;unit.uid=++r.serial;
+            unit.hp=unit.maxHp=450;unit.r=.7f;unit.age=3;unit.clock=2;
+            unit.dir={-1,0};unit.p={r.p.x+2.68f,r.p.y+(j?3.8f:-1.5f)};
+        }
+        Key(EKeys::I);
+    }
+    if(frame==152){
+        Check(ui.lootFocus==1,TEXT("Satchel keyboard selects first piece"));
+        Key(EKeys::Escape);
+    }
+    if(frame==153){
+        Check(ui.page==Page::Play&&!ui.lootFocus&&!r.loot.dropped,TEXT("Cancel satchel without pausing"));
+        clickCard(701,846);Shot(TEXT("bag-select"));
+    }
+    if(frame==154){
+        Check(ui.lootFocus==1&&!r.loot.dropped,TEXT("First bag click only selects"));clickCard(701,846);
+    }
+    if(frame==155){
+        Check(r.loot.dropped==2&&r.loot.held(r.act)==4,TEXT("Second bag click deposits"));
+        Shot(TEXT("brand-before"));
+    }
+    if(frame==156){r.enemies[0].mark=2.f;Shot(TEXT("brand-d3"));}
+    if(frame==157){Key(EKeys::Gamepad_DPad_Down);}
+    if(frame==158){
+        Check(ui.lootFocus==1,TEXT("Pad selects own nearby loot"));Key(EKeys::Gamepad_DPad_Up);
+    }
+    if(frame==159){
+        Check(r.loot.dropped==0&&r.loot.held(r.act)==6&&r.loot.revision==2,TEXT("Pad recovers original piece"));
+        r.nEnemies=0;
+    }
     if(frame==163){
         r.p=flight::chamber(r.act,7,2);r.act.done|=128;r.act.started|=128;r.act.loot|=128;
         r.act.beat[5]=12;r.act.cache[7]=r.p;r.act.cache[7].y+=r.p.y>0?9.15f:-9.15f;
@@ -790,9 +863,22 @@ void ActTour(){
         Check(flight::valid(r)&&r.act.live[4]==1&&flight::guardianShot(r)>1&&r.nZones==0,TEXT("Act I guardian"));
         Shot(TEXT("guardian"));
     }
+    // Isolated close-up to check the eye sockets against the same cinematic.
+    if(frame==263||frame==271)for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].type==20)
+        r.enemies[i].hp=(frame==263?.25f:1.f)*r.enemies[i].maxHp;
+    if(frame==267)Shot(TEXT("lich-eyes"));
     if(frame==370){
         Check(flight::guardianShot(r)<0&&r.nZones>=3,TEXT("Act I warnings follow the cinematic"));
         Shot(TEXT("lanes"));
+    }
+    if(frame==374){
+        for(int i=0;i<r.nEnemies;++i)if(r.enemies[i].type==20)r.enemies[i].hp=.25f*r.enemies[i].maxHp;
+    }
+    if(frame==378){
+        bool enraged=false;
+        for(int i=0;i<r.nEnemies;++i)enraged|=flight::lichRage(r.enemies[i]);
+        Check(enraged,TEXT("Lich enters rage at one quarter"));
+        Shot(TEXT("lich-rage"));
     }
     if(frame==384)for(int i=0;i<r.nEnemies;++i)r.enemies[i].hp=0;
     if(frame==440){Check(ui.finale(),TEXT("Act I finale before tally"));Shot(TEXT("finale"));}
@@ -970,9 +1056,13 @@ void ActTour(){
         const TCHAR* shots[]={TEXT("passives"),TEXT("callings"),TEXT("evolutions"),TEXT("rare-hand")};
         const int part=(frame-860)/8;
         if((frame-860)%8==0){
-            flight::start(r,d.Profile,5147,8);flight::beginAct(r);
-            r.level=levels[part];r.act.offered=r.level-1;
-            flight::step(r,{});
+            for(uint32 draw=0;draw<128;++draw){
+                flight::start(r,d.Profile,5147+draw,part?8:2);flight::beginAct(r);
+                r.level=levels[part];r.act.offered=r.level-1;
+                flight::step(r,{});
+                if(part||r.choice[2]==flight::Tempo)break;
+            }
+            if(!part)Check(r.choice[2]==flight::Tempo,TEXT("Quick Hands in third slot with live speed preview"));
             Check(r.reward&&r.act.offered==levels[part]&&flight::valid(r),TEXT("Validated live card IDs"));
             ui.page=Page::Play;ui.pickOpen=true;ui.previewCard=-1;ui.quality=2;
         }
@@ -1044,7 +1134,16 @@ void ActTour(){
     }
     if(frame==955)Key(EKeys::F1);
     if(frame==956){Check(ui.termsOpen&&!ui.trialPanel,TEXT("Combat glossary shortcut"));Shot(TEXT("glossary"));}
-    if(frame==957)Key(EKeys::Escape);
+    if(frame==957){
+        r.level=7;
+        r.resonance.passives[0]=flight::Tempo;r.resonance.passives[1]=flight::SecondWind;
+        clickCard(318,750);Shot(TEXT("glossary-passives"));
+    }
+    if(frame==958){
+        Check(ui.termsOpen&&!ui.fieldTerm,TEXT("Glossary links personal passive slots"));
+        r.level=2;r.resonance={};
+        Key(EKeys::Escape);
+    }
     if(frame==958){ui.index=0;Handle(Action::Choose);}
     if(frame==959){
         flight::start(r,d.Profile,91321,6);flight::beginAct(r);
@@ -1097,7 +1196,7 @@ void ActTour(){
         if(part==11){
             Check(ui.focus==5,TEXT("Power tab reaches its own child"));
             if(FParse::Param(FCommandLine::Get(),TEXT("HeroTour")))
-                Check(Stage.castRig&&Stage.castRig->pose.model==&Stage.castRig->models[hero],TEXT("Talents show the inspected class"));
+                Check(Stage.castRig&&Stage.castRig->pose.model==&Stage.castRig->models[hero]&&(hero!=7||HeroModelDrawn(0,hero)),TEXT("Talents show the inspected class"));
             Shot(*FString::Printf(TEXT("tree-%d"),hero));
         }
     }
@@ -1425,7 +1524,7 @@ void ActTour(){
         if(n%5==4){
             Check(ui.page==Page::Armory&&ui.outfitHero==hero,TEXT("Armory portrait selects matching body"));
             const auto* rigBank=Stage.castRig.Get();
-            Check(rigBank&&rigBank->models[hero].batch.Mesh&&rigBank->pose.model==&rigBank->models[hero],
+            Check(rigBank&&rigBank->models[hero].batch.Mesh&&rigBank->pose.model==&rigBank->models[hero]&&(hero!=7||HeroModelDrawn(0,hero)),
                   TEXT("Armory used skinned hero"));
             Shot(*FString::Printf(TEXT("armory-body-%d"),hero));
         }
@@ -1466,7 +1565,7 @@ void ActTour(){
         if(group==2&&n%4==1)Key(EKeys::N);
         if(n%4==3){
             const auto* rigBank=Stage.castRig.Get();
-            Check(rigBank&&rigBank->pose.model==&rigBank->models[hero]&&ui.menuPilot()==hero&&
+            Check(rigBank&&rigBank->pose.model==&rigBank->models[hero]&&ui.menuPilot()==hero&&(hero!=7||HeroModelDrawn(0,hero))&&
                 (group==0?ui.guideHero==hero:group==1?ui.focus==hero:ui.category==5),
                 TEXT("Menu body follows inspected class"));
             Shot(*FString::Printf(TEXT("%s-%d"),group==0?TEXT("guide-class"):group==1?TEXT("technique"):TEXT("coop-options"),hero));
@@ -1624,7 +1723,39 @@ void ActTour(){
             Shot(*FString::Printf(TEXT("score-face-%d"),hero));
         }
     }
-    if(identityFrame==10*flight::NPilots){
+    const int finalFrame=identityFrame-10*flight::NPilots;
+    if(finalFrame==0){
+        ui.access={};ui.lobby={};ui.page=Page::Tree;ui.treeHero=7;
+        d.Profile.mastery[7]=6000;d.Profile.talents[7]=1|8|64;
+    }
+    if(finalFrame==3)Key(EKeys::Gamepad_RightThumbstick);
+    if(finalFrame==6){
+        Check(ui.heroSeals&&ui.treeHero==7,TEXT("Class seals open on inspected hero"));
+        Shot(TEXT("hero-seals"));
+    }
+    if(finalFrame==8){ui.page=Page::Company;ui.lobby.camp=false;ui.lobby.seat=0;ui.lobby.pilot=0;}
+    if(finalFrame==11){ui.mouse=TourPoint(381,568);Key(EKeys::LeftMouseButton);}
+    if(finalFrame==14){
+        Check(ui.lobby.pilot==1&&!ui.heroMenu&&!ui.lobby.ready,TEXT("Own arrow changes class once"));
+        Shot(TEXT("hero-arrows"));
+        ui.page=Page::Pilots;ui.pilot=3;ui.preview.Reset();
+    }
+    if(finalFrame==17)Key(EKeys::P);
+    if(finalFrame==20)Key(EKeys::G);
+    if(finalFrame==23){
+        Check(ui.inCamp()&&ui.demoMode==4&&ui.lobby.pilot==3&&ui.lobby.destination==haven::Dummy,TEXT("Power guide routes to training"));
+        ui.lobby.walkers[0].p={-2.15f,.32f};
+    }
+    if(finalFrame==28){
+        Check(ui.practice&&ui.practice->pilot==3,TEXT("Showcase started for selected class"));
+        Key(EKeys::Two);
+    }
+    if(finalFrame==33){
+        Check(ui.demoMode==2&&ui.practice,TEXT("Showcase isolates power"));
+        Shot(TEXT("hero-demo"));
+    }
+    if(finalFrame==36){
+        ui.practice.Reset();ui.demoMode=0;
         ui.collection=d.collection;ui.page=Page::Home;ui.access={};StopQA();
     }
 }

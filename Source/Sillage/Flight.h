@@ -178,6 +178,7 @@ enum ShotFlag : int {
     ShotForm=7, Seeking=1, MineShot=3, BladeShot=4, Secondary=8, CoreShot=16,
     Returning=32, SpentFork=64, Tempered=128, ColdShot=256, HotShot=512
 };
+inline bool lichRage(const Enemy& king){return king.type==20&&king.hp>0&&king.hp<=.25f*king.maxHp;}
 struct Shot {
     V p{}, vel{};
     float r=0, dmg=0, life=0;
@@ -192,8 +193,14 @@ inline bool weaponShot(const Shot& s){
 struct Zone {
     V a{}, b{};
     float r=0, time=0, total=0;
-    int kind=0, source=0;
+    int kind=0;
+    // Traps and wardens reuse monster IDs. Keep the caster flag until impact
+    // in the same 32-bit word as the signed source. A legacy -1 sets both
+    // fields, so hurt also requires a nonnegative source.
+    int source:16=0;
+    unsigned byMonster:16=0;
 }; // Blast, Beam, Mine damage at t=0, Drain hurts constantly; Shrine bonus objective; Sanctuary heals, Vortex pulls
+static_assert(sizeof(Zone)==36);
 enum Effect { Fire, Impact, Kill, Critical, Hurt, Dash, PowerCast, Spark, Heal, Level, Major, Alarm, Storm, Secret, Chain, Pulse, PowerWave, BoneBurst, PetStrike, PetEnd, EmberPulse, Detonate, FrostBreak, SteamBurst, StarPrison, SoulFire, ShardGain, Supplement };
 // Death occupies the same payload as earlier effects. 22 bits for the
 // serial and two for the element, exact in binary32. Never alias a long
@@ -314,7 +321,11 @@ struct Survey {
         return enabled<=1&&actor<=3;
     }
 };
-constexpr int school(int mask,int branch){return (mask>>(21+branch*2))&3;}
+// School code 3 was reserved. It now denotes an Origins branch with a
+// learned hero seal. Existing masks, saved presets and Training stay intact.
+constexpr int schoolCode(int mask,int branch){return (mask>>(21+branch*2))&3;}
+constexpr bool sealedBranch(int mask,int branch){return schoolCode(mask,branch)==3;}
+constexpr int school(int mask,int branch){return sealedBranch(mask,branch)?0:schoolCode(mask,branch);}
 constexpr int schoolBits(int lane,int book){return book<<(21+2*lane);}
 constexpr int branchBits(int lane){return 0x49249<<lane;}
 constexpr int catalyst(int lane,int book){return lane*2+book-1;}
@@ -355,6 +366,20 @@ struct ShardPouch {
     void drop(V p,int amount);
     bool sound()const;
 };
+// Act::taken is the irreversible first pickup receipt. A discarded piece
+// retains its source site and the owner's original roll, even across saves.
+struct PersonalLoot {
+    static constexpr int Sites=((1<<SiteCount)-1)&~((1<<4)|1);
+    static constexpr uint32_t RevisionMask=0x03ffffffu; // high bit distinguishes explicit retries
+    V ground[SiteCount-1]{};
+    int dropped=0;
+    uint32_t revision=0;
+    int held(const Act& a)const{return a.taken&~dropped;}
+    uint32_t order(int site,bool retrieve)const{
+        return (revision<<5)|uint32_t(site)|(retrieve?16u:0u);
+    }
+};
+inline constexpr float LootReach=2.5f;
 struct Run {
     uint32_t seed=1, rng=1;
     int pilot=0, biome=0, wave=1, event=-1; // wave starts at 1; event -1 if none
@@ -406,6 +431,7 @@ struct Run {
     ShardPouch shards;
     Imprint imprint;
     float modLock=0;
+    PersonalLoot loot;
     uint8_t& artRank(int i){return i<4?line.ranks[i]:signature.ranks[i-4];}
     int artRank(int i)const{return i<4?line.ranks[i]:signature.ranks[i-4];}
     int stack(int id)const{
@@ -418,6 +444,7 @@ struct Run {
     int art(int i)const{return artRank(i)?Arts[pilot][i].amount[artRank(i)-1]:0;}
     int rankValue(int id)const{return flight::rankValue(id,perks[id]);}
     const Challenge& challenge()const{return Trials[rules.challenge>=0&&rules.challenge<4?rules.challenge:0];}
+    bool seal(int lane) const {return sealedBranch(talents,lane);}
     bool talent(int id) const { return !school(talents,id%3)&&(talents & (1<<id))!=0; }
 };
 // Rarity is intrinsic to a power. Ranks are acquired independently.
@@ -443,6 +470,8 @@ bool vaultMatch(const Run& r,int pad);
 V pillar(int index);
 V walkRoom(const Run& r,V from,V point,float margin);
 bool crossesWall(const Act& act,V from,V to,float margin);
+bool canRetrieve(const Run& owner,const Act& map,int site);
+bool moveLoot(Run& owner,const Act& map,uint32_t order);
 // An aimed shot uses the replicated facing and warning. No local target lookup.
 inline bool rankArcher(const Enemy& e){
     return !e.breed&&e.elite<0&&(e.type==2||e.type==9||(!e.type&&e.phase&&e.r>.75f));
@@ -502,6 +531,7 @@ struct Team {
     void deal(bool firstLevel=false);
     void dealPersonal(int seat);
     void enterAct();
+    bool moveLoot(int seat,uint32_t order);
     int options(int seat) const;
     bool vote(int seat,uint32_t round,int slot);
     bool pick(int seat,uint32_t round,int slot,bool confirm);
@@ -586,14 +616,20 @@ inline constexpr int traitCost(int n){return finalTrait(n)?2:1;}
 inline constexpr int seedArt(int n){return (n-12+4)%ClassCards;}
 inline constexpr int prerequisite(int n){return n<3?-1:n<6|| (n>=12&&n<15)?n%3:(n>=15?12:3)+n%3;}
 inline constexpr int rival(int n){return n<3?-1:n<6?n+9:n<9?n+3:n<12?n-3:n<15?n-9:n<18?n+3:n-3;}
+inline constexpr int SealFirst=106;
+inline constexpr bool completeOrigin(int tree,int lane){
+    constexpr int leaves=(1<<6)|(1<<9)|(1<<15)|(1<<18);
+    return !school(tree,lane)&&(tree&(leaves<<lane));
+}
 inline constexpr int traitSpent(int tree){
     int sum=0;
+    for(int b=0;b<3;++b)if(sealedBranch(tree,b))++sum;
     for(int i=0;i<TraitCount;++i)if(tree&(1<<i))sum+=traitCost(i);
     return sum;
 }
 inline constexpr bool legalTree(int tree){
     if(tree<0||tree>=(1<<27))return false;
-    for(int b=0;b<3;++b)if(school(tree,b)==3||(school(tree,b)&&!(tree&(1<<b))))return false;
+    for(int b=0;b<3;++b)if((sealedBranch(tree,b)&&!completeOrigin(tree,b))||(school(tree,b)&&!(tree&(1<<b))))return false;
     for(int i=3;i<TraitCount;++i)if((tree&(1<<i))&&(!(tree&(1<<prerequisite(i)))||(tree&(1<<rival(i)))))return false;
     return true;
 }
@@ -665,6 +701,15 @@ struct Practice {int damage=0,shield=0,heal=0,marks=0,chill=0,fire=0;};
 Practice study(Run& run,int hero,int last,int book=0);
 // For Act I the run stays at its initial position. Reproject the
 // positions of its companions, area effects and shots for the camp.
+// One showcase per reset on a disposable camp Run. Drive the real input
+// edges at simulation rate so a slow frame cannot skip a demonstration.
+inline void demonstrate(Run& test,int mode,Input& in){
+    if(!mode)return;
+    const int t=60*test.seconds+test.tick;
+    if(mode==2||mode==3||(mode==4&&t>=108))test.fire=.1f;
+    in.cast=t==(mode==4?135:24)&&(mode==2||mode==4);
+    in.skill=t==(mode==4?330:24)&&(mode==3||mode==4);
+}
 void spar(Run& run,V origin,V dummy,Input input);
 bool adjustTrial(Run& run,int actor,int action);
 void step(Run& run,Input input); // 60Hz, no-op when reward or dead

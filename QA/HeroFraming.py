@@ -10,6 +10,11 @@ corner=np.dtype([('p','<f4',3),('uv','<f4',2),('bone','u1',4),('weight','<f4',4)
 facet=np.dtype([('color','u1',4),('glow','<f4'),('corner',corner,3)])
 
 def track(hero):
+    if hero==7:
+        # R3 replaces the visible legacy mesh. Match the coordinate conversion in VoidReaper.
+        from VoidReaper import positions,clips
+        p=np.vstack([positions(i) for i in range(clips['idle'])])
+        return (p[:,[1,0,2]]*np.array([-1,-1,1],dtype=np.float32)).T
     key=f'hero{hero}'
     data=(ROOT/f'Content/Motions/{key}.pose').read_bytes()
     magic,n,total,tri,floor=struct.unpack_from('<4sIIIf',data)

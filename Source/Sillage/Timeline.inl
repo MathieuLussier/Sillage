@@ -184,7 +184,7 @@ struct Playback {
             out.line=hand.line;out.resonance=hand.resonance;out.signature=hand.signature;
             out.rules=hand.rules;out.spec=hand.spec;out.path=hand.path;out.pending=hand.pending;
             out.hp=hand.hp;out.maxHp=hand.maxHp;out.shield=hand.shield;out.dead=hand.dead;
-            out.coins=hand.coins;out.shards=hand.shards;out.xp=hand.xp;out.need=hand.need;
+            out.coins=hand.coins;out.shards=hand.shards;out.loot=hand.loot;out.xp=hand.xp;out.need=hand.need;
             out.power.cooldown=hand.power.cooldown;out.skill.cooldown=hand.skill.cooldown;
             out.dashCD=hand.dashCD;out.dashMax=hand.dashMax;out.frenzy=hand.frenzy;
             for(int i=0;i<3;++i)out.choice[i]=hand.choice[i];

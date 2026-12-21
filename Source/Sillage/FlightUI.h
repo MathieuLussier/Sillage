@@ -92,7 +92,7 @@ struct Cabin
     int readyAgain=0,partyMask=0,checkpointWave=0;
     int ms=0,loss=0,pingOwner=-1;
     float pingTime=0;
-    uint32 pingId=0,tuneSerial=0,tuneAction=0;
+    uint32 pingId=0,tuneSerial=0,tuneAction=0,lootOrder=0;
     flight::V marker{};
     flight::Loadout gear;
     flight::Imprint imprint;
@@ -163,8 +163,9 @@ struct UI
         for(auto& total:observedPairs)total=0;
     }
     int nextHit=0;
+    static constexpr float VictoryDuration=2.65f;
     float victoryAt=-10;
-    bool finale()const{return page==Page::Results&&time-victoryAt<3.f;}
+    bool finale()const{return page==Page::Results&&time-victoryAt<VictoryDuration;}
     struct Reading{int tick=-1;float amount=0;};
     Reading readings[17]{};
     int lastSample=-1;
@@ -228,6 +229,8 @@ struct UI
     bool batching=false;
     int overwriteBuild=-1,buildKey=-1;
     float overwriteUntil=0;
+    bool heroSeals=false;
+    int sealFocus=0;
     int studyBook=0,studyLane=-1,studyPressed=-1;
     float studyX=0;
     bool studying=false;
@@ -253,6 +256,7 @@ struct UI
     uint32 undoRevision=0;
     float confirmUntil=0;
     bool market=false;
+    int demoMode=0;
     TSharedPtr<flight::Run> practice;
     bool inCamp()const{return lobby.camp&&!lobby.pending&&!lobby.playing&&!inspectPowers&&(page==Page::Company||page==Page::Lobby);}
     Page helpReturn=Page::Pilots;
@@ -277,7 +281,8 @@ struct UI
     uint32 eventSeed=0,boneUses=0;
     int eventWave=0,lastEvent=-1,endedEvent=-1,eventStartCount=0;
     int glossaryMask=0,lookupCard=-1,lookupRune=0;
-    int actFind=0,actSeen=0;
+    int actFind=0,actSeen=0,lootFocus=0;
+    float lootUntil=0;
     uint32 actSeed=0;
     float actFindUntil=0;
     int inspectChoice=-1;

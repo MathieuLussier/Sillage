@@ -48,6 +48,13 @@ struct DismantleList {
         identity[cell]=bag.wardrobe.items[cell].serial;entry=bag.at(cell);
         return entry.piece!=0;
     }
+    void selectGrade(const Arsenal& bag,int rarity){
+        *this={};
+        for(int i=0;i<bag.capacity();++i){
+            const auto item=bag.at(i);
+            if(item.piece&&grade(item.piece)==rarity)toggle(bag,i);
+        }
+    }
     int count()const{
         int n=0;
         for(const auto& entry:selected)n+=entry.piece!=0;

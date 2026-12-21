@@ -4,8 +4,13 @@ void atelierArt(int id,float x,float y,float w,float h,float a=0,float b=0,float
     static bool attempted[15]{};
     if(!attempted[id]){
         attempted[id]=true;
-        const FString file=id<9?TEXT("hero")+num(id):id==9?TEXT("Objets"):id==10?TEXT("Artisans"):id==11?TEXT("Comptoirs"):id==12?TEXT("Banniere"):id==13?TEXT("Sanctuaire"):TEXT("Citadelle");
+        const FString file=id==7?FString(TEXT("Reaper")):id<9?TEXT("hero")+num(id):id==9?TEXT("Objets"):id==10?TEXT("Artisans"):id==11?TEXT("Comptoirs"):id==12?TEXT("Banniere"):id==13?TEXT("Sanctuaire"):TEXT("Citadelle");
         textures[id].Reset(FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("Atelier")/(file+TEXT(".png"))));
+    }
+    // Align the torso of full portraits. Cropped icons share their own UV frame.
+    if(id>=0&&id<9&&du==1&&dv==1&&w>=180){
+        static constexpr float offset[]={.01f,.04f,-.015f,.025f,.035f,.035f,.02f,.05f,.04f};
+        x+=w*offset[id];
     }
     auto* tex=textures[id].Get();
     if(!tex||!tex->GetResource())return;
@@ -21,7 +26,7 @@ void jewel20(int model,float x,float y,float size){
 FString affixName20(int code,bool effectOnly=false)const{
     const TCHAR* when[]={
         lang(TEXT("Burn"),TEXT("Brûlure")),lang(TEXT("Chill"),TEXT("Givre")),lang(TEXT("Mark"),TEXT("Marque")),
-        lang(TEXT("Foe <40% HP"),TEXT("Cible <40 % PV")),lang(TEXT("Foe ≥80% HP"),TEXT("Cible ≥80 % PV")),
+        lang(TEXT("Foe <40% HP"),TEXT("Cible <40 % PV")),lang(TEXT("Foe at 80% HP or more"),TEXT("Cible à 80 % PV ou plus")),
         lang(TEXT("Within 4 m"),TEXT("À 4 m ou moins")),lang(TEXT("Beyond 4 m"),TEXT("Au-delà de 4 m")),
         lang(TEXT("With Shield"),TEXT("Sous Bouclier")),lang(TEXT("You <50% HP"),TEXT("Vous <50 % PV")),
         lang(TEXT("{technique} active or recharging"),TEXT("{technique} en cours ou en recharge")),
@@ -514,6 +519,12 @@ void arsenal(){
             rim20(x,y,72,72,over(x,y,72,72)?jade:it.piece?rarityColor(grade(it.piece)):brass,2);
             if(it.piece)jewel20(it.index,x+4,y+4,64);
             else slotBadge(x+36,y+36,20,j,brass);
+            if(u.dragCell>=0&&u.dragMoved&&gearSlotOf(bag.at(u.dragCell).index)==j){
+                rim20(x-6,y-6,84,84,jade,3);
+                arrow(j<3?x+93:x-21,y+36,j<3?-1:1,jade,10);
+                box(x-14,y+78,100,25,ink);
+                label(gearSlot(j),x+36,y+90,17,jade,.5f,98);
+            }
             if(u.filterTier==j+5){rim20(x-3,y-3,78,78,jade,2);diamond(x+36,y+75,5,jade);}
             if(socketHover==j&&navKeys&&key==EKeys::RightMouseButton&&ref>=0)assign(-1,j);
         }
@@ -916,6 +927,10 @@ void arsenal(){
         }
         const float y=forge?434.f:536.f;
         panel20(cx,y,cw,base20-y,hex(0x54b4a4));
+        if(vault&&(cellButton(cx+24,y+105,cw-48,36,shortcut(TEXT("R"),TEXT("LS"),lang(TEXT("Select by rarity"),TEXT("Cocher par rareté"))))||
+                   (navKeys&&!details&&(key==EKeys::R||key==EKeys::Gamepad_LeftThumbstick)))){
+            u.rarityCursor=0;u.rarityMenu=true;
+        }
         int cost=forge?bag.craftPrice(sel,u.smithOp,u.smithLine):shop?Arsenal::cost(it):-u.batch.quote(bag,p.coins);
         const bool soldOut=shop&&hour==bag.rotation&&(bag.sold&(1<<u.shopPos));
         bool ready=forge?cost>0:shop?hour>=bag.rotation&&!soldOut&&bag.emptyCell()>=0:cost<0;
@@ -941,14 +956,17 @@ void arsenal(){
             label(FString(lang(TEXT("Compared to "),TEXT("Comparé à ")))+fr(Pilots[hero].name)+TEXT(" · ")+roman[set],cx+24,y+98,18,fog,0,cw-48);
             label(info,cx+24,y+123,17,fog,0,cw-48);
         }else{
-            paragraph(info,cx+24,y+69,19,cw-48,pearl);
+            if(vault){
+                label(lang(TEXT("Click items to build your batch"),TEXT("Cliquez sur les objets pour former un lot")),cx+24,y+64,18,pearl,0,cw-48);
+                label(info,cx+24,y+86,17,fog,0,cw-48);
+            }else paragraph(info,cx+24,y+69,19,cw-48,pearl);
             if(forge&&u.smithLine>=0&&(u.smithOp==6||u.smithOp==5)&&cost){
                 const int code=u.smithOp==5?u.smithLine:(ins.lines[u.smithLine]>>8)-1;
                 box(cx+24,y+106,cw-48,35,azure);box(cx+24,y+106,2,35,jade);
                 tick20(cx+43,y+124,jade);
                 drawAffix20(affixRow20(code,false,cw-93,35,false),cx+59,y+123,jade);
             }
-            if(vault&&u.batch.count())label(FString(lang(TEXT("Selected · "),TEXT("Sélection · ")))+num(u.batch.count()),cx+24,y+127,19,jade,0,cw-48);
+
         }
         const float by=base20-73;
         if(cost>p.coins&&!soldOut)label(lang(TEXT("Insufficient shards"),TEXT("Éclats insuffisants")),cx+cw-24,by-28,18,ember,1,cw*.56f);
@@ -988,6 +1006,29 @@ void arsenal(){
     if(filterOpen){
         const int d=dy+int(key==EKeys::Gamepad_DPad_Down)-int(key==EKeys::Gamepad_DPad_Up)+
             8*(dx+int(key==EKeys::Gamepad_DPad_Right)-int(key==EKeys::Gamepad_DPad_Left));
+        if(vault){
+            u.rarityCursor=(u.rarityCursor+10+d)%5;
+            tablet(515,238,570,424,deep,brass);
+            title(lang(TEXT("All pages"),TEXT("Toutes les pages")),800,282,29,amber,.5f);
+            label(lang(TEXT("Replaces your batch. Protected items excluded."),TEXT("Remplace le lot. Pièces protégées exclues.")),800,324,20,fog,.5f,523);
+            for(int g=0;g<5;++g){
+                int eligible=0;
+                for(int j=0;j<bag.capacity();++j){
+                    const auto copy=bag.at(j);
+                    if(copy.piece&&grade(copy.piece)==g&&!bag.protectedCopy(j))++eligible;
+                }
+                const float y=351+g*52;
+                const bool hot=over(553,y,494,45);
+                cellButton(553,y,494,45,FString(rarity(g))+TEXT("    × ")+num(eligible),hot||g==u.rarityCursor,eligible>0);
+                diamond(579,y+22,7,rarityColor(g));
+                if(eligible&&((wasClick&&hot)||(submit&&g==u.rarityCursor))){
+                    u.batch.selectGrade(bag,g);u.movingItems=false;u.heldCell=-1;u.rarityMenu=false;
+                }
+            }
+            label(lang(TEXT("Esc   Cancel"),TEXT("Échap   Annuler")),800,629,19,fog,.5f);
+            if(cancel||(wasClick&&!over(515,238,570,424)))u.rarityMenu=false;
+            return;
+        }
         u.rarityCursor=(u.rarityCursor+15+d)%15;
         box(left+20,284,401,375,ink);rim20(left+20,284,401,375,brass);
         for(int j=0;j<15;++j){
@@ -1063,7 +1104,15 @@ void arsenal(){
         const auto confirmName=u.pendingShop==1?lang(TEXT("Expand vault"),TEXT("Agrandir le coffre")):shop?lang(TEXT("Purchase"),TEXT("Achat")):forge?ops[u.smithOp]:lang(TEXT("Dismantle"),TEXT("Démonter"));
         title(confirmName,800,295,32,amber,.5f,620);
         FString description=u.pendingShop==1?num(bag.capacity())+TEXT(" → ")+num(bag.capacity()+16)+lang(TEXT(" permanent slots • 9 heroes"),TEXT(" places permanentes • 9 héros")):shop?pieceName(it.index):forge?pieceName(it.index)+TEXT(" · ")+risks[u.smithOp]:FString();
-        if(u.pendingShop==5)for(int j=0;j<160;++j)if(u.batch.selected[j].piece)description+=TEXT("#")+num(w.items[j].serial)+TEXT("  ");
+        if(u.pendingShop==5){
+            description=num(u.batch.count())+lang(TEXT(" items · Permanent dismantling"),TEXT(" objets · Démontage définitif"));
+            for(int g=0;g<5;++g){
+                int total=0;
+                for(const auto& pick:u.batch.selected)if(pick.piece&&grade(pick.piece)==g)++total;
+                if(total)description+=TEXT("   •   ")+num(total)+TEXT(" × ")+rarity(g);
+            }
+            if(u.batch.count()<=5)for(int j=0;j<160;++j)if(u.batch.selected[j].piece)description+=TEXT("   #")+num(w.items[j].serial);
+        }
         if(expired)description=lang(TEXT("Offer expired. Nothing was charged."),TEXT("Offre expirée. Aucun débit."));
         paragraph(description,800,364,21,610,pearl,.5f);
         label(num(p.coins)+TEXT("    →    ")+num(p.coins-u.offerPrice)+lang(TEXT(" shards"),TEXT(" éclats")),800,512,26,jade,.5f);

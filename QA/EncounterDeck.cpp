@@ -154,12 +154,13 @@ static void solo(int plan,int slot){
     if(kind==BloodAltar)assert(r.hp==r.maxHp-12&&r.frenzy>=12);
     else assert(encounterStage(a,slot)==6);
     assert((a.beat[0]&127)==127&&a.beat[8]==127&&(a.beat[5]&0x3fff)==0x3fff);
-    assert(!a.done&&!a.taken&&!a.loot&&!a.started&&r.xp==(kind==BloodAltar?0.f:12.f));
+    const float expectedXP=kind==BloodAltar?0.f:10.8f;
+    assert(!a.done&&!a.taken&&!a.loot&&!a.started&&std::abs(r.xp-expectedXP)<.0001f);
     const int mobs=r.nEnemies;
     const float hp=r.hp;
     r.shield=r.frenzy=0;r.p=startAt;
     for(int k=0;k<170;++k)encounterStep(r,true);
-    assert(r.xp==(kind==BloodAltar?0.f:12.f));
+    assert(std::abs(r.xp-expectedXP)<.0001f);
     assert(r.hp==hp&&r.shield==0&&r.frenzy==0&&r.nEnemies==mobs);
     beginAct(r);
     assert(!r.act.beat[0]&&!r.act.beat[5]&&!r.act.beat[8]&&!encounterDelay(r.act,slot));

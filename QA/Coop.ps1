@@ -1,5 +1,5 @@
-param([string]$Root='Livraison\ActI-Alpha21\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
-      [guid]$CheckpointStudy=[guid]::Empty)
+param([string]$Root='Livraison\ActI-Alpha22\Windows',[ValidateSet('2','3','4','FenTrial','Guardian','Epic','Migration','Profile7','Profile8','Profile9','Profile10','Profile11','UI','Directory','Pair','Browser','Graphics','Reload','Upgrade','Fates','Effects','Depths','Showcase','Story','Restore','Guide','Lobby')][string]$Mode='2',[switch]$Render,[switch]$SimLag,[switch]$LobbyHeroes,[switch]$WithoutShield,[switch]$GuideUHD,[switch]$LegacyCheckpoint,[switch]$StampedCheckpoint,[string]$GuestRoot,[switch]$MotionTrace,
+      [guid]$CheckpointStudy=[guid]::Empty,[switch]$Editor)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Optional checkout-local test root. Never share Room.txt between simultaneous QA builds.
@@ -20,6 +20,11 @@ if($env:SILLAGE_QA_LOCAL -eq '1'){
 $env:SILLAGE_QA_BENCH=Join-Path $testRoot 'Saved/BancEssai'
 $homeDir=(Resolve-Path -LiteralPath $Root).Path
 $bench="$testRoot\Saved\BancEssai"
+if($Editor){
+    if($Mode -ne 'FenTrial' -or $env:SILLAGE_QA_LOCAL -ne '1' -or $GuestRoot){throw 'Editor requiert FenTrial et un profil local isolé'}
+    $expected=(Get-Content Config/DefaultGame.ini | Where-Object {$_ -match '^ProjectVersion='}) -replace '^ProjectVersion=',''
+    if(!$expected -or (Get-Item -LiteralPath "$homeDir\Sillage.exe").VersionInfo.ProductVersion -ne $expected){throw 'Version du lanceur'}
+}
 $guestDir=if($GuestRoot){(Resolve-Path -LiteralPath $GuestRoot).Path}else{$homeDir}
 $size=if($Mode -in '3','4'){[int]$Mode}else{2}
 $processes=@{}
@@ -73,7 +78,13 @@ function Start-PartyPeer([int]$Id){
     if($Mode -eq 'Reload'){$flags+=' -CheckQuality'}
     if($SimLag -and $Id -eq 2){$flags+=' -SimLag'}
     $folder=if($Id -eq 1){$homeDir}else{$guestDir}
-    $processes[$Id]=Start-Process -FilePath "$folder\Sillage.exe" -WorkingDirectory $folder -ArgumentList ($flags+$testDirFlag) -WindowStyle Hidden -PassThru
+    $exe="$folder\Sillage.exe"
+    if($Editor){
+        $exe='F:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+        $folder=$PWD.Path
+        $flags='"'+$folder+'\Sillage.uproject" -game '+$flags
+    }
+    $processes[$Id]=Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList ($flags+$testDirFlag) -WindowStyle Hidden -PassThru
 }
 function Read-PartyLog([int]$Id){
     $path="$bench\Peer$Id\run.log"
@@ -190,6 +201,10 @@ foreach($id in ($processes.Keys|Sort-Object)){
                 "FAIL missing fresh lobby hero $hero for peer $id"
             }
         }
+    }
+    if($Mode -eq 'FenTrial' -and (!($rows -match '^PASS Only owner sees') -or !($rows -match '^PASS Only owner retrieves'))){
+        $failed=$true
+        "FAIL missing personal bag check for peer $id"
     }
     if($Mode -eq 'FenTrial' -and $Render){
         if(!($rows -match '^PASS Personal shard balance and remaining pile per seat')){

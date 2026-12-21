@@ -37,10 +37,15 @@ void Team::begin(uint32_t seed,const int* classes,const Training* kits){
     world=heroes[0];
     for(const auto& h:heroes)world.need=lower(world.need,h.need); // One shared first XP threshold.
 }
+bool Team::moveLoot(int seat,uint32_t order){
+    if(seat<0||seat>=4||!(connected&(1<<seat))||world.route.ending)return false;
+    return flight::moveLoot(heroes[seat],world.act,order);
+}
 void Team::view(int seat,Run& dest) const{
     dest=world;
     personal(dest,heroes[seat]);
     dest.shards=heroes[seat].shards;
+    dest.loot=heroes[seat].loot;
     // Checkpoint validation also builds a view. Keep malformed counts for
     // valid() to reject before indexing FX or adding untrusted currency.
     if(dest.nFx<0||dest.nFx>MaxFx||dest.coins<0||dest.coins>MaxCounter||

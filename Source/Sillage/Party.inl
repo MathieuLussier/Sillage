@@ -140,6 +140,7 @@ void LeaveParty(bool silent=false){
     c.help=false;c.confirm=0;c.unreadySeq=0;
     if(ui.back==Page::Lobby)ui.back=Page::Home;
     c.pending=c.playing=c.ready=c.stale=c.resume=c.finished=c.again=false;
+    c.lootOrder=0;
     c.wantPublic=true;c.tuneAction=0;ui.pickOpen=false;
     Net.FindSave(c,Book.Folder);
     ui.page=Page::Home;ui.suspended=d.Active!=0;ui.pilot=d.Pilot;

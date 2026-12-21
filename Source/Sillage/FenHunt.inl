@@ -64,7 +64,7 @@ static void fenBadge(Run& r,Enemy& e,float last){
         for(int sign:{-1,1}){
             const V root=r.p+across*(sign*2.65f);
             if(onTrail(r.act,root,.3f)&&!crossesWall(r.act,e.p,root,.3f))
-                zone(r,Mine,root,1.62f,1.42f,e.type);
+                monsterZone(r,Mine,root,1.62f,1.42f,e.type);
         }
         break;
     }
@@ -82,7 +82,7 @@ static void fenBadge(Run& r,Enemy& e,float last){
         if(!guardPack(r,e,2,true))e.ward=90;
         break;
     case 5:
-        zone(r,Drain,e.p,1.65f,3.65f,e.type);
+        monsterZone(r,Drain,e.p,1.65f,3.65f,e.type);
         break;
     }
 }
@@ -106,7 +106,7 @@ static void fenSnap(Run& r,Enemy& e){
             group->select(i);
         }
         if(!r.dead&&(rope?segment(r.p,e.p,end)<=sq(.54f):len2(r.p-end)<=sq(2.2f))&&
-           !crossesWall(r.act,e.p,r.p,.05f))hurt(r,rope?15.f:11.f,e.type,6,e.p-r.p);
+           !crossesWall(r.act,e.p,r.p,.05f))hurt(r,rope?15.f:11.f,e.type,6,e.p-r.p,ordinaryMonster(0,e.type));
     }
     if(group)group->select(seat);
 }
@@ -124,12 +124,12 @@ static void releaseHunt(Run& r,Enemy& e){
             for(int sign:{-1,1}){
                 const V root=end+side(e.dir)*(sign*2.95f);
                 if(onTrail(r.act,root,.25f)&&!crossesWall(r.act,e.p,root,.2f))
-                    zone(r,Blast,root,1.84f,1.14f,e.type);
+                    monsterZone(r,Blast,root,1.84f,1.14f,e.type);
             }
         }else for(int n=-1;n<=1;++n){
             const V root=end+e.dir*(n*2.85f);
             if(onTrail(r.act,root,.25f)&&!crossesWall(r.act,e.p,root,.2f))
-                zone(r,Mine,root,1.65f,1.45f+.24f*n,e.type);
+                monsterZone(r,Mine,root,1.65f,1.45f+.24f*n,e.type);
         }
         reload=2.27f;
         break;
@@ -142,7 +142,7 @@ static void releaseHunt(Run& r,Enemy& e){
         else salvo(r,e,2,9.f,.15f);
         reload=2.24f;break;
     case 7:
-        zone(r,Drain,end,2.25f,4.4f,e.type);
+        monsterZone(r,Drain,end,2.25f,4.4f,e.type);
         reload=3.42f;break;
     }
     e.clock=reload;

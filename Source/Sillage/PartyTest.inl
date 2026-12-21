@@ -8,6 +8,7 @@ int returnProbe=0,councilProbe=0;
 bool editSnap=false;
 bool guardianTrial=false,offerSnap=false,lanesSeen=false,entranceSeen=false,shatterSeen=false;
 bool shardSeen=false,fenTrial=false,fenPaid=false,trialSent=false,trialSeen=false;
+int lootStep=0;
 int fenSteps=0,fenSkill=-1,fenPickStep=0;
 bool fenLearned=false;
 bool effectsTrial=false,burstShot=false,iceShot=false,priorShield=false;
@@ -107,7 +108,7 @@ void TestEnd(){
     if(done)return;
     Log(TEXT("NETWORK ")+Net.error);
     if(fateProbe)Check(fateDone&&Net.error.Contains(TEXT("Host left")),TEXT("guest kept personal token and shared path"));
-    else if(fenTrial)Check(shardSeen&&trialSeen&&fenSteps==14&&fenPaid&&fenLearned&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
+    else if(fenTrial)Check(lootStep==4&&shardSeen&&trialSeen&&fenSteps==14&&fenPaid&&fenLearned&&Net.error.Contains(TEXT("Host left")),TEXT("guest bell phases, receipt and exit"));
     else if(guardianTrial)Check(entranceSeen&&lanesSeen&&shatterSeen&&Net.error.Contains(TEXT("Host left")),TEXT("guest guardian entrance and frost contact"));
     else if(effectsTrial)Check(blastsSeen==3&&arcsSeen==3&&iceSeen>0&&prisonsSeen==int(priorShield)&&Net.error.Contains(TEXT("Host left")),TEXT("guest effects and host exit"));
     else if(peerTest==5)Check(Net.error.Contains(TEXT("4/4")),TEXT("fifth rejected"));
@@ -485,6 +486,26 @@ void PartyTest(){
     if(fenTrial){
         const auto& here=Net.view.act;
         const auto& trial=Net.view.survey;
+        // Same two items, same spot. Each endpoint deposits a different site.
+        const auto& bag=Net.view.loot;
+        const int site=c.seat+1,ownBit=1<<site;
+        const int elapsedTicks=Net.view.seconds*60+Net.view.tick;
+        if(!lootStep&&elapsedTicks>12&&!Net.view.reward){
+            c.lootOrder=bag.order(site,false);++lootStep;
+        }else if(lootStep==1&&bag.revision==1&&elapsedTicks>40){
+            Check(bag.dropped==ownBit&&(bag.held(here)&6)==(6^ownBit)&&
+                  flight::canRetrieve(Net.view,here,site)&&!flight::canRetrieve(Net.view,here,3-site),
+                  TEXT("Only owner sees and can target personal drop"));
+            if(FParse::Param(FCommandLine::Get(),TEXT("PartyPreview")))Shot(TEXT("own-drop"));
+            ++lootStep;
+        }else if(lootStep==2&&!Net.view.reward){
+            c.lootOrder=bag.order(site,true);++lootStep;
+            Log(FString::Printf(TEXT("BAG retrieve seat=%d site=%d rev=%u near=%d at=%d"),c.seat,site,
+                bag.revision,int(flight::canRetrieve(Net.view,here,site)),elapsedTicks));
+        }else if(lootStep==3&&bag.revision==2){
+            Check(!bag.dropped&&(bag.held(here)&6)==6,TEXT("Only owner retrieves original drop once"));
+            ++lootStep;
+        }
         if(!shardSeen&&Net.view.tick>4&&Net.view.shards.collected>0){
             shardSeen=true;
             const auto& pouch=Net.view.shards;
@@ -538,7 +559,7 @@ void PartyTest(){
             }else if(Net.view.reward&&fenSkill<0)Net.Choose(0);
         }
         if(c.host&&now-combatAt>24.5){
-            Check(shardSeen&&trialSeen&&fenSteps==14&&fenPaid&&fenLearned,TEXT("host saw all bell phases and local receipt"));
+            Check(lootStep==4&&shardSeen&&trialSeen&&fenSteps==14&&fenPaid&&fenLearned,TEXT("host saw all bell phases and local receipt"));
             LeaveParty();done=true;
         }
         return;

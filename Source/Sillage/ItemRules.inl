@@ -62,21 +62,21 @@ const TCHAR* itemRule(int id)const{
     case 17:return lang(TEXT("{technique} chains Lightning up to {n} times for 26 damage per hit."),TEXT("Avec {technique}, la Foudre frappe jusqu’à {n} fois pour 26 dégâts par impact."));
     case 18:return lang(TEXT("Bone pickups deal {blast} damage within 2 m. These kills leave no Bones. {technique} grants {ward} Shield per Bone detonated, up to {cap}."),TEXT("Ramasser un Os inflige {blast} dégâts sur 2 m. Les victimes ne laissent aucun Os. {technique} donne {ward} de Bouclier par Os détoné, maximum {cap}."));
     case 19:return lang(TEXT("Every 4th weapon hit applies Mark for 3 s within 3 m. Gain 5 Shield if the target has Chill."),TEXT("Chaque 4e coup d’arme applique Marque 3 s sur 3 m. Gagnez 5 de Bouclier si la cible est sous Givre."));
-    case 20:return lang(TEXT("Weapon Critical Strikes cut the Cooldown of {power} by 0.35 s, or 1 s against Mark. Cooldown 2 s."),TEXT("Un Coup critique d’arme réduit la recharge de {power} de 0,35 s, ou de 1 s sur cible marquée. Recharge 2 s."));
-    case 21:return lang(TEXT("When Shield absorbs damage, cut your Dodge Cooldown by 0.65 s."),TEXT("Si le Bouclier absorbe des dégâts, réduisez la recharge de l’Esquive de 0,65 s."));
+    case 20:return lang(TEXT("Weapon Critical Strikes reduce the Cooldown of {power} by 0.35 s, or 1 s against Mark. Cooldown 2 s."),TEXT("Un Coup critique d’arme réduit la recharge de {power} de 0,35 s, ou de 1 s sur cible marquée. Recharge 2 s."));
+    case 21:return lang(TEXT("When Shield absorbs damage, reduce your Dodge Cooldown by 0.65 s."),TEXT("Si le Bouclier absorbe des dégâts, réduisez la recharge de l’Esquive de 0,65 s."));
     case 22:return lang(TEXT("Dodge while {power} is on Cooldown to gain 5 Shield."),TEXT("Pendant la recharge de {power}, l’Esquive donne 5 de Bouclier."));
     case 23:return lang(TEXT("During Dodge Cooldown, {power} pulls lesser enemies within 6 m and applies Mark to them for 3 s."),TEXT("Pendant la recharge de l’Esquive, {power} attire les ennemis mineurs à 6 m et leur applique Marque 3 s."));
-    case 24:return lang(TEXT("Every 4th weapon hit applies Burn for 3 s. Against Mark, also cut the Cooldown of {technique} by 0.8 s."),TEXT("Chaque 4e coup d’arme applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s."));
+    case 24:return lang(TEXT("Every 4th weapon hit applies Burn for 3 s. Against Mark, also reduce the Cooldown of {technique} by 0.8 s."),TEXT("Chaque 4e coup d’arme applique Brûlure 3 s. Sur cible marquée, réduisez aussi la recharge de {technique} de 0,8 s."));
     case 25:return lang(TEXT("Weapon Critical Strikes apply Burn for 3 s within 2 m of the target, or 5 m with Shield. Cooldown 2 s."),TEXT("Un Coup critique d’arme applique Brûlure 3 s à 2 m de la cible, ou 5 m sous Bouclier. Recharge 2 s."));
     case 26:return lang(TEXT("When hit without Shield, gain Haste for 0.8 s."),TEXT("Quand vous subissez un coup sans Bouclier, gagnez Hâte 0,8 s."));
     case 27:return lang(TEXT("Dodge grants 4 Shield. With Shield, apply Burn for 3 s within 5 m instead."),TEXT("L’Esquive donne 4 de Bouclier. Déjà sous Bouclier, appliquez plutôt Brûlure 3 s sur 5 m."));
     case 28:return lang(TEXT("Below 50% HP, {power} restores 10 HP. Otherwise, apply Burn for 4 s within 5 m of you."),TEXT("Sous 50 % de PV, {power} rend 10 PV. Sinon, appliquez Brûlure 4 s à 5 m de vous."));
-    case 29:return lang(TEXT("{technique} applies Burn for 3 s within 4 m. With Haste, also cut the Cooldown of {power} by 2 s."),TEXT("{technique} applique Brûlure 3 s sur 4 m. Sous Hâte, réduisez aussi la recharge de {power} de 2 s."));
-    case 30:return lang(TEXT("Every 4th weapon hit applies Chill for 2 s within 3 m. Against Burn, cut your Dodge Cooldown by 1 s."),TEXT("Chaque 4e coup d’arme applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s."));
+    case 29:return lang(TEXT("{technique} applies Burn for 3 s within 4 m. With Haste, also reduce the Cooldown of {power} by 2 s."),TEXT("{technique} applique Brûlure 3 s sur 4 m. Sous Hâte, réduisez aussi la recharge de {power} de 2 s."));
+    case 30:return lang(TEXT("Every 4th weapon hit applies Chill for 2 s within 3 m. Against Burn, reduce your Dodge Cooldown by 1 s."),TEXT("Chaque 4e coup d’arme applique Givre 2 s sur 3 m. Sur cible en feu, réduisez la recharge de l’Esquive de 1 s."));
     case 31:return lang(TEXT("Weapon Critical Strikes apply Chill for 2 s within 2 m. Gain 4 Shield against Burn. Cooldown 2 s."),TEXT("Un Coup critique d’arme applique Givre 2 s sur 2 m. Sur cible en feu, gagnez 4 de Bouclier. Recharge 2 s."));
     case 32:return lang(TEXT("When Shield absorbs damage, apply Chill for 2 s within 4 m of you."),TEXT("Si le Bouclier absorbe des dégâts, appliquez Givre 2 s à 4 m de vous."));
-    case 33:return lang(TEXT("Dodge cuts the Cooldown of {technique} by 1.2 s."),TEXT("L’Esquive réduit la recharge de {technique} de 1,2 s."));
-    case 34:return lang(TEXT("{power} applies Chill for 2 s within 5 m of you. With Shield, also cut the Cooldown of {technique} by 2 s."),TEXT("{power} applique Givre 2 s à 5 m de vous. Sous Bouclier, réduisez aussi la recharge de {technique} de 2 s."));
+    case 33:return lang(TEXT("Dodge reduces the Cooldown of {technique} by 1.2 s."),TEXT("L’Esquive réduit la recharge de {technique} de 1,2 s."));
+    case 34:return lang(TEXT("{power} applies Chill for 2 s within 5 m of you. With Shield, also reduce the Cooldown of {technique} by 2 s."),TEXT("{power} applique Givre 2 s à 5 m de vous. Sous Bouclier, réduisez aussi la recharge de {technique} de 2 s."));
     case 35:return lang(TEXT("{technique} grants 7 Shield. With Shield, apply Mark for 3 s within 7 m instead."),TEXT("{technique} donne 7 de Bouclier. Déjà sous Bouclier, appliquez plutôt Marque 3 s sur 7 m."));
     case 36:return lang(TEXT("After 7 weapon hits, raise {n} Skeletons for 4 s at the target. Cooldown 2 s."),TEXT("Après 7 coups d’arme, levez {n} Squelettes pour 4 s sur la cible. Recharge 2 s."));
     case 37:return lang(TEXT("Bleed also grants {n} HP of Lifesteal once per tick."),TEXT("Saignement donne aussi {n} PV de Vol de vie une fois par pulsation."));
@@ -98,13 +98,13 @@ const TCHAR* starRule(int id)const{
     case 8:return lang(TEXT("Dodge grants 3 Shield to allies within 8 m, or 2 to you in solo."),TEXT("L’Esquive donne 3 de Bouclier aux alliés à 8 m, ou 2 à vous en solo."));
     case 9:return lang(TEXT("{power} pulls lesser enemies within 5 m and applies Mark to them for 1.5 s."),TEXT("{power} attire les ennemis mineurs à 5 m et leur applique Marque 1,5 s."));
     case 10:return lang(TEXT("{power} deals 22 damage within 4 m and pushes lesser foes back."),TEXT("{power} inflige 22 dégâts sur 4 m et repousse les ennemis mineurs."));
-    case 11:return lang(TEXT("{power} restores 5 HP. At full HP, cut Dodge Cooldown by 0.6 s instead."),TEXT("{power} rend 5 PV. À tous vos PV, réduisez plutôt la recharge de l’Esquive de 0,6 s."));
+    case 11:return lang(TEXT("{power} restores 5 HP. At full HP, reduce Dodge Cooldown by 0.6 s instead."),TEXT("{power} rend 5 PV. À tous vos PV, réduisez plutôt la recharge de l’Esquive de 0,6 s."));
     case 12:return lang(TEXT("{technique} applies Burn for 2 s within 4 m."),TEXT("{technique} applique Brûlure 2 s sur 4 m."));
-    case 13:return lang(TEXT("{technique} grants 9 Shield. With Shield, cut the Cooldown of {power} by 1 s instead."),TEXT("{technique} donne 9 de Bouclier. Sous Bouclier, réduisez plutôt la recharge de {power} de 1 s."));
+    case 13:return lang(TEXT("{technique} grants 9 Shield. With Shield, reduce the Cooldown of {power} by 1 s instead."),TEXT("{technique} donne 9 de Bouclier. Sous Bouclier, réduisez plutôt la recharge de {power} de 1 s."));
     case 14:return lang(TEXT("{technique} deals 24 damage within 3 m of one active Skeleton."),TEXT("{technique} inflige 24 dégâts à 3 m d’un Squelette actif."));
     case 15:return lang(TEXT("Dodge applies Chill for 2 s within 2.5 m."),TEXT("L’Esquive applique Givre 2 s sur 2,5 m."));
     case 16:return lang(TEXT("Dodge applies Burn for 3 s to the nearest enemy within 7 m."),TEXT("L’Esquive applique Brûlure 3 s à l’ennemi le plus proche à 7 m ou moins."));
-    case 17:return lang(TEXT("Below 50% HP, Dodge cuts the Cooldown of {technique} by 0.7 s. Otherwise, cut that of {power} by 0.35 s."),TEXT("Sous 50 % de PV, l’Esquive réduit la recharge de {technique} de 0,7 s. Sinon, celle de {power} de 0,35 s."));
+    case 17:return lang(TEXT("Below 50% HP, Dodge reduces the Cooldown of {technique} by 0.7 s. Otherwise, reduce that of {power} by 0.35 s."),TEXT("Sous 50 % de PV, l’Esquive réduit la recharge de {technique} de 0,7 s. Sinon, celle de {power} de 0,35 s."));
     case 18:return lang(TEXT("{technique} deals 24 damage within 3 m of the nearest enemy up to 10 m away."),TEXT("{technique} inflige 24 dégâts sur 3 m autour de l’ennemi le plus proche à 10 m ou moins."));
     default:return TEXT("");
     }
@@ -123,7 +123,7 @@ const TCHAR* gradeRule(int id)const{
 const TCHAR* setRule(int id)const{
     switch(id){
     case 0:return lang(TEXT("Deal 8% more damage."),TEXT("Infligez 8 % de dégâts en plus."));
-    case 1:return lang(TEXT("Kills cut the Cooldown of {power} by 0.15 s."),TEXT("Chaque élimination réduit la recharge de {power} de 0,15 s."));
+    case 1:return lang(TEXT("Kills reduce the Cooldown of {power} by 0.15 s."),TEXT("Chaque élimination réduit la recharge de {power} de 0,15 s."));
     case 2:return lang(TEXT("Take 8% less damage."),TEXT("Subissez 8 % de dégâts en moins."));
     case 3:return lang(TEXT("Dodge grants 5 Shield."),TEXT("L’Esquive donne 5 de Bouclier."));
     case 4:return lang(TEXT("Reduce the Cooldown of {power} by 8%."),TEXT("Réduisez la recharge de {power} de 8 %."));

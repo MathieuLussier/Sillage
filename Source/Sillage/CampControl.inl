@@ -22,13 +22,15 @@ void CampInput(float dt){
         if(in.cast||in.skill)sparTime=FMath::Max(sparTime,flight::Dt);
         while(sparTime>=flight::Dt){
             sparTime-=flight::Dt;
+            if(in.cast||in.skill)ui.demoMode=0;
+            flight::demonstrate(test,ui.demoMode,in);
             flight::spar(test,walker.p,haven::sites[haven::Dummy],in);
             walker.practice.record(test);
         }
         return;
     }
     if(active)c.campInput=Sample().move;
-    if(haven::gap(c.campInput,{})>.001f)c.destination=-1;
+    if(haven::gap(c.campInput,{})>.001f){c.destination=-1;ui.demoMode=0;}
     if(c.destination>=0&&c.destination<haven::Total&&haven::nearby(walker.p)!=c.destination){
         auto dest=haven::sites[c.destination],p=walker.p;
         const float length=FMath::Max(.01f,FMath::Sqrt(haven::gap(dest,p)));

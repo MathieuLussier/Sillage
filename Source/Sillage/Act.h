@@ -22,6 +22,17 @@ inline constexpr float marchReach(int site){return site<=3?SitesAct[site].radius
 inline constexpr bool watchLeader(int site,int type){
     return (site==2&&type==11)||(site==3&&type==15);
 }
+// Only the act's ordinary enemies and elites. The Crossroads warden
+// shares type 11 with ordinary witches but has a boss bar at this site.
+inline constexpr bool ordinaryMonster(int site,int type){
+    return type>=0&&type<15&&!watchLeader(site,type);
+}
+inline constexpr float monsterLifeScale(int site,int type){
+    return ordinaryMonster(site,type)?1.15f:1.f;
+}
+inline constexpr float MonsterDamageScale=1.10f;
+inline constexpr float ActXPScale=.9f;
+inline constexpr float EncounterXP=12.f*ActXPScale;
 struct Act {
     bool active=false;
     // Occupies a former alignment byte. Zero denotes the original road graph.
@@ -293,11 +304,11 @@ inline float marchReach(const Act& a,int site){
     return site>=1&&site<=3?land(a).sites[site].radius+1.f:marchReach(site);
 }
 inline bool dungeon(const Act& a,int site){return wildFen(a)&&(site==7||(site==6&&drownedVault(a)));}
-inline int objectiveXP(const Act& a,int site){
+inline float objectiveXP(const Act& a,int site){
     if(site<=0||site>=SiteCount||site==4)return 0;
-    if(!wildFen(a))return site==6?6:site>4?22:18;
-    if(site==6)return dungeon(a,site)?30:8;
-    return site>4?34:14;
+    if(!wildFen(a))return ActXPScale*(site==6?6:site>4?22:18);
+    if(site==6)return ActXPScale*(dungeon(a,site)?30:8);
+    return ActXPScale*(site>4?34:14);
 }
 inline int hallStep(const Act& a,int site){
     if(!dungeon(a,site))return 2;

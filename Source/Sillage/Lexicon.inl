@@ -99,7 +99,7 @@ Color runeTone(int t)const{
     case Flame:return hex(0xff9966);
     case Frost:return hex(0x81dfff);
     case BleedSign:return hex(0xff8189);
-    case Brand:return hex(0xf5a5d0);
+    case Brand:return hex(0xc28ee3);
     case StormBolt:return hex(0xd0b3ff);
     case Guard:return hex(0x95baff);
     case ShrineSign:case Precision:case Spell:return gilding;

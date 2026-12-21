@@ -5,7 +5,7 @@ ART = Path(__file__).resolve().parent
 SCENES = (
     'Knight00/Knight.blend', 'Dwarf01/Dwarf.blend', 'Ranger.blend',
     'Mage03/Mage03.blend', 'Paladin04/Paladin.blend', 'Ravager.blend',
-    'Oracle06.blend', 'VeilReaper.blend', 'Necromancien.blend',
+    'Oracle06.blend', 'VeilReaper.blend', 'Necromancien08/Voile.blend',
 )
 PARTS = ('body', 'left', 'right', 'sword', 'guard')
 # Des noms explicites protègent les nouveaux accessoires. Le décor de
@@ -13,11 +13,12 @@ PARTS = ('body', 'left', 'right', 'sword', 'guard')
 GROUPS = {
     4: (('body4', 'Insignes'), ('left4',), ('right4',),
         ('Brassard.R', 'Gantelet.R', 'Marteau'), ('Brassard.L', 'Gantelet.L', 'Bouclier')),
-    8: (('01 | Couronne et masque', '02 | Cuirasse et reliquaire',
-         '03 | Ceinturon et pans', '04 | Manteau', '06 | Épaulière.L', '06 | Épaulière.R'),
-        ('05 | Grève.L',), ('05 | Grève.R',),
-        ('07 | Brassard.R', '08 | Gantelet.R', '10 | Sceptre Ossuaire'),
-        ('07 | Brassard.L', '08 | Gantelet.L', '09 | Crâne familier')),
+    8: (('01 | Capuche • visage voilé', '02 | Tunique', '03 | Col et pèlerine',
+         '04 | Bas de robe • déchirures', '04b | Tombé du dos', '06 | Ceinturon • boucle',
+         '07 | Talisman 1', '07 | Talisman 2', '08 | Fiole • ciguë', '08 | Fiole • cendre'),
+        ('05 | Botte.L',), ('05 | Botte.R',),
+        ('13 | Manche.R', '14 | Gant.R', '10 | Sceptre • racine bifide', '11 | Crâne • feu follet', '12 | Lueurs'),
+        ('13 | Manche.L', '14 | Gant.L')),
 }
 STUDIO = {2: {'Cyclorama'}, 8: {'Basalte'}}
 ARCHIVE = {1: {'Source.hero1.'+s for s in ('attack','cast','hit','run','skill','walk')}}
@@ -42,5 +43,7 @@ def sample_count(index, action):
     return 1+frames(index)[action]*step
 
 def stride(index):
+    if index == 8:
+        return dict(feet=['foot.L','foot.R'], stride_walk=1.04, stride_run=1.40)
     k = .82 if index == 1 else 1.
     return dict(feet=['foot.L','foot.R'], stride_walk=1.06*k, stride_run=1.48*k)

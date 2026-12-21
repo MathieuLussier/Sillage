@@ -149,11 +149,11 @@ void FMovingCast::ClearHands(const FModel& model,int index,const FInput& input){
         break;
     }
     case 8:{ // Necromancer. Check both ends of the sceptre, foot first.
-        lift(right,room(right.held,{{.388f,.721f,.123f},{.388f,.721f,.25f}},{
-            {right.boot,.23f,{.177f,.228f,.105f}},{right.boot,.196f,{.017f,.228f,.11f}},
-            {right.shin,.21f,{.08f,.19f,.286f}}}),{.6f,-.8f,0},.217f,1.48f,.04f);
-        lift(right,room(right.held,{{.388f,.556f,1.958f},{.388f,.56f,2.109f}},
-             {{model.crown,.087f,{-.025f,.49f,2.15f}}}),{-.6f,.8f,0},.16f,1.22f,.019f);
+        lift(right,room(right.held,{{.391f,.524f,.059f},{.391f,.524f,.202f}},{
+            {right.boot,.184f,{.177f,.255f,.070f}},{right.boot,.173f,{.017f,.194f,.11f}},
+            {right.shin,.172f,{.024f,.194f,.286f}}}),{.6f,-.8f,0},.217f,1.48f,.04f);
+        lift(right,room(right.held,{{.380f,.376f,1.832f},{.391f,.372f,1.991f}},
+             {{model.crown,.149f,{.202f,.245f,1.644f}}}),{-.6f,.8f,0},.16f,1.22f,.019f);
         break;
     }
     }

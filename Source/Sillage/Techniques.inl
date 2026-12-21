@@ -11,6 +11,17 @@ void technique(Run& r,const Input& input){
         if(legendary(r.gear,5))heal(r,6);
         starfall(r,1,r.p);
         shiftArts(r,input);
+        if(r.seal(2))switch(r.pilot){
+            case 0:decay(r.power.cooldown,2);break;
+            case 1:protect(r,9);break;
+            case 2:r.frenzy=higher(r.frenzy,1.6f);break;
+            case 3:lightning(r,r.p,3,26);break;
+            case 4:pulse(r,r.p,5,42);break;
+            case 5:heal(r,8);break;
+            case 6:decay(r.power.cooldown,2.5f);break;
+            case 7:markRing(r,r.p,5,2.5f);break;
+            case 8:decay(r.power.cooldown,3);break;
+        }
         // Resolve the new path before the base Shift heals, freezes or spends servants.
         if(r.spec==4)switch(r.pilot){
         case 0:pulse(r,r.p,5,45,false,true);heal(r,6);break;

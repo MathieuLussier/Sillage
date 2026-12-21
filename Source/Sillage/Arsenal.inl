@@ -8,7 +8,7 @@ const Text& passiveInfo(int id,bool english){
         {"Âmes jumelles","Après {technique}, levez 1 Squelette pour 4 s. Doublez le nombre de Squelettes levés, jusqu’à 5 actifs."},
         {"Derniers rites","Chaque 6e élimination lève un Squelette pour 4 s. À l’expiration ou au sacrifice, chacun inflige 36 dégâts sur 3 m."},
         {"Sillage écarlate","L’Esquive inflige 18 dégâts sur 4 m. Sous 50 % de PV, infligez 36 dégâts à la place et gagnez Hâte 1 s."},
-        {"Cadence","Multipliez votre vitesse d’attaque par 1,15."},
+        {"Cadence","Augmentez votre vitesse d’attaque de 15 %."},
         {"Peau de fer","Subissez 10 % de dégâts en moins, y compris sur le Bouclier."},
         {"Souffle vital","Chaque seconde, récupérez 0,8 % de vos PV maximum."},
         {"Pas cadencé","Au début de {power}, réduisez la recharge de l’Esquive de 1,5 s."},
@@ -23,12 +23,12 @@ const Text& passiveInfo(int id,bool english){
         {"Twin Souls","After {technique} resolves, raise 1 Skeleton for 4 s. Double all Skeletons raised, up to 5 active."},
         {"Last Rites","Every 6th kill raises a Skeleton for 4 s. On expiry or sacrifice, each Skeleton deals 36 damage within 3 m."},
         {"Crimson Wake","Dodge deals 18 damage within 4 m. Below 50% HP, deal 36 instead and gain Haste for 1 s."},
-        {"Quick Hands","Multiply Attack Speed by 1.15."},
+        {"Quick Hands","Increase Attack Speed by 15%."},
         {"Iron Hide","Take 10% less damage, including damage to Shield."},
         {"Steady Pulse","Every second, recover 0.8% of your maximum HP."},
-        {"Relay Step","When {power} starts, cut your Dodge Cooldown by 1.5 s."},
-        {"Back in Stride","After other Dodge effects, gain 1 s of Haste or extend it by 1 s, up to 5 s."},
-        {"Hand Off","When {technique} starts, cut the Cooldown of {power} by 1.5 s."},
+        {"Relay Step","When {power} starts, reduce your Dodge Cooldown by 1.5 s."},
+        {"Back in Stride","After other Dodge effects, gain 1 s of Haste. If already active, extend it by 1 s, up to 5 s."},
+        {"Hand Off","When {technique} starts, reduce the Cooldown of {power} by 1.5 s."},
     };
     static_assert(sizeof(fr)/sizeof(Text)==PassiveEnd&&sizeof(en)==sizeof(fr));
     return (english?en:fr)[id>=1&&id<PassiveEnd?id:0];

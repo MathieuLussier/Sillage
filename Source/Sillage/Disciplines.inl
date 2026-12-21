@@ -21,7 +21,7 @@ void dashDisciplines(Run& r){
         break;
     case 2:
         if(r.talent(1))r.frenzy=higher(r.frenzy,.6f);
-        if(r.talent(7))markRing(r,r.p,4,2);
+        if(r.talent(7)&&!r.seal(1))markRing(r,r.p,4,2);
         if(r.talent(10))for(int i=-1;i<=1;++i)shoot(r,r.p,rot(r.dashDir,.2f*i)*-36,32,1.1f,-1,Secondary);
         break;
     case 3:if(r.talent(1))decay(r.power.cooldown,.4f);break;

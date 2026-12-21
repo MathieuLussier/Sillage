@@ -203,6 +203,15 @@ const flight::Run& previewRun(int k,bool party){
 }
 void powerPreview(int k,bool party){
     powerPage(previewRun(k,party));
+    if((party||u.page==Page::Sheet)&&!u.lobby.pending&&!u.lobby.playing&&
+        (link(988,123,512,shortcut(TEXT("G"),TEXT("RT"),lang(TEXT("Demo on training dummy"),TEXT("Démo sur mannequin"))))||
+         u.key==EKeys::G||u.key==EKeys::Gamepad_RightTrigger)){
+        u.inspectPowers=false;
+        if(!party)homeCamp();
+        auto& camp=u.lobby;
+        camp.camp=true;camp.table=false;camp.ready=false;
+        camp.destination=haven::Dummy;u.demoMode=4;
+    }
 }
 void inspectButton(float x,float y,float w,bool compact=false){
     const auto* caption=compact?lang(TEXT("P   Powers"),TEXT("P   Pouvoirs")):

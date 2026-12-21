@@ -408,10 +408,10 @@ void councilDraft(){
         }
         diamond(cx,y+433,5,edge);
         const int rank=regular?r.stack(id):0;
-        const auto owner=art?fr(flight::Pilots[r.pilot].name)+TEXT("   /   ")+roleTag(id):regular?roleTag(id):FString(kind);
+        const auto owner=regular?roleTag(id):FString(kind);
         const int cap=regular?flight::cardCap(id):1;
         const auto level=regular?FString(lang(TEXT("Rank "),TEXT("Rang ")))+num(rank+1)+lang(TEXT(" of "),TEXT(" sur "))+num(cap):
-            FString(lang(TEXT("This run"),TEXT("Cette partie")));
+            FString();
         ring(x+56,y+56,35,art?gilding:opacity(tone,.7f),art?6:36,0,1.7f);
         ring(x+56,y+56,30,opacity(tone,.4f),24,0,1);
         const int bits=regular?cardTerms(id):terms(info);
@@ -437,7 +437,10 @@ void councilDraft(){
                 label(condition,x+23,y+135,20,pearl,0,183);
                 label(cardCue(id),x+421,y+135,20,pearl,1,202);
                 box(x+23,y+152,398,1,steel);
-            }else field(121,lang(TEXT("Trigger"),TEXT("Déclencheur")),cardCue(id),pearl);
+            }else{
+                label(cardCue(id),x+23,y+121,21,pearl,0,398);
+                box(x+23,y+142,398,1,opacity(steel,.87f));
+            }
             float typeSize=0;
             // Reserve the same bottom edge for the two header layouts.
             // Four lines at 23 px now fit even under a separate condition.
@@ -492,16 +495,21 @@ void councilDraft(){
             field(294,primaryName,primaryValue,jade);
         }else{
             if(oath&&r.pending)field(125,lang(TEXT("Replaces"),TEXT("Remplace")),fr(flight::stance(r).name),gilding);
-            else field(125,lang(TEXT("Hero"),TEXT("Héros")),fr(flight::Pilots[r.pilot].name),pearl);
+            else if(passive&&id==flight::Tempo){
+                const float now=flight::attackRate(r);
+                field(125,lang(TEXT("Attacks/s"),TEXT("Attaques/s")),measure(now)+TEXT(" → ")+measure(now*flight::TempoFactor),jade);
+            }else if(passive){
+                field(125,lang(TEXT("Slot"),TEXT("Emplacement")),r.resonance.passives[0]?TEXT("2 / 2"):TEXT("1 / 2"),jade);
+            }else field(125,lang(TEXT("Hero"),TEXT("Héros")),fr(flight::Pilots[r.pilot].name),pearl);
             cardParagraph(info,x+23,y+169,22,398,117,pearl);
             box(x+23,y+315,398,1,steel);
         }
-        for(int n=0;n<cap;++n){
+        for(int n=0;regular&&n<cap;++n){
             const float at=x+27+n*14;
             diamond(at,y+336,4.7f,n<=rank?jade:fog);
             if(n>rank)diamond(at,y+336,3,ink);
         }
-        label(level,x+33+cap*14,y+336,19,jade,0,123);
+        if(regular)label(level,x+33+cap*14,y+336,19,jade,0,123);
         // Oaths come from a separate bag. Their IDs are not rarity indices.
         if(!oath)label(rarity(tier),x+421,y+336,19,tone,1,92);
         int index=0;
@@ -512,7 +520,7 @@ void councilDraft(){
         }
         const auto prompt=chosen?(done?lang(TEXT("Confirmed"),TEXT("Confirmé")):lang(TEXT("Selected"),TEXT("Sélectionné"))):
             lang(TEXT("Select"),TEXT("Choisir"));
-        actionFace(x+56,y+362,332,49,num(i+1)+TEXT("   ")+prompt,enabled&&(chosen||hot),chosen?jade:gilding);
+        actionFace(x+56,y+362,332,49,prompt,enabled&&(chosen||hot),chosen?jade:gilding);
         if(!enabled||age<=0)continue;
         // Clicking the card or its caption always previews or clears it.
         if((elapsed>.18f&&hit(x,y,444,433))||hotkey==i+1||
@@ -534,6 +542,11 @@ void councilDraft(){
         tablet(143,592,1314,163,opacity(ink,.98f),brass);
         diamond(166,619,6,jade);label(name,186,619,23,gilding,0,406);
         FString summary(kind);
+        if(passive){
+            summary=r.resonance.passives[0]?
+                lang(TEXT("Second hexagon   ·   Both passives stay active this run"),TEXT("Second hexagone   ·   Les deux passifs restent actifs cette partie")):
+                lang(TEXT("First hexagon   ·   Choose another passive at level 7"),TEXT("Premier hexagone   ·   Autre passif au niveau 7"));
+        }
         if(oath){
             if(!u.cardPreview)u.cardPreview=MakeShared<flight::Run>();
             const auto change=flight::previewOath(r,active,*u.cardPreview);

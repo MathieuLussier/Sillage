@@ -14,7 +14,7 @@ void FCompanyNet::Open(sail::Cabin& c,const FString& folder,bool server,bool loc
     w.browsing=browse;w.directory.name=c.nick;w.directory.wanted=server&&!local&&c.wantPublic;
     c.scans=c.ignored=c.selfRooms=c.fullRooms=0;c.indexVerified=c.indexLate=c.indexFallback=false;
     c.open=c.listing=false;c.local=local;c.searching=browse;c.offset=0;c.rows.Reset();c.listingError.Reset();
-    c.rulesRevision=0;c.unreadySeq=0;c.round=0;c.participants=c.answered=c.secondsLeft=0;c.chosen=-1;c.again=c.finished=c.saveError=false;c.tuneSerial=0;c.tuneAction=0;c.pingId=0;c.pingTime=0;c.newItem=-1;
+    c.rulesRevision=0;c.unreadySeq=0;c.round=0;c.participants=c.answered=c.secondsLeft=0;c.chosen=-1;c.again=c.finished=c.saveError=false;c.tuneSerial=0;c.tuneAction=0;c.lootOrder=0;c.pingId=0;c.pingTime=0;c.newItem=-1;
     w.checkpoint=folder/TEXT("Company.sav");
     if(test&&server&&!local){
         w.directory.probe=true;w.directory.bucket=TEXT("SillageQA_")+FGuid::NewGuid().ToString();
@@ -193,6 +193,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
     cmd.flags=(cmd.flags&32)+int(c.ready)+2*int(input.hasTarget)+4*int(input.manual)+8*int(input.revive)+16*int(c.again);
     cmd.epoch=w.state.epoch;cmd.skill+=uint32(input.skill);
     cmd.tuneSerial=c.tuneSerial;cmd.tuneAction=c.tuneAction;
+    cmd.lootOrder=w.playing&&match==w.state.session?c.lootOrder:0;
     cmd.ping=c.pingId;cmd.marker=c.marker;cmd.latency=c.ms;
     // Repeat the loadout with Ready so packet loss cannot leave a stale cloak or weapon.
     cmd.practice=!w.playing&&c.camp&&c.seat>=0&&c.seat<4?c.walkers[c.seat].practice:haven::Rehearsal{};
@@ -225,6 +226,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
         if(w.server){
             if(w.playing&&cmd.ping!=w.peers[0].cmd.ping)w.mark(0,cmd.marker,now);
             if(w.playing&&cmd.tuneSerial!=w.peers[0].cmd.tuneSerial)w.Tune(0,cmd.tuneAction,now);
+            if(w.playing&&cmd.lootOrder&&cmd.lootOrder!=w.peers[0].cmd.lootOrder)w.team.moveLoot(0,cmd.lootOrder);
             w.peers[0].cmd=cmd;
             w.simulate(now,dt,input);
             if(w.platform){
@@ -259,7 +261,7 @@ void FCompanyNet::Step(sail::Cabin& c,float dt,flight::Input input){
             }
         }
         if(changed){
-            if(match!=w.state.session){c.again=false;c.newItem=-1;c.chosen=-1;}
+            if(match!=w.state.session){c.lootOrder=0;c.again=false;c.newItem=-1;c.chosen=-1;}
             match=w.state.session;
             c.finished=w.state.finished!=0;c.readyAgain=w.state.again;c.partyMask=w.state.roster;
             if(!w.playing&&c.rulesRevision!=w.state.rulesRevision)c.ready=false;

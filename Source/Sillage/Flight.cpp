@@ -263,7 +263,7 @@ void earn(Run& r,int base=1){
 // enter the XP budget. Preserve the old bank field solely for save layout.
 void experience(Run& r,float value){
     const int allies=group?higher(0,group->count-1):0;
-    r.xp+=value*(r.act.active?.615f:.44f)/(1+.31f*allies);
+    r.xp+=value*(r.act.active?.615f*ActXPScale:.44f)/(1+.31f*allies);
 }
 static float levelLife(const Run& r,int type,int level){
     if(!wideFen(r.act))return 1.f;
@@ -302,9 +302,12 @@ void emit(Run& r,int kind,V a,float value=0,V b={},V c={},int recipient=-1,int o
     if(kind==Fire)fx.attack=weaponBeat(r);
     queueFx(r.fx,r.nFx,fx);
 }
-void zone(Run& r,int kind,V a,float radius,float delay,int source=-1,V b={}){
+void zone(Run& r,int kind,V a,float radius,float delay,int source=-1,V b={},bool byMonster=false){
     if(r.nZones>=MaxZones)return;
-    r.zones[r.nZones++]={a,b,radius,delay,delay,kind,source};
+    r.zones[r.nZones++]={a,b,radius,delay,delay,kind,source,unsigned(byMonster)};
+}
+static void monsterZone(Run& r,int kind,V a,float radius,float delay,int type,V b={},int site=0){
+    zone(r,kind,a,radius,delay,type,b,ordinaryMonster(site,type));
 }
 void protect(Run& r,float n){
     if(r.pending==9)return;
@@ -502,8 +505,9 @@ void lightning(Run& r,V p,int times,float dmg,int skip=-1){
         previous=skip;skip=e->uid;
     }
 }
-void hurt(Run& r,float n,int source,int attack=0,V incoming={}){
+void hurt(Run& r,float n,int source,int attack=0,V incoming={},bool byMonster=false){
     if(r.invuln>0||r.dead||guardianShot(r)>=0)return;
+    if(r.act.active&&byMonster&&source>=0)n*=MonsterDamageScale;
     n*=1+higher(0.f,difficulty(r)-1.8f)*.135f;
     const float stress=pressure(r);
     n*=1+stress*.34f;
@@ -548,6 +552,12 @@ void hurt(Run& r,float n,int source,int attack=0,V incoming={}){
         }
     }
 }
+float heroShotLife(const Run& r,float life){
+    return life*(1.f+.01f*r.rankValue(10))*(r.pending==2?.7f:1.f);
+}
+float heroShotRadius(const Run& r){
+    return (r.perks[13]?.28f:.14f)+(r.pilot==2?.1f:0.f);
+}
 void shoot(Run& r,V p,V v,float dmg,float life,int src=-1,int style=0,bool manual=false){
     if(r.nShots>=MaxShots)return;
     Shot& s=r.shots[r.nShots++];
@@ -555,16 +565,14 @@ void shoot(Run& r,V p,V v,float dmg,float life,int src=-1,int style=0,bool manua
     if(group){s.owner=uint8_t(group->current);s.track=(++group->shotSerial)&16383;}
     s.p=p;s.vel=v;s.source=src;s.dmg=dmg;s.life=life;s.hostile=src>=0;s.style=style;
     if(s.hostile){s.r=style==2?.31f:.18f;return;}
-    auto u=r.perks;
     // Forge mines never inherit a weapon talent, even without a secondary flag.
     const bool primary=weaponShot(s);
     s.crit=primary&&random01(r)<critChance(r,manual);
     s.dmg=shotDamage(r,dmg,primary,s.crit);
     s.vel=v*missileSpeed(r);
-    s.life*=1+.01f*r.rankValue(10);
-    if(r.pending==2)s.life*=.7f;
+    s.life=heroShotLife(r,life);
     if((s.style&ShotForm)==MineShot){s.life=4;s.r=.47f;s.pierce=0;return;}
-    s.r=(u[13]?.28f:.14f)+(r.pilot==2?.1f:0);
+    s.r=heroShotRadius(r);
     s.pierce=projectilePierce(r);
     if(r.pilot==8&&r.talent(3)&&weaponShot(s))++s.pierce;
     if(r.pilot==3&&r.path==2&&weaponShot(s))++s.pierce;
@@ -663,6 +671,17 @@ static V intercept(const Run& r,const Enemy& e,float speed,float life){
     }
     return normal(delta,normal(relative));
 }
+float autoReach(const Run& r,const AttackProfile& w){
+    // Only forward attacks count. Rear shots alone cannot reach the target.
+    float reach=w.arc.x;
+    if(w.count+r.rankValue(0)>0){
+        const float life=heroShotLife(r,w.life);
+        const float radius=heroShotRadius(r)+(r.pilot==0?.18f:0.f)+
+            (r.pilot==1&&r.signature.strikes==1?.18f:r.pilot==6?.06f:0.f);
+        reach=higher(reach,w.speed*missileSpeed(r)*life+radius);
+    }
+    return reach;
+}
 void fire(Run& r,Input input){
     if(r.event==SilenceEvent)return;
     Enemy* e=nearest(r,r.p,-1,r.act.active?19.f:100.f);
@@ -674,12 +693,14 @@ void fire(Run& r,Input input){
     V aim=manual?normal(input.aim):normal(e->p-r.p);
     r.dir=aim;
     if(r.fire>0)return;
+    if(!manual&&r.act.active){
+        const float range=autoReach(r,w)+e->r;
+        if(len2(e->p-r.p)>sq(r.weapon==Stormbow?higher(range,15.f):range))return;
+    }
     const V lead=manual?aim:intercept(r,*e,w.speed*missileSpeed(r),w.life);
     if(!manual&&!hammer&&(!w.arc.x||len2(e->p-r.p)>sq(w.arc.x+e->r)))r.dir=aim=lead;
     const auto u=r.perks;
     const float interval=attackInterval(r,r.signature.strikes);
-    if(hammer&&!manual&&len2(e->p-r.p)>sq(w.arc.x+e->r)&&
-       !u[0]&&!u[1]&&!u[55]&&r.weapon!=Stormbow)return;
     const int phase=r.signature.strikes;
     emit(r,Fire,r.p,static_cast<float>(k),aim,w.arc);
     if(w.arc.x>0)swing(r,aim,w.arc,manual);
@@ -787,7 +808,7 @@ void projectiles(Run& r,float dt){
                     if(windingFen(r.act))parryArts(r);
                 }else{
                     s.life=0;
-                    hurt(r,s.dmg,s.source,1,s.vel*-1.f);
+                    hurt(r,s.dmg,s.source,1,s.vel*-1.f,ordinaryMonster(0,s.source));
                     if(i>=r.nShots||!r.shots[i].hostile)return; // revival compacted the hostile shots
                 }
             }
@@ -856,6 +877,17 @@ void pilot(Run& r,Input input){
         r.dashDir=normal(move,normal(input.aim,r.dir));
         if(!r.act.active&&len2(r.p)>sq(17.f)&&dot(r.p,r.dashDir)>9)r.dashDir=normal(r.p)*-1;
         dashDisciplines(r);
+        if(r.seal(1))switch(r.pilot){
+            case 0:protect(r,5);break;
+            case 1:pulse(r,r.p,3,24,false,true);break;
+            case 2:markRing(r,r.p,5,3);break;
+            case 3:decay(r.power.cooldown,.65f);break;
+            case 4:heal(r,3);break;
+            case 5:if(r.hp<r.maxHp*.5f)protect(r,7);break;
+            case 6:pulse(r,r.p,3,16,true);break;
+            case 7:decay(r.skill.cooldown,.9f);break;
+            case 8:if(r.shield>0)heal(r,3);else protect(r,4);break;
+        }
         dashArts(r);starfall(r,2,r.p);
         if(u[24])decay(r.power.cooldown,.1f*r.rankValue(24));
         r.dashTime=u[21]?.2f:.15f;
@@ -989,6 +1021,9 @@ void spawn(Run& r,int type,V p,int elite=-1){
         if(elite>=0)e.r*=1.33f;
     }
     if(group)e.hp*=groupHealth(group->count,r.act.active,type);
+    // Patrols and summons keep this roll. Site enemies replace it with
+    // frontCapacity, including the site-specific type 11 exemption.
+    if(r.act.active)e.hp*=monsterLifeScale(0,type);
     if(wildFen(r.act))e.hp*=FenLife*r.survey.scale(type>=15)*levelLife(r,type,r.level);
     e.hp*=.01f*r.challenge().life+.15f*r.route.tier;
     if(r.route.active){
@@ -1185,8 +1220,8 @@ void defeat(Run& r){
                 }
             }else for(int j=0;j<3;++j)spawn(r,6,p+randomPos(r,.85f));
         }
-        if(markedFoe(r,e))zone(r,Blast,p,3.1f,1.35f,type);
-        if(e.elite==0)zone(r,Blast,p,2.7f,.95f,type);
+        if(markedFoe(r,e))monsterZone(r,Blast,p,3.1f,1.35f,type,{},r.act.origins[i]);
+        if(e.elite==0)monsterZone(r,Blast,p,2.7f,.95f,type,{},r.act.origins[i]);
         if(e.elite==7)for(int j=0;j<4;++j)spawn(r,1,p+randomPos(r,1.2f));
         if(u[35]&&e.burn>0)pulse(r,p,2.3f,float(r.rankValue(35)),false,false,Detonate);
         if(u[36]&&e.chill>0)spread(r,p,r.rankValue(36),26,12);
@@ -1208,7 +1243,7 @@ void defeat(Run& r){
     }
 }
 void beam(Run& r,V p,V d,float radius,float delay,int src){
-    zone(r,Beam,p,radius,delay,src,p+d*42);
+    monsterZone(r,Beam,p,radius,delay,src,p+d*42);
 }
 void salvo(Run& r,const Enemy& e,int n,float speed,float turn=.22f){
     for(int i=0;i<n;++i)shoot(r,e.p,rot(e.dir,(i-(n-1)*.5f)*turn)*speed,10,5,e.type);
@@ -1463,7 +1498,7 @@ void foes(Run& r,float dt){
             if(r.rules.challenge==3)spread(r,e.p,8,6,7,type,e.age);
         }
         if(r.rules.challenge==3&&e.elite>=0&&type<15&&int(last/6)!=int(e.age/6))
-            zone(r,Blast,e.p,3.f,1.32f,type);
+            monsterZone(r,Blast,e.p,3.f,1.32f,type);
         if((r.route.tier>=2||r.route.event==5)&&markedFoe(r,e)&&int(last*.25f)!=int(e.age*.25f))
             spread(r,e.p,6,6,7,type,e.age*.7f);
         if(hunting&&e.elite>=0&&encounterTarget(r.act)&&(e.uid&0xffffff)==encounterTarget(r.act)){
@@ -1472,8 +1507,8 @@ void foes(Run& r,float dt){
                 const V reach=normal(r.p-e.p);
                 emit(r,Alarm,e.p,e.r);
                 for(int side:{-1,1})
-                    zone(r,Beam,e.p,.78f,1.15f,type,e.p+rot(reach,.32f*side)*12);
-                if(e.hp<e.maxHp*.5f)zone(r,Blast,r.p,2.45f,1.93f,type);
+                    monsterZone(r,Beam,e.p,.78f,1.15f,type,e.p+rot(reach,.32f*side)*12);
+                if(e.hp<e.maxHp*.5f)monsterZone(r,Blast,r.p,2.45f,1.93f,type);
             }
         }
         if(hunting&&e.elite>=0)fenBadge(r,e,last);
@@ -1482,7 +1517,7 @@ void foes(Run& r,float dt){
                 case 1:if(type<15)e.hp=lower(e.maxHp,e.hp+.10f*e.maxHp);else spawn(r,5,e.p+randomPos(r,2.f));break;
                 case 2:beam(r,e.p,normal(r.p-e.p),.56f,1.1f,type);break;
                 case 4:salvo(r,e,3,9);break;
-                case 5:zone(r,Mine,r.p,2.8f,1.45f,type);break;
+                case 5:monsterZone(r,Mine,r.p,2.8f,1.45f,type);break;
                 case 6:zone(r,Vortex,e.p,9,2.8f,type);break;
             }
         }
@@ -1555,7 +1590,7 @@ void foes(Run& r,float dt){
                         if(r.act.active&&e.phase&&e.r>.75f){
                             zone(r,Blast,e.p,2.25f,1.27f,20);e.clock=3.6f;
                         }else if(r.act.active&&d2<sq(e.r+1.12f)){
-                            hurt(r,12,type,0,e.p-r.p);e.vel=d*-9.f;
+                            hurt(r,12,type,0,e.p-r.p,ordinaryMonster(r.act.origins[i],type));e.vel=d*-9.f;
                         }
                         break;
                     case 1:if(d2<196)rush(e,.57f);else e.clock=.2f;break;
@@ -1572,8 +1607,8 @@ void foes(Run& r,float dt){
                         e.clock=3.6f;break;
                     case 8:beam(r,e.p,e.dir,.62f,1.06f,type);e.clock=3.2f;break;
                     case 9:salvo(r,e,3,8,.26f);break;
-                    case 10:zone(r,Mine,e.p,3,2.5f,type);break;
-                    case 11:zone(r,Blast,r.p,2.7f,1.08f,type);e.clock=3.35f;break;
+                    case 10:monsterZone(r,Mine,e.p,3,2.5f,type);break;
+                    case 11:monsterZone(r,Blast,r.p,2.7f,1.08f,type);e.clock=3.35f;break;
                     case 12:if(d2<170)rush(e,.68f);else e.clock=.28f;break;
                     case 13:spread(r,e.p,7,6,9,type,e.age);e.clock=3.65f;break;
                     case 14:zone(r,Vortex,e.p,8,2.8f,type);e.clock=4.9f;break;
@@ -1602,7 +1637,7 @@ void foes(Run& r,float dt){
         if(e.hp>0&&e.age>.28f&&len2(e.p-r.p)<sq(e.r+.34f)&&melee){
             const bool shove=r.act.active&&type==12&&e.rush>0&&e.warn<=0&&r.invuln<=0;
             const float incoming=r.incoming;
-            hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type,0,e.p-r.p);
+            hurt(r,type>=15?20.f:e.rush>0?16.f:12.f,type,0,e.p-r.p,ordinaryMonster(r.act.origins[i],type));
             if(hunting&&e.elite==1&&e.hp>0&&r.incoming>incoming){
                 e.hp=lower(e.maxHp,e.hp+.09f*e.maxHp);
                 emit(r,Chain,r.p,0,e.p);
@@ -1652,7 +1687,7 @@ void areas(Run& r,float dt){
             if(d2<sq(dangerRadius(z))&&drainDelay(z)<0){
                 const float life=r.hp;
                 const bool royal=z.source==20&&wideFen(r.act);
-                hurt(r,royal?13.f:9.f,z.source,5,z.a-r.p);
+                hurt(r,royal?13.f:9.f,z.source,5,z.a-r.p,z.byMonster!=0);
                 if(royal&&life>r.hp)for(int j=0;j<r.nEnemies;++j){
                     auto& king=r.enemies[j];
                     if(king.type!=20||king.hp<=0)continue;
@@ -1674,7 +1709,7 @@ void areas(Run& r,float dt){
                     float power=z.kind==Beam?15.f:13.f;
                     if(r.act.active&&z.source==20)power+=3.f;
                     if(z.kind==Blast)power*=1+pressure(r)*1.85f;
-                    hurt(r,power,z.source,z.kind==Beam?3:z.kind==Mine?4:2,z.a-r.p);
+                    hurt(r,power,z.source,z.kind==Beam?3:z.kind==Mine?4:2,z.a-r.p,z.byMonster!=0);
                 }
             }
             break;
@@ -2546,6 +2581,9 @@ bool valid(const Profile& p){
 bool valid(const Run& r){
     auto finite=[](V v){return len2(v)<=1000000;};
     if(!r.resonance.valid()||!r.survey.sound()||!r.shards.sound())return false;
+    if(r.loot.revision>PersonalLoot::RevisionMask||(r.loot.dropped&~(r.act.taken&PersonalLoot::Sites))||
+       (!r.act.active&&r.loot.dropped))return false;
+    for(const V p:r.loot.ground)if(!finite(p))return false;
     if(r.act.active){
         const Act& a=r.act;
         if(!r.route.active||r.route.choosing||r.route.tier||r.rules.challenge||r.wave>5||

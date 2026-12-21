@@ -54,6 +54,7 @@ void command(const Endpoint& source,const Header& h,Command c,double now){
         if((mask&(1<<seat))&&c.epoch==state.epoch&&m.cmd.epoch==c.epoch){
             if(c.tuneSerial!=m.cmd.tuneSerial)Tune(seat,c.tuneAction,now);
             if(c.ping!=m.cmd.ping)mark(seat,c.marker,now);
+            if(c.lootOrder&&c.lootOrder!=m.cmd.lootOrder)team.moveLoot(seat,c.lootOrder);
             in.skill|=c.skill!=m.cmd.skill;
             in.cast|=c.cast!=m.cmd.cast;
             in.dash|=c.dash!=m.cmd.dash;

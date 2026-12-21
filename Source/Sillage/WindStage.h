@@ -12,6 +12,7 @@ struct FSilk
     TArray<FTransform> Poses;
     TArray<float> Dye;
     void Flush();
+    void Outline(FVector camera,float boneRow=-1);
 };
 struct FWavelet
 {
@@ -21,12 +22,15 @@ struct FWavelet
     // Capture the final rendered orientation before an enemy is swapped out.
     float facing=0;
     int model=-1,serial=0;
+    int shieldFacets=0;
+    uint32 sentenceBatch=0;
 };
 struct FMovingCast;
 struct FWindStage
 {
     TSharedPtr<FMovingCast> castRig;
     int actingSeat=0,viewSeat=-1;
+    bool outliningFoe=false;
     sail::Readability viewPrefs;
     flight::V viewHero{};
     enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, WatchTower, CurfewBell, IronGate, Briar, RookWing, Willow, Snag, Sedge, Lily, FenGrave, FenWater, Mire, Glimmer, WardenMask, Cairn, Reach0_0, Reach0_1, Reach0_2, Reach1_0, Reach1_1, Reach1_2, Reach2_0, Reach2_1, Reach2_2, Reach5_0, Reach5_1, Reach5_2, Reach7_0, Reach7_1, Reach7_2, Reach9_0, Reach9_1, Reach9_2, Reach10_0, Reach10_1, Reach10_2, FenStalk, FenMoth, FenBell, FenReef, MarshCedar, MarshRoot, MarshOrchid, MarshLantern, MarshLodge, MarshCap, MarshRush, MarshGate, Vapour, Rime, Cinder, Oath, Warning, RimeSpire, Reliquary, Plume, SoulRibbon, Glaive, Cast11_0, Cast11_1, Cast11_2, Cast15_0, Cast15_1, Cast15_2, Cast16_0, Cast16_1, Cast16_2, Cast17_0, Cast17_1, Cast17_2, Cast20_0, Cast20_1, Cast20_2, CacheWood, CacheLeaf, CacheTide, CacheNight, CacheSun, Regent, RegentLeft, RegentRight, FlightAxe, FlightQuarrel, HollowEyes, RawAmber, EmberPool, Runner, Count=Runner+MarchRig::Count*3 };
@@ -86,6 +90,7 @@ struct FWindStage
         flight::HeroTiming timing;
         float dodgePhase=0,studyGuard=0;
         bool castStart=false;
+        float practiceCut=42.f;
         bool dashing=false,fallen=false;
         float downTime=0,returnTime=0;
         int hero=-1;
@@ -101,6 +106,8 @@ struct FWindStage
     Motion solo,party[4];
     void Skeleton(const sail::Avatar& hero,Walker& pose,int slot,float dt);
     void Fall(const FWavelet& wave,float effects);
+    bool reaperWarning=false;
+    void ReaperScythes(FVector origin,float radius,float tick,bool sentence,float effects);
     bool Signature(const FWavelet& wave,float effects);
     void Animate(const sail::Avatar& hero,Motion& pose,float dt,float effects,bool remote);
     void Mantle(const sail::Avatar& hero,Motion& pose,float dt,float effects,bool remote);

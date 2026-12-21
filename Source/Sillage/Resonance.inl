@@ -2,6 +2,7 @@
 // consequently travel with every seat switch, save and reconnect.
 enum Attuned { Unbound, Firefly, BlackIce, Thornward, TwinSouls, LastRites, RedWake,
     Tempo, IronHide, SlowPulse, RelayStep, SecondWind, HandOff, PassiveEnd };
+inline constexpr float TempoFactor=1.15f;
 // Index = slot * Houses + house - 1. The armory and the host share the
 // magnitude of each item's signature. The unit is specific to its effect.
 inline constexpr int pieceMagnitude(int index,bool awakened){

@@ -13,7 +13,7 @@
 
 namespace company
 {
-constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20210;
+constexpr int PayloadBytes=1080, MaxBytes=64000, Version=20220;
 enum Type : uint32 { Input=1, Frame, Left, Full, Incompatible, Clock, Started, Closed, Defeat, Reserved };
 struct Header
 {
@@ -41,8 +41,9 @@ struct Command
     uint32 tuneSerial=0,tuneAction=0;
     flight::Imprint imprint;
     haven::Rehearsal practice;
+    uint32 lootOrder=0;
 };
-static_assert(sizeof(Command)==240&&offsetof(Command,practice)==220); // QA/Protocol.py
+static_assert(sizeof(Command)==240&&offsetof(Command,practice)==220&&offsetof(Command,lootOrder)==236); // QA/Protocol.py
 struct Status
 {
     ANSICHAR name[16]{};
@@ -284,7 +285,7 @@ struct FWire
             FPaths::EngineDir()/TEXT("Binaries/Win64/EOSSDK-Win64-Shipping.dll")));
         if(!sdk){fail(TEXT("Epic DLL missing. Extract the entire ZIP."),TEXT("DLL Epic manquante. Extrais tout le ZIP."));return;}
         EOS_InitializeOptions init{};
-        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.21";
+        init.ApiVersion=EOS_INITIALIZE_API_LATEST;init.ProductName="Sillage";init.ProductVersion="2.0.0-alpha.22";
         auto result=EOS_Initialize(&init);
         if(result!=EOS_EResult::EOS_Success&&result!=EOS_EResult::EOS_AlreadyConfigured){eosError(result);return;}
         FTCHARToUTF8 p(*product),s(*sandbox),d(*deploy),i(*client),k(*secret);
@@ -437,9 +438,11 @@ struct FWire
                 team.enterAct();
                 if(fenTest){
                     const auto centre=flight::encounterPoint(team.world.act,0);
+                    team.world.act.started|=6;team.world.act.done|=6;
                     for(int j=0;j<2;++j){
                         team.heroes[j].p={centre.x,centre.y+(j?.3f:-.3f)};
                         team.heroes[j].shield=0;
+                        team.heroes[j].act.taken|=6;
                         auto& pouch=team.heroes[j].shards;
                         pouch.drop(centre,11+j);
                         pouch.drop({centre.x+8,centre.y},21+j);

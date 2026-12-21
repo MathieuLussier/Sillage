@@ -9,6 +9,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "UObject/StrongObjectPtr.h"
+#include "VoidReaper.inl"
 
 namespace {
 constexpr bool RequireMotionBase(float pace,int walk,int run){
@@ -186,13 +188,20 @@ void FMovingCast::Init(AActor* scene,FWindStage* stage){
     }
     UE_LOG(LogTemp,Display,TEXT("Motion: %d/%d rigs, palette %dx%d"),loaded,int(Total),Width,Rows);
     if(!loaded)palette=nullptr;
+    if(models[7].batch.Mesh){
+        auto skin=MakeShared<FVoidReaper>();
+        if(skin->Load(scene,models[7]))reaper=skin;
+        else UE_LOG(LogTemp,Warning,TEXT("hero7.vr3 missing or incompatible. Using original rig."));
+    }
 }
 void FMovingCast::Begin(float step,int level,int key){
     dt=FMath::Clamp(step,0.f,.1f);quality=level;++frame;
+    if(reaper)reaper->elapsed+=dt;
     if(key!=sceneKey){tracks.Reset();sceneKey=key;}
     rows.Reset();
 }
 void FMovingCast::End(){
+    if(reaper)reaper->End();
     if(!palette)return;
     for(auto it=tracks.CreateIterator();it;++it)if(it.Value().tick!=frame)it.RemoveCurrent();
     if(rows.Num()){
@@ -255,7 +264,11 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
     const FQuat root=FRotator(0,angle,0).Quaternion();
     const FVector forward=track.heading;
     const float cycle=FMath::Lerp(model.stride[0],model.stride[1],rate);
-    const double reach=.244*cycle*scale;
+    // H8 has a narrow travelling stance and a true flight phase. Its idle
+    // ankle pivots are wider than the foot tracks in both locomotion clips.
+    const bool veiled=track.model==8;
+    const float stance=.5f-(veiled?.10f:.105f)*rate;
+    const double reach=(veiled?.5*stance:.244)*cycle*scale;
     FVector3f goals[Feet];
     bool previous[Feet]{},fresh[Feet]{};
     float lower=0;
@@ -266,18 +279,22 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
         const FVector3f u=model.bones[hip].pivot,v=model.bones[shin].pivot,w=model.bones[ankle].pivot;
         const float phase=FMath::Frac(track.phase+float(j%2)*.5f);
         const bool still=track.pace<.05f;
-        const float stance=.5f-.105f*rate;
-        const FVector rest=p+root.RotateVector(FVector(w))*scale;
+        FVector lane(w);
+        if(veiled)lane.Y=FMath::Lerp(w.Y,(j?1.f:-1.f)*FMath::Lerp(.132f,.121f,rate),track.pace);
+        const FVector rest=p+root.RotateVector(lane)*scale;
         const bool displaced=pin.planted&&((pin.world-rest).Size2D()>reach*1.42+.06*scale||
             FMath::Abs(FMath::FindDeltaAngleDegrees(pin.angle,angle))>48.f);
         const auto lastPoint=pin.world;
         const float lastHeading=pin.angle;
         previous[j]=pin.planted;fresh[j]=pin.tickless;
         if(displaced){pin.planted=false;pin.from=pin.world;}
-        const float height=FMath::Max(0.f,pose.delta[ankle].TransformPosition(foot.heel).Z);
+        const auto animated=pose.delta[ankle].TransformPosition(veiled?w:foot.heel);
+        const float height=FMath::Max(0.f,animated.Z-(veiled?w.Z:0.f));
         if(!displaced&&(still||phase<stance)){
             if(!pin.planted){
-                pin.world=rest+forward*(reach*(1-4*phase)*track.pace);
+                const float fraction=veiled?(still?0.f:1-2*phase/stance):1-4*phase;
+                pin.world=rest+forward*(reach*fraction*track.pace);
+                if(veiled)pin.toeYaw=(j?-12.f:12.f)*track.pace;
                 pin.world.Z=p.Z+(w.Z-foot.heel.Z)*scale;
                 pin.angle=angle;
             }
@@ -288,7 +305,10 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
             const auto goal=rest+forward*(reach*track.pace);
             if(pin.tickless)pin.from=rest-forward*(reach*track.pace);
             if(!displaced){
-                pin.world=FMath::Lerp(pin.from,goal,double(FMath::SmoothStep(0.f,1.f,f)));
+                // Follow the authored heel recovery in the direction of travel.
+                // Keep the same reversal and teleport limits as the other heroes.
+                pin.world=veiled ? rest+forward*double((animated.X-w.X)*scale)
+                                 : FMath::Lerp(pin.from,goal,double(FMath::SmoothStep(0.f,1.f,f)));
                 pin.world.Z=p.Z+(w.Z-foot.heel.Z+height)*scale;
                 pin.angle=angle;
             }
@@ -356,7 +376,8 @@ void FMovingCast::Support(FTrack& track,const FInput& input,FVector p,float angl
         place(a,FQuat4f::FindBetweenVectors(v-u,knee-hip),u,hip);
         place(b,FQuat4f::FindBetweenVectors(w-v,goals[j]-knee),v,knee);
         auto& pin=track.pins[j];
-        const FQuat4f flat(FVector3f::UpVector,FMath::DegreesToRadians(pin.angle-angle));
+        const float toeOffset=veiled&&pin.planted?pin.toeYaw:0.f;
+        const FQuat4f flat(FVector3f::UpVector,FMath::DegreesToRadians(pin.angle-angle+toeOffset));
         auto boot=pin.planted?flat:pose.delta[c].GetRotation();
         if(track.model<Foe&&!pin.planted)boot=flat*boot;
         place(c,boot,w,goals[j]);
@@ -393,15 +414,19 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
     const bool resized=!FMath::IsNearlyEqual(state.scale,scale,.0001f);
     if(resized)for(auto& pin:state.pins)pin={};
     state.scale=scale;
-    state.tick=frame;
+    state.tick=frame;state.reaperSurface=false;
     const float turn=FMath::FindDeltaAngleDegrees(state.angle,yaw);
     const float distance=travel.Size2D()/scale;
     const float speed=dt>0?FMath::Min(14.f,distance/dt):0.f;
-    if(dt>0)state.rate=FMath::SmoothStep(1.55f,4.7f,speed);
+    const bool spirit=index==7&&reaper.IsValid();
+    if(dt>0){
+        const float target=FMath::SmoothStep(1.55f,4.7f,speed);
+        state.rate=spirit?FMath::FInterpTo(state.rate,target,dt,8.f):target;
+    }
     const float rate=state.rate;
     const float cycle=FMath::Max(.42f,FMath::Lerp(model.stride[0],model.stride[1],rate));
-    const float activity=FMath::Max(speed,FMath::Abs(turn)*.065f);
-    state.pace=FMath::FInterpTo(state.pace,FMath::Clamp(activity*1.1f,0.f,1.f),dt,activity>.02f?23.f:16.f);
+    const float activity=spirit?speed:FMath::Max(speed,FMath::Abs(turn)*.065f);
+    state.pace=FMath::FInterpTo(state.pace,FMath::Clamp(activity*1.1f,0.f,1.f),dt,spirit?9.f:(activity>.02f?23.f:16.f));
     if(distance>.0001f)state.heading=travel.GetSafeNormal2D();
     if(activity>.01f)state.phase=FMath::Frac(state.phase+FMath::Min(dt*4.6f,(distance+FMath::Abs(turn)*.0026f)/cycle));
     state.clock+=dt;
@@ -637,9 +662,22 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
     }
     auto& b=model.batch;
     const FQuat rot=FRotator(0,yaw,0).Quaternion();
-    b.Poses.Emplace(rot,p*100,FVector(scale));
-    const auto weapon=input.weapon.A>0?input.weapon:bias;
-    b.Dye.Append({tint.R,tint.G,tint.B,bias.R,bias.G,bias.B,float(rows.Num()/Width),weapon.R,weapon.G,weapon.B});
+    // Keep the rig available for attachment queries and motion traces.
+    // The R3 surface replaces only the visible instance, including fall/rise.
+    if(spirit){
+        // Apply lift once, outside the action blend, even during a moving cast.
+        // The collision point and the character's shadow stay on the ground.
+        const float hover=standing?state.pace*(1-FMath::Clamp(input.dodge,0.f,1.f)):0.f;
+        const float swell=owner->viewPrefs.reducedMotion?0.f:.024f*FMath::Sin(state.clock*2.1f);
+        const float lift=hover*(.14f+.08f*rate+swell);
+        state.reaperSurface=reaper->Draw(layers,model,p+FVector::UpVector*(scale*lift),rot,scale,tint,bias,*owner,quality);
+    }
+    if(!state.reaperSurface){
+        b.Poses.Emplace(rot,p*100,FVector(scale));
+        const auto weapon=input.weapon.A>0?input.weapon:bias;
+        b.Dye.Append({tint.R,tint.G,tint.B,bias.R,bias.G,bias.B,float(rows.Num()/Width),weapon.R,weapon.G,weapon.B});
+    }
+    if(owner->outliningFoe&&index>=Foe&&index<=Rook)b.Outline(owner->Camera,float(rows.Num()/Width));
     const FQuat4f orient(rot);
     const int start=rows.AddZeroed(Width);
     auto* row=rows.GetData()+start;

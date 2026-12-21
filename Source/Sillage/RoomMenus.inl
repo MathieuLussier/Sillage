@@ -181,15 +181,30 @@ void companyMenu(){
             ring(x+176,394,39,brass);ring(x+176,394,34,brass);
             line({x+161,394},{x+191,394},amber,3);line({x+176,379},{x+176,409},amber,3);
         }
-        label(i?TEXT("0")+num(i+1):FString(lang(TEXT("HOST"),TEXT("HÔTE"))),x+176,276,22,gilding,.5f);
+        const FString seat=i?FString(lang(TEXT("SEAT 0"),TEXT("PLACE 0")))+num(i+1):FString(lang(TEXT("HOST"),TEXT("HÔTE")));
+        label(me?seat+lang(TEXT(" · YOU"),TEXT(" · VOUS")):seat,x+176,276,22,me?amber:gilding,.5f);
+        if(me){diamond(x+176,239,11,amber);diamond(x+176,672,11,amber);}
+        const bool cycle=present&&me&&!pending&&!c.resume&&!c.unreadySeq;
+        bool stepped=false;
+        if(cycle)for(int d:{-1,1}){
+            const float ax=x+176+135*d;
+            const bool lit=over(ax-27,543,54,51);
+            tablet(ax-27,543,54,51,lit?azure:deep,lit?jade:amber);
+            arrow(ax,568,d,lit?jade:amber,11);
+            if(click&&lit){
+                c.ready=false;c.pilot=(c.pilot+d+9)%9;
+                c.gear=u.collection.rack.kit(c.pilot);c.imprint=u.collection.rack.imprint(c.pilot);
+                u.roomHero=c.pilot;u.sound=1;stepped=true;all=false;
+            }
+        }
         label(present?(me?c.nick:member.name):FString(lang(TEXT("Open seat"),TEXT("Place libre"))),x+176,535,29,pearl,.5f,315);
-        label(present?fr(flight::Pilots[hero].name):FString(lang(TEXT("Co-op"),TEXT("Coopération"))),x+176,568,21,fog,.5f,320);
+        label(present?fr(flight::Pilots[hero].name):FString(lang(TEXT("Co-op"),TEXT("Coopération"))),x+176,568,21,cycle?amber:fog,.5f,cycle?205:320);
         if(present){
             const Color tint=isReady?jade:amber;
             rim20(x+74,599,205,47,steel);
             if(isReady)diamond(x+103,622,5,jade);
             label(isReady?lang(TEXT("Ready"),TEXT("Prêt")):lang(TEXT("Waiting"),TEXT("En attente")),x+176,622,21,tint,.5f,170);
-            if(me&&hot&&click&&!pending&&!c.resume){c.ready=false;u.heroMenu=true;u.roomHero=c.pilot;}
+            if(cycle&&hot&&click&&!stepped){c.ready=false;u.heroMenu=true;u.roomHero=c.pilot;}
         }else if(menuBtn(x+74,599,205,47,lang(TEXT("Invite"),TEXT("Inviter")),hot,false,invite))request(Action::Invite);
     }
     if(pending)return;

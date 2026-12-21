@@ -13,9 +13,10 @@ from PIL import Image
 
 ART=Path(__file__).resolve().parents[1]/'Content'/'Atelier'
 WHOLE=(0,0,1,1)
+CENTER=(.01,.04,-.015,.025,.035,.035,.02,.05,.04)
 FACE=(.19,.15,.62,.62)
 STRIP=(.22,.16,.56,.60)
-IMAGES=np.stack([np.asarray(Image.open(ART/f'hero{h}.png').convert('RGBA')) for h in range(9)])
+IMAGES=np.stack([np.asarray(Image.open(ART/('Reaper.png' if h==7 else f'hero{h}.png')).convert('RGBA')) for h in range(9)])
 
 @lru_cache(maxsize=8)
 def read(file):
@@ -38,6 +39,8 @@ def compare(file,hero,x,y,w,h,uv=WHOLE,move=False):
     pixels=read(file)
     height,width=pixels.shape[:2]
     scale=min(width/1600,height/900)
+    if uv==WHOLE and w>=180:
+        x+=w*CENTER[hero]
     left=width/2+(x-800)*scale
     top=height/2+(y-450)*scale
     xs,ys,colors,mask=models(uv,w*scale,h*scale)
@@ -157,7 +160,7 @@ def neighbours(root):
     for hero in range(9):
         file=root/f'picker-{hero}.png'
         for side in (-1,1):
-            seen,v,u=sample_grid(file,610+side*522,164,380,380)
+            seen,v,u=sample_grid(file,610+side*522+380*CENTER[(hero+side)%9],164,380,380)
             cols=(u*IMAGES.shape[2]).astype(int)
             rows=(v*IMAGES.shape[1]).astype(int)
             refs=IMAGES[:,rows[:,None],cols,:].astype(np.float32)

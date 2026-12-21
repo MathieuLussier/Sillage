@@ -66,13 +66,13 @@ static bool talePack(Run& r,const FenInvitation& card,int count,int type,bool du
             auto& e=r.enemies[r.nEnemies-1];
             if(card.kind==FallenChampion){
                 int seats=higher(1,marchParty(r,p,18));
-                float floor=(470.f+42.f*lower(r.level,12))*groupHealth(seats,true,type)*r.survey.scale(1);
+                float floor=(470.f+42.f*lower(r.level,12))*groupHealth(seats,true,type)*r.survey.scale(1)*monsterLifeScale(0,type);
                 e.hp=e.maxHp=higher(e.maxHp*2.5f,floor);e.r=higher(e.r,.86f);
                 e.ward=1;emit(r,Alarm,p,e.r);
             }else if(card.kind==CursedChest){
                 e.r=.8f;
                 const int seats=higher(1,marchParty(r,p,18));
-                e.hp=e.maxHp=(640.f+52.f*lower(r.level,12))*groupHealth(seats,true,type)*r.survey.scale(0);
+                e.hp=e.maxHp=(640.f+52.f*lower(r.level,12))*groupHealth(seats,true,type)*r.survey.scale(0)*monsterLifeScale(0,type);
                 emit(r,Alarm,p,e.r);
             }else e.hp=e.maxHp=e.maxHp*(braidedFen(r.act)?9.f:4.f);
             r.act.beat[8]=(r.act.beat[8]&127)|((e.uid&0xffffff)<<7);
@@ -217,7 +217,7 @@ static void playTale(Run& r,int slot,bool interact){
     // One shared payment per completion. Personal collection, reconnect
     // and altar trades cannot replay the XP transaction.
     taleStage(a,slot,6,4.f);
-    r.xp+=12;
+    r.xp+=EncounterXP;
     emit(r,Pulse,card.centre,3);
     // Explorers present at the finish are paid immediately. Anyone who
     // returns later may collect once at the same landmark.

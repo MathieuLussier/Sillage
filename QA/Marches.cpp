@@ -87,7 +87,61 @@ static void rewardsAndChoices(){
     assert(!bankAct(view,book,p,receipt)&&!receipt&&!p.coins);
     puts("phase3: personal pickup, pending gear and 46s unconfirmed hand survive drop and restore, duplicate refused");
 }
+static void personalLoot(int seats){
+    const int pilots[]={5,5,5,5},mask=(1<<seats)-1;
+    team.begin(54321,pilots);team.enterAct();
+    auto& world=team.world;
+    auto& owner=team.heroes[0];
+    world.p=owner.p=land(world.act).sites[6].p;
+    team.tick(mask);
+    assert(owner.act.taken==64);
+    team.view(0,view);
+    assert(valid(view)&&!view.reward);
+    const auto drop=view.loot.order(6,false);
+    int slot=0;const auto piece=expeditionPiece(view,6,slot);
+    const V cache=world.act.cache[6];
+    assert(!team.moveLoot(1,drop)&&!team.moveLoot(-1,drop)&&!team.moveLoot(4,drop));
+    assert(team.moveLoot(0,drop)&&!team.moveLoot(0,drop));
+    assert(len2(cache-world.act.cache[6])==0);
+    team.tick(mask);
+    team.view(0,view);
+    assert(valid(view)&&view.loot.dropped==64&&!view.loot.held(view.act)&&canRetrieve(view,view.act,6));
+    const auto take=view.loot.order(6,true);
+    for(int i=1;i<seats;++i){
+        team.view(i,view);
+        assert(!view.loot.dropped&&!len2(view.loot.ground[5])&&(view.act.loot&64));
+        assert(!team.moveLoot(i,take));
+    }
+    // A drop survives restoration. Same site, separate copy for the second player.
+    restored=team;
+    restored.heroes[1].p=cache;
+    restored.tick(mask);
+    restored.view(1,view);
+    assert((view.loot.held(view.act)&64)&&!view.loot.dropped&&!canRetrieve(view,view.act,6));
+    restored.view(0,view);
+    assert(valid(view)&&view.loot.dropped==64);
+    const V old=view.p;
+    view.p=old+V{8,0};
+    assert(!moveLoot(view,view.act,take));
+    view.p=old;
+    view.act.started|=2;view.act.done|=2;view.act.taken|=2;
+    assert(view.loot.held(view.act)==2);
+    const auto shield=view.shield,hp=view.hp,xp=view.xp,haste=view.frenzy;
+    const auto rng=view.rng;
+    assert(moveLoot(view,view.act,take)&&!moveLoot(view,view.act,take)&&!moveLoot(view,view.act,drop));
+    assert(view.loot.held(view.act)==66&&expeditionPiece(view,6,slot)==piece);
+    assert(view.shield==shield&&view.hp==hp&&view.xp==xp&&view.frenzy==haste&&view.rng==rng);
+    assert(moveLoot(view,view.act,view.loot.order(6,false)));
+    Collection book;Profile profile;int receipt=0;
+    assert(!bankAct(view,book,profile,receipt)&&!receipt);
+    view.act.started=view.act.done=view.act.taken=510;view.route.ending=1;
+    assert(!moveLoot(view,view.act,view.loot.order(6,true)));
+    assert(bankAct(view,book,profile,receipt)&&receipt==(510&~64)&&!bankAct(view,book,profile,receipt));
+    view.loot.dropped|=16;assert(!valid(view));
+    printf("PASS %d seats: private drop, own copy, range, restore, no replay or bonus, held gear at victory only\n",seats);
+}
 int main(){
+    personalLoot(2);personalLoot(4);
     rewardsAndChoices();
     for(int n=2;n<=4;++n)foundation(n);
     start(view,{},43,0);beginAct(view);

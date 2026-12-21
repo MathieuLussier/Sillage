@@ -836,11 +836,17 @@ void FWindStage::Beacons(const flight::Run& r,float effects)
     // claims it. One to five floating facets encode rarity without colour.
     for(int i=1;i<SiteCount;++i){
         const int bit=1<<i;
-        if(!(act.loot&bit))continue;
+        const bool dropped=(r.loot.dropped&bit)!=0;
+        if(!dropped&&!(act.loot&bit))continue;
         const int gradeIndex=FMath::Clamp(act.quality[i],0,4);
         constexpr int hues[]={0xf6ebcf,0x56f6ac,0x63caff,0xc18aff,0xffba39};
         const auto hue=ink(hues[gradeIndex],1.55f);
-        const auto root=pt(act.cache[i]);
+        const auto root=pt(dropped?r.loot.ground[i-1]:act.cache[i]);
+        if(dropped){
+            Show(CacheWood+gradeIndex,root,.55,silk,hue*.03f);
+            Show(Edge,root+up*.052,.91,hue*.72f);
+            continue;
+        }
         if(i==6&&!dungeon(act,i)&&(root-eye).SizeSquared()>64)continue;
         const float phase=time*(1.95f+gradeIndex*.31f)+i;
         if(dungeon(act,i)){

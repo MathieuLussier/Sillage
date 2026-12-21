@@ -1,6 +1,7 @@
 # Windowed offscreen menu review. No user profile, clipboard read or advertisement.
 param(
-    [string]$Root='Livraison\ActI-Alpha21\Windows',
+    [string]$Root='Livraison\ActI-Alpha22\Windows',
+    [switch]$Editor,
     [ValidateSet('fr','en')][string]$Lang='fr',
     [ValidateSet('Review','HD','Wide','UHD')][string]$Size='Review'
 )
@@ -12,15 +13,24 @@ $profile=(New-Item -ItemType Directory -Path ("Local/MenuTour/"+[guid]::NewGuid(
 $folder=Join-Path $profile 'Saved/BancEssai'
 "Review: $folder"
 $flags="-SkyTest -MenuTour -SkyLang=$Lang -windowed -ForceRes -ResX=$w -ResY=$h -RenderOffscreen -nosound -nosplash -unattended -corelimit=3"
-$proc=Start-Process -FilePath "$windows\Sillage.exe" -WorkingDirectory $windows -ArgumentList ($flags+' -UserDir="'+$profile+'"') -PassThru -WindowStyle Hidden
+$launcher="$windows\Sillage.exe"
+$expected=(Get-Content Config/DefaultGame.ini|Where-Object {$_ -match '^ProjectVersion='}) -replace '^ProjectVersion=',''
+if(!$expected -or (Get-Item -LiteralPath $launcher).VersionInfo.ProductVersion -ne $expected){throw 'Version du lanceur'}
+if($Editor){
+    if($env:SILLAGE_QA_LOCAL -ne '1'){throw 'Profil isolé requis'}
+    $launcher='F:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+    $windows=$PWD.Path
+    $flags='"'+$windows+'\Sillage.uproject" -game '+$flags
+}
+$proc=Start-Process -FilePath $launcher -WorkingDirectory $windows -ArgumentList ($flags+' -UserDir="'+$profile+'"') -PassThru -WindowStyle Hidden
 if(!$proc.WaitForExit(180000)){throw "MenuTour timeout $($proc.Id)"}
 $rows=Get-Content -LiteralPath "$folder/run.log"
 $rows
 if($proc.ExitCode -or ($rows -match '^FAIL ') -or !($rows -match '^DONE .*failed=0')){throw 'MenuTour failed'}
-foreach($check in 'Pause inherits home settings','Home inherits pause settings','Lobby ready','Seat filter','Binding applied','Worn boots select their type and exact copy','Empty slot still filters alternatives','One batch credit on disk and protected pieces intact'){
+foreach($check in 'Pause inherits home settings','Home inherits pause settings','Lobby ready','Seat filter','Binding applied','Worn boots select their type and exact copy','Empty slot still filters alternatives','One batch credit on disk and protected pieces intact','Rarity selects free boots on page two without credit','Closing rarity selector keeps batch'){
     if("PASS $check" -notin $rows){throw "Missing $check"}
 }
-$shots='solo','settings','modes','display','pause','host','full','join','filtered','empty','armory','forge','merchant','vault','large','boots','salvage'
+$shots='solo','settings','modes','display','pause','host','full','join','filtered','empty','armory','forge','merchant','vault','large','boots','salvage','salvage-rarity'
 foreach($name in $shots){
     $file=[System.Drawing.Bitmap]::new("$folder/$name.png")
     try{if($file.Width -ne $w -or $file.Height -ne $h){throw "Bad size for $name"}}

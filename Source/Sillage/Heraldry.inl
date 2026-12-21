@@ -16,7 +16,7 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
     const bool lich=type==20,queen=type==17;
     const float fury=foe.phase?1.f:0.f;
     const C flare=type==16?ink(0xff9239,2):queen?ink(0x91fff0,2):type==11?ink(0xe496ff,2):
-        lich?(foe.hp<.3f*foe.maxHp?ink(0xffac55,2):ink(0x67ffdb,2)):ink(0xff745a,2);
+        lich?(flight::lichRage(foe)?ink(0xffac55,2):ink(0x67ffdb,2)):ink(0xff745a,2);
     if(type==15){
         // A scarlet half-mantle and ivory tusks turn with the captain's
         // shoulder frame. The missing pauldron leaves the axe hand readable.
@@ -78,6 +78,8 @@ void FWindStage::Command(const flight::Enemy& foe,FVector origin,FQuat torso,flo
             }
         }
     }
+    if(flight::lichRage(foe)&&!animated)for(int side:{-1,1})
+        Show(Bolt,origin+torso.RotateVector(FVector(.313,.094*side,1.65))*size,FVector(.048,.093,.033)*size,ink(0xff0905,4),black,torso.Rotator());
     if(lich&&foe.age>=flight::Entrance){
         const FVector crown=origin+torso.RotateVector(FVector(-.35,0,2.06))*size;
         const auto scale=(.62+.18*fury+.19*focus)*size;
@@ -132,8 +134,18 @@ void FWindStage::Mantle(const sail::Avatar& hero,Motion& pose,float dt,float eff
             if(detail==2)Show(Glimmer,shadow,1.04*k,ink(0x7831ba,.49f*k));
         }
         if(weight>.035f){
-            Show(Glaive,pos+up*(.85+.48*weight),FVector(1.81,1.68,1)*(.86+.17*weight),
-                ink(0xd695ff,1.37f*gain),black,FRotator(-13,pose.yaw+83-165*weight,12));
+            // Echo follows the existing swing. It has no extra damage window.
+            const float turn=viewPrefs.reducedMotion?0.f:83-165*weight;
+            const auto centre=pos+up*(.85+.48*weight);
+            Show(Glaive,centre,FVector(1.81,1.68,1)*(.86+.17*weight),
+                ink(0xcd71ff,1.37f*gain),black,FRotator(-13,pose.yaw+turn,12));
+            if(detail==2&&!viewPrefs.reducedMotion&&!reaperWarning&&(!remote||viewPrefs.allyFX)){
+                for(int j=0;j<3;++j){
+                    const float r=1.66f-.078f*j;
+                    Show(Arc,centre+up*(.082*j),FVector(r,r,1),
+                        ink(j==2?0xff93f1:0x9d3bff,gain*weight),black,FRotator(-13,pose.yaw+turn-105-6*j,12));
+                }
+            }
         }
     }
     if(id==3||id==6){

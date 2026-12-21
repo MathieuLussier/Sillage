@@ -34,7 +34,8 @@ void actResults(){
     title(actTitle(),1500,68,26,amber,1,656);
     label(clockLabel(r.seconds)+TEXT("    /    ")+lang(TEXT("Level  "),TEXT("Niveau  "))+num(r.level),1500,154,24,fog,1,466);
     if(u.showHistory){historyPanel();return;}
-    const int finds=FMath::CountBits(uint32(r.act.taken));
+    const int carried=r.loot.held(r.act);
+    const int finds=FMath::CountBits(uint32(carried));
     const FString lineText=won?
         lang(TEXT("One by one the beacons answer. Across the water, a distant horn replies."),
              TEXT("Les relais se rallument un à un. Par-delà les eaux, un cor répond.")):
@@ -89,7 +90,7 @@ void actResults(){
     int hover=0,position=0;
     float hoverX=0;
     for(int i=1;i<flight::SiteCount;++i){
-        if(!(r.act.taken&(1<<i)))continue;
+        if(!(carried&(1<<i)))continue;
         const float left=88+position++*179.f;
         int index=0;
         const auto item=marchFind(i,index);

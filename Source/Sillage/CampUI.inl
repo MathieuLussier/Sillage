@@ -111,13 +111,23 @@ void campMenu(){
     label(balance,1426,59,26,gilding,.5f,244);
     if(u.practice){
         const auto& test=*u.practice;
-        tablet(404,646,792,191,opacity(ink,.95f),brass);
-        title(stationLabel(haven::Dummy),800,686,29,amber,.5f);
+        tablet(241,646,1118,231,opacity(ink,.95f),brass);
+        const FString options[]={lang(TEXT("Basic attack"),TEXT("Attaque de base")),fr(flight::Powers[k].name),fr(flight::Skills[k].name),lang(TEXT("Play all"),TEXT("Tout jouer"))};
+        const int current=u.demoMode==4?(test.seconds<2?1:test.seconds<5?2:3):u.demoMode;
+        title(current?options[current-1]:FString(stationLabel(haven::Dummy)),800,686,29,amber,.5f,900);
         const float elapsed=FMath::Max(1.f,test.seconds+test.tick/60.f);
         label(num(int(test.dealt/elapsed))+TEXT("  DPS      •      ")+num(int(test.dealt))+lang(TEXT(" damage"),TEXT(" dégâts")),800,729,30,jade,.5f);
-        label(lang(TEXT("Right click   Power      Shift   Technique      R   Reset      Esc   Leave"),TEXT("Clic droit   Pouvoir      Maj   Technique      R   Réinitialiser      Échap   Quitter")),800,792,22,fog,.5f,735);
-        if(esc||u.key==EKeys::E||click)u.practice.Reset();
-        else if(u.key==EKeys::R)request(Action::Practice);
+        for(int j=0;j<4;++j){
+            const float sx=260+j*272;
+            const bool hot=over(sx,755,263,49);
+            actionFace(sx,755,263,49,num(j+1)+TEXT("  ")+options[j],hot||current==j+1,jade);
+            if((click&&hot)||digit(u.key)==j+1||(dx&&j==(u.demoMode+dx+3)%4)){
+                u.demoMode=j+1;request(Action::Practice);return;
+            }
+        }
+        label(lang(TEXT("Right click   Power      Shift   Technique      R   Free practice"),TEXT("Clic droit   Pouvoir      Maj   Technique      R   Essai libre")),695,841,21,fog,.5f,843);
+        if(esc||u.key==EKeys::E||link(1140,818,189,lang(TEXT("Leave"),TEXT("Quitter")))){u.practice.Reset();u.demoMode=0;}
+        else if(u.key==EKeys::R){u.demoMode=0;request(Action::Practice);}
         return;
     }
     tablet(25,750,1550,126,opacity(ink,.96f),brass);
@@ -161,6 +171,7 @@ void campMenu(){
     if(go==haven::Map){c.table=true;u.focus=0;return;}
     c.ready=false;u.back=u.page;
     if(go==haven::Dummy){request(Action::Practice);return;}
+    u.demoMode=0;
     if(go==haven::Smith)set(Page::Workshop);
     if(go==haven::Library){u.treeHero=k;set(Page::Tree);}
     if(go==haven::Armourer||go==haven::Vendor){u.market=go==haven::Vendor;set(Page::Armory);}

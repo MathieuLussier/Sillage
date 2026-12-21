@@ -1442,7 +1442,7 @@ struct Grimoire
         title(fr(flight::Pilots[r.pilot].name),801,291,48,pearl,0,444);
         label(r.act.active?FString(actTitle()):SKY_TEXT("Vague  ")+num(r.wave)+TEXT("    /    ")+fr(flight::Regions[r.biome]),1498,289,24,jade,1,274);
         if(r.act.active){
-            const FString carried=num(FMath::CountBits(uint32(r.act.taken)));
+            const FString carried=num(FMath::CountBits(uint32(r.loot.held(r.act))));
             const auto* detail=dead?lang(TEXT("Gear lost   •   Act unfinished"),TEXT("Butin perdu   •   Acte inachevé")):
                 lang(TEXT("Pending gear   •   Finish Act I to keep it"),TEXT("Butin en attente   •   Terminez l’acte I pour le garder"));
             label(carried+TEXT("    /    ")+detail,1500,149,23,dead?ember:jade,1,695);
@@ -1865,7 +1865,7 @@ struct Grimoire
         case Page::Results:
             if(u.finale()){
                 const float phase=u.time-u.victoryAt;
-                const float fadeIn=FMath::SmoothStep(.36f,1.1f,phase);
+                const float fadeIn=FMath::SmoothStep(.72f,1.23f,phase);
                 fade(0,657,1600,243,opacity(ink,0),opacity(ink,.91f),true);
                 title(lang(TEXT("ACT I CLEARED"),TEXT("ACTE I TERMINÉ")),800,773,51,opacity(gilding,fadeIn),.5f);
                 label(lang(TEXT("Your spoils are safe"),TEXT("Votre butin est en sécurité")),800,827,24,opacity(pearl,fadeIn),.5f);

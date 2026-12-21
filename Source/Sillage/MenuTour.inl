@@ -170,6 +170,25 @@ void MenuTour(){
               !rack.at(0).piece&&!rack.at(7).piece&&!rack.at(8).piece&&!rack.at(11).piece&&!rack.at(12).piece&&
               rack.equipped(7,0)==1&&rack.at(9).piece&&rack.at(10).piece&&rack.at(18).piece,
               TEXT("One batch credit on disk and protected pieces intact"));
+        Key(EKeys::R);
+    }
+    if(frame==224){
+        Check(ui.rarityMenu,TEXT("R opens vault rarity selection"));
+        out(TEXT("salvage-rarity"));
+        tap(800,373+52*flight::grade(ui.collection.rack.at(18).piece));
+    }
+    if(frame==227){
+        Check(!ui.rarityMenu&&ui.batch.count()==1&&ui.batch.selected[18].piece&&
+              !ui.batch.selected[9].piece&&!ui.batch.selected[10].piece&&d.Profile.coins==842,
+              TEXT("Rarity selects free boots on page two without credit"));
+        tap(730,658);
+    }
+    if(frame==230){
+        Check(ui.rarityMenu,TEXT("Mouse reopens vault rarity selection"));
+        Key(EKeys::Escape);
+    }
+    if(frame==233){
+        Check(!ui.rarityMenu&&ui.batch.count()==1&&ui.pendingShop<0,TEXT("Closing rarity selector keeps batch"));
         StopQA();
     }
 }

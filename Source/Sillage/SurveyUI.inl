@@ -12,14 +12,20 @@ void fieldTools(){
         label(lang(TEXT("Combat glossary"),TEXT("Lexique de combat")),278,172,30,gilding);
         label(lang(TEXT("F1    Close"),TEXT("F1    Fermer")),1322,172,22,jade,1,170);
         if(hit(1146,143,192,56)){u.termsOpen=false;return;}
-        constexpr int rows=(RuneCount+1)/2;
-        int selection=0;
+        // Passives describe the two personal slots, not a new status bit.
+        // Leave the existing rune grid and its tooltip identifiers intact.
+        constexpr int rows=(RuneCount+1)/2,entries=RuneCount+1;
+        int selection=RuneCount;
         for(int i=0;i<RuneCount;++i)if(u.fieldTerm==(1<<i))selection=i;
         const int step=u.key==EKeys::Down||u.key==EKeys::Gamepad_DPad_Down?1:
             u.key==EKeys::Up||u.key==EKeys::Gamepad_DPad_Up?-1:
             u.key==EKeys::Right||u.key==EKeys::Gamepad_DPad_Right?rows:
             u.key==EKeys::Left||u.key==EKeys::Gamepad_DPad_Left?-rows:0;
-        if(step)u.fieldTerm=1<<((selection+step+RuneCount)%RuneCount);
+        if(step){
+            selection=(selection+step+entries)%entries;
+            u.fieldTerm=selection==RuneCount?0:1<<selection;
+        }
+        if((moved||click)&&!step&&over(267,733,497,35))u.fieldTerm=0;
         for(int t=1,j=0;t<=LastRune;t*=2,++j){
             const float top=214+(j%rows)*37,left=267+(j/rows)*252;
             if((moved||click)&&!step&&over(left,top,245,36))u.fieldTerm=t;
@@ -27,8 +33,29 @@ void fieldTools(){
             runeIcon(t,left+22,top+18,.76f);
             label(runeName(t),left+46,top+18,21,t==u.fieldTerm?pearl:fog,0,188);
         }
+        if(!u.fieldTerm)tablet(267,733,497,35,azure,brass);
+        for(int i=0;i<2;++i)ring(286+22*i,750,9,r.resonance.passives[i]?jade:steel,6,PI/6,1.7f);
+        label(lang(TEXT("Passives"),TEXT("Passifs")),333,750,21,u.fieldTerm?fog:pearl,0,410);
         const int term=u.fieldTerm;
         box(786,214,1,508,steel);
+        if(!term){
+            label(lang(TEXT("Passives"),TEXT("Passifs")),828,244,31,jade,0,463);
+            cardParagraph(lang(TEXT("Choose one at level 3 and another at level 7. Both work automatically until the run ends. They have no ranks."),
+                TEXT("Choisissez un passif au niveau 3 et un autre au niveau 7. Les deux agissent automatiquement jusqu’à la fin de la partie. Ils n’ont pas de rang.")),
+                828,278,22,463,135,pearl,0,false);
+            for(int i=0;i<2;++i){
+                const int id=r.resonance.passives[i];
+                const float y=432.f+132*i;
+                box(828,y-19,462,1,steel);
+                ring(844,y+4,13,id?jade:steel,6,PI/6,1.7f);
+                label(FString(lang(TEXT("Level "),TEXT("Niveau ")))+num(i?7:3)+TEXT("   ·   ")+
+                    (id?passiveName(id):FString(lang(TEXT("No pick yet"),TEXT("À choisir")))),870,y+4,22,gilding,0,420);
+                if(id)cardParagraph(passiveEffect(id),828,y+30,20,463,78,pearl,0,false);
+            }
+            box(828,685,462,1,steel);
+            label(lang(TEXT("The 8 circles hold loot."),TEXT("Les 8 ronds contiennent le butin.")),828,719,20,fog,0,463);
+            return;
+        }
         runeIcon(term,849,263,1.58f);
         label(runeName(term),899,263,32,runeTone(term),0,393);
         cardParagraph(runeText(term,r),828,329,25,463,128,pearl,0,false);

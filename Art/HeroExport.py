@@ -53,7 +53,7 @@ def open_source(i):
     for ob in actors:
         assert ob.parent == rig and ob.find_armature() == rig and not ob.hide_render
         assert not ob.data.shape_keys and not ob.animation_data, (code, ob.name)
-        assert [m.type for m in ob.modifiers] == (['BEVEL','ARMATURE'] if i==8 else ['ARMATURE'])
+        assert [m.type for m in ob.modifiers] == ['ARMATURE']
         assert all(m.show_render and m.show_viewport for m in ob.modifiers)
         assert all(g.name in rig.data.bones for g in ob.vertex_groups if any(
             v.group==g.index and v.weight>0 for p in ob.data.vertices for v in p.groups))
@@ -70,12 +70,8 @@ def open_source(i):
             assert [m.frame for m in act.pose_markers if m.name in ('contact','Hâte')] == list(times)
     return source, signature, rig, pieces, actions
 
-def bevel_and_uv(ob):
-    # Les biseaux existent en amont du déformeur. Appliquer seulement le
-    # premier modificateur dans la copie RAM, jamais sur une pose évaluée.
+def patina_uv(ob):
     ob.hide_set(False)
-    bpy.context.view_layer.objects.active=ob
-    assert bpy.ops.object.modifier_apply(modifier=ob.modifiers[0].name)=={'FINISHED'}
     assert [m.type for m in ob.modifiers]==['ARMATURE']
     mesh=ob.data
     assert not mesh.uv_layers
@@ -92,7 +88,7 @@ def bevel_and_uv(ob):
         for k in f.loop_indices:
             p=(mesh.vertices[mesh.loops[k].vertex_index].co-centre)*scale
             uv.data[k].uv=(.5+p[u],.5+p[v])
-    # Les pigments de l'Ossuaire portent des noms, sans suffixe de halo.
+    # Les pigments du Nécromancien portent des noms, sans suffixe de halo.
     for mat in mesh.materials:
         shader=next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
         mat['glow']=float(shader.inputs['Emission Strength'].default_value)
@@ -147,7 +143,7 @@ def export_one(i,target,portraits):
             report['banner']=HeroPortrait.render(i,rig,objects,actions['idle'],target,'Veille')
     if i==8:
         for ob in objects:
-            bevel_and_uv(ob)
+            patina_uv(ob)
         bpy.context.view_layer.update()
     report['parts']=[part_info(o) for o in objects]
     # Garder chaque image source, y compris les demi-images de Carnage.

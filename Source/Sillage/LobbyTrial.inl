@@ -15,7 +15,7 @@ bool HeroModelDrawn(int seat,int hero) const{
     // pose is temporary scratch space, also used for Wisp and other companions.
     const auto* bank=Stage.castRig.Get();
     const auto* actor=bank?bank->tracks.Find(sillage::probe::Hero(seat)):nullptr;
-    return actor&&actor->model==hero&&actor->tick==bank->frame;
+    return actor&&actor->model==hero&&actor->tick==bank->frame&&(hero!=7||actor->reaperSurface);
 }
 void LobbyTrial(double now){
     auto& c=ui.lobby;

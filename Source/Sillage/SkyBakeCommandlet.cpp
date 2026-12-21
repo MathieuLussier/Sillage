@@ -243,6 +243,7 @@ bool BakeSanctuary(){
     const FVector3f a(0,-.5,.5),b(0,.5,.5),c(0,.5,-.5),d(0,-.5,-.5);
     return mat&&Bake(TEXT("fxSanctuary"),{Face{{a,b,c},FColor::White,0},Face{{c,d,a},FColor::White,0}},mat);
 }
+#include "ReaperBake.inl"
 #include "AmberBake.inl"
 #include "SpellInk.inl"
 #include "MotionBake.inl"
@@ -259,6 +260,7 @@ USkyBakeCommandlet::USkyBakeCommandlet()
 int32 USkyBakeCommandlet::Main(const FString& Params)
 {
 #if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("ReaperOnly")))return BakeReaperGalaxy()?0:17;
     if(FParse::Param(FCommandLine::Get(),TEXT("SanctuaryOnly")))return BakeSanctuary()?0:15;
     if(FParse::Param(FCommandLine::Get(),TEXT("AmberOnly")))return BakeAmber()?0:14;
     if(FParse::Param(FCommandLine::Get(),TEXT("MotionCheck")))return CheckMotion()?0:13;
@@ -394,7 +396,7 @@ int32 USkyBakeCommandlet::Main(const FString& Params)
     if(!faces.Num()||!storePart())return 5;
     if(reliefsOnly||fenOnly||campOnly||vaultOnly||watchOnly)return 0;
     if(rigCount!=MarchRig::Count)return 6;
-    return rigOnly||accentsOnly||dynastyOnly||(BakeAmber()&&BakeMotion(false,M))?0:12;
+    return rigOnly||accentsOnly||dynastyOnly||(BakeAmber()&&BakeReaperGalaxy()&&BakeMotion(false,M))?0:12;
 #else
     return 1;
 #endif

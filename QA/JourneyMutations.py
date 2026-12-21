@@ -178,8 +178,47 @@ def verify_group():
     print('Reference retained, four engine logs and twenty simultaneous observations')
 
 
+def verify_partial(case):
+    """Change one piece of evidence in memory after binding both process logs."""
+    import JourneyStages as stage
+    from unittest.mock import patch
+
+    result = stage.examine(case, 2)
+    first, second = result['affected']
+    insist(first['changed'] and not second['changed'] and second['boss'] != second['copy']
+           and second['price'] == 95, 'need a real second-visit equal roll on a non-boss item')
+    real = stage.per_act
+    def reject(label, target, replacement, why):
+        with patch.object(stage, target, replacement):
+            try:
+                stage.examine(case, 2)
+            except ValueError as error:
+                insist(why in str(error), 'another cause for '+label)
+                print('PASS rejected', label)
+            else:
+                raise AssertionError(label)
+    for field, value, why in [('serial', second['boss'], 'receipt'), ('site', 4, 'receipt'),
+                              ('slot', (second['slot']+1)%6, 'receipt'), ('owner', 1, 'receipt'),
+                              ('price', 120, 'billing'), ('op', 1, 'billing')]:
+        def altered(rows, name):
+            entries = real(rows, name)
+            entries[2][field] = str(value)
+            return entries
+        reject('quote '+field, 'per_act', altered, why)
+    roll = stage.replay
+    def wrong_roll(item, revision, price):
+        outcome = roll(item, revision, price)
+        if price == 95:
+            return replace(outcome, lines=(outcome.lines[0]^1, *outcome.lines[1:]))
+        return outcome
+    reject('silently changed roll', 'replay', wrong_roll, 'deposit')
+    insist(stage.examine(case, 2) == result, 'changed reference')
+    print('PASS first inscription changed, second outcome unchanged, no altered save')
+
+
 if __name__ == '__main__':
-    if '--shop' in sys.argv[2:]:verify_shop(sys.argv[1])
+    if '--partial' in sys.argv[2:]:verify_partial(sys.argv[1])
+    elif '--shop' in sys.argv[2:]:verify_shop(sys.argv[1])
     else:verify(sys.argv[1])
     if '--group' in sys.argv[2:]:
         verify_group()

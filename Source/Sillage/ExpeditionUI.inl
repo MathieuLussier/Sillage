@@ -17,7 +17,7 @@ const TCHAR* actTitle()const{
     if(r.campaign.chapter==4)return lang(TEXT("The Eclipse Forges"),TEXT("Les Forges de l’Éclipse"));
     return lang(TEXT("The Gloamfen"),TEXT("Les Marais du Crépuscule"));
 }
-const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.26");}
+const TCHAR* actVersion()const{return TEXT("2.0.0-alpha.27");}
 const TCHAR* runAction()const{
     return u.savedWave[1]?lang(TEXT("Resume run"),TEXT("Reprendre")):lang(TEXT("Start run"),TEXT("Nouvelle partie"));
 }

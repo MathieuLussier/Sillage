@@ -69,6 +69,7 @@ struct FMovingCast {
         float prepare=0,attack=0,cast=0,skill=0,dodge=0,hit=0,guard=0,rise=-1,death=-1,cycle=-1;
         flight::HeroTiming timing;
         float dodgePhase=.42f;
+        float drawDepth6=1.f;
         // Simulation wind-up controls the four authored contact markers.
         int maneuver=-1;
         float gesturePhase=0,gestureWeight=0;

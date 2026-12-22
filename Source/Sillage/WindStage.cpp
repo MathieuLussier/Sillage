@@ -316,7 +316,7 @@ void FWindStage::BeginEffects(const sail::UI& ui,const flight::Run& r,const sill
 }
 void FWindStage::Frame(const sail::UI& ui,const flight::Run& r,const sail::Settings& o,float dt,float aspect,bool game)
 {
-    reaperWarning=false;
+    reaperWarning=false;localDepth6=1.f;
     tracePieces6=livePieces6=omenSite6=omenChapter6=courtCount6=companionCount6=0;omenStrength6=0;
     curtainRuler6=-1;curtainPose6=crownScale6=closingTime6=0;
     if(game&&r.campaign.chapter){
@@ -694,7 +694,7 @@ FQuat FWindStage::StepPair::joint(FVector pos,int leg,float height,float lateral
     const auto drop=FMath::Sqrt(FMath::Max(.001,double(height*height)-reach.SizeSquared()));
     return FQuat::FindBetweenNormals(-FVector::UpVector,(reach-FVector(0,0,drop)).GetSafeNormal());
 }
-void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C light,bool dodge)
+void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C light,bool dodge,float depth6)
 {
     const auto& [yaw,gait,stride,swing,gesture,turn,shots,casts,shifts,walkers,steps,windup,stagger,shift,balance]=motion;
     const float h=(id==1?.82f:1.f), w=id==1?1.12f:1.f;
@@ -738,7 +738,7 @@ void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C ligh
     const auto pigment=silk*(id==4?.93f:1.04f);
     const auto actor=sillage::probe::Hero(actingSeat);
     FMovingCast::FInput input;
-    input.timing=balance.timing;
+    input.timing=balance.timing;input.drawDepth6=depth6;
     input.dodgePhase=balance.dodgePhase;
     input.attack=swing;input.prepare=balance.timing.draw;input.cast=gesture;input.skill=shift;
     input.hit=stagger;input.dodge=drive;input.guard=id==0&&gesture>.05f?.65f:balance.studyGuard;
@@ -765,7 +765,7 @@ void FWindStage::Hero(const Motion& motion,int id,FVector pos,float scale,C ligh
             auto sole=[&](double x,double y){return pos+root.RotateVector(anchor+q.RotateVector(FVector(x,y*w*side,0)))*scale;};
             sillage::probe::Foot(actor,j,sole(-.16553,.21091),sole(.25673,.16120),drive<=.05f&&(!steps.planted||steps.phase>=1||steps.moving!=j));
         }
-        Show(model+id,pos+root.RotateVector(anchor)*scale,scale,pigment,light,(root*q).Rotator());
+        Show(model+id,DrawPoint6(pos+root.RotateVector(anchor)*scale,depth6),scale*depth6,pigment,light,(root*q).Rotator());
     };
     Show(Disc,pos+FVector(.1,.04,.006),FVector(.54,.432,1)*scale,ink(0x121621));
     Show(Disc,pos+FVector(.52,.19,.003)*scale,FVector(.91,.37,1)*scale,ink(0x1a2530),black,spin(20));
@@ -1198,7 +1198,8 @@ void FWindStage::Animate(const sail::Avatar& r,Motion& motion,float dt,float eff
         if(balance.fallen){balance.returnTime=1;balance.fallen=false;balance.downTime=0;}
         balance.returnTime=FMath::Max(0.f,balance.returnTime-2.6f*dt);
         if(r.dash>0||swing>.5f||gesture>.5f||shift>.5f||stride>.5f)balance.returnTime=0;
-        Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*(viewPrefs.reducedFlash?.1f:.36f):black,r.dash>0);
+        Hero(motion,r.pilot,pt(r.p),1,r.flash>0?red*(viewPrefs.reducedFlash?.1f:.36f):black,r.dash>0,
+            remote?1.f:localDepth6);
         if(r.pilot!=7&&(castRig->models[r.pilot].batch.Mesh?castRig->pose.landed:steps.landed&&stride>.18f))footfall();
         Mantle(r,motion,dt,effects,remote);
     }
@@ -1441,6 +1442,10 @@ void FWindStage::Combat(const flight::Run& r,float dt,float effects,const sail::
             auto hue=e.elite>=0?ink(gild[e.elite],1.45f):e.type>=20?red:gold;
             Show(Arc,pt(e.p,-.155f),e.r*1.25f,hue,black,spin(time*65));
             if(e.elite>=0)Show(Bolt,p+FVector(0,0,e.r*2.28f),FVector(.06,.06,.12),hue);
+        }
+        if(e.type==20&&e.age>=Entrance&&r.campaign.chapter&&r.act.active){
+            const float range6=float((pt(r.p)-p).SizeSquared2D());
+            localDepth6=FMath::Min(localDepth6,sail::Readability::heroDepth(range6,e.r));
         }
         const bool sculpted=CastAhead(r,i);
         if(sculpted){

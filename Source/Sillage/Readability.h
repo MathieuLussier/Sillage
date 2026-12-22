@@ -40,7 +40,9 @@ struct Readability {
         return -1;
     }
     float textScale()const{return 1.f+.08f*text;}
-    float hudScale()const{return .90f+.10f*hud;}
+    // Preserve the three exact presets even when /fp:fast reassociates
+    // a comparison with 1.f into .10f * hud == 1.f - .90f.
+    float hudScale()const{return hud==0?.90f:hud==1?1.f:1.10f;}
     float cursorScale()const{return cursor==0?.78f:cursor==1?1.f:cursor==2?1.28f:1.6f;}
     float numberScale()const{return figures==0?.85f:figures==1?1.f:figures==2?1.22f:1.46f;}
     // The point is the horizontal offset of a minion from the local hero.
@@ -57,6 +59,16 @@ struct Readability {
     }
     static bool coversPlayer(float dx,float dy,float eyeX,float eyeY,float eyeZ,bool cut){
         return sightDistance2(dx,dy,eyeX,eyeY,eyeZ)<(cut?.85f*.85f:.59f*.59f);
+    }
+    // Guardian bodies can cover the entire avatar after a teleport.
+    // Keep a band around the point of contact, then restore normal depth
+    // smoothly outside the reach of the head and spread wings.
+    static float heroDepth(float range2,float radius){
+        const float inner6=radius*2.f+1.f,outer6=radius*3.f+1.5f;
+        if(range2<=inner6*inner6)return .68f;
+        if(range2>=outer6*outer6)return 1.f;
+        const float u=(range2-inner6*inner6)/(outer6*outer6-inner6*inner6);
+        return float(.68+.32*double(u)*u*(3.-2.*u));
     }
     // Only the flying rocks of the Ironbreaker. Keep a small chip on
     // the floor in front of the player, then ease to full height away

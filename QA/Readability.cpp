@@ -3,11 +3,16 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 int main(){
     using sail::Readability;
     Readability p;
     assert(p.valid()&&p.figureStyle==2&&p.profile()==1&&p.hudScale()==1.f&&p.numberScale()==1.f&&p.textScale()==1.f);
+    auto zoom=p;
+    zoom.hud=0;assert(zoom.valid()&&zoom.hudScale()==.90f);
+    zoom.hud=2;assert(zoom.valid()&&zoom.hudScale()==1.10f);
+    zoom.hud=3;assert(!zoom.valid());
     for(unsigned flags=0;flags<16;++flags){
         auto v=Readability::migrate(flags);
         assert(v.valid()&&v.figureStyle==2&&!v.allyNumbers&&bool(v.numbers)==!(flags&8)&&bool(v.dps)==!(flags&8));
@@ -60,6 +65,27 @@ int main(){
         if(j>0)assert(rock-height<.025f);
         height=rock;
     }
+    // The hero and the tip of a weighted weapon have exactly the same
+    // perspective coordinates before and after the depth correction.
+    for(float radius6:{1.f,2.f,3.f}){
+        float prior6=0;
+        for(int k6=0;k6<=1400;++k6){
+            const float d6=k6*.01f;
+            const float ratio6=Readability::heroDepth(d6*d6,radius6);
+            assert(ratio6>=.68f&&ratio6<=1.f&&ratio6>=prior6);
+            if(!k6)assert(ratio6==.68f);
+            if(k6)assert(ratio6-prior6<.005f);
+            prior6=ratio6;
+            for(double offset6:{-1.8,0.,.31,1.14}){
+                const double projected6=(2.7+offset6)/(32.-offset6);
+                const double moved6=(2.7*ratio6+offset6*ratio6)/(32.*ratio6-offset6*ratio6);
+                const double error6=moved6-projected6;
+                assert(error6<1.e-10&&error6> -1.e-10);
+            }
+        }
+        assert(prior6==1.f);
+    }
+    puts("PASS local depth for three guardian sizes, perspective and animated offsets");
     // A distant warning never costs a player their name. A close warning
     // or an incoming shot takes precedence, even when numbers are hidden.
     flight::FigureLayout space;

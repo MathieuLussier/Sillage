@@ -675,6 +675,11 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
             left*=1-a.upper;
         }
     }
+    // Sampling, pins, IK, sockets and the movement probe above use the
+    // actual origin. Only the render instance and the material palette are
+    // placed nearer the camera. No additional draw, track or collision.
+    const float drawScale6=scale*input.drawDepth6;
+    const FVector drawOrigin6=owner->DrawPoint6(p,input.drawDepth6);
     auto& b=model.batch;
     const FQuat rot=FRotator(0,yaw,0).Quaternion();
     // Keep the rig available for attachment queries and motion traces.
@@ -685,10 +690,10 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
         const float hover=standing?state.pace*(1-FMath::Clamp(input.dodge,0.f,1.f)):0.f;
         const float swell=owner->viewPrefs.reducedMotion?0.f:.024f*FMath::Sin(state.clock*2.1f);
         const float lift=hover*(.14f+.08f*rate+swell);
-        state.reaperSurface=reaper->Draw(layers,model,p+FVector::UpVector*(scale*lift),rot,scale,tint,bias,*owner,quality);
+        state.reaperSurface=reaper->Draw(layers,model,drawOrigin6+FVector::UpVector*(drawScale6*lift),rot,drawScale6,tint,bias,*owner,quality);
     }
     if(!state.reaperSurface){
-        b.Poses.Emplace(rot,p*100,FVector(scale));
+        b.Poses.Emplace(rot,drawOrigin6*100,FVector(drawScale6));
         const auto weapon=input.weapon.A>0?input.weapon:bias;
         b.Dye.Append({tint.R,tint.G,tint.B,bias.R,bias.G,bias.B,float(rows.Num()/Width),weapon.R,weapon.G,weapon.B});
     }
@@ -698,9 +703,9 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
     auto* row=rows.GetData()+start;
     for(int i=0;i<model.count;++i){
         const auto& d=pose.delta[i];
-        const auto axis=[&](FVector3f v){return orient.RotateVector(d.TransformVector(v)-v)*(scale*100);};
+        const auto axis=[&](FVector3f v){return orient.RotateVector(d.TransformVector(v)-v)*(drawScale6*100);};
         const auto x=axis(FVector3f::ForwardVector),y=axis(FVector3f::RightVector),z=axis(FVector3f::UpVector);
-        const auto t=orient.RotateVector(d.GetTranslation())*(scale*100);
+        const auto t=orient.RotateVector(d.GetTranslation())*(drawScale6*100);
         for(int j=0;j<3;++j)row[3*i+j]=FVector4f(x[j],y[j],z[j],t[j]);
     }
     auto* study=sillage::probe::active;
@@ -708,9 +713,9 @@ bool FMovingCast::Draw(int index,uint64 uid,FVector p,float yaw,float scale,FLin
     if(report||(study&&study->skinHero==index)){
         // Full local-to-world basis, without actor translation. Adding a
         // material row to this basis reconstructs the visible skin in cm.
-        const auto x=orient.RotateVector(FVector3f::ForwardVector)*(scale*100);
-        const auto y=orient.RotateVector(FVector3f::RightVector)*(scale*100);
-        const auto z=orient.RotateVector(FVector3f::UpVector)*(scale*100);
+        const auto x=orient.RotateVector(FVector3f::ForwardVector)*(drawScale6*100);
+        const auto y=orient.RotateVector(FVector3f::RightVector)*(drawScale6*100);
+        const auto z=orient.RotateVector(FVector3f::UpVector)*(drawScale6*100);
         static_assert(sizeof(FVector4f)==16);
         FVector4f header[4];
         for(int j=0;j<3;++j)header[1+j]=FVector4f(x[j],y[j],z[j],0.f);

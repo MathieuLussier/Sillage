@@ -31,6 +31,12 @@ struct FWindStage
     TSharedPtr<FMovingCast> castRig;
     int actingSeat=0,viewSeat=-1;
     bool outliningFoe=false;
+    float localDepth6=1.f;
+    // Move a draw along the view ray. The same ratio applies to vertices
+    // and animated offsets, so every point retains its exact projection.
+    FVector DrawPoint6(FVector metres,float ratio) const{
+        return ratio==1.f?metres:metres*ratio+Camera*(.01*(1.-ratio));
+    }
     sail::Readability viewPrefs;
     flight::V viewHero{};
     enum Model { Body, LeftLeg=9, RightLeg=18, Weapon=27, Guard=36, Foe=45, Court=70, Moss, Grave, Pine, Elder, Crystal, Spire, Rampart, Keep, Standard, Brazier, Ridge, Bastion, Crypt, Winter, Rift, Sky, Slash, Ring, Arc, Disc, Edge, Seal, Bolt, Ray, Haze, Needle, Haven, Smithy, Hall, Outfit, Bazaar, WarTable, Straw, CrestHelm, Pauldrons, Sabatons, Gem, GreatBlade, Underhall, Archway, Coffer, Spikes, Obelisk, Ruin, Diadem, Dais, WatchTower, CurfewBell, IronGate, Briar, RookWing, Willow, Snag, Sedge, Lily, FenGrave, FenWater, Mire, Glimmer, WardenMask, Cairn, Reach0_0, Reach0_1, Reach0_2, Reach1_0, Reach1_1, Reach1_2, Reach2_0, Reach2_1, Reach2_2, Reach5_0, Reach5_1, Reach5_2, Reach7_0, Reach7_1, Reach7_2, Reach9_0, Reach9_1, Reach9_2, Reach10_0, Reach10_1, Reach10_2, FenStalk, FenMoth, FenBell, FenReef, MarshCedar, MarshRoot, MarshOrchid, MarshLantern, MarshLodge, MarshCap, MarshRush, MarshGate, Vapour, Rime, Cinder, Oath, Warning, RimeSpire, Reliquary, Plume, SoulRibbon, Glaive, Cast11_0, Cast11_1, Cast11_2, Cast15_0, Cast15_1, Cast15_2, Cast16_0, Cast16_1, Cast16_2, Cast17_0, Cast17_1, Cast17_2, Cast20_0, Cast20_1, Cast20_2, CacheWood, CacheLeaf, CacheTide, CacheNight, CacheSun, Regent, RegentLeft, RegentRight, FlightAxe, FlightQuarrel, HollowEyes, RawAmber, EmberPool, Runner, Count=Runner+MarchRig::Count*3 };
@@ -114,7 +120,7 @@ struct FWindStage
     void Mantle(const sail::Avatar& hero,Motion& pose,float dt,float effects,bool remote);
     void Command(const flight::Enemy& foe,FVector origin,FQuat torso,float size,
         FLinearColor tint,FLinearColor bias,float draw,float strike,float effects,bool animated=false);
-    void Hero(const Motion& pose,int id,FVector pos,float scale,FLinearColor light,bool dodge);
+    void Hero(const Motion& pose,int id,FVector pos,float scale,FLinearColor light,bool dodge,float depth6=1.f);
     FSilk batch[Count];
     static constexpr int Glyphs=73,LandPieces=10;
     FSilk arcMeshBatches[Glyphs],district[flight::ChapterEntries*LandPieces];

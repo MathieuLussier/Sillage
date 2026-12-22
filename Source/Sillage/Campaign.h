@@ -2,7 +2,7 @@
 // Included by Flight.h inside namespace flight. The legacy Run is a byte-exact
 // prefix. Nothing below owns a pointer, a wall clock or a player's inventory.
 inline constexpr int ActCount=4, ChapterVariants=3, ChapterEntries=ActCount*ChapterVariants;
-inline constexpr int PublishedChapterStage=3;
+inline constexpr int PublishedChapterStage=4;
 constexpr int chapterStageOf(int index){return (index%3)*4+index/3+1;}
 #if (defined(WITH_EDITOR) && WITH_EDITOR) || defined(SILLAGE_STUDY)
 // Process-local. No field from the network, profile or command line of the

@@ -9,10 +9,10 @@ key=[int(room[x:x+8],16) for x in range(0,32,8)]
 with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as client:
     client.settimeout(2)
     client.connect(('127.0.0.1',int(port)))
-    for version,response in [(170,5),(180,5),(181,5),(190,5),(192,5),(1110,5),(2005,5),(20051,5),(20052,5),(20053,5),(20054,5),(20055,5),(20060,5),(20070,5),(20080,5),(20094,5),(20100,5),(20110,5),(20120,5),(20130,5),(20140,5),(20150,5),(20160,5),(20170,5),(20180,5),(20181,5),(20190,5),(20191,5),(20200,5),(20210,5),(20220,5),(20230,5),(20240,5),(20250,5),(20260,5),(20270,5),(20280,6)]:
+    for version,response in [(170,5),(180,5),(181,5),(190,5),(192,5),(1110,5),(2005,5),(20051,5),(20052,5),(20053,5),(20054,5),(20055,5),(20060,5),(20070,5),(20080,5),(20094,5),(20100,5),(20110,5),(20120,5),(20130,5),(20140,5),(20150,5),(20160,5),(20170,5),(20180,5),(20181,5),(20190,5),(20191,5),(20200,5),(20210,5),(20220,5),(20230,5),(20240,5),(20250,5),(20260,5),(20270,5),(20280,5),(20290,6)]:
         utc=int(datetime.datetime.now(datetime.timezone.utc).timestamp())-600
         payload=struct.pack('<4Iq16s4I4f2I',1,2,3,4,utc,b'Clock',0,0,0,0,0,0,0,0,0,0)+bytes(192)
-        if version==20280:
+        if version==20290:
             # The host must discard malformed kits before even handling the clock.
             client.settimeout(.15)
             for kit in [(1<<20,0,0),(0,8,1),(0,3,1),(0,63,4),(0,1,11),(0,64,3),(0,1|8|64|512,4),(0,4096,4)]:
@@ -70,5 +70,5 @@ with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as client:
             client.settimeout(2)
         client.send(struct.pack('<10I',0x53474C45,version,1,1,*key,0,len(payload))+payload)
         message=client.recv(1170)
-        assert struct.unpack_from('<3I',message)==(0x53474C45,20280,response)
+        assert struct.unpack_from('<3I',message)==(0x53474C45,20290,response)
         print('PASS', 'incompatible version' if response==5 else '10 minute clock skew')

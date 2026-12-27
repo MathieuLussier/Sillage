@@ -228,8 +228,10 @@ void downed(){
 }
 int main(){
     std::setvbuf(stdout,nullptr,_IONBF,0);
-    start(base,{},917,0);beginCampaign(base,id,{});
-    assert(valid(base)&&base.campaign.ruler()==0);
+    // Keep terrain II of act I and layout 101 while exercising B01.
+    // Seed 917 draws the second then the third guardian as the pool grows.
+    start(base,{},223,0);beginCampaign(base,id,{});
+    assert(valid(base)&&base.campaign.region==2&&base.campaign.ruler()==0);
     for(int kind:{Blast,Mine,Beam})for(int src:{0,10,15,16,17,18,20}){
         for(int role=0;role<3;++role){
             for(int j=1;j<=(kind==Beam?3:1);++j){

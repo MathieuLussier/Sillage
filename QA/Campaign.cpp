@@ -218,6 +218,25 @@ static void multiplayer(int seats){
     t.tick(mask);t.view(1,hero);assert(valid(hero)&&hero.campaign.size==1&&!hero.reward);
     printf("PASS %d seats, shared level, downed hero, votes, checkpoint, no double departure, absent guest\n",seats);
 }
+static void guardianPairs(){
+    for(int chapter=1;chapter<=ActCount;++chapter){
+        unsigned seen=0;
+        for(uint32_t seed=1;seed<=4096&&seen!=511u;++seed){
+            const auto triple=itinerary(seed,chapter,3,3);
+            const auto single=itinerary(seed,chapter,3,1);
+            assert(single.guardian==1&&single.region==triple.region&&single.layout==triple.layout);
+            assert(triple.region>=1&&triple.region<=3&&triple.guardian>=1&&triple.guardian<=3);
+            Campaign c{};
+            c.chapter=uint8_t(chapter);
+            c.region=uint8_t(triple.region);
+            c.guardian=uint8_t(triple.guardian);
+            assert(c.ruler()==3*(chapter-1)+triple.guardian-1);
+            seen|=1u<<(3*(triple.region-1)+triple.guardian-1);
+        }
+        assert(seen==511u);
+    }
+    std::puts("PASS 36 distinct region and guardian pairs, unchanged layout when the pool grows");
+}
 // Reload a pre-existing expedition against the next catalogue. The
 // campaign key and the current drawing belong to the saved game. A first
 // visit to the next map uses the pool available at its own departure.
@@ -241,6 +260,7 @@ static void laterCatalogues(){
                 const int oldPool6=drawnVariants(act6);
                 const auto expected6=itinerary(seed6,act6,act6==1?3:oldPool6,oldPool6);
                 assert(c6.chapter==act6&&c6.region==expected6.region&&c6.guardian==expected6.guardian);
+                assert(c6.ruler()==3*(act6-1)+expected6.guardian-1);
                 assert(province(hero.act)==c6.place()&&chapterActive(c6.ruler()));
                 const int terrain6=provinceKey(hero.act);
                 const auto* map6=&land(hero.act);
@@ -300,5 +320,6 @@ int main(){
     for(bool fallen:{false,true})for(bool full:{false,true})unfinishedThird(fallen,full);
     puts("PASS failed and abandoned III, empty and full vault, two earlier lots, conflicting replay rejected");
     for(int n=2;n<=4;++n)multiplayer(n);
+    guardianPairs();
     laterCatalogues();
 }

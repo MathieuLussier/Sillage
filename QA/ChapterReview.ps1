@@ -6,13 +6,15 @@ param(
     [ValidateRange(0,12)][int]$Stage=0,
     [ValidateSet('One','Classic','Sample','Others','All','New')][string]$Selection='One',
     [ValidateSet('None','Attack','Local')][string]$Drill='None',
-    [ValidateRange(0,3)][int]$View=0,[switch]$ChapterAudio,[switch]$Editor,[switch]$LegacyMotion,[switch]$NoOcclusion
+    [ValidateRange(0,3)][int]$View=0,[switch]$ChapterAudio,[switch]$Editor,[switch]$LegacyMotion,[switch]$NoOcclusion,
+    [switch]$MemoryCache
 )
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 if($PSVersionTable.PSVersion.Major -lt 7 -or $env:SILLAGE_QA_LOCAL -ne '1'){throw 'PowerShell 7 et profil de banc local exigés.'}
 $base=(Resolve-Path -LiteralPath $Root).Path
 $prefix=''
+if($MemoryCache -and !$Editor){throw 'Le cache mémoire de compilation est réservé au mode éditeur.'}
 $version=(Get-Content Config/DefaultGame.ini|Where-Object {$_ -match '^ProjectVersion='}) -replace '^ProjectVersion=',''
 $catalogue=[int]([regex]::Match((Get-Content Source/Sillage/Campaign.h -Raw),'int PublishedChapterStage=(\d+);').Groups[1].Value)
 if($Editor){
@@ -20,6 +22,7 @@ if($Editor){
     $exe='F:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
     $runner=Join-Path $base 'Binaries/Win64/UnrealEditor-Sillage.dll'
     $prefix='"'+$base+'\Sillage.uproject" -game '
+    if($MemoryCache){$prefix+='-DDC-ForceMemoryCache '}
     if($Stage){$prefix+='-ArcPreview '}
     if($Stage){
         if($Stage -lt $catalogue){throw 'Catalogue antérieur au module.'}
@@ -74,6 +77,9 @@ if($Editor){
 $secondsPerPair=if($exercise){115}else{55}
 $deadline6=(120+$secondsPerPair*$pairs.Split('+').Count)*1000
 if(!$proc.WaitForExit($deadline6)){$proc.Kill($true);$proc.WaitForExit();throw 'Prise interrompue après le délai.'}
+if(!(Test-Path -LiteralPath "$proof/run.log")){
+    throw "Arrêt avant la première capture (code $($proc.ExitCode)). Consulter $home6/UE.log"
+}
 $rows=Get-Content -LiteralPath "$proof/run.log"
 $rows|Select-Object -Last 7
 if($proc.ExitCode -or ($rows -match '^FAIL ') -or $rows[-1] -notmatch '^DONE .*failed=0$'){throw 'Prise incomplète.'}

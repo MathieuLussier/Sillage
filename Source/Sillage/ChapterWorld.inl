@@ -76,7 +76,7 @@ double FWindStage::ReliefRoom(FVector foot)const{
         d2=FMath::Min(d2,(foot+FVector(.43,0,0)-courtFeet6[k]).SizeSquared2D());
     return .265+.735*FMath::SmoothStep(.36,3.57,d2);
 }
-void FWindStage::Circular(V at,float radius,float remaining,float duration,int glyph,int kind,float strength){
+void FWindStage::Circular(V at,float radius,float remaining,float duration,int glyph,int kind,float){
     using namespace flight;
     const bool pull=kind==Vortex,well=kind==Drain;
     const bool active=well&&remaining<=0;
@@ -122,63 +122,8 @@ void FWindStage::Circular(V at,float radius,float remaining,float duration,int g
         }
         return;
     }
-    const bool tomb=graveMark6(glyph);
-    const bool iceBloom=frozenMark6(glyph);
-    const C material6=iceBloom?ink(0x9fe9ff,1.15f):hue.bone;
-    // Chosen study at its authored proportions. Only the height reacts
-    // to the countdown. Cap the diameter on very large effects, retaining
-    // the exact simulation radius for the seam.
-    const int model6=glyph>=0&&glyph<61?chapter_art::Arrangement[glyph]:-1;
-    const int layout6=model6<0?0:model6;
-    const bool crown6=layout6==2;
-    const int n=crown6?6:layout6==1?2:4;
-    const float turn6=crown6?.272f:layout6==1?.829f:0.f;
-    const float reach6=(crown6?1.017f:layout6==1?.679f:.893f)/1.417f;
-    const float twist6=crown6?90.f:layout6==1?0.f:180.f;
-    const float s=FMath::Min(1.4f,FMath::Min(radius,guard)*(crown6?.568f:layout6==1?1.13f:.76f)/1.417f);
-    for(int j=0;j<n;++j){
-        const float a=j*UE_TWO_PI/n+turn6;
-        const auto q=radial(a,radius*reach6);
-        const float yaw=a*57.29578f+twist6;
-        const float stagger=.82f+.18f*FMath::Sin(j*3.74f);
-        const float uncurl=(iceBloom||tomb)?.15f+.85f*FMath::SmoothStep(.32f,.94f,progress):lift;
-        const float rise=active?.77f:(reduced?.72f:uncurl)*stagger;
-        const double space6=ReliefRoom(pivot+q);
-        if(tomb||iceBloom){
-            const float crust=reduced?.89f:.42f+.58f*FMath::SmoothStep(0.f,.48f,progress);
-            const int bed6=tomb?66:68;
-            Piece(bed6,pivot+q-FVector(0,0,.029),FVector(s*crust,s*.83,s*(tomb?.49:.19)*space6),
-                tomb?hue.bone:material6,black,spin(yaw+13*j));
-        }
-        Piece(glyph,pivot+q,FVector(s,s,s*rise*space6*1.49),material6,active?hue.edge*.14f:black,FRotator(-9+9*rise,yaw,0));
-        if(quality&&strength>.14f&&radius>1.57f){
-            Piece(65,pivot+radial(a+.24f,.79f*radius),FVector(s*.44,s*.36,s*rise*.63),hue.bone,black,spin(yaw+32.f));
-        }
-    }
-    if(crown6){
-        const double core6=FMath::Min(double(radius),double(guard))*.76/1.417;
-        Piece(glyph,pivot,FVector(core6,core6,core6*(active?.72:lift)*ReliefRoom(pivot)),
-            material6,black,spin(-42.0));
-    }
-    if(tomb||well||kind==Mine){
-        const float u=FMath::Min(guard*.57f,1.22f);
-        const int stone=tomb?66:well?glyph:65;
-        Piece(stone,pivot,FVector(u,u,u*(.086+lift*.91)*ReliefRoom(pivot)),hue.bone,hue.edge*.052f,FRotator(reduced?0:11*cue,23*glyph,0));
-    }
-    // The last common beat is a distinct shape even in greyscale.
-    if(remaining<=.23f&&!active){
-        const int beats=4;
-        const float span6=FMath::Min(guard,radius)*.71f/1.36f;
-        for(int k=0;k<beats;++k){
-            const float a=k*UE_HALF_PI;
-            Piece(72,pivot+radial(a,radius*.7f/1.36f)+FVector(0,0,.052),
-                FVector(span6,span6,span6*.59*ReliefRoom(pivot)),hue.glint,black,spin(57.29578f*a));
-        }
-        if(!crown6){
-            const double chip6=FMath::Min(radius,guard)*1.28/1.36;
-            Piece(65,pivot,FVector(chip6,chip6,chip6*.64*ReliefRoom(pivot)),hue.bone,black,spin(0));
-        }
-    }
+    // The disc stays empty. The lip and the seam already mark the limit,
+    // so hands, beds and chips no longer pile up over the hero or the exit.
 }
 void FWindStage::Channel(V a,V b,float radius,float remaining,float duration,int glyph,bool charge){
     const auto span=pt(b)-pt(a);
@@ -198,7 +143,7 @@ void FWindStage::Channel(V a,V b,float radius,float remaining,float duration,int
     const float interval6=followUp6?flight::FuneralDelay:duration;
     const float progress=FMath::Clamp(1.f-remaining/FMath::Max(.01f,interval6),0.f,1.f);
     const C boundary6=hue.seam(viewPrefs,glyph,remaining);
-    const bool iceBloom=frozenMark6(glyph),tomb=graveMark6(glyph);
+    const bool iceBloom=frozenMark6(glyph);
     const C material6=iceBloom?ink(0xb8ebff,1.3f):hue.bone;
     const bool accent6=viewPrefs.hazardContrast||viewPrefs.palette;
     const C end6=accent6?boundary6:boundary6*(close?.57f:.32f);
@@ -251,53 +196,21 @@ void FWindStage::Channel(V a,V b,float radius,float remaining,float duration,int
         const float u=(j+.5f)/steps;
         const float l=FMath::Min(distance/steps,1.61f);
         const auto centre=heel+span*u;
-        if(waiting6){
-            // Closed, separated stones instead of hands. Leave both
-            // edges and the exact end caps visible, also in low mode.
-            if(!quality||j%2==0)
-                Piece(66,centre+FVector(0,0,.036),FVector(.74*l,.81*width,.17),material6,black,heading);
-            continue;
-        }
+        if(waiting6)continue;
+        if(!charge)continue;
+        // A charge keeps its furrow and the dust on the banks. Spell lanes
+        // keep the seam, the side stones and the end caps, with an empty middle.
         const float local6=reduced?.67f:FMath::SmoothStep(.0f,.48f,progress-.46f*u);
         const bool primed=reduced||u<progress;
         const auto tone=primed?hue.glint:material6;
-        if(charge){
-            Piece(67,centre,FVector(l,width,primed?1.36:.49),tone,black,heading);
-            const auto track6=centre+across*(width*(j%2?.51:-.51));
-            Piece(glyph,track6,FVector(.79*l,.69*width,width*(.28+.77*local6)*ReliefRoom(track6)),
-                material6,black,FRotator(-18*local6,heading.Yaw,0));
-            if(quality&&!reduced&&primed){
-                const float age=FMath::Clamp(progress-u,0.f,.36f);
-                const auto bank=across*((j%2?-1.f:1.f)*radius*.63f);
-                Piece(71,centre+bank+FVector(0,0,.46*FMath::Sin(age*8)),FVector(.34,.33,.41),silk,black,heading);
-            }
-        }else{
-            // Slabs emerge in pairs inside the actual flanks, leaving the
-            // central gap traversable until its own time runs out.
-            const float raised=.22f+.78f*local6;
-            const int count=quality&&radius>.72f&&(tomb||iceBloom||radius>1.51f)?2:1;
-            // The earth breaks once along the cast, then the hands or
-            // spines emerge from it, near end first. Both use the beam axis.
-            if(tomb||iceBloom){
-                const float crust=reduced?.94f:.38f+.62f*FMath::SmoothStep(0.f,.31f,progress-.24f*u);
-                Piece(tomb?66:68,centre-FVector(0,0,.037),FVector(1.02*l,1.73*width*crust,
-                    width*(tomb?.61:.25)*crust*ReliefRoom(centre)),material6,black,heading);
-            }
-            for(int k=0;k<count;++k){
-                const float side=count==2?(k?-1.f:1.f):.59f*FMath::Sin(2.39f*j+glyph);
-                const auto along=across*(width*.436*side);
-                const float stagger6=(j+k)%2?.83f:1.11f;
-                const float body6=FMath::Min(l*1.03f,width*(count==2?1.03f:1.42f));
-                const float bend6=FMath::Cos(2.47f*j+glyph);
-                const float growth6=reduced?.75f:.3f+.7f*FMath::SmoothStep(.05f,.81f,local6);
-                const double high6=width*raised*stagger6*ReliefRoom(centre+along)*(iceBloom?1.77:1.39);
-                const float pitch6=iceBloom?12.f:reduced?3.f:(1-growth6)*-38.f+5.f*bend6;
-                Piece(glyph,centre+along,FVector(body6,body6*growth6,high6),material6,black,
-                    FRotator(pitch6,heading.Yaw+side*(tomb?45.f:36.f),reduced?0:side*24*(1-raised)));
-            }
-        }
-        if((close&&(accent6||j%2==0))||(accent6&&j%3==0&&!charge)){
-            Piece(64,centre+FVector(0,0,.164),FVector(.58*l,.58*width,.46),close?hue.glint:boundary6,black,heading);
+        Piece(67,centre,FVector(l,width,primed?1.36:.49),tone,black,heading);
+        const auto track6=centre+across*(width*(j%2?.51:-.51));
+        Piece(glyph,track6,FVector(.79*l,.69*width,width*(.28+.77*local6)*ReliefRoom(track6)),
+            material6,black,FRotator(-18*local6,heading.Yaw,0));
+        if(quality&&!reduced&&primed){
+            const float age=FMath::Clamp(progress-u,0.f,.36f);
+            const auto bank=across*((j%2?-1.f:1.f)*radius*.63f);
+            Piece(71,centre+bank+FVector(0,0,.46*FMath::Sin(age*8)),FVector(.34,.33,.41),silk,black,heading);
         }
     }
     if(!waiting6){

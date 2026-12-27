@@ -5,7 +5,8 @@ Itinerary itinerary(uint32_t seed,int chapter,int regions,int guardians){
     if(chapter<1||chapter>ActCount||regions<1||regions>3||guardians<1||guardians>3)return {};
     const auto key=seed^(uint32_t(chapter)*0x9e3779b9u);
     const int region=chapter==1&&regions==3?rolledCrossing(seed):1+int(scramble(key^0xdd940759u)%regions);
-    return {region,1+int(scramble(key^0x51d7348du)%guardians),scramble(key^0xf1c6ce1du)};
+    const int guardian=1+int(scramble(key^0x51d7348du)%guardians);
+    return {region,guardian,scramble(key^0xf1c6ce1du)};
 }
 uint32_t handToken(const Run& r){
     return uint32_t(handNumber(r.act))+(r.campaign.chapter>1?uint32_t(r.campaign.chapter-1)<<20:0u);

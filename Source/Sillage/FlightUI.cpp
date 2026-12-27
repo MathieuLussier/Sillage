@@ -1208,8 +1208,8 @@ struct Grimoire
         TGuardValue<float> offsetY(y0,(y0+b)/hZoom-b);
         TGuardValue<float> mouseX(mx,(mx-x)/hZoom+x);
         TGuardValue<float> mouseY(my,(my-b)/hZoom+b);
-        auto dial=[&](int i,float left,float period,const FString& shortcut,bool active){
-            const float cx=x+44+106*i,cy=b-40;
+        auto dial=[&](int place,int cast,float left,float period,const FString& shortcut,bool active,bool numbered=true){
+            const float cx=x+44+106*place,cy=b-40;
             const bool ready=left<=0;
             Color hue=ready?jade:active?gilding:fog;
             disc(cx,cy,42,opacity(ink,.91f));
@@ -1217,30 +1217,37 @@ struct Grimoire
             float fill=FMath::Clamp(1-left/FMath::Max(.1f,period),0.f,1.f);
             auto point=[&](int j){const float a=(j-10)*UE_PI/20;return XY(cx+38*FMath::Cos(a),cy+38*FMath::Sin(a));};
             for(int j=0;j<int(40*fill);++j)line(point(j),point(j+1),ready?jade:amber,3);
-            skillPortrait(cx,cy-5,i,r.pilot,hue,ready||active);
-            const float reset=u.time-u.figures.ready[i];
+            skillPortrait(cx,cy-5,cast,r.pilot,hue,ready||active);
+            // The ready flash only tracks the three keyed abilities.
+            const float reset=cast<3?u.time-u.figures.ready[cast]:10.f;
             if(ready&&reset>=0&&reset<.55f){
                 const float alpha=u.access.reducedFlash?.68f:1-FMath::SmoothStep(.26f,.55f,reset);
                 ring(cx,cy,43+(u.access.reducedMotion?0:6*reset),opacity(gilding,alpha),32,0,2);
                 star(cx,cy-41,7,opacity(pearl,alpha));
             }
-            if(r.act.active&&u.page==Page::Play&&!u.pickOpen&&!u.actChart&&!u.termsOpen&&!u.trialPanel){
-                const int symbol=i==0?Roll:i==1?Spell:TechniqueSign;
+            if(cast<3&&r.act.active&&u.page==Page::Play&&!u.pickOpen&&!u.actChart&&!u.termsOpen&&!u.trialPanel){
+                const int symbol=cast==0?Roll:cast==1?Spell:TechniqueSign;
                 inspectArea(cx-40,cy-40,80,80,runeName(symbol),symbol);
             }
-            if(!ready){
+            if(!ready&&numbered){
                 disc(cx,cy-5,27,opacity(ink,.77f));
                 label(decimal(FMath::Max(.1f,left)),cx,cy-5,25,pearl,.5f,53);
             }
             tablet(cx-42,cy+24,84,30,deep,ready?jade:brass);
             label(shortcut,cx,cy+39,18,hue,.5f,73);
         };
-        dial(0,r.dashCD,r.dashMax,bind(Dash),false);
-        dial(1,charged?0:remaining,flight::powerDelay(r),bind(Power),r.power.ticks!=0);
-        dial(2,r.skill.cooldown,flight::techniqueDelay(r),shiftKey(),r.skill.active>0);
+        const float swingWait=FMath::Max(0.f,r.fire);
+        const float swingPeriod=FMath::Max(.1f,flight::attackInterval(r,r.signature.strikes));
+        // A chapter opening can hold fire for a minute. That is not the swing.
+        const bool swing=!silent&&swingWait>0&&swingWait<=swingPeriod+.35f;
+        dial(0,3,swing?swingWait:silent||swingWait>0?swingPeriod:0.f,swingPeriod,
+            lang(TEXT("Auto"),TEXT("Auto")),!silent&&swingWait<=0,swing);
+        dial(1,0,r.dashCD,r.dashMax,bind(Dash),false);
+        dial(2,1,charged?0:remaining,flight::powerDelay(r),bind(Power),r.power.ticks!=0);
+        dial(3,2,r.skill.cooldown,flight::techniqueDelay(r),shiftKey(),r.skill.active>0);
         if(silent)label(SKY_TEXT("Dégâts du pouvoir ×2"),x+150,b-101,20,gilding,.5f,222);
         if(r.pilot==8){
-            const float edge=ossuaryPanel(x+319,b+35);
+            const float edge=ossuaryPanel(x+425,b+35);
             // The satchel is unscaled. Reserve space using the same pivot
             // as the dials and keep the panel clear even at 110% HUD.
             pouchLeft=FMath::Max(pouchLeft,x+(edge-x)*hZoom+12);

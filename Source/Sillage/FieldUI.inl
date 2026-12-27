@@ -110,16 +110,27 @@ void threatCue(XY pos){
 }
 void skillHints(float x,float b){
     const auto& a=r;
-    int slot=over(x-7,b-82,318,96)?int((mx-x+7)/106):-1;
+    int slot=over(x-7,b-82,424,96)?int((mx-x+7)/106):-1;
+    if(slot>3)slot=-1;
     if(slot!=u.hoverSkill){u.hoverSkill=slot;u.hoverSince=u.time;}
     if(slot<0||u.time-u.hoverSince<.38f||u.aiming||r.dead)return;
-    const auto info=explain(a,flight::powerStats(a));
-    const auto& lesson=slot==2?info.shift:info.primary;
-    const int bits=slot?terms(lesson.effect):Roll;
     const float xx=x-7+slot*106;
     const float w=106;
-    const FString name=slot==0?FString(lang(TEXT("Dodge"),TEXT("Esquive"))):fr(slot==1?flight::Powers[a.pilot].name:flight::Skills[a.pilot].name);
-    inspectArea(xx,b-82,w,96,name,bits,slot?lesson.effect:bind(Dash));
+    const auto info=explain(a,flight::powerStats(a));
+    if(slot==0){
+        FString fact=measure(flight::attackRate(a))+TEXT(" / s. ")+info.weaponRule;
+        if(r.event==flight::SilenceEvent)
+            fact+=lang(TEXT(" Silence stops it."),TEXT(" Le silence l’arrête."));
+        inspectArea(xx,b-82,w,96,lang(TEXT("Auto-attack"),TEXT("Attaque automatique")),
+            terms(fact,a.pilot)&~WeaponSign,fact,&a);
+        tipX=x+44;tipY=b-324;
+        return;
+    }
+    const int keyed=slot-1;
+    const auto& lesson=keyed==2?info.shift:info.primary;
+    const int bits=keyed?terms(lesson.effect):Roll;
+    const FString name=keyed==0?FString(lang(TEXT("Dodge"),TEXT("Esquive"))):fr(keyed==1?flight::Powers[a.pilot].name:flight::Skills[a.pilot].name);
+    inspectArea(xx,b-82,w,96,name,bits,keyed?lesson.effect:bind(Dash));
     tipX=x+215;tipY=b-324;
 }
 float ossuaryPanel(float x,float b){

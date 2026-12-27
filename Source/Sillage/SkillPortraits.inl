@@ -11,14 +11,22 @@ void disc(float x,float y,float size,Color tone){
 // Tiny silhouettes in a fixed 46-unit seal. Shape carries the identity even
 // when the skill goes grey. No textures, render targets or extra draw pass.
 void skillPortrait(float x,float y,int cast,int hero,Color tone,bool lit){
-    const int icon=cast==0?0:hero+(cast==1?1:10);
     const Color tint=lit?tone:steel, glint=lit?pearl:fog, edge=lit?gilding:steel;
+    const int icon=cast==0?0:hero+(cast==1?1:10);
     disc(x,y,22,ink);
     disc(x,y,20,opacity(tint,lit?.14f:.06f));
     ring(x,y,21,opacity(edge,.79f),24,0,1.3f);
-    for(float d:{-1.f,1.f})diamond(x,y+d*21,2.7f,edge);
     auto pt=[&](float a,float b){return XY(x+a,y+b);};
     auto cut=[&](float a,float b,float c,float d,float size=2.3f){line(pt(a,b),pt(c,d),tint,size);};
+    if(cast==3){
+        ring(x,y,11,tint,16,0,1.5f);
+        tri(pt(-1,-12),pt(4,-12),pt(2,7),glint,tint,tint);
+        cut(-5,8,7,8,2.1f);
+        cut(7,-6,12,-1,1.5f);
+        cut(12,-1,7,4,1.5f);
+        return;
+    }
+    for(float d:{-1.f,1.f})diamond(x,y+d*21,2.7f,edge);
     auto ray=[&](float a,float b,float c,float d){
         const XY from=pt(a,b),to=pt(c,d),dir=(to-from).GetSafeNormal(),side(-dir.Y,dir.X);
         line(from,to-dir*4,tint,2);

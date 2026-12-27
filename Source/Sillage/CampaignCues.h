@@ -188,6 +188,9 @@ struct Listener {
         }
         gestures=used;std::copy_n(current,used,prior);
 
+        // Count from the cue we actually heard, even after a skipped update.
+        constexpr int hold=22, recovery=12;
+        warning=std::max(0,warning-elapsed);
         // Reserve warning room before admitting steps or reactions.
         for(int rank=8;rank>=1&&out.count<Frame::Capacity;--rank)
             for(int k=0;k<Count&&out.count<Frame::Capacity;++k){
@@ -202,9 +205,8 @@ struct Listener {
                 variant[k]=(variant[k]+shift)%count;
                 e.take=variant[k]+1;
                 gaps[k]=chapterVoiceInfo[k].spacing;
-                if(rank>=5)warning=22;
+                if(rank>=5)warning=hold+recovery;
             }
-        warning=std::max(0,warning-elapsed);
         if(nearby>=9)release=100;
         else release=std::max(0,release-elapsed);
         const bool fighting=active&&foe&&distance(foe->p,r.p)<31.f;
@@ -216,7 +218,9 @@ struct Listener {
         ramp(duel,fighting,1.45f,1.1f);
         ramp(late,fighting&&phase,1.9f,1.4f);
         if(!muted){
-            out.space=warning?.55f:1;
+            // Keep the attack clear, then bring all backing layers back together.
+            const float t=std::min(1.f,warning/float(recovery));
+            out.space=1.f-.45f*t*t*(3.f-2.f*t);
             if(terrain){
                 out.bed=air*(1-.65f*duel);
                 out.road=air*(1-duel)*out.space;

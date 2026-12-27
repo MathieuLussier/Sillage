@@ -107,6 +107,21 @@ void controls(){
             &&intensity(reach+.01f,reach)==0&&intensity(75,reach)==0,"exact cut",int(reach));
     }
     run.nFx=0;
+    {
+        auto clean=run;
+        clean.nZones=0;
+        auto tail=listener;
+        float prior=warning.space;
+        for(int tick=1;tick<=35;++tick){
+            if(++clean.tick==60){clean.tick=0;++clean.seconds;}
+            const auto f=tail.step(clean);
+            if(tick<=22)check(std::abs(f.space-.55f)<.0001f,"hold",tick);
+            if(tick>22&&tick<=34)check(f.space>prior&&f.space-prior<.057f,"smooth recovery",tick);
+            if(tick>=34)check(f.space==1,"fully recovered",tick);
+            check(tail.step(clean).space==f.space&&std::abs(f.road-f.space)<.0001f,"same tick",tick);
+            prior=f.space;
+        }
+    }
     for(int n=0;n<44;++n){
         for(int i=0;i<run.nZones;++i)run.zones[i].time-=flight::Dt;
         const auto f=pass(1);

@@ -74,6 +74,28 @@ void exercise(int place,int chief){
     if(place>=0)check(mix.way.position%mix.company.wave.frames==mix.company.position,"road beat lock");
     mix.attach(bank);
     block={};block.place=place;block.chief=chief;block.count=1;
+    for(int i=0;i<4;++i)for(int take=1;take<=2;++take){
+        mix.attach(bank);
+        block.events[0]={Voice(Call1+i*3),chief,take,1,.5f};
+        mix.queue(bank,block);
+        const float gain=.92f*(chief==9?1.3335214f:1.f);
+        check(std::abs(mix.live[0].l-gain*.685f)<.0001f&&
+              std::abs(mix.live[0].r-gain*1.315f)<.0001f,"call level and pan");
+    }
+    mix.attach(bank);
+    block.events[0]={Wound,chief,1,1,0};
+    for(int i=0;i<3;++i)mix.queue(bank,block);
+    check(mix.live[0].l==.48f&&std::abs(mix.live[1].l-.339814f)<.0001f&&
+          mix.live[2].l==mix.live[1].l,"reaction trim once");
+    block.events[0]={Hit1,chief,1,1,0};mix.queue(bank,block);
+    check(mix.live[3].l==.69f,"contact intact");
+    mix.begin(11200,1,0,true,false);
+    for(int j=0;j<11200;++j){float l=0,r=0;mix.sample(l,r,1,1);}
+    block.events[0]={Wound,chief,2,1,0};mix.queue(bank,block);
+    check(mix.live[mix.playing-1].r==.48f,"reaction recovery");
+    mix.attach(bank);mix.queue(bank,block);
+    check(mix.live[0].r==.48f,"fresh bank");
+    mix=Mixer{};mix.attach(bank);
     for(int i=0;i<Mixer::Lanes;++i){
         block.events[0]={Stride,chief,1,.6f,.15f};
         mix.queue(bank,block);

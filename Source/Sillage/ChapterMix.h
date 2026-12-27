@@ -30,6 +30,7 @@ struct Mixer {
         Stereo track{};
         int frame=0,priority=0;
         float l=0,r=0;
+        Voice cue=Count;
     };
     struct Layer {
         Stereo wave{};
@@ -89,10 +90,22 @@ struct Mixer {
                 const auto* data=cut.track.pcm+2*cut.frame;
                 oldLeft+=data[0]*cut.l;oldRight+=data[1]*cut.r;
                 ++replaced;
-            }else ++playing;
-            const float level=e.gain*(rank>=6?.92f:rank>=4?.69f:.48f);
+            }
+            float level=e.gain*(rank>=6?.92f:rank>=4?.69f:.48f);
+            // The four low calls of guardian 10 sit close to the duel bed.
+            if(bank.chief==9&&(e.voice==Call1||e.voice==Call2||e.voice==Call3||e.voice==Call4))
+                level*=1.3335214f; // +2.5 dB, both takes, before panning
+            // Leave the first reaction and actual contacts intact. When another
+            // reaction is still in its loud body, trim the new one once (-3 dB).
+            if(e.voice==Wound){
+                for(int j=0;j<playing;++j)if(live[j].cue==Wound&&live[j].frame<11200){
+                    level*=.7079458f;
+                    break;
+                }
+            }
+            if(slot==playing)++playing;
             live[slot]={bank.clips[e.voice][e.take-1],0,rank,
-                        level*(1-.63f*e.pan),level*(1+.63f*e.pan)};
+                        level*(1-.63f*e.pan),level*(1+.63f*e.pan),e.voice};
             ++hits[e.voice];++accepted;high=std::max(high,playing);
         }
     }

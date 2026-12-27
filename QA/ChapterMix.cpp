@@ -14,32 +14,6 @@ void check(bool ok,const char* detail){
     if(!ok&&++failed<20)std::printf("FAIL %s\n",detail);
 }
 using Data=std::vector<int16_t>;
-void guardianTones(){
-    int treated=0,tuned=0;
-    for(int id=0;id<12;++id)for(int v=0;v<Count;++v){
-        for(int t=1;t<=takes(chapterVoiceInfo[v]);++t){
-            GuardianTone tone;
-            tone.setup({Voice(v),id,t,1,0});
-            if(chapterVoiceInfo[v].local()||!chapterVoiceInfo[v].variants){
-                check(tone.rate==0,"terrain and music bypass");continue;
-            }
-            ++treated;
-            if(tone.b>0)++tuned;
-            float high=0,low=0;
-            for(int i=0;i<640;++i){
-                high=tone.filter(tone.left,i%2?-1.f:1.f,tone.decay);
-                low=tone.filter(tone.right,1,tone.decay);
-            }
-            check(std::abs(high)<.45f&&low>.80f&&low<1.001f,"soft top, body intact");
-            for(int i=0;i<2000;++i){
-                high=tone.filter(tone.left,0,tone.decay);
-                low=tone.filter(tone.right,0,tone.decay);
-            }
-            check(std::abs(high)+std::abs(low)<.00001f,"stable decay");
-        }
-    }
-    check(treated==432&&tuned==22,"guardian take coverage");
-}
 struct Fixture {
     Bank bank{};
     Data tracks[Count][3];
@@ -69,10 +43,40 @@ struct Fixture {
         return bank.available();
     }
 };
+// Each new recording is already mastered. Check both the attack and
+// the tail, without a per-guardian filter or a prior take's state.
+void guardianTakes(const Bank& bank){
+    Mixer mix;
+    int checked=0;
+    for(int j=Breath;j<=End;++j)for(int k=0;k<takes(chapterVoiceInfo[j]);++k){
+        mix.attach(bank);
+        Frame f;
+        f.place=bank.place;f.chief=bank.chief;f.count=1;
+        f.events[0]={Voice(j),bank.chief,k+1,1,0};
+        mix.queue(bank,f);
+        const auto clip=bank.clips[j][k];
+        const int rank=chapterVoiceInfo[j].priority;
+        const float gain=rank>=6?.92f:rank>=4?.69f:.48f;
+        mix.begin(clip.frames,1,0,true,false);
+        int first=clip.frames;
+        bool clean=true;
+        for(int n=0;n<clip.frames;++n){
+            float l=0,r=0;
+            mix.sample(l,r,1,1);
+            if(std::max(std::abs(l),std::abs(r))>33*gain)first=std::min(first,n);
+            clean=clean&&std::abs(l-clip.pcm[2*n]*gain)<.01f&&
+                         std::abs(r-clip.pcm[2*n+1]*gain)<.01f;
+        }
+        check(clean&&first<1600&&!mix.playing,"guardian timbre, onset and duration");
+        ++checked;
+    }
+    check(checked==36,"guardian takes");
+}
 void exercise(int place,int chief){
     Fixture f;
     if(!f.read(place,chief)){check(false,"pair unavailable");return;}
     auto& bank=f.bank;
+    if(place==chief)guardianTakes(bank);
     Mixer mix;
     mix.attach(bank);
     check(mix.ready&&f.total==(place<0?54-16:54),"bank");
@@ -104,7 +108,7 @@ void exercise(int place,int chief){
         mix.attach(bank);
         block.events[0]={Voice(Call1+i*3),chief,take,1,.5f};
         mix.queue(bank,block);
-        const float gain=.92f*(chief==9?1.3335214f:1.f);
+        const float gain=.92f;
         check(std::abs(mix.live[0].l-gain*.685f)<.0001f&&
               std::abs(mix.live[0].r-gain*1.315f)<.0001f,"call level and pan");
     }
@@ -121,7 +125,6 @@ void exercise(int place,int chief){
     check(mix.live[mix.playing-1].r==.48f,"reaction recovery");
     mix.attach(bank);mix.queue(bank,block);
     check(mix.live[0].r==.48f,"fresh bank");
-    check(mix.live[0].tone.left.last==0&&mix.live[0].tone.right.last==0,"no filter history");
     mix=Mixer{};mix.attach(bank);
     for(int i=0;i<Mixer::Lanes;++i){
         block.events[0]={Stride,chief,1,.6f,.15f};
@@ -150,7 +153,6 @@ void exercise(int place,int chief){
 }
 }
 int main(){
-    guardianTones();
     int pairs=0;
     for(int i=0;i<12;++i)if(flight::chapterActive(i))
         for(int j=i-i%3;j<i-i%3+3;++j)if(flight::chapterActive(j)){

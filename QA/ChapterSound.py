@@ -15,14 +15,29 @@ def sha(path):
         return hashlib.file_digest(src,'sha256').hexdigest()
 
 
+def chapter_receipts(stage):
+    # Later edits to a shipped bank must not rewrite the old phase receipts.
+    # A release receipt covers every chapter take and movement in that build.
+    version,=[line.split('=',1)[1] for line in
+              (ROOT/'Config/DefaultGame.ini').read_text('utf-8-sig').splitlines()
+              if line.startswith('ProjectVersion=')]
+    report=ROOT/'QA/Results'/version/'ChapterBank.json'
+    if report.is_file() and stage==12:
+        data=json.loads(report.read_text('utf8'))
+        insist(data['version']==version and data['stage']==stage,'bank version')
+        yield data
+    else:
+        for n in range(1,stage+1):
+            yield json.loads((HOME/f'A{n:02}/Integration.json').read_text('utf8'))
+
+
 def bank(extract,stage):
     score=extract/'Score'
     historic={p.name:sha(p) for p in (ROOT/'Content/Score').glob('*.pcm')}
     insist(len(historic)==310 and historic=={p.name:sha(p) for p in score.glob('*.pcm')},
            'legacy PCM mismatch')
     received={}
-    for n in range(1,stage+1):
-        receipt=json.loads((HOME/f'A{n:02}/Integration.json').read_text('utf8'))
+    for receipt in chapter_receipts(stage):
         for name,h in receipt['files'].items():
             if name.startswith(('Content/Motions/','Content/Score/')):
                 rel=name[8:]

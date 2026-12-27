@@ -24,69 +24,6 @@ struct Bank {
             clips[Fight][0].frames==3*clips[Fury][0].frames;
     }
 };
-// Stereo treatment for a single guardian cue, reset on each new take.
-// Keep the low body of the blow. Dampen sustained ringing more than the
-// initial contact, with a lighter touch on the player's dodge signal.
-struct GuardianTone {
-    struct Channel {float body=0,tail=0,z1=0,z2=0,last=0;};
-    Channel left{},right{};
-    float rate=0,dry=1,trim=1,decay=0;
-    float b=0,a1=0,a2=0,depth=0;
-    static float ring(int id,Voice voice,int take){
-        // Narrow peaks in the 56–500 ms body of individual recordings.
-        if(id==1){
-            if(voice==Hit2&&take==2)return 2500;
-            if(voice==Breath)return take==1?1510.f:1570.f;
-            if(voice==Turn)return take==1?1720.f:1800.f;
-        }else if(id==2){
-            if(voice==Call1&&take==2)return 3000;
-            if(voice==Hit3)return take==1?2085.f:2270.f;
-            if(voice==Launch3)return take==1?2350.f:2510.f;
-        }else if(id==4){
-            if(voice==Call1)return take==1?1315.f:1380.f;
-            if(voice==Hit3)return take==1?2245.f:2445.f;
-            if(voice==End&&take==1)return 1485;
-            if(voice==Launch1)return take==1?1490.f:1630.f;
-            if(voice==Launch3&&take==1)return 2370;
-        }else if(id==6&&voice==Call3&&take==2)return 3680;
-        else if(id==7){
-            if(voice==End&&take==1)return 2230;
-            if(voice==Wound&&take!=1)return take==2?3180.f:1305.f;
-        }
-        return 0;
-    }
-    void setup(const Event& e){
-        if(e.voice<Breath||e.voice>End)return;
-        const int id=e.series+1;
-        const bool alert=e.voice==Call1||e.voice==Call2||e.voice==Call3||e.voice==Call4;
-        const bool bright=id==1||id==4||id==7||id==9||id==12;
-        const bool strong=id==3||id==5||id==6||id==8||id==9||id==11||id==12;
-        rate=alert?.24f:.18f;
-        dry=(alert?.41f:.31f)-(bright?.08f:0.f);
-        trim=(strong?.86f:1.f)*(alert?1.f:.95f);
-        decay=alert?.26f:.52f;
-        const float hz=ring(id,e.voice,e.take);
-        if(hz>0){
-            // Subtract a band-pass at the measured partial (Q = 4.5).
-            const float omega=6.283185307f*hz/32000.f;
-            const float alpha=std::sin(omega)/9.f;
-            b=alpha/(1+alpha);a1=2*std::cos(omega)/(1+alpha);a2=2*b-1;
-            depth=alert?.36f:.57f;
-        }
-    }
-    float filter(Channel& c,float x,float weight)const{
-        if(b>0){
-            const float band=b*x+c.z1;
-            c.z1=a1*band+c.z2;c.z2=a2*band-b*x;
-            x-=depth*band;
-        }
-        c.body+=rate*(x-c.body);
-        const float front=c.body+dry*(x-c.body);
-        c.tail+=.16f*(front-c.tail);
-        c.last=trim*(front+weight*(c.tail-front));
-        return c.last;
-    }
-};
 struct Mixer {
     static constexpr int Lanes=10;
     struct Playing {
@@ -94,7 +31,6 @@ struct Mixer {
         int frame=0,priority=0;
         float l=0,r=0;
         Voice cue=Count;
-        GuardianTone tone{};
     };
     struct Layer {
         Stereo wave{};
@@ -152,14 +88,11 @@ struct Mixer {
                 // Keep a short natural tail across a priority change.
                 const auto& cut=live[slot];
                 const auto* data=cut.track.pcm+2*cut.frame;
-                oldLeft+=(cut.tone.rate?cut.tone.left.last:data[0])*cut.l;
-                oldRight+=(cut.tone.rate?cut.tone.right.last:data[1])*cut.r;
+                oldLeft+=data[0]*cut.l;oldRight+=data[1]*cut.r;
                 ++replaced;
             }
             float level=e.gain*(rank>=6?.92f:rank>=4?.69f:.48f);
-            // The four low calls of guardian 10 sit close to the duel bed.
-            if(bank.chief==9&&(e.voice==Call1||e.voice==Call2||e.voice==Call3||e.voice==Call4))
-                level*=1.3335214f; // +2.5 dB, both takes, before panning
+            // Campaign takes carry their own timbre and attack level.
             // Leave the first reaction and actual contacts intact. When another
             // reaction is still in its loud body, trim the new one once (-3 dB).
             if(e.voice==Wound){
@@ -171,7 +104,6 @@ struct Mixer {
             if(slot==playing)++playing;
             live[slot]={bank.clips[e.voice][e.take-1],0,rank,
                         level*(1-.63f*e.pan),level*(1+.63f*e.pan),e.voice};
-            live[slot].tone.setup(e);
             ++hits[e.voice];++accepted;high=std::max(high,playing);
         }
     }
@@ -209,15 +141,7 @@ struct Mixer {
             auto& voice=live[j];
             const float voiceGain=effects*(voice.priority>=5?1:room*under);
             const auto* pair=voice.track.pcm+2*voice.frame;
-            auto& tone=voice.tone;
-            float x=pair[0],y=pair[1];
-            if(tone.rate){
-                // From 40 to 180 ms at 32 kHz, independent of block size.
-                const float weight=tone.decay*std::clamp((voice.frame-1280)/4480.f,0.f,1.f);
-                x=tone.filter(tone.left,x,weight);
-                y=tone.filter(tone.right,y,weight);
-            }
-            l+=x*voice.l*voiceGain;r+=y*voice.r*voiceGain;
+            l+=pair[0]*voice.l*voiceGain;r+=pair[1]*voice.r*voiceGain;
             if(++voice.frame==voice.track.frames)live[j]=live[--playing];
         }
     }

@@ -3,7 +3,8 @@
 // Separate from the injected close-of-combat tests in CampaignTrial.inl.
 struct FJourneyProof {
     bool enabled=false,opened=false,joined=false,sent=false,fast=false,unchanged=false,load=false,reopen=false;
-    bool complete=false;
+    bool complete=false,streets=false;
+    int streetShot=0;
     int step=0,began=0,until=0,act=0,priorOffer=0,combat=0,last=-1,guard=0;
     int cell=-1,lane=0,slot=0,fee=0,op=0,funds=0,stops=0,found=0;
     uint32 serial=0,revision=0,seed=917,visit=0;
@@ -34,6 +35,7 @@ void BeginJourney(){
     FParse::Value(FCommandLine::Get(),TEXT("JourneyVisit="),travel.visit);
     if(!peerTest)FParse::Value(FCommandLine::Get(),TEXT("JourneyExplore="),travel.scope);
     travel.fast=!peerTest&&FParse::Param(FCommandLine::Get(),TEXT("JourneyFast"));
+    travel.streets=peerTest&&FParse::Param(FCommandLine::Get(),TEXT("SplitRoutes"));
     travel.unchanged=FParse::Param(FCommandLine::Get(),TEXT("KeepKit"));
     travel.load=FParse::Param(FCommandLine::Get(),TEXT("ContinueJourney"));
     travel.reopen=FParse::Param(FCommandLine::Get(),TEXT("InspectVault"));
@@ -597,6 +599,21 @@ void JourneyTick(){
         return;
     }
     if(c.finished||h.route.ending){FinishTravel(false,TEXT("Early end"));return;}
+    if(j.streets&&partySize==2&&j.act==2&&ui.page==Page::Play&&!ui.pickOpen&&!h.reward&&
+       !h.dead&&c.mask==3&&!FScreenshotRequest::IsScreenshotRequested()){
+        const auto& hostPose6=c.party[0].pose;
+        const auto& guestPose6=c.party[1].pose;
+        const int streetMilestone6=journeytest::streetMilestone(h,hostPose6.p,guestPose6.p);
+        if(streetMilestone6==j.streetShot+1&&hostPose6.hp>0&&guestPose6.hp>0){
+            const auto& ways6=flight::land(h.act).sites;
+            j.streetShot=streetMilestone6;
+            Log(FString::Printf(TEXT("STREETS act=2 step=%d t=%d:%d seat=%d region=%d done=%d started=%d ax=%.5f ay=%.5f bx=%.5f by=%.5f hpA=%.2f hpB=%.2f x1=%.5f y1=%.5f x2=%.5f y2=%.5f x3=%.5f y3=%.5f"),
+                streetMilestone6,h.seconds,h.tick,h.act.seat,h.campaign.region,h.act.done,h.act.started,
+                hostPose6.p.x,hostPose6.p.y,guestPose6.p.x,guestPose6.p.y,hostPose6.hp,guestPose6.hp,
+                ways6[1].p.x,ways6[1].p.y,ways6[2].p.x,ways6[2].p.y,ways6[3].p.x,ways6[3].p.y));
+            TravelShot(streetMilestone6==1?TEXT("separate"):TEXT("together"));return;
+        }
+    }
     // Observe the previous draw instead of inferring the sign from the seed.
     if(Stage.omenChapter6==j.act&&ui.page==Page::Play&&!h.reward&&!h.dead&&
        !(h.act.started&16)&&frame>=j.omenWait&&!FScreenshotRequest::IsScreenshotRequested()){

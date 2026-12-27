@@ -186,7 +186,7 @@ void PartyTick(float dt){
             fallen6.positions[i]=c.party[i].pose.p;
             fallen6.marker[i]=c.rescues[i];
         }
-        input=journeytest::walk(Net.view,c.seat,&fallen6);
+        input=journeytest::walk(Net.view,c.seat,&fallen6,0,travel.streets);
     }else if(peerTest&&playing&&!c.help){
         input=flight::autopilot(Net.view,c.seat);
         // The normal bot waits for nearby enemies. Exercise a real cast on

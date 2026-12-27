@@ -98,11 +98,26 @@ inline void steer(const flight::Run& h,flight::Input& input,const BranchGoal& go
     if(d<.21f||(left<.42f&&!goal.orbit))input.move={};
     else input.move={(target.x-h.p.x)/d,(target.y-h.p.y)/d};
 }
-inline flight::Input walk(const flight::Run& h,int seat,const Rescues* fallen=nullptr,int scope=0){
+// An optional QA duo follows opposite streets until one of the two
+// objectives is secured. Afterwards both follow the ordinary guide.
+inline bool separateStreets(const flight::Run& h){
+    return h.campaign.chapter==2&&h.campaign.region==2&&flight::crossing(h.act);
+}
+inline int streetMilestone(const flight::Run& h,flight::V first,flight::V second){
+    if(!separateStreets(h))return 0;
+    const auto& sites=flight::land(h.act).sites;
+    if(!(h.act.done&6)&&distance2(first,sites[1].p)<81&&distance2(second,sites[2].p)<81)return 1;
+    if((h.act.done&6)==6&&!(h.act.started&16)&&distance2(first,second)<64&&
+        distance2(first,sites[3].p)<144&&distance2(second,sites[3].p)<144)return 2;
+    return 0;
+}
+inline flight::Input walk(const flight::Run& h,int seat,const Rescues* fallen=nullptr,int scope=0,bool streets=false){
     using namespace flight;
     auto input=autopilot(h,seat);
     if(h.dead||h.reward||h.act.won()||guardianShot(h)>=0)return {};
-    const auto branch6=detour(h,scope);
+    auto branch6=detour(h,scope);
+    if(streets&&seat==1&&separateStreets(h)&&!(h.act.done&6))
+        branch6={2,6,0,land(h.act).sites[2].p,4.1f};
     if(branch6.kind)steer(h,input,branch6);
     // A player can step out of a marked attack without using a dodge.
     // Preserve dodge for a late blast or a missile on the predicted course.

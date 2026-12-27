@@ -8,13 +8,14 @@ param(
     [ValidateRange(0,3)][int]$UntilStop=0,
     [ValidateRange(0,12)][int]$ChapterStage=0,
     [ValidateRange(0,2)][int]$Explore=0,
-    [switch]$ChapterAudio,[switch]$ArchiveSteps,[switch]$RejoinAtStop,[switch]$HostLossAtStop,
+    [switch]$ChapterAudio,[switch]$SplitRoutes,[switch]$ArchiveSteps,[switch]$RejoinAtStop,[switch]$HostLossAtStop,
     [ValidatePattern('^A01-Borne[0-9]+$')][string]$SoloStop,
     [switch]$Editor,[switch]$Quick,[switch]$KeepKit,[switch]$Resume,[switch]$InspectVault,[switch]$SimLag,[switch]$Large,[switch]$English
 )
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 if($PSVersionTable.PSVersion.Major -lt 7 -or $env:SILLAGE_QA_LOCAL -ne '1'){throw 'PowerShell 7 et SILLAGE_QA_LOCAL=1 requis.'}
+if($SplitRoutes -and ($Players -ne 2 -or $Editor -or $InspectVault -or $Resume)){throw 'Deux joueurs requis pour une traversée neuve sur Windows.'}
 if($Quick -and (!$Editor -or $Players -ne 1)){throw 'Accélération de développement réservée au solo en éditeur.'}
 if($ChapterStage -and !$Editor){throw 'Catalogue privé réservé aux essais de développement dans Unreal Editor.'}
 if($Resume -and $InspectVault){throw 'Deux modes de reprise.'}
@@ -154,7 +155,7 @@ if($InspectVault){
 $record=Join-Path $user "Module-$session.json"
 if(Test-Path -LiteralPath $record){throw 'Conserver la trace de la prise.'}
 [ordered]@{seed=$Seed;stage=$ChapterStage;editor=$Editor.IsPresent;hash=$runtime;visit=$visit;players=$Players;published=$actualStage;package=$stamp;
-    language=$locale6;large=$Large.IsPresent;explore=$Explore;quick=$Quick.IsPresent;keep=$KeepKit.IsPresent;resume=$Resume.IsPresent;vault=$InspectVault.IsPresent;delay=$SimLag.IsPresent} |
+    language=$locale6;large=$Large.IsPresent;streets=$SplitRoutes.IsPresent;explore=$Explore;quick=$Quick.IsPresent;keep=$KeepKit.IsPresent;resume=$Resume.IsPresent;vault=$InspectVault.IsPresent;delay=$SimLag.IsPresent} |
     ConvertTo-Json|Set-Content -LiteralPath $record -Encoding utf8NoBOM
 if($ArchiveSteps){
     $original=if($shared){'Overlap.json'}else{'StageOne.json'}
@@ -215,6 +216,7 @@ function Start-JourneyClient([int]$Seat){
     if($Explore){$options+=" -JourneyExplore=$Explore"}
     if($ChapterAudio){$options+=' -ChapterAudio'}
     if($Quick){$options+=' -JourneyFast'}
+    if($SplitRoutes){$options+=' -SplitRoutes'}
     if($KeepKit){$options+=' -KeepKit'}
     if($Large){$options+=' -JourneyLarge'}
     if($Resume){$options+=' -ContinueJourney'}

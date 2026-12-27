@@ -13,7 +13,8 @@ Run solo,view,before[4];
 Profile players[4];
 Collection vault[4];
 Deliveries received[4];
-int check(int count,unsigned seed,bool edit,int scope){
+int check(int count,unsigned seed,bool edit,int scope,bool streets){
+    int seen6=0;
     const CampaignId session{seed,0x917u,0x703u,uint32_t(count)};
     const int mask=(1<<count)-1;
     const int* ids=journeytest::players;
@@ -178,13 +179,22 @@ int check(int count,unsigned seed,bool edit,int scope){
                 fallen.positions[i]=party.heroes[i].p;
                 fallen.marker[i]=party.rescues[i];
             }
-            for(int i=0;i<count;++i)party.controls[i]=journeytest::walk(inspect(i),i,&fallen);
+            if(streets&&standing==3){
+                const auto& hero6=inspect(0);
+                const int sample6=journeytest::streetMilestone(hero6,fallen.positions[0],fallen.positions[1]);
+                if(sample6==seen6+1){
+                    ++seen6;
+                    std::printf("Streets step=%d t=%d:%d sites=%d metres=%.2f\n",seen6,w.seconds,w.tick,w.act.done,
+                        std::sqrt(journeytest::distance2(fallen.positions[0],fallen.positions[1])));
+                }
+            }
+            for(int i=0;i<count;++i)party.controls[i]=journeytest::walk(inspect(i),i,&fallen,0,streets);
             party.tick(mask);
         }
     }
     std::printf("ROUTE n=%d seed=%u normal=1 done=%d/%d seconds=%d sites=%d enemies=%d level=%d ending=%d position=%.1f,%.1f\n",
         count,seed,closed,playableActs(),w.seconds,w.act.done,w.nEnemies,w.level,w.route.ending,w.p.x,w.p.y);
-    return closed==playableActs();
+    return closed==playableActs()&&(!streets||seen6==2);
 }
 }
 int main(int argc,char** argv){
@@ -201,9 +211,11 @@ int main(int argc,char** argv){
     }
     const int scope=argc>5?std::atoi(argv[5]):0;
     if(scope<0||scope>2||(scope&&(first!=1||last!=1||edit)))return 3;
+    const bool streets=argc>6&&std::atoi(argv[6])!=0;
+    if(streets&&(scope||first!=2||last!=2))return 3;
     int successes=0;
     for(int i=first;i<=last;++i){
-        const int result=check(i,seed,edit,scope);
+        const int result=check(i,seed,edit,scope,streets);
         if(result<0)return 2;
         successes+=result;
     }

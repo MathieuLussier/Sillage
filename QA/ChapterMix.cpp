@@ -14,6 +14,32 @@ void check(bool ok,const char* detail){
     if(!ok&&++failed<20)std::printf("FAIL %s\n",detail);
 }
 using Data=std::vector<int16_t>;
+void guardianTones(){
+    int treated=0,tuned=0;
+    for(int id=0;id<12;++id)for(int v=0;v<Count;++v){
+        for(int t=1;t<=takes(chapterVoiceInfo[v]);++t){
+            GuardianTone tone;
+            tone.setup({Voice(v),id,t,1,0});
+            if(chapterVoiceInfo[v].local()||!chapterVoiceInfo[v].variants){
+                check(tone.rate==0,"terrain and music bypass");continue;
+            }
+            ++treated;
+            if(tone.b>0)++tuned;
+            float high=0,low=0;
+            for(int i=0;i<640;++i){
+                high=tone.filter(tone.left,i%2?-1.f:1.f,tone.decay);
+                low=tone.filter(tone.right,1,tone.decay);
+            }
+            check(std::abs(high)<.45f&&low>.80f&&low<1.001f,"soft top, body intact");
+            for(int i=0;i<2000;++i){
+                high=tone.filter(tone.left,0,tone.decay);
+                low=tone.filter(tone.right,0,tone.decay);
+            }
+            check(std::abs(high)+std::abs(low)<.00001f,"stable decay");
+        }
+    }
+    check(treated==432&&tuned==22,"guardian take coverage");
+}
 struct Fixture {
     Bank bank{};
     Data tracks[Count][3];
@@ -95,6 +121,7 @@ void exercise(int place,int chief){
     check(mix.live[mix.playing-1].r==.48f,"reaction recovery");
     mix.attach(bank);mix.queue(bank,block);
     check(mix.live[0].r==.48f,"fresh bank");
+    check(mix.live[0].tone.left.last==0&&mix.live[0].tone.right.last==0,"no filter history");
     mix=Mixer{};mix.attach(bank);
     for(int i=0;i<Mixer::Lanes;++i){
         block.events[0]={Stride,chief,1,.6f,.15f};
@@ -123,6 +150,7 @@ void exercise(int place,int chief){
 }
 }
 int main(){
+    guardianTones();
     int pairs=0;
     for(int i=0;i<12;++i)if(flight::chapterActive(i))
         for(int j=i-i%3;j<i-i%3+3;++j)if(flight::chapterActive(j)){

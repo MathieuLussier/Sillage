@@ -415,8 +415,17 @@ def journey(name, players, engine=False, *, from_steps=False):
             prior = (old / 'run.log').read_text('utf-8-sig').splitlines()
         insist(current[:len(prior)] == prior, 'archived log changed')
         if engine:
-            prior, _ = engine_rows(base, peer, prior, first=True)
-            current, _ = engine_rows(base, peer, current)
+            current, meta = engine_rows(base, peer, current)
+            logs = meta['logs']
+            if len(logs) == 3 and all('windows' in src.get('session', {}) for src in logs):
+                # Two signed-off processes before re-opening the Vault. Bind the
+                # archive to both traces, never just to the pre-suspension one.
+                end = logs[0]['count'] + logs[1]['count']
+                insist(who['returns'] == 1 and [r['resume'] for r in who['visits']] == [0, 1, 0]
+                       and [r['openVault'] for r in who['visits']] == [0, 0, 1]
+                       and end == len(prior), 'halt and vault process order')
+            else:
+                prior, _ = engine_rows(base, peer, prior, first=True)
             insist(current[:len(prior)] == prior, 'engine prefix changed')
         launch = [fields(row) for row in current[len(prior):] if row.startswith('OPEN ')]
         insist(len(launch) == 1 and int(launch[0]['serial']) == closed.serial and launch[0]['bad'] == '0',

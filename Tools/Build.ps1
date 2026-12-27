@@ -60,6 +60,8 @@ switch ($Step) {
         if($store -match '[\s"()%&|]'){throw 'Chemin incompatible avec le cache local de cuisson'}
         [void](New-Item -ItemType Directory -Force -Path $store)
         if((Get-Item -LiteralPath $store).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Utiliser un dossier physique pour le cache'}
+        # Sans ZenStore, la cuisson itérative a besoin des versions de sérialisation.
+        if($IncrementalCook){$flags += '-VersionCookedContent'}
         $flags += "-AdditionalCookerOptions=-SkipZenStore -DDC-NoDefaultGraph -DDC=(InstalledEnginePak,Local(DeleteUnused=false,DeprecationWarning=false)) -LocalDataCachePath=$store"
     }
     & "$b\RunUAT.bat" BuildCookRun "-project=$project" -nop4 -WaitForUATMutex '-ubtargs=-WaitMutex -MaxParallelActions=4' -unattended -utf8output -platform=Win64 -clientconfig=Shipping -nodebuginfo -map=/Engine/Maps/Entry -nocompileeditor @flags

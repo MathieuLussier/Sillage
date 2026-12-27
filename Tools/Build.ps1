@@ -1,5 +1,5 @@
 param([ValidateSet('Editor','Bake','Ship','Play','Cook','Package','QA')][string]$Step='Editor',
-    [string]$UE='C:\Program Files\Epic Games\UE_5.9',[string]$ArgsGame='',[string]$Output='Livraison',[switch]$IncrementalCook)
+    [string]$UE='C:\Program Files\Epic Games\UE_5.9',[string]$ArgsGame='',[string]$Output='Livraison',[switch]$IncrementalCook,[switch]$DiskCookCache)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $project = (Resolve-Path Sillage.uproject).Path
@@ -55,6 +55,13 @@ switch ($Step) {
     if ($Step -eq 'Cook') { $flags = @('-cook') }
     else { $flags += '-build' }
     if($IncrementalCook){$flags += '-cookincremental'}
+    if($DiskCookCache){
+        $store=Join-Path $PWD 'Local/CookCache'
+        if($store -match '[\s"()%&|]'){throw 'Chemin incompatible avec le cache local de cuisson'}
+        [void](New-Item -ItemType Directory -Force -Path $store)
+        if((Get-Item -LiteralPath $store).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Utiliser un dossier physique pour le cache'}
+        $flags += "-AdditionalCookerOptions=-SkipZenStore -DDC-NoDefaultGraph -DDC=(InstalledEnginePak,Local(DeleteUnused=false,DeprecationWarning=false)) -LocalDataCachePath=$store"
+    }
     & "$b\RunUAT.bat" BuildCookRun "-project=$project" -nop4 -WaitForUATMutex '-ubtargs=-WaitMutex -MaxParallelActions=4' -unattended -utf8output -platform=Win64 -clientconfig=Shipping -nodebuginfo -map=/Engine/Maps/Entry -nocompileeditor @flags
  }
 }

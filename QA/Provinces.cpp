@@ -33,11 +33,13 @@ static void chapter(Run& hero,uint32_t seed,int act,int pilot){
     c.chapter=uint8_t(act);c.region=uint8_t(dest.region);c.guardian=uint8_t(dest.guardian);
     beginAct(hero,0,dest.region);
 }
-static bool walkTo(Run& hero,V from,V goal){
+static bool walkTo(Run& hero,V from,V goal,float* distanceOut=nullptr,V* arrival=nullptr){
     V p=from;
     for(int n=0;n<2100&&len2(p-goal)>1;++n){
         const V q=crossingGuide(hero.act,p,goal);
+        const V prior=p;
         p=walkRoom(hero,p,p+normal(q-p)*.42f,.4f);
+        if(distanceOut)*distanceOut+=std::sqrt(len2(p-prior));
         if(!onTrail(hero.act,p,.399f))return false;
     }
     if(len2(p-goal)>1){
@@ -46,6 +48,7 @@ static bool walkTo(Run& hero,V from,V goal){
                     p.x,p.y,goal.x,goal.y,q.x,q.y,crossingDepth(hero.act,p),int(inFooting(hero.act,p,.43f)));
         return false;
     }
+    if(arrival)*arrival=p;
     return true;
 }
 static void testMap(int key,uint32_t seed){
@@ -136,6 +139,28 @@ static void testMap(int key,uint32_t seed){
                 verify(walkTo(r,center,wing)&&walkTo(r,wing,center),key,"secret",i);
             }
         }
+    }
+    if(act==2){
+        // Compare the streets from each starting objective to the ramparts
+        // with the trip via spawn. Count actual travel, including any turns.
+        int shortcuts=0;
+        for(int site:{1,2}){
+            const V from=map.sites[site].p,to=map.sites[3].p;
+            float direct=0,via=0;
+            const bool complete=walkTo(r,from,to,&direct)&&walkTo(r,from,port,&via)&&walkTo(r,port,to,&via);
+            if(verify(complete,key,"district route",site)&&direct+3.f<via)++shortcuts;
+            std::printf("II key=%d from=%d direct=%.2f viaSpawn=%.2f\n",key,site,direct,via);
+        }
+        verify(shortcuts>0,key,"no shorter route through the district");
+        // Use the same radius and collision resolver all the way out, starting
+        // in the hidden room, then back to an ordinary objective.
+        V walker=hiddenRoom(a,7);
+        float travelled=0;
+        for(const auto point:{chamber(a,7,1),chamber(a,7,2),chamber(a,7,0),map.sites[3].p}){
+            if(!verify(walkTo(r,walker,point,&travelled,&walker),key,"exit from chamber",7))break;
+        }
+        verify(len2(walker-map.sites[3].p)<=1,key,"dungeon return",7);
+        std::printf("II key=%d shortcuts=%d return=%.2f\n",key,shortcuts,travelled);
     }
     a.done=14;
     exits+=verify(walkTo(r,port,map.sites[4].p),key,"arena");
